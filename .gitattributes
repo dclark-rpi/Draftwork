@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.dxf -text
+*.dwg binary
+*.png binary
+*.ico binary

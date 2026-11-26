@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+*.pdb
+*.bak
+*.dwl
+*.dwl2
+/samples/out/
+# Personal DXF/DWG test files (not versioned)
+/dxf_dwg/
+.vscode/
+.idea/
