@@ -1,0 +1,15 @@
+[package]
+name = "smartcad-plot"
+description = "Vector PDF plotting of SmartCAD drawings"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+smartcad-geom.workspace = true
+smartcad-i18n.workspace = true
+smartcad-core.workspace = true
+
+[dev-dependencies]
+smartcad-dxf.workspace = true
