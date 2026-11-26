@@ -1,0 +1,121 @@
+//! Status bar: coordinates and drawing-aid toggles with icons, AutoCAD style.
+
+use crate::app::SmartCadApp;
+use crate::menus::osnap_icon;
+use crate::{icons, theme};
+use egui::{Frame, Margin, RichText, Sense, Ui, vec2};
+use smartcad_core::OsnapModes;
+
+/// Icon toggle button; returns true when clicked.
+fn icon_toggle(ui: &mut Ui, on: bool, icon: &str, tip: &str, dark: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 22.0), Sense::click());
+    let v = ui.visuals();
+    if on {
+        ui.painter().rect_filled(rect, 3.0, v.selection.bg_fill);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, 3.0, v.widgets.hovered.weak_bg_fill);
+    }
+    let icon_dark = dark || on;
+    icons::paint(ui.painter(), rect.shrink2(vec2(5.0, 3.0)), icon, icon_dark);
+    resp.on_hover_text(tip)
+}
+
+pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
+    let c = theme::ui(app.settings.theme);
+    let dark = c.dark;
+    egui::Panel::bottom("statusbar")
+        .resizable(false)
+        .frame(Frame::NONE.fill(c.title).inner_margin(Margin::symmetric(8, 2)))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let coords = app
+                    .cursor
+                    .or(app.raw_cursor)
+                    .map(|p| format!("{:.4}, {:.4}, 0.0000", p.x, p.y))
+                    .unwrap_or_else(|| "—".into());
+                ui.label(RichText::new(coords).monospace().size(12.0));
+                ui.add_space(8.0);
+                ui.separator();
+                crate::layoutview::tabs(app, ui);
+                ui.separator();
+                let sc = |app: &SmartCadApp, a: &str| {
+                    let s = app.shortcut_label(a);
+                    if s.is_empty() { String::new() } else { format!(" ({s})") }
+                };
+                let items: [(&str, &str, &str, bool); 8] = [
+                    ("st_grid", "Grid", "@toggle_grid", app.settings.grid),
+                    ("st_snap", "Snap to grid", "@toggle_snap", app.settings.snap),
+                    ("st_ortho", "Ortho mode", "@toggle_ortho", app.settings.ortho),
+                    ("st_polar", "Polar tracking", "@toggle_polar", app.settings.polar),
+                    ("st_osnap", "Object Snap", "@toggle_osnap", app.settings.osnap),
+                    ("st_otrack", "Object snap tracking", "@toggle_otrack", app.settings.otrack),
+                    ("st_lwt", "Show/hide lineweights", "@toggle_lwt", app.settings.lineweight),
+                    ("st_dyn", "Dynamic input", "@toggle_dyn", app.settings.dynamic_input),
+                ];
+                for (icon, name, action, on) in items {
+                    let tip = format!("{}{}", t!(name), sc(app, action));
+                    let resp = icon_toggle(ui, on, icon, &tip, dark);
+                    if resp.clicked() {
+                        app.do_action(action);
+                    }
+                    // Dropdowns next to the polar and object snap toggles, as in AutoCAD.
+                    if action == "@toggle_osnap" {
+                        let r = ui.add(egui::Button::new(RichText::new(t!("▾")).size(10.0)).frame(false));
+                        egui::Popup::menu(&r).show(|ui| {
+                            ui.set_min_width(220.0);
+                            for (flag, label) in OsnapModes::ALL {
+                                ui.horizontal(|ui| {
+                                    let mut on = app.settings.osnap_modes.has(flag);
+                                    if ui.checkbox(&mut on, "").changed() {
+                                        app.settings.osnap_modes.toggle(flag);
+                                    }
+                                    let (rr, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                    icons::paint(ui.painter(), rr, osnap_icon(flag), dark);
+                                    ui.label(label);
+                                });
+                            }
+                            ui.separator();
+                            if icons::menu_item(ui, "st_osnap", "Object Snap Settings...", "").clicked() {
+                                app.show_osnap = true;
+                                ui.close();
+                            }
+                        });
+                    }
+                    if action == "@toggle_polar" {
+                        let r = ui.add(egui::Button::new(RichText::new(t!("▾")).size(10.0)).frame(false));
+                        egui::Popup::menu(&r).show(|ui| {
+                            for a in [90.0, 45.0, 30.0, 22.5, 18.0, 15.0, 10.0, 5.0] {
+                                if ui.radio(app.settings.polar_angle == a, format!("{a}°, {}°, {}°...", a * 2.0, a * 3.0)).clicked() {
+                                    app.settings.polar_angle = a;
+                                    app.settings.polar = true;
+                                    app.settings.ortho = false;
+                                }
+                            }
+                        });
+                    }
+                }
+                ui.separator();
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let r = icon_toggle(ui, false, "st_clean", &format!("{}{}", t!("Clean screen"), sc(app, "@cleanscreen")), dark);
+                    if r.clicked() {
+                        app.do_action("@cleanscreen");
+                    }
+                    let r = icon_toggle(ui, false, "gear", t!("Options"), dark);
+                    if r.clicked() {
+                        app.show_options = true;
+                    }
+                    ui.separator();
+                    if app.job.is_some() {
+                        ui.spinner();
+                        ui.label(t!("Processing..."));
+                    }
+                    ui.label(
+                        RichText::new(tf!("{} objects  |  {} selected", app.doc.entity_count(), app.selection.len()))
+                            .size(11.5)
+                            .color(c.text_dim),
+                    );
+                });
+            });
+        });
+}

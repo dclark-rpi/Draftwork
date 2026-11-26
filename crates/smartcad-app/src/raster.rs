@@ -1,0 +1,354 @@
+//! Drawing of the display list on screen with egui.
+
+use crate::theme;
+use crate::view::View;
+use egui::epaint::{Mesh, PathShape, PathStroke, TextShape};
+use egui::{Color32, FontId, Painter, Pos2, Shape, Stroke, pos2};
+use smartcad_core::render::{DrawItem, Prim, TextVPos, dash_polyline};
+use smartcad_core::{Document, Entity, EntityId, Rgb};
+use smartcad_geom::{BBox, Point2, Vec2};
+use std::collections::HashMap;
+
+/// Primitives of an entity together with their extents.
+/// Precomputed triangulation of a filled item (world vertices + triangles).
+type FillMesh = (Vec<Point2>, Vec<[u32; 3]>);
+
+struct Cached {
+    id: EntityId,
+    items: Vec<DrawItem>,
+    /// Triangulations of the `Fill` items, parallel to `items`.
+    meshes: Vec<Option<FillMesh>>,
+    bbox: BBox,
+}
+
+/// Display list cache: rebuilt when the document changes or the zoom changes a lot.
+#[derive(Default)]
+pub struct RenderCache {
+    entries: Vec<Cached>,
+    index: HashMap<EntityId, usize>,
+    revision: u64,
+    tol: f64,
+    valid: bool,
+}
+
+impl RenderCache {
+    pub fn invalidate(&mut self) {
+        self.valid = false;
+    }
+
+    pub fn update(&mut self, doc: &Document, view: &View) {
+        // Tolleranza cordale pari a ~0.3 pixel.
+        let want_tol = view.px(0.3);
+        let zoom_changed = self.tol <= 0.0 || want_tol < self.tol / 2.0 || want_tol > self.tol * 4.0;
+        if self.valid && self.revision == doc.revision() && !zoom_changed {
+            return;
+        }
+        self.tol = want_tol;
+        self.revision = doc.revision();
+        self.valid = true;
+        self.entries.clear();
+        self.index.clear();
+        let mut items = Vec::new();
+        for e in doc.entities() {
+            items.clear();
+            doc.draw_items(e, self.tol, &mut items);
+            if items.is_empty() {
+                continue;
+            }
+            let bbox = doc.bbox_of(e.id);
+            self.index.insert(e.id, self.entries.len());
+            let meshes = items
+                .iter()
+                .map(|it| match &it.prim {
+                    Prim::Fill { loops } => Some(smartcad_geom::triangulate::triangulate(loops)),
+                    _ => None,
+                })
+                .collect();
+            self.entries.push(Cached { id: e.id, items: std::mem::take(&mut items), meshes, bbox });
+        }
+    }
+}
+
+/// Drawing parameters.
+pub struct Style {
+    pub lineweight: bool,
+    pub pdmode: i32,
+    pub pdsize: f64,
+    pub light_bg: bool,
+    /// Color used for WIPEOUT masks (the background).
+    pub mask: Color32,
+}
+
+pub struct Raster<'a> {
+    pub painter: &'a Painter,
+    pub view: &'a View,
+    pub style: Style,
+    vb: BBox,
+}
+
+pub fn color32(c: Rgb, light_bg: bool) -> Color32 {
+    // As in AutoCAD: color 7 (white/black) adapts to the background.
+    if light_bg && c == Rgb::WHITE {
+        Color32::BLACK
+    } else if !light_bg && c == Rgb::BLACK {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(c.0, c.1, c.2)
+    }
+}
+
+impl<'a> Raster<'a> {
+    pub fn new(painter: &'a Painter, view: &'a View, style: Style) -> Self {
+        let vb = view.world_bbox();
+        Self { painter, view, style, vb }
+    }
+
+    fn stroke_width(&self, item: &DrawItem) -> f32 {
+        if self.style.lineweight && item.lineweight_mm > 0.25 {
+            // 96 dpi: 1 mm ≈ 3.78 px, like the AutoCAD LWT display.
+            (item.lineweight_mm * 3.78).clamp(1.0, 12.0) as f32
+        } else {
+            1.0
+        }
+    }
+
+    /// Draws the whole cache.
+    pub fn draw_cache(&self, cache: &RenderCache, skip: &[EntityId]) {
+        for c in &cache.entries {
+            if !c.bbox.is_empty() && !c.bbox.intersects(&self.vb) && !c.items.iter().any(|i| matches!(i.prim, Prim::Infinite { .. })) {
+                continue;
+            }
+            if skip.contains(&c.id) {
+                continue;
+            }
+            // Level of detail: sub-pixel entities become a dot (or are skipped).
+            if !c.bbox.is_empty() && !c.items.iter().any(|i| matches!(i.prim, Prim::Infinite { .. })) {
+                let size = c.bbox.width().max(c.bbox.height()) * self.view.scale;
+                if size < 0.4 {
+                    continue;
+                }
+                if size < 1.5 {
+                    let p = self.view.w2s(c.bbox.center());
+                    let col = c.items.first().map(|i| color32(i.color, self.style.light_bg)).unwrap_or(Color32::GRAY);
+                    self.painter.rect_filled(egui::Rect::from_center_size(p, egui::vec2(1.0, 1.0)), 0.0, col);
+                    continue;
+                }
+            }
+            for (it, mesh) in c.items.iter().zip(&c.meshes) {
+                match (&it.prim, mesh) {
+                    (Prim::Fill { .. }, Some((v, t))) => self.fill_mesh(v, t, if it.color == smartcad_core::render::MASK_RGB { self.style.mask } else { color32(it.color, self.style.light_bg) }),
+                    _ => self.item(it, None, 0.0),
+                }
+            }
+        }
+    }
+
+    /// Highlights the given entities (selection or hover).
+    pub fn highlight(&self, cache: &RenderCache, ids: &[EntityId], glow: Color32, extra: f32) {
+        for id in ids {
+            if let Some(&i) = cache.index.get(id) {
+                for it in &cache.entries[i].items {
+                    self.item(it, Some(glow), extra);
+                }
+            }
+        }
+    }
+
+    /// Draws temporary entities (command previews).
+    pub fn draw_entities(&self, doc: &Document, ents: &[Entity], tint: Option<Color32>) {
+        let mut items = Vec::new();
+        for e in ents {
+            items.clear();
+            doc.draw_items(e, self.view.px(0.3), &mut items);
+            for it in &items {
+                self.item(it, tint, 0.0);
+            }
+        }
+    }
+
+    fn pts(&self, pts: &[Point2]) -> Vec<Pos2> {
+        pts.iter().map(|p| self.view.w2s(*p)).collect()
+    }
+
+    fn item(&self, it: &DrawItem, over: Option<Color32>, extra: f32) {
+        let color = over.unwrap_or_else(|| if it.color == smartcad_core::render::MASK_RGB { self.style.mask } else { color32(it.color, self.style.light_bg) });
+        let w = self.stroke_width(it) + extra;
+        match &it.prim {
+            Prim::Path { pts, closed, width } => {
+                let wpx = (*width * self.view.scale) as f32;
+                let stroke_w = if wpx > w { wpx } else { w };
+                self.path(pts, *closed, it.pattern.as_deref().map(|v| v.as_slice()), Stroke::new(stroke_w, color));
+            }
+            Prim::Fill { loops } => {
+                if over.is_some() {
+                    for l in loops {
+                        self.path(l, true, None, Stroke::new(w, color));
+                    }
+                } else {
+                    let (v, t) = smartcad_geom::triangulate::triangulate(loops);
+                    self.fill_mesh(&v, &t, color);
+                }
+            }
+            Prim::Text { anchor, angle, height, width_factor: _, h_frac, v_pos, fit_width, text } => {
+                self.text(*anchor, *angle, *height, *h_frac, *v_pos, *fit_width, text, color, over.is_some());
+            }
+            Prim::Dot { pos } => self.point(*pos, color),
+            Prim::Infinite { base, dir, ray } => {
+                let vb = self.vb;
+                let reach = vb.width().max(vb.height()) * 2.0 + base.distance(vb.center());
+                let a = if *ray { *base } else { *base - *dir * reach };
+                let b = *base + *dir * reach;
+                self.path(&[a, b], false, it.pattern.as_deref().map(|v| v.as_slice()), Stroke::new(w, color));
+            }
+        }
+    }
+
+    fn path(&self, pts: &[Point2], closed: bool, pattern: Option<&[f64]>, stroke: Stroke) {
+        if pts.len() < 2 {
+            return;
+        }
+        if let Some(pat) = pattern {
+            let len: f64 = pat.iter().map(|v| v.abs()).sum();
+            // As in AutoCAD: patterns that are too dense are shown as continuous.
+            if len * self.view.scale >= 4.0 && len * self.view.scale < 1e6 {
+                for dash in dash_polyline(pts, pat, closed) {
+                    if dash.len() == 2 && dash[0] == dash[1] {
+                        let p = self.view.w2s(dash[0]);
+                        self.painter.circle_filled(p, (stroke.width * 0.6).max(0.8), stroke.color);
+                    } else {
+                        self.painter.add(Shape::line(self.pts(&dash), stroke));
+                    }
+                }
+                return;
+            }
+        }
+        let mut s = self.pts(pts);
+        if closed {
+            s.push(s[0]);
+        }
+        // Remove consecutive points that coincide on screen (less tessellation work).
+        s.dedup_by(|a, b| (a.x - b.x).abs() < 0.25 && (a.y - b.y).abs() < 0.25);
+        if s.len() < 2 {
+            let p = s[0];
+            self.painter.rect_filled(egui::Rect::from_center_size(p, egui::vec2(1.0, 1.0)), 0.0, stroke.color);
+            return;
+        }
+        self.painter.add(Shape::Path(PathShape {
+            points: s,
+            closed: false,
+            fill: Color32::TRANSPARENT,
+            stroke: PathStroke::new(stroke.width, stroke.color),
+        }));
+    }
+
+    /// Draws a precomputed fill triangulation.
+    fn fill_mesh(&self, verts: &[Point2], tris: &[[u32; 3]], color: Color32) {
+        if tris.is_empty() {
+            return;
+        }
+        let mut mesh = Mesh::default();
+        for p in verts {
+            mesh.colored_vertex(self.view.w2s(*p), color);
+        }
+        for t in tris {
+            mesh.add_triangle(t[0], t[1], t[2]);
+        }
+        self.painter.add(Shape::mesh(mesh));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn text(
+        &self,
+        anchor: Point2,
+        angle: f64,
+        height: f64,
+        h_frac: f64,
+        v_pos: TextVPos,
+        fit_width: Option<f64>,
+        text: &str,
+        color: Color32,
+        highlight: bool,
+    ) {
+        let h_px = height * self.view.scale;
+        if h_px < 1.5 || text.is_empty() {
+            if h_px >= 0.3 && !text.is_empty() {
+                // Text too small: placeholder line as AutoCAD does.
+                let len = text.chars().count() as f64 * height * 0.7;
+                let dir = Vec2::from_angle(angle);
+                self.path(&[anchor, anchor + dir * len], false, None, Stroke::new(1.0, color.gamma_multiply(0.5)));
+            }
+            return;
+        }
+        if h_px > 4000.0 {
+            return;
+        }
+        // AutoCAD height = capital letter height ≈ 0.7 em.
+        let mut font_px = (h_px / 0.72) as f32;
+        let mut galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, theme::cad_family()), color);
+        if let Some(fw) = fit_width {
+            let target = (fw * self.view.scale) as f32;
+            if galley.size().x > 0.0 {
+                font_px *= target / galley.size().x;
+                galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, theme::cad_family()), color);
+            }
+        }
+        let wpx = galley.size().x as f64;
+        let h_world = height;
+        let up = Vec2::from_angle(angle).perp();
+        let dir = Vec2::from_angle(angle);
+        let baseline = match v_pos {
+            TextVPos::Baseline => anchor,
+            TextVPos::Bottom => anchor + up * (h_world * 0.3),
+            TextVPos::Middle => anchor - up * (h_world / 2.0),
+            TextVPos::Top => anchor - up * h_world,
+        };
+        let origin = baseline - dir * (h_frac * wpx / self.view.scale);
+        // Top-left corner of the galley: ~0.8 em above the baseline.
+        let ascent_world = font_px as f64 * 0.80 / self.view.scale;
+        let top_left = self.view.w2s(origin + up * ascent_world);
+        let shape = TextShape::new(top_left, galley, color).with_angle(-angle as f32);
+        if highlight {
+            let c = [origin, origin + dir * (wpx / self.view.scale), origin + dir * (wpx / self.view.scale) + up * h_world, origin + up * h_world];
+            self.path(&c, true, None, Stroke::new(2.0, color));
+        } else {
+            self.painter.add(Shape::Text(shape));
+        }
+    }
+
+    fn point(&self, pos: Point2, color: Color32) {
+        let p = self.view.w2s(pos);
+        let size = if self.style.pdsize > 0.0 {
+            (self.style.pdsize * self.view.scale) as f32
+        } else if self.style.pdsize < 0.0 {
+            self.view.rect.height() * (-self.style.pdsize as f32) / 100.0
+        } else {
+            self.view.rect.height() * 0.05
+        };
+        let h = size / 2.0;
+        let st = Stroke::new(1.0, color);
+        match self.style.pdmode & 7 {
+            0 => {
+                self.painter.circle_filled(p, 1.5, color);
+            }
+            1 => {}
+            2 => {
+                self.painter.line_segment([pos2(p.x - h, p.y), pos2(p.x + h, p.y)], st);
+                self.painter.line_segment([pos2(p.x, p.y - h), pos2(p.x, p.y + h)], st);
+            }
+            3 => {
+                self.painter.line_segment([pos2(p.x - h, p.y - h), pos2(p.x + h, p.y + h)], st);
+                self.painter.line_segment([pos2(p.x - h, p.y + h), pos2(p.x + h, p.y - h)], st);
+            }
+            _ => {
+                self.painter.line_segment([p, pos2(p.x, p.y - h)], st);
+            }
+        }
+        if self.style.pdmode & 32 != 0 {
+            self.painter.circle_stroke(p, h, st);
+        }
+        if self.style.pdmode & 64 != 0 {
+            self.painter.rect_stroke(egui::Rect::from_center_size(p, egui::vec2(size, size)), 0.0, st, egui::StrokeKind::Middle);
+        }
+    }
+}
+

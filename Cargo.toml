@@ -8,7 +8,9 @@ members = [
     "crates/smartcad-dwg",
     "crates/smartcad-commands",
     "crates/smartcad-plot",
+    "crates/smartcad-app",
 ]
+default-members = ["crates/smartcad-app"]
 
 [workspace.package]
 version = "0.1.0"

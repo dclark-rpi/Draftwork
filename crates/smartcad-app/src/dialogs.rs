@@ -1,0 +1,1233 @@
+//! Windows and panels: Properties, Layer manager, Options, OSNAP, commands, save prompt.
+
+use crate::app::{Pending, SmartCadApp};
+use crate::settings::{DraftSettings, UiTheme};
+use crate::{files, theme};
+use egui::{Color32, ComboBox, Context, DragValue, Id, RichText, Sense, Ui, vec2};
+use smartcad_core::entity::*;
+use smartcad_core::{Color, Document, Entity, EntityId, Layer, LineWeight, OsnapModes};
+use smartcad_geom::{deg_to_rad, rad_to_deg};
+
+// ------------------------------------------------------------------ helpers
+
+fn swatch(ui: &mut Ui, c: Color) {
+    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+    let rgb = c.rgb();
+    let col = match c {
+        Color::ByLayer | Color::ByBlock => Color32::TRANSPARENT,
+        _ => Color32::from_rgb(rgb.0, rgb.1, rgb.2),
+    };
+    ui.painter().rect_filled(rect, 1.0, col);
+    ui.painter().rect_stroke(rect, 1.0, egui::Stroke::new(1.0, Color32::GRAY), egui::StrokeKind::Inside);
+}
+
+/// Color picker with the ACI palette. Returns true if changed.
+pub fn color_picker(ui: &mut Ui, color: &mut Color, allow_by: bool) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        swatch(ui, *color);
+        ui.menu_button(color.display_name(), |ui| {
+            if allow_by {
+                for c in [Color::ByLayer, Color::ByBlock] {
+                    if ui.button(c.display_name()).clicked() {
+                        *color = c;
+                        changed = true;
+                        ui.close();
+                    }
+                }
+                ui.separator();
+            }
+            for i in 1..=9u8 {
+                let c = Color::Aci(i);
+                ui.horizontal(|ui| {
+                    swatch(ui, c);
+                    if ui.button(c.display_name()).clicked() {
+                        *color = c;
+                        changed = true;
+                        ui.close();
+                    }
+                });
+            }
+            ui.separator();
+            ui.label(t!("AutoCAD Color Index (ACI)"));
+            egui::Grid::new("aci_grid").spacing(vec2(1.0, 1.0)).show(ui, |ui| {
+                for row in 0..10u8 {
+                    for col in 0..24u8 {
+                        let idx = 10 + col * 10 + row;
+                        let rgb = smartcad_core::color::aci_to_rgb(idx);
+                        let (rect, resp) = ui.allocate_exact_size(vec2(11.0, 11.0), Sense::click());
+                        ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(rgb.0, rgb.1, rgb.2));
+                        if resp.on_hover_text(tf!("Color {}", idx)).clicked() {
+                            *color = Color::Aci(idx);
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+            ui.horizontal(|ui| {
+                for idx in 250..=255u8 {
+                    let rgb = smartcad_core::color::aci_to_rgb(idx);
+                    let (rect, resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
+                    ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(rgb.0, rgb.1, rgb.2));
+                    if resp.on_hover_text(tf!("Color {}", idx)).clicked() {
+                        *color = Color::Aci(idx);
+                        changed = true;
+                        ui.close();
+                    }
+                }
+            });
+        });
+    });
+    changed
+}
+
+fn linetype_combo(ui: &mut Ui, id: &str, doc: &Document, value: &mut String, allow_by: bool) -> bool {
+    let mut changed = false;
+    ComboBox::from_id_salt(id).selected_text(value.as_str()).width(140.0).show_ui(ui, |ui| {
+        for lt in doc.linetypes.iter() {
+            let by = lt.name.eq_ignore_ascii_case("ByLayer") || lt.name.eq_ignore_ascii_case("ByBlock");
+            if by && !allow_by {
+                continue;
+            }
+            if ui.selectable_label(value.eq_ignore_ascii_case(&lt.name), &lt.name).on_hover_text(&lt.description).clicked() {
+                *value = lt.name.clone();
+                changed = true;
+            }
+        }
+    });
+    changed
+}
+
+fn lineweight_combo(ui: &mut Ui, id: &str, value: &mut LineWeight, allow_by: bool) -> bool {
+    let mut changed = false;
+    ComboBox::from_id_salt(id).selected_text(value.display_name()).width(110.0).show_ui(ui, |ui| {
+        let mut opts = vec![];
+        if allow_by {
+            opts.push(LineWeight::ByLayer);
+            opts.push(LineWeight::ByBlock);
+        }
+        opts.push(LineWeight::Default);
+        opts.extend(LineWeight::STANDARD.iter().map(|v| LineWeight::Value(*v)));
+        for o in opts {
+            if ui.selectable_label(*value == o, o.display_name()).clicked() {
+                *value = o;
+                changed = true;
+            }
+        }
+    });
+    changed
+}
+
+/// Value shared by the whole selection (None if different).
+fn common<T: PartialEq + Clone>(doc: &Document, ids: &[EntityId], f: impl Fn(&Entity) -> T) -> Option<T> {
+    let mut it = ids.iter().filter_map(|id| doc.entity(*id));
+    let first = f(it.next()?);
+    it.all(|e| f(e) == first).then_some(first)
+}
+
+fn apply_to_selection(app: &mut SmartCadApp, name: &str, f: impl Fn(&mut Entity)) {
+    app.doc.begin(name);
+    for id in app.selection.clone() {
+        if !app.doc.is_locked(id) {
+            app.doc.modify(id, |e| f(e));
+        }
+    }
+    app.doc.commit();
+}
+
+// ------------------------------------------------------------------ ribbon: layers and properties
+
+/// Drop-down list of the current layer (or of the selection layer).
+pub fn layer_combo(app: &mut SmartCadApp, ui: &mut Ui) {
+    let sel_layer = if app.selection.is_empty() {
+        Some(app.doc.header.current_layer.clone())
+    } else {
+        common(&app.doc, &app.selection, |e| e.layer.clone())
+    };
+    let shown = sel_layer.clone().unwrap_or_else(|| "*VARI*".into());
+    let mut chosen = None;
+    let layers: Vec<Layer> = app.doc.layers.iter().cloned().collect();
+    ui.horizontal(|ui| {
+        if let Some(l) = app.doc.layers.get(&shown) {
+            swatch(ui, l.color);
+        }
+        ComboBox::from_id_salt("layer_combo").selected_text(&shown).width(170.0).height(400.0).show_ui(ui, |ui| {
+            for l in &layers {
+                ui.horizontal(|ui| {
+                    ui.label(if l.on { "💡" } else { "⚫" });
+                    ui.label(if l.frozen { "❄" } else { "☀" });
+                    ui.label(if l.locked { "🔒" } else { "🔓" });
+                    swatch(ui, l.color);
+                    if ui.selectable_label(sel_layer.as_deref() == Some(&l.name), &l.name).clicked() {
+                        chosen = Some(l.name.clone());
+                    }
+                });
+            }
+        });
+    });
+    if let Some(name) = chosen {
+        if app.selection.is_empty() {
+            app.doc.header.current_layer = name;
+        } else {
+            apply_to_selection(app, "LAYER", |e| e.layer = name.clone());
+        }
+    }
+}
+
+/// Ribbon Properties panel: color, linetype, lineweight.
+pub fn current_props(app: &mut SmartCadApp, ui: &mut Ui) {
+    let sel = !app.selection.is_empty();
+    let mut color = if sel {
+        common(&app.doc, &app.selection, |e| e.color).unwrap_or(Color::ByLayer)
+    } else {
+        app.doc.header.current_color
+    };
+    if color_picker(ui, &mut color, true) {
+        if sel {
+            apply_to_selection(app, "COLOR", |e| e.color = color);
+        } else {
+            app.doc.header.current_color = color;
+        }
+    }
+    let mut lt = if sel {
+        common(&app.doc, &app.selection, |e| e.linetype.clone()).unwrap_or_else(|| "*VARI*".into())
+    } else {
+        app.doc.header.current_linetype.clone()
+    };
+    if linetype_combo(ui, "rb_lt", &app.doc, &mut lt, true) {
+        if sel {
+            apply_to_selection(app, "LINETYPE", |e| e.linetype = lt.clone());
+        } else {
+            app.doc.header.current_linetype = lt;
+        }
+    }
+    let mut lw = if sel {
+        common(&app.doc, &app.selection, |e| e.lineweight).unwrap_or(LineWeight::ByLayer)
+    } else {
+        app.doc.header.current_lineweight
+    };
+    if lineweight_combo(ui, "rb_lw", &mut lw, true) {
+        if sel {
+            apply_to_selection(app, "LINEWEIGHT", |e| e.lineweight = lw);
+        } else {
+            app.doc.header.current_lineweight = lw;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Properties palette
+
+pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
+    egui::Panel::left("properties").resizable(true).default_size(270.0).show(ui, |ui| {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+            crate::icons::paint(ui.painter(), r, "properties", ui.visuals().dark_mode);
+            ui.heading(t!("Properties"));
+        });
+        ui.separator();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            if app.selection.is_empty() {
+                ui.label(RichText::new(t!("No selection")).strong());
+                ui.add_space(6.0);
+                ui.label(t!("Current properties for new objects:"));
+                egui::Grid::new("cur_props").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
+                    ui.label(t!("Layer"));
+                    ui.label(&app.doc.header.current_layer);
+                    ui.end_row();
+                    ui.label(t!("Color"));
+                    let mut c = app.doc.header.current_color;
+                    if color_picker(ui, &mut c, true) {
+                        app.doc.header.current_color = c;
+                    }
+                    ui.end_row();
+                    ui.label(t!("Linetype"));
+                    let mut lt = app.doc.header.current_linetype.clone();
+                    if linetype_combo(ui, "cur_lt", &app.doc, &mut lt, true) {
+                        app.doc.header.current_linetype = lt;
+                    }
+                    ui.end_row();
+                    ui.label(t!("Lineweight"));
+                    let mut lw = app.doc.header.current_lineweight;
+                    if lineweight_combo(ui, "cur_lw", &mut lw, true) {
+                        app.doc.header.current_lineweight = lw;
+                    }
+                    ui.end_row();
+                    ui.label(t!("Text height"));
+                    ui.add(DragValue::new(&mut app.doc.header.text_size).speed(0.1).range(0.001..=1e6));
+                    ui.end_row();
+                    ui.label(t!("Global linetype scale"));
+                    if ui.add(DragValue::new(&mut app.doc.header.ltscale).speed(0.05).range(0.0001..=1e6)).changed() {
+                        app.cache.invalidate();
+                    }
+                    ui.end_row();
+                });
+                return;
+            }
+            let n = app.selection.len();
+            let kind_name = common(&app.doc, &app.selection, |e| e.type_name()).unwrap_or("All");
+            ui.label(RichText::new(format!("{} ({n})", t!(kind_name))).strong());
+            ui.add_space(4.0);
+            egui::CollapsingHeader::new(t!("General")).default_open(true).show(ui, |ui| {
+                egui::Grid::new("gen_props").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
+                    ui.label(t!("Color"));
+                    let mut c = common(&app.doc, &app.selection, |e| e.color).unwrap_or(Color::ByLayer);
+                    if color_picker(ui, &mut c, true) {
+                        apply_to_selection(app, "PROPERTIES", |e| e.color = c);
+                    }
+                    ui.end_row();
+                    ui.label(t!("Layer"));
+                    let cur = common(&app.doc, &app.selection, |e| e.layer.clone()).unwrap_or_else(|| "*VARI*".into());
+                    let mut chosen = None;
+                    ComboBox::from_id_salt("prop_layer").selected_text(&cur).width(140.0).show_ui(ui, |ui| {
+                        for l in app.doc.layers.iter() {
+                            if ui.selectable_label(l.name == cur, &l.name).clicked() {
+                                chosen = Some(l.name.clone());
+                            }
+                        }
+                    });
+                    if let Some(name) = chosen {
+                        apply_to_selection(app, "PROPERTIES", |e| e.layer = name.clone());
+                    }
+                    ui.end_row();
+                    ui.label(t!("Linetype"));
+                    let mut lt = common(&app.doc, &app.selection, |e| e.linetype.clone()).unwrap_or_else(|| "*VARI*".into());
+                    if linetype_combo(ui, "prop_lt", &app.doc, &mut lt, true) {
+                        apply_to_selection(app, "PROPERTIES", |e| e.linetype = lt.clone());
+                    }
+                    ui.end_row();
+                    ui.label(t!("Linetype scale"));
+                    let mut s = common(&app.doc, &app.selection, |e| e.linetype_scale).unwrap_or(1.0);
+                    if ui.add(DragValue::new(&mut s).speed(0.05).range(0.0001..=1e6)).changed() {
+                        apply_to_selection(app, "PROPERTIES", |e| e.linetype_scale = s);
+                    }
+                    ui.end_row();
+                    ui.label(t!("Lineweight"));
+                    let mut lw = common(&app.doc, &app.selection, |e| e.lineweight).unwrap_or(LineWeight::ByLayer);
+                    if lineweight_combo(ui, "prop_lw", &mut lw, true) {
+                        apply_to_selection(app, "PROPERTIES", |e| e.lineweight = lw);
+                    }
+                    ui.end_row();
+                });
+            });
+            if n == 1 {
+                let id = app.selection[0];
+                if let Some(mut e) = app.doc.entity(id).cloned() {
+                    egui::CollapsingHeader::new(t!("Geometry")).default_open(true).show(ui, |ui| {
+                        if geometry_editor(ui, &mut e.kind) && !app.doc.is_locked(id) {
+                            let is_dim = matches!(e.kind, EntityKind::Dimension(_));
+                            app.doc.begin("PROPERTIES");
+                            app.doc.replace(id, e);
+                            if is_dim {
+                                app.doc.regenerate_dimension(id);
+                            }
+                            app.doc.commit();
+                        }
+                    });
+                }
+            }
+        });
+    });
+}
+
+fn xy(ui: &mut Ui, label: &str, p: &mut smartcad_geom::Point2) -> bool {
+    let label = t!(label);
+    let mut ch = false;
+    ui.label(format!("{label} X"));
+    ch |= ui.add(DragValue::new(&mut p.x).speed(0.1).max_decimals(6)).changed();
+    ui.end_row();
+    ui.label(format!("{label} Y"));
+    ch |= ui.add(DragValue::new(&mut p.y).speed(0.1).max_decimals(6)).changed();
+    ui.end_row();
+    ch
+}
+
+fn num(ui: &mut Ui, label: &str, v: &mut f64, min: f64) -> bool {
+    ui.label(t!(label));
+    let r = ui.add(DragValue::new(v).speed(0.1).max_decimals(6).range(min..=f64::MAX)).changed();
+    ui.end_row();
+    r
+}
+
+fn angle(ui: &mut Ui, label: &str, a: &mut f64) -> bool {
+    ui.label(t!(label));
+    let mut d = rad_to_deg(*a);
+    let r = ui.add(DragValue::new(&mut d).speed(0.5).max_decimals(4).suffix("°")).changed();
+    if r {
+        *a = smartcad_geom::normalize_angle(deg_to_rad(d));
+    }
+    ui.end_row();
+    r
+}
+
+fn info(ui: &mut Ui, label: &str, v: f64) {
+    ui.label(t!(label));
+    ui.label(RichText::new(format!("{v:.4}")).color(Color32::GRAY));
+    ui.end_row();
+}
+
+/// Editor of the geometric values. Returns true if modified.
+fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
+    let mut ch = false;
+    egui::Grid::new("geom_props").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| match k {
+        EntityKind::Line(l) => {
+            ch |= xy(ui, "Start", &mut l.start);
+            ch |= xy(ui, "End", &mut l.end);
+            info(ui, "Length", l.start.distance(l.end));
+            info(ui, "Angle", rad_to_deg(smartcad_geom::normalize_angle(l.start.angle_to(l.end))));
+        }
+        EntityKind::Circle(c) => {
+            ch |= xy(ui, "Center", &mut c.center);
+            ch |= num(ui, "Radius", &mut c.radius, 1e-9);
+            info(ui, "Diameter", c.radius * 2.0);
+            info(ui, "Circumference", c.radius * std::f64::consts::TAU);
+            info(ui, "Area", c.radius * c.radius * std::f64::consts::PI);
+        }
+        EntityKind::Arc(a) => {
+            ch |= xy(ui, "Center", &mut a.center);
+            ch |= num(ui, "Radius", &mut a.radius, 1e-9);
+            ch |= angle(ui, "Start angle", &mut a.start_angle);
+            ch |= angle(ui, "End angle", &mut a.end_angle);
+            info(ui, "Arc length", a.radius * smartcad_geom::ccw_sweep(a.start_angle, a.end_angle));
+        }
+        EntityKind::Polyline(pl) => {
+            ui.label(t!("Closed"));
+            ch |= ui.checkbox(&mut pl.closed, "").changed();
+            ui.end_row();
+            info(ui, "Vertices", pl.vertices.len() as f64);
+            let len: f64 = smartcad_core::geometry::polyline_curves(pl).iter().map(|c| c.length()).sum();
+            info(ui, "Length", len);
+            let mut w = pl.vertices.first().map(|v| v.start_width).unwrap_or(0.0);
+            if num(ui, "Global width", &mut w, 0.0) {
+                for v in &mut pl.vertices {
+                    v.start_width = w;
+                    v.end_width = w;
+                }
+                ch = true;
+            }
+        }
+        EntityKind::Text(t) => {
+            ui.label(t!("Contents"));
+            ch |= ui.text_edit_singleline(&mut t.value).changed();
+            ui.end_row();
+            ch |= xy(ui, "Position", &mut t.insert);
+            ch |= num(ui, "Height", &mut t.height, 1e-9);
+            ch |= angle(ui, "Rotation", &mut t.rotation);
+            ch |= num(ui, "Width factor", &mut t.width_factor, 0.01);
+        }
+        EntityKind::MText(m) => {
+            ui.label(t!("Contents"));
+            ch |= ui.text_edit_multiline(&mut m.value).changed();
+            ui.end_row();
+            ch |= xy(ui, "Position", &mut m.insert);
+            ch |= num(ui, "Height", &mut m.height, 1e-9);
+            ch |= angle(ui, "Rotation", &mut m.rotation);
+            ch |= num(ui, "Width", &mut m.width, 0.0);
+        }
+        EntityKind::Insert(i) => {
+            ui.label(t!("Name"));
+            ui.label(&i.block);
+            ui.end_row();
+            for a in &mut i.attributes {
+                ui.label(RichText::new(tf!("Attribute {}", a.tag)).color(theme::ACCENT));
+                ch |= ui.text_edit_singleline(&mut a.text.value).changed();
+                ui.end_row();
+            }
+            ch |= xy(ui, "Position", &mut i.insert);
+            ch |= num(ui, "Scale X", &mut i.scale.x, f64::MIN);
+            ch |= num(ui, "Scale Y", &mut i.scale.y, f64::MIN);
+            ch |= angle(ui, "Rotation", &mut i.rotation);
+        }
+        EntityKind::Ellipse(e) => {
+            ch |= xy(ui, "Center", &mut e.center);
+            info(ui, "Major radius", e.major_axis.length());
+            ch |= num(ui, "Radius ratio", &mut e.ratio, 1e-6);
+        }
+        EntityKind::Point(p) => {
+            ch |= xy(ui, "Position", &mut p.pos);
+        }
+        EntityKind::Dimension(d) => {
+            ui.label(t!("Type"));
+            ui.label(format!("{:?}", d.dim_type));
+            ui.end_row();
+            info(ui, "Measurement", d.measurement);
+            ui.label(t!("Style"));
+            ui.label(&d.style);
+            ui.end_row();
+            ui.label(t!("Text override"));
+            ch |= ui.add(egui::TextEdit::singleline(&mut d.text).hint_text(t!("<> = measurement"))).changed();
+            ui.end_row();
+        }
+        _ => {
+            ui.label(t!("No editable geometric properties."));
+            ui.end_row();
+        }
+    });
+    ch
+}
+
+// ------------------------------------------------------------------ windows
+
+pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
+    if app.show_layers {
+        let mut open = true;
+        egui::Window::new(t!("🗂 Layer Properties Manager")).open(&mut open).default_size([760.0, 380.0]).show(ctx, |ui| layer_manager(app, ui));
+        app.show_layers = open;
+    }
+    if app.show_osnap {
+        let mut open = true;
+        egui::Window::new(t!("🎯 Drafting Settings — Object Snap")).open(&mut open).resizable(false).show(ctx, |ui| {
+            osnap_settings(&mut app.settings, ui);
+        });
+        app.show_osnap = open;
+    }
+    if app.show_options {
+        let mut open = true;
+        egui::Window::new(t!("⚙ Options")).open(&mut open).default_size([640.0, 520.0]).show(ctx, |ui| {
+            if options(app, ui) {
+                app.show_options = false;
+            }
+        });
+        if !open {
+            app.show_options = false;
+            app.settings.save();
+        }
+    }
+    if app.show_help {
+        let mut open = true;
+        egui::Window::new(t!("❓ Command List (F1)")).open(&mut open).default_size([560.0, 460.0]).show(ctx, |ui| help(app, ui));
+        app.show_help = open;
+    }
+    if app.show_dimstyle {
+        let mut open = true;
+        egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([620.0, 420.0]).show(ctx, |ui| dimstyle_manager(app, ui));
+        app.show_dimstyle = open;
+    }
+    if let Some(p) = app.pending.clone() {
+        save_prompt(app, ctx, p);
+    }
+}
+
+/// Styled dialog button; `primary` uses the accent color.
+pub fn dialog_button(ui: &mut Ui, label: &str, primary: bool) -> egui::Response {
+    let label = t!(label);
+    let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 30.0), Sense::click());
+    let v = ui.visuals();
+    let (fill, text) = if primary {
+        let base = theme::ACCENT;
+        (if resp.hovered() { base.gamma_multiply(1.2) } else { base }, Color32::WHITE)
+    } else {
+        (if resp.hovered() { v.widgets.hovered.weak_bg_fill } else { v.widgets.inactive.weak_bg_fill }, v.text_color())
+    };
+    ui.painter().rect_filled(rect, 5.0, fill);
+    if !primary {
+        ui.painter().rect_stroke(rect, 5.0, egui::Stroke::new(1.0, v.widgets.inactive.bg_stroke.color), egui::StrokeKind::Inside);
+    }
+    if resp.has_focus() || resp.hovered() {
+        ui.painter().rect_stroke(rect.expand(1.5), 6.0, egui::Stroke::new(1.0, theme::ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Outside);
+    }
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(13.5), text);
+    resp
+}
+
+/// "Save changes?" dialog shown before closing, opening or creating a drawing.
+fn save_prompt(app: &mut SmartCadApp, ctx: &Context, p: Pending) {
+    let mut choice: Option<u8> = None;
+    // Keyboard: Enter = Yes, N = No, Esc = Cancel.
+    ctx.input(|i| {
+        if i.key_pressed(egui::Key::Enter) {
+            choice = Some(0);
+        } else if i.key_pressed(egui::Key::N) {
+            choice = Some(1);
+        } else if i.key_pressed(egui::Key::Escape) {
+            choice = Some(2);
+        }
+    });
+    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::same(0)).corner_radius(8.0);
+    egui::Modal::new(Id::NULL.with("save_prompt")).frame(frame).show(ctx, |ui| {
+        ui.set_width(440.0);
+        let c = theme::ui(app.settings.theme);
+        // Header strip with the application icon.
+        egui::Frame::NONE.fill(c.title).corner_radius(egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
+                crate::icons::paint(ui.painter(), r, "app", c.dark);
+                ui.label(RichText::new(t!("SmartCAD")).strong().size(14.0));
+            });
+        });
+        egui::Frame::NONE.inner_margin(egui::Margin { left: 18, right: 18, top: 16, bottom: 8 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                // Question icon in a blue disc.
+                let (r, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 20.0, theme::ACCENT);
+                ui.painter().text(r.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(26.0), Color32::WHITE);
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(t!("Save changes to")).size(14.5));
+                    ui.label(RichText::new(app.doc.title()).size(14.5).strong().color(theme::ACCENT));
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(t!("If you don't save, your changes will be lost.")).size(12.5).color(c.text_dim));
+                });
+            });
+        });
+        ui.add_space(6.0);
+        egui::Frame::NONE.fill(c.panel.gamma_multiply(0.92)).corner_radius(egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if dialog_button(ui, "Cancel", false).clicked() {
+                    choice = Some(2);
+                }
+                if dialog_button(ui, "No", false).clicked() {
+                    choice = Some(1);
+                }
+                if dialog_button(ui, "Yes", true).clicked() {
+                    choice = Some(0);
+                }
+            });
+        });
+    });
+    match choice {
+        Some(0) => {
+            app.pending = None;
+            app.after_save = Some(p);
+            files::save(app, false);
+        }
+        Some(1) => {
+            app.pending = None;
+            app.do_pending(p);
+        }
+        Some(_) => app.pending = None,
+        None => {}
+    }
+}
+
+fn osnap_settings(s: &mut DraftSettings, ui: &mut Ui) {
+    ui.checkbox(&mut s.osnap, t!("Object Snap On (F3)"));
+    ui.separator();
+    egui::Grid::new("osnap_grid").num_columns(2).spacing(vec2(24.0, 6.0)).show(ui, |ui| {
+        for (i, (flag, name)) in OsnapModes::ALL.iter().enumerate() {
+            let mut on = s.osnap_modes.has(*flag);
+            if ui.checkbox(&mut on, *name).changed() {
+                s.osnap_modes.toggle(*flag);
+            }
+            if i % 2 == 1 {
+                ui.end_row();
+            }
+        }
+    });
+    ui.separator();
+    ui.horizontal(|ui| {
+        if ui.button(t!("Select All")).clicked() {
+            s.osnap_modes = OsnapModes(OsnapModes::ALL.iter().map(|(f, _)| f).sum());
+        }
+        if ui.button(t!("Clear All")).clicked() {
+            s.osnap_modes = OsnapModes(0);
+        }
+    });
+}
+
+/// Tab header with icon, used by the Options window.
+fn icon_tab(ui: &mut Ui, selected: bool, icon: &str, label: &str) -> bool {
+    let label = t!(label);
+    let dark = ui.visuals().dark_mode;
+    let galley_w = label.chars().count() as f32 * 7.0 + 34.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley_w, 28.0), Sense::click());
+    let v = ui.visuals();
+    if selected {
+        ui.painter().rect_filled(rect, 4.0, v.selection.bg_fill);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, 4.0, v.widgets.hovered.weak_bg_fill);
+    }
+    crate::icons::paint(ui.painter(), egui::Rect::from_min_size(rect.min + vec2(5.0, 5.0), vec2(18.0, 18.0)), icon, dark || selected);
+    let col = if selected { Color32::WHITE } else { v.text_color() };
+    ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), col);
+    resp.clicked()
+}
+
+/// Options window. Returns true when it must be closed (OK).
+fn options(app: &mut SmartCadApp, ui: &mut Ui) -> bool {
+    ui.horizontal_wrapped(|ui| {
+        for (i, (icon, t)) in [
+            ("display", "Display"),
+            ("st_osnap", "Drafting"),
+            ("select", "Selection and input"),
+            ("save", "Open and Save"),
+            ("keyboard", "Shortcut keys"),
+            ("list", "Command aliases"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            if icon_tab(ui, app.options_tab == i, icon, t) {
+                app.options_tab = i;
+            }
+        }
+    });
+    ui.separator();
+    let tab = app.options_tab;
+    egui::ScrollArea::vertical().max_height(400.0).auto_shrink([false, true]).show(ui, |ui| match tab {
+        0 => display_options(&mut app.settings, ui),
+        1 => {
+            let s = &mut app.settings;
+            section(ui, "st_osnap", "Object Snap");
+            osnap_settings(s, ui);
+            ui.horizontal(|ui| {
+                ui.label(t!("Aperture size (px):"));
+                ui.add(egui::Slider::new(&mut s.aperture, 4.0..=40.0));
+            });
+            section(ui, "st_polar", "Polar tracking and grid");
+            ui.horizontal(|ui| {
+                ui.label(t!("Polar angle increment:"));
+                ComboBox::from_id_salt("polar_inc").selected_text(format!("{}°", s.polar_angle)).show_ui(ui, |ui| {
+                    for a in [5.0, 10.0, 15.0, 18.0, 22.5, 30.0, 45.0, 90.0] {
+                        ui.selectable_value(&mut s.polar_angle, a, format!("{a}°"));
+                    }
+                });
+            });
+            ui.horizontal(|ui| {
+                ui.label(t!("Snap and grid spacing:"));
+                ui.add(DragValue::new(&mut s.snap_spacing).speed(0.5).range(0.001..=1e6));
+            });
+        }
+        2 => {
+            let s = &mut app.settings;
+            section(ui, "select", "Selection");
+            ui.horizontal(|ui| {
+                ui.label(t!("Pickbox size (px):"));
+                ui.add(egui::Slider::new(&mut s.pickbox, 3.0..=30.0));
+            });
+            ui.label(t!("Left→right = window (blue), right→left = crossing (green), Shift+click removes."));
+            section(ui, "keyboard", "Input");
+            ui.checkbox(&mut s.space_is_enter, t!("The space bar acts as Enter and repeats the last command"));
+            ui.checkbox(&mut s.right_click_enter, t!("Right click acts as Enter (Shift+right click menu for snaps only)"));
+            ui.checkbox(&mut s.dynamic_input, t!("Dynamic input near the cursor"));
+        }
+        3 => {
+            let s = &mut app.settings;
+            section(ui, "save", "Saving");
+            ui.horizontal(|ui| {
+                ui.label(t!("Save DWG as:"));
+                let versions = smartcad_dwg::DwgVersion::ALL;
+                ComboBox::from_id_salt("dwg_ver").selected_text(versions[s.dwg_version.min(versions.len() - 1)].label()).show_ui(ui, |ui| {
+                    for (i, v) in versions.iter().enumerate() {
+                        ui.selectable_value(&mut s.dwg_version, i, v.label());
+                    }
+                });
+            });
+            ui.label(t!("DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version."));
+            ui.horizontal(|ui| {
+                ui.label(t!("Automatic save every"));
+                ui.add(DragValue::new(&mut s.autosave_minutes).range(0..=120).suffix(" min"));
+                ui.label(t!("(0 = off)"));
+            });
+            section(ui, "open", "Detected DWG converters");
+            let b = smartcad_dwg::available_backends();
+            if b.is_empty() {
+                ui.colored_label(Color32::from_rgb(230, 120, 80), t!("None. Install ODA File Converter (free) to open and save DWG files."));
+            }
+            for x in b {
+                ui.label(format!("✔ {}", x.name()));
+            }
+        }
+        4 => shortcuts_editor(app, ui),
+        _ => aliases_editor(app, ui),
+    });
+    ui.separator();
+    let mut close = false;
+    ui.horizontal(|ui| {
+        if ui.button(t!("   OK   ")).clicked() {
+            app.settings.save();
+            app.keymap.save();
+            close = true;
+        }
+        if ui.button(t!("Apply")).clicked() {
+            app.settings.save();
+            app.keymap.save();
+        }
+        if ui.button(t!("Restore defaults")).clicked() {
+            match tab {
+                4 => app.keymap.bindings = crate::keys::KeyMap::default().bindings,
+                5 => {
+                    app.keymap.aliases.clear();
+                    rebuild_registry(app);
+                }
+                _ => app.settings = DraftSettings::default(),
+            }
+        }
+    });
+    close
+}
+
+/// Section title with icon.
+fn section(ui: &mut Ui, icon: &str, title: &str) {
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+        crate::icons::paint(ui.painter(), r, icon, ui.visuals().dark_mode);
+        ui.label(RichText::new(t!(title)).strong().size(14.0));
+    });
+    ui.add_space(2.0);
+}
+
+fn display_options(s: &mut DraftSettings, ui: &mut Ui) {
+    section(ui, "display", "Appearance");
+    ui.horizontal(|ui| {
+        ui.label(t!("Interface theme:"));
+        ui.radio_value(&mut s.theme, UiTheme::Dark, t!("🌙 Dark"));
+        ui.radio_value(&mut s.theme, UiTheme::Light, t!("☀ Light"));
+    });
+    ui.horizontal(|ui| {
+        ui.label(t!("Language:"));
+        let label = |code: &str| match smartcad_i18n::Lang::from_code(code) {
+            Some(l) => l.name().to_string(),
+            None => format!("{} ({})", t!("System"), smartcad_i18n::Lang::system().name()),
+        };
+        ComboBox::from_id_salt("ui_language").selected_text(label(&s.language)).show_ui(ui, |ui| {
+            for code in ["auto", "en", "it"] {
+                ui.selectable_value(&mut s.language, code.to_string(), label(code));
+            }
+        });
+    });
+    ui.horizontal(|ui| {
+        ui.label(t!("Interface size:"));
+        ui.add(egui::Slider::new(&mut s.ui_scale, 0.75..=2.0).step_by(0.05));
+    });
+    ui.horizontal(|ui| {
+        ui.label(t!("Model space background:"));
+        ui.color_edit_button_srgb(&mut s.canvas_bg);
+        if ui.button(t!("Dark")).clicked() {
+            s.canvas_bg = DraftSettings::DARK_BG;
+        }
+        if ui.button(t!("Black")).clicked() {
+            s.canvas_bg = [0, 0, 0];
+        }
+        if ui.button(t!("White")).clicked() {
+            s.canvas_bg = DraftSettings::WHITE_BG;
+        }
+    });
+    section(ui, "properties", "Window elements");
+    ui.checkbox(&mut s.native_titlebar, t!("Use the Windows title bar (at next startup)"));
+    ui.checkbox(&mut s.show_ribbon, t!("Show the ribbon"));
+    ui.checkbox(&mut s.show_cmdline, t!("Show the text command line"));
+    ui.horizontal(|ui| {
+        ui.add_space(20.0);
+        ui.label(t!("Visible history lines:"));
+        ui.add(DragValue::new(&mut s.cmdline_lines).range(0..=15));
+    });
+    ui.checkbox(&mut s.show_statusbar, t!("Show the status bar"));
+    ui.checkbox(&mut s.show_properties, t!("Show the Properties palette"));
+    ui.checkbox(&mut s.show_ucs_icon, t!("Show the UCS icon"));
+    ui.checkbox(&mut s.lineweight, t!("Display lineweights (LWT)"));
+    section(ui, "select", "Crosshairs");
+    ui.horizontal(|ui| {
+        ui.label(t!("Crosshair size (%):"));
+        ui.add(egui::Slider::new(&mut s.cursor_size, 1.0..=100.0));
+    });
+}
+
+/// Human readable name of a bound action (command local name or internal action).
+fn binding_label(app: &SmartCadApp, action: &str) -> String {
+    if action.starts_with('@') {
+        crate::keys::action_label(action)
+    } else {
+        app.engine.registry.find(action).map(|c| format!("{} ({})", c.display(), c.desc())).unwrap_or_else(|| action.to_string())
+    }
+}
+
+fn shortcuts_editor(app: &mut SmartCadApp, ui: &mut Ui) {
+    section(ui, "keyboard", "Shortcut keys");
+    ui.label(t!("Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates."));
+    ui.add_space(4.0);
+    let mut remove = None;
+    let n = app.keymap.bindings.len();
+    egui::Grid::new("keys_grid").striped(true).num_columns(3).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+        ui.label(RichText::new(t!("Action")).strong());
+        ui.label(RichText::new(t!("Combination")).strong());
+        ui.label("");
+        ui.end_row();
+        for i in 0..n {
+            let (combo, action) = app.keymap.bindings[i].clone();
+            ui.label(binding_label(app, &action));
+            let dup = app.keymap.bindings.iter().enumerate().any(|(j, (c, _))| j != i && *c == combo);
+            let capturing = app.capturing_key == Some(i);
+            let text = if capturing { t!("Press the keys...").to_string() } else { combo.label() };
+            let mut rt = RichText::new(text).monospace();
+            if dup {
+                rt = rt.color(Color32::from_rgb(240, 90, 80));
+            }
+            if ui.add(egui::Button::new(rt).selected(capturing).min_size(vec2(150.0, 0.0))).clicked() {
+                app.capturing_key = Some(i);
+            }
+            if ui.small_button(t!("✖")).on_hover_text(t!("Remove")).clicked() {
+                remove = Some(i);
+            }
+            ui.end_row();
+        }
+    });
+    if let Some(i) = remove {
+        app.keymap.bindings.remove(i);
+        app.capturing_key = None;
+    }
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(t!("Add shortcut for:"));
+        let id = Id::NULL.with("new_binding_action");
+        let mut chosen: String = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| "@toggle_osnap".into());
+        ComboBox::from_id_salt("new_binding").selected_text(binding_label(app, &chosen)).width(260.0).height(400.0).show_ui(ui, |ui| {
+            for (a, l) in crate::keys::ACTIONS {
+                ui.selectable_value(&mut chosen, a.to_string(), *l);
+            }
+            ui.separator();
+            for c in app.engine.registry.all() {
+                ui.selectable_value(&mut chosen, c.name.to_string(), format!("{} — {}", c.display(), c.desc()));
+            }
+        });
+        if ui.button(t!("➕ Add")).clicked() {
+            app.keymap.bindings.push((crate::keys::Combo::new(false, false, egui::Key::F4), chosen.clone()));
+            app.capturing_key = Some(app.keymap.bindings.len() - 1);
+        }
+        ui.data_mut(|d| d.insert_temp(id, chosen));
+    });
+}
+
+/// Rebuilds the command registry with the user aliases.
+fn rebuild_registry(app: &mut SmartCadApp) {
+    let mut r = smartcad_commands::default_registry();
+    for (alias, cmd) in &app.keymap.aliases {
+        r.add_alias(alias, cmd);
+    }
+    app.engine.registry = r;
+}
+
+fn aliases_editor(app: &mut SmartCadApp, ui: &mut Ui) {
+    section(ui, "list", "Command aliases (like acad.pgp)");
+    ui.label(t!("Personal aliases are added to the default ones (F1 shows the full list)."));
+    ui.add_space(4.0);
+    let mut remove = None;
+    let mut changed = false;
+    egui::Grid::new("alias_grid").striped(true).num_columns(4).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+        ui.label(RichText::new(t!("Alias")).strong());
+        ui.label(RichText::new(t!("Command")).strong());
+        ui.label("");
+        ui.label("");
+        ui.end_row();
+        for i in 0..app.keymap.aliases.len() {
+            let (a, c) = &mut app.keymap.aliases[i];
+            changed |= ui.add(egui::TextEdit::singleline(a).desired_width(80.0)).changed();
+            changed |= ui.add(egui::TextEdit::singleline(c).desired_width(140.0)).changed();
+            let ok = app.engine.registry.find(c).is_some() || smartcad_commands::default_registry().find(c).is_some();
+            ui.label(if ok { RichText::new(t!("✔")).color(Color32::from_rgb(110, 200, 110)) } else { RichText::new(t!("unknown command")).color(Color32::from_rgb(240, 90, 80)) });
+            if ui.small_button(t!("✖")).clicked() {
+                remove = Some(i);
+            }
+            ui.end_row();
+        }
+    });
+    if let Some(i) = remove {
+        app.keymap.aliases.remove(i);
+        changed = true;
+    }
+    if ui.button(t!("➕ New alias")).clicked() {
+        app.keymap.aliases.push(("NEW".into(), "LINE".into()));
+        changed = true;
+    }
+    if changed {
+        for (a, c) in &mut app.keymap.aliases {
+            *a = a.to_uppercase();
+            *c = c.to_uppercase();
+        }
+        rebuild_registry(app);
+    }
+}
+
+fn help(app: &mut SmartCadApp, ui: &mut Ui) {
+    let id = Id::NULL.with("help_filter");
+    let mut filter: String = ui.data_mut(|d| d.get_temp_mut_or_default::<String>(id).clone());
+    ui.horizontal(|ui| {
+        ui.label(t!("Search:"));
+        ui.text_edit_singleline(&mut filter);
+    });
+    ui.data_mut(|d| d.insert_temp(id, filter.clone()));
+    let f = filter.to_uppercase();
+    let mut run = None;
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::Grid::new("help_grid").striped(true).num_columns(4).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+            ui.label(RichText::new(t!("Command")).strong());
+            ui.label(RichText::new(t!("English")).strong());
+            ui.label(RichText::new(t!("Alias")).strong());
+            ui.label(RichText::new(t!("Description")).strong());
+            ui.end_row();
+            for c in app.engine.registry.all() {
+                let matches = f.is_empty()
+                    || c.name.contains(&f)
+                    || c.display().contains(&f)
+                    || c.aliases.iter().any(|a| a.contains(&f))
+                    || c.desc().to_uppercase().contains(&f);
+                if !matches {
+                    continue;
+                }
+                if ui.link(c.display()).clicked() {
+                    run = Some(c.name);
+                }
+                ui.label(c.name);
+                ui.label(c.aliases.join(", "));
+                ui.label(c.desc());
+                ui.end_row();
+            }
+        });
+        ui.add_space(8.0);
+        ui.label(t!("Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input"));
+        ui.label(t!("Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance"));
+    });
+    if let Some(n) = run {
+        app.show_help = false;
+        app.run_command(n);
+    }
+}
+
+// ------------------------------------------------------------------ layer manager
+
+fn rename_layer(app: &mut SmartCadApp, old: &str, new: &str) {
+    let new = new.trim();
+    if new.is_empty() || app.doc.layers.contains(new) || old == "0" {
+        app.engine.print("Invalid or already existing layer name.");
+        return;
+    }
+    let Some(mut l) = app.doc.layers.get(old).cloned() else { return };
+    app.doc.begin("RENAME");
+    l.name = new.to_string();
+    app.doc.set_layer(l);
+    let ids: Vec<EntityId> = app.doc.entities().filter(|e| e.layer.eq_ignore_ascii_case(old)).map(|e| e.id).collect();
+    for id in ids {
+        app.doc.modify(id, |e| e.layer = new.to_string());
+    }
+    if app.doc.header.current_layer.eq_ignore_ascii_case(old) {
+        app.doc.header.current_layer = new.to_string();
+    }
+    let _ = app.doc.delete_layer(old);
+    app.doc.commit();
+}
+
+fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
+    let sel_id = Id::NULL.with("layer_sel");
+    let edit_id = Id::NULL.with("layer_edit");
+    let mut sel: String = ui.data_mut(|d| d.get_temp_mut_or_default::<String>(sel_id).clone());
+    let dark = app.settings.theme == UiTheme::Dark;
+    ui.horizontal(|ui| {
+        if crate::icons::icon_button(ui, "layers", "New layer").clicked() {
+            let mut i = 1;
+            while app.doc.layers.contains(&format!("Layer{i}")) {
+                i += 1;
+            }
+            let name = format!("Layer{i}");
+            app.doc.begin("LAYER");
+            app.doc.set_layer(Layer::new(&name));
+            app.doc.commit();
+            sel = name;
+        }
+        if crate::icons::icon_button(ui, "erase", "Delete").clicked() && !sel.is_empty() {
+            app.doc.begin("LAYER");
+            if let Err(e) = app.doc.delete_layer(&sel) {
+                app.engine.print(e);
+            }
+            app.doc.commit();
+        }
+        if crate::icons::icon_button(ui, "check", "Set current").clicked() && !sel.is_empty() {
+            app.doc.header.current_layer = sel.clone();
+        }
+        ui.label(RichText::new(tf!("Current layer: {}", app.doc.header.current_layer)).strong());
+    });
+    ui.separator();
+    let layers: Vec<Layer> = app.doc.layers.iter().cloned().collect();
+    let mut changed: Vec<Layer> = vec![];
+    let mut rename: Option<(String, String)> = None;
+    egui::ScrollArea::both().show(ui, |ui| {
+        egui::Grid::new("layers_grid").striped(true).num_columns(9).spacing(vec2(10.0, 4.0)).show(ui, |ui| {
+            for h in ["Status", "Name", "On", "Freeze", "Lock", "Color", "Linetype", "Lineweight", "Plot"] {
+                ui.label(RichText::new(t!(h)).strong());
+            }
+            ui.end_row();
+            for l in layers {
+                let mut nl = l.clone();
+                let current = app.doc.header.current_layer.eq_ignore_ascii_case(&l.name);
+                ui.label(if current { "✔" } else { "" });
+                if sel == l.name && l.name != "0" {
+                    let mut buf: String = ui.data_mut(|d| d.get_temp::<String>(edit_id)).filter(|_| true).unwrap_or_else(|| l.name.clone());
+                    let r = ui.add(egui::TextEdit::singleline(&mut buf).desired_width(140.0));
+                    if r.lost_focus() && buf != l.name {
+                        rename = Some((l.name.clone(), buf.clone()));
+                        ui.data_mut(|d| d.remove::<String>(edit_id));
+                    } else {
+                        ui.data_mut(|d| d.insert_temp(edit_id, buf));
+                    }
+                } else if ui.selectable_label(sel == l.name, &l.name).clicked() {
+                    sel = l.name.clone();
+                    ui.data_mut(|d| d.remove::<String>(edit_id));
+                }
+                if crate::ribbon::tool_icon(ui, if l.on { "bulb_on" } else { "bulb_off" }, 20.0, dark).on_hover_text(t!("On/off")).clicked() {
+                    nl.on = !nl.on;
+                }
+                if crate::ribbon::tool_icon(ui, if l.frozen { "snow" } else { "sun" }, 20.0, dark).on_hover_text(t!("Freeze/thaw")).clicked() && !current {
+                    nl.frozen = !nl.frozen;
+                }
+                if crate::ribbon::tool_icon(ui, if l.locked { "lock" } else { "lock_open" }, 20.0, dark).on_hover_text(t!("Lock/unlock")).clicked() {
+                    nl.locked = !nl.locked;
+                }
+                ui.push_id(format!("c_{}", l.name), |ui| {
+                    color_picker(ui, &mut nl.color, false);
+                });
+                linetype_combo(ui, &format!("lt_{}", l.name), &app.doc, &mut nl.linetype, false);
+                lineweight_combo(ui, &format!("lw_{}", l.name), &mut nl.lineweight, false);
+                ui.checkbox(&mut nl.plot, "");
+                ui.end_row();
+                if nl != l {
+                    changed.push(nl);
+                }
+            }
+        });
+    });
+    ui.data_mut(|d| d.insert_temp(sel_id, sel));
+    if !changed.is_empty() {
+        app.doc.begin("LAYER");
+        for l in changed {
+            app.doc.set_layer(l);
+        }
+        app.doc.commit();
+        app.cache.invalidate();
+    }
+    if let Some((old, new)) = rename {
+        rename_layer(app, &old, &new);
+        ui.data_mut(|d| d.insert_temp(sel_id, new));
+    }
+    let _ = theme::ACCENT;
+}
+
+#[allow(dead_code)]
+fn pending_label(p: &Pending) -> &'static str {
+    match p {
+        Pending::New => "new drawing",
+        Pending::Close => "closing",
+        Pending::Open(_) => "opening",
+        Pending::Exit => "exit",
+    }
+}
+
+// ------------------------------------------------------------------ dimension styles
+
+/// Dimension style manager: list of styles on the left, properties on the right.
+fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
+    let sel_id = Id::NULL.with("dimstyle_sel");
+    let mut sel: String = ui.data_mut(|d| d.get_temp::<String>(sel_id)).unwrap_or_else(|| app.doc.header.current_dim_style.clone());
+    if app.doc.dim_styles.get(&sel).is_none() {
+        sel = app.doc.dim_styles.iter().next().map(|s| s.name.clone()).unwrap_or_default();
+    }
+    let mut changed: Option<smartcad_core::DimStyle> = None;
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(170.0);
+            ui.label(RichText::new(t!("Styles")).strong());
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_min_height(260.0);
+                ui.set_width(160.0);
+                for s in app.doc.dim_styles.iter() {
+                    let current = s.name.eq_ignore_ascii_case(&app.doc.header.current_dim_style);
+                    let label = if current { format!("▶ {}", s.name) } else { s.name.clone() };
+                    if ui.selectable_label(sel == s.name, label).clicked() {
+                        sel = s.name.clone();
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            if crate::icons::icon_button(ui, "check", "Set current").clicked() {
+                app.doc.header.current_dim_style = sel.clone();
+            }
+            if crate::icons::icon_button(ui, "copy", "New (copy)").clicked() {
+                if let Some(mut s) = app.doc.dim_styles.get(&sel).cloned() {
+                    let mut i = 1;
+                    while app.doc.dim_styles.contains(&format!("{}-{i}", s.name)) {
+                        i += 1;
+                    }
+                    s.name = format!("{}-{i}", s.name);
+                    sel = s.name.clone();
+                    app.doc.dim_styles.insert(s);
+                }
+            }
+        });
+        ui.separator();
+        ui.vertical(|ui| {
+            let Some(mut st) = app.doc.dim_styles.get(&sel).cloned() else { return };
+            let before = st.clone();
+            ui.label(RichText::new(tf!("Properties of \"{}\"", st.name)).strong());
+            egui::Grid::new("dimstyle_grid").num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
+                let num = |ui: &mut Ui, label: &str, v: &mut f64| {
+                    ui.label(label);
+                    ui.add(DragValue::new(v).speed(0.05).range(0.0..=1e6).max_decimals(4));
+                    ui.end_row();
+                };
+                num(ui, "Text height", &mut st.text_height);
+                num(ui, "Arrow size", &mut st.arrow_size);
+                num(ui, "Offset from origin (extension)", &mut st.ext_offset);
+                num(ui, "Extend beyond dimension line", &mut st.ext_extend);
+                num(ui, "Text offset from dimension line", &mut st.text_gap);
+                num(ui, "Baseline spacing", &mut st.baseline_spacing);
+                num(ui, "Overall scale (DIMSCALE)", &mut st.scale);
+                ui.label(t!("Precision"));
+                ui.add(DragValue::new(&mut st.decimals).range(0..=8));
+                ui.end_row();
+                ui.label(t!("Decimal separator"));
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut st.decimal_separator, ',', t!("Comma"));
+                    ui.radio_value(&mut st.decimal_separator, '.', t!("Period"));
+                });
+                ui.end_row();
+                ui.label(t!("Arrowheads"));
+                ComboBox::from_id_salt("dim_arrow").selected_text(st.arrow.label()).show_ui(ui, |ui| {
+                    for a in smartcad_core::ArrowKind::ALL {
+                        ui.selectable_value(&mut st.arrow, a, a.label());
+                    }
+                });
+                ui.end_row();
+                ui.label(t!("Line color"));
+                color_picker(ui, &mut st.line_color, true);
+                ui.end_row();
+                ui.label(t!("Text color"));
+                ui.push_id("dimtxtcol", |ui| color_picker(ui, &mut st.text_color, true));
+                ui.end_row();
+                ui.label(t!("Suffix"));
+                ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(80.0));
+                ui.end_row();
+            });
+            ui.add_space(6.0);
+            ui.label(RichText::new(tf!("Example: {}", st.format(1234.5678))).color(theme::ACCENT));
+            if st != before {
+                changed = Some(st);
+            }
+        });
+    });
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t!("Existing dimensions with this style are updated automatically.")).size(12.0));
+    });
+    if let Some(st) = changed {
+        let name = st.name.clone();
+        app.doc.dim_styles.insert(st);
+        // Regenerate the dimensions using the edited style.
+        let ids: Vec<EntityId> = app
+            .doc
+            .entities()
+            .filter(|e| matches!(&e.kind, EntityKind::Dimension(d) if d.style.eq_ignore_ascii_case(&name)))
+            .map(|e| e.id)
+            .collect();
+        if !ids.is_empty() {
+            app.doc.begin("DIMSTYLE");
+            for id in ids {
+                app.doc.regenerate_dimension(id);
+            }
+            app.doc.commit();
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(sel_id, sel));
+}

@@ -1,0 +1,25 @@
+[package]
+name = "smartcad-app"
+description = "SmartCAD - 2D CAD desktop application"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "smartcad"
+path = "src/main.rs"
+
+[dependencies]
+smartcad-geom.workspace = true
+smartcad-i18n.workspace = true
+smartcad-core.workspace = true
+smartcad-dxf.workspace = true
+smartcad-dwg.workspace = true
+smartcad-commands.workspace = true
+smartcad-plot.workspace = true
+eframe.workspace = true
+egui.workspace = true
+rfd.workspace = true
+log.workspace = true
+env_logger.workspace = true

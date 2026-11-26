@@ -1,0 +1,117 @@
+//! Opening and saving DXF/DWG (DWG work runs in a separate thread).
+
+use crate::app::SmartCadApp;
+use smartcad_core::Document;
+use smartcad_dwg::DwgVersion;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+
+pub enum JobResult {
+    Opened(Box<Document>, String),
+    Saved(PathBuf, String),
+    Error(String),
+}
+
+/// Background operation.
+pub struct Job {
+    rx: Receiver<JobResult>,
+}
+
+impl Job {
+    pub fn try_take(&self) -> Option<JobResult> {
+        self.rx.try_recv().ok()
+    }
+}
+
+fn spawn(f: impl FnOnce() -> JobResult + Send + 'static) -> Job {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    Job { rx }
+}
+
+fn is_dwg(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg"))
+}
+
+pub fn pick_open() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title(t!("Select File"))
+        .add_filter(t!("Drawings (*.dwg, *.dxf)"), &["dwg", "dxf"])
+        .add_filter("DWG", &["dwg"])
+        .add_filter("DXF", &["dxf"])
+        .pick_file()
+}
+
+pub fn open_async(path: PathBuf) -> Job {
+    spawn(move || {
+        let t0 = std::time::Instant::now();
+        if is_dwg(&path) {
+            match smartcad_dwg::read_file(&path) {
+                Ok((doc, rep, backend)) => JobResult::Opened(
+                    Box::new(doc),
+                    tf!("Opened {} [{}] — {} ({} s)", path.display(), backend, rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())),
+                ),
+                Err(e) => JobResult::Error(e.to_string()),
+            }
+        } else {
+            match smartcad_dxf::read_file(&path) {
+                Ok((doc, rep)) => JobResult::Opened(
+                    Box::new(doc),
+                    tf!("Opened {} — {} ({} s)", path.display(), rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())),
+                ),
+                Err(e) => JobResult::Error(e.to_string()),
+            }
+        }
+    })
+}
+
+/// Saves the document (asking for a name if `save_as` or if it has no path yet).
+pub fn save(app: &mut SmartCadApp, save_as: bool) {
+    if app.job.is_some() {
+        app.engine.print("Wait for the current operation to finish.");
+        return;
+    }
+    let path = match (&app.doc.file_path, save_as) {
+        (Some(p), false) => p.clone(),
+        (current, _) => {
+            let name = current
+                .as_ref()
+                .and_then(|p| p.file_stem())
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| t!("Drawing1").into());
+            let Some(p) = rfd::FileDialog::new()
+                .set_title(t!("Save Drawing As"))
+                .set_file_name(format!("{name}.dwg"))
+                .add_filter(t!("AutoCAD Drawing (*.dwg)"), &["dwg"])
+                .add_filter("DXF AutoCAD R2000 (*.dxf)", &["dxf"])
+                .save_file()
+            else {
+                return;
+            };
+            p
+        }
+    };
+    if is_dwg(&path) {
+        let doc = app.doc.clone();
+        let version = DwgVersion::ALL[app.settings.dwg_version.min(DwgVersion::ALL.len() - 1)];
+        app.engine.print(tf!("Saving DWG ({})...", version.label()));
+        app.job = Some(spawn(move || match smartcad_dwg::write_file(&doc, &path, version) {
+            Ok(b) => JobResult::Saved(path.clone(), tf!("Saved {} [{}]", path.display(), b)),
+            Err(e) => JobResult::Error(e.to_string()),
+        }));
+    } else {
+        match smartcad_dxf::write_file(&app.doc, &path) {
+            Ok(()) => {
+                app.engine.print(tf!("Saved {}", path.display()));
+                app.doc.file_path = Some(path);
+                app.doc.modified = false;
+                if let Some(p) = app.after_save.take() {
+                    app.do_pending(p);
+                }
+            }
+            Err(e) => app.engine.print(tf!("Save error: {}", e)),
+        }
+    }
+}

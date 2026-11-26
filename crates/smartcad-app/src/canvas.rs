@@ -1,0 +1,616 @@
+//! Drawing area: mouse interaction and rendering.
+
+use crate::app::{GripDrag, SmartCadApp};
+use crate::grips::{apply_grip, grip_points};
+use crate::raster::{Raster, Style};
+use crate::theme;
+use egui::{Align2, Color32, CursorIcon, Event, FontId, Painter, PointerButton, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
+use smartcad_commands::InputMode;
+use smartcad_core::{Entity, SnapKind};
+use smartcad_geom::{BBox, Point2, Vec2, deg_to_rad};
+
+const MAX_GRIP_ENTITIES: usize = 150;
+
+pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
+    egui::CentralPanel::no_frame().show(ui, |ui| {
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        app.view.rect = rect;
+        let painter_l = ui.painter_at(rect);
+        if crate::layoutview::show(app, ui, &painter_l, rect, &resp) {
+            return;
+        }
+        if app.zoom_extents_pending && rect.width() > 10.0 {
+            app.zoom_extents_pending = false;
+            app.zoom_extents();
+            app.view_history.clear();
+        }
+        handle_input(app, ui, &resp);
+        if !app.settings.right_click_enter || app.context_osnap {
+            resp.context_menu(|ui| crate::menus::canvas_menu(app, ui));
+        }
+        let painter = ui.painter_at(rect);
+        draw(app, &painter, resp.hovered());
+    });
+}
+
+fn mode(app: &SmartCadApp) -> Option<InputMode> {
+    app.engine.prompt().map(|p| p.mode)
+}
+
+/// The cursor must provide a point (with snaps) instead of selecting.
+fn wants_point(app: &SmartCadApp) -> bool {
+    app.grip.is_some() || matches!(mode(app), Some(InputMode::Point | InputMode::Value | InputMode::Angle))
+}
+
+fn selecting(app: &SmartCadApp) -> bool {
+    app.grip.is_none() && matches!(mode(app), None | Some(InputMode::Selection))
+}
+
+fn base_point(app: &SmartCadApp) -> Option<Point2> {
+    app.grip.map(|g| g.origin).or_else(|| app.engine.prompt().and_then(|p| p.base))
+}
+
+/// Applies OSNAP, grid snap, ORTHO and POLAR to the raw point.
+fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
+    app.snap_hit = None;
+    app.polar_track = None;
+    if !wants_point(app) {
+        return raw;
+    }
+    let base = base_point(app);
+    let modes = match app.osnap_override {
+        Some(m) => Some(smartcad_core::OsnapModes(m)),
+        None if app.settings.osnap => Some(app.settings.osnap_modes),
+        None => None,
+    };
+    if let Some(modes) = modes {
+        let ap = app.view.px(app.settings.aperture as f64);
+        if let Some(hit) = app.doc.find_snap(raw, ap, modes, base) {
+            app.snap_hit = Some(hit);
+            acquire_tracking_point(app, hit.point);
+            return hit.point;
+        }
+    }
+    app.track_hover = None;
+    if let Some(p) = tracking_point(app, raw) {
+        return p;
+    }
+    let mut p = raw;
+    if app.settings.snap {
+        let s = app.settings.snap_spacing;
+        p = Point2::new((p.x / s).round() * s, (p.y / s).round() * s);
+    }
+    if let Some(b) = base {
+        let d = p - b;
+        if app.settings.ortho {
+            p = if d.x.abs() >= d.y.abs() { Point2::new(p.x, b.y) } else { Point2::new(b.x, p.y) };
+        } else if app.settings.polar && d.length() > 0.0 {
+            let inc = deg_to_rad(app.settings.polar_angle);
+            let a = d.angle();
+            let snapped = (a / inc).round() * inc;
+            // Snapping tolerance of about 10 pixels perpendicular to the ray.
+            let perp = d.length() * (a - snapped).sin().abs();
+            if perp * app.view.scale < 10.0 {
+                let dir = Vec2::from_angle(snapped);
+                p = b + dir * d.dot(dir);
+                app.polar_track = Some((b, snapped));
+            }
+        }
+    }
+    p
+}
+
+/// Object snap tracking: hovering a snap point for a moment acquires it (again = release).
+fn acquire_tracking_point(app: &mut SmartCadApp, p: Point2) {
+    if !app.settings.otrack {
+        return;
+    }
+    let tol = app.view.px(1.0);
+    match app.track_hover {
+        Some((q, t0, done)) if q.approx_eq(p, tol) => {
+            if !done && app.now - t0 > 0.35 {
+                if let Some(i) = app.track_points.iter().position(|t| t.approx_eq(p, tol)) {
+                    app.track_points.remove(i);
+                } else {
+                    app.track_points.push(p);
+                    if app.track_points.len() > 7 {
+                        app.track_points.remove(0);
+                    }
+                }
+                app.track_hover = Some((q, t0, true));
+            }
+        }
+        _ => app.track_hover = Some((p, app.now, false)),
+    }
+}
+
+/// Alignment with the acquired tracking points (horizontal, vertical and polar angles).
+fn tracking_point(app: &mut SmartCadApp, raw: Point2) -> Option<Point2> {
+    app.track_lines.clear();
+    if !app.settings.otrack || app.track_points.is_empty() {
+        return None;
+    }
+    let mut angles = vec![0.0, std::f64::consts::FRAC_PI_2];
+    if app.settings.polar {
+        let inc = deg_to_rad(app.settings.polar_angle);
+        let n = (std::f64::consts::PI / inc).round() as usize;
+        angles = (0..n.max(2)).map(|i| i as f64 * inc).collect();
+    }
+    let mut hits: Vec<(f64, Point2, f64)> = vec![];
+    for t in &app.track_points {
+        for &a in &angles {
+            let dir = Vec2::from_angle(a);
+            let d = raw - *t;
+            let off = d.cross(dir).abs() * app.view.scale;
+            if off < 8.0 {
+                hits.push((off, *t, a));
+            }
+        }
+    }
+    hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    let (_, t1, a1) = *hits.first()?;
+    // Two alignments from different points or directions: snap to their intersection.
+    if let Some(&(_, t2, a2)) = hits.iter().skip(1).find(|h| (h.2 - a1).abs() > 1e-6) {
+        let (d1, d2) = (Vec2::from_angle(a1), Vec2::from_angle(a2));
+        if let Some((p, _, _)) = smartcad_geom::intersect::line_line(t1, t1 + d1, t2, t2 + d2) {
+            app.track_lines = vec![(t1, a1), (t2, a2)];
+            return Some(p);
+        }
+    }
+    let dir = Vec2::from_angle(a1);
+    app.track_lines = vec![(t1, a1)];
+    Some(t1 + dir * (raw - t1).dot(dir))
+}
+
+fn handle_input(app: &mut SmartCadApp, ui: &egui::Ui, resp: &egui::Response) {
+    let ctx = ui.ctx().clone();
+    let hover_pos = resp.hover_pos();
+    if let Some(hp) = hover_pos {
+        ctx.set_cursor_icon(CursorIcon::None);
+        let raw = app.view.s2w(hp);
+        app.raw_cursor = Some(raw);
+        app.cursor = Some(effective_point(app, raw));
+        // Mouse wheel zoom centered on the cursor.
+        let wheel: f32 = ctx.input(|i| {
+            i.events
+                .iter()
+                .map(|e| match e {
+                    Event::MouseWheel { delta, unit, .. } => match unit {
+                        egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => delta.y,
+                        egui::MouseWheelUnit::Point => delta.y / 50.0,
+                    },
+                    _ => 0.0,
+                })
+                .sum()
+        });
+        if wheel != 0.0 {
+            app.view.zoom_at(hp, 1.25f64.powf(wheel as f64));
+        }
+        let hover_pick = matches!(mode(app), None | Some(InputMode::Selection | InputMode::Entity)) && app.grip.is_none();
+        app.hover = if hover_pick { app.doc.pick(raw, app.pick_tol()) } else { None };
+    } else {
+        app.raw_cursor = None;
+        app.hover = None;
+    }
+
+    // Pan with the middle button, middle double click = zoom extents.
+    if resp.dragged_by(PointerButton::Middle) {
+        let d = resp.drag_delta();
+        app.view.pan_pixels(d.x, d.y);
+        ctx.set_cursor_icon(CursorIcon::Grabbing);
+    }
+    if resp.double_clicked_by(PointerButton::Middle) {
+        app.zoom_extents();
+    }
+
+    // Right click: shortcut menu (or Enter if configured); Shift+right click: object snap menu.
+    if resp.clicked_by(PointerButton::Secondary) {
+        app.context_osnap = ctx.input(|i| i.modifiers.shift);
+        if app.window_start.is_some() || app.grip.is_some() {
+            app.window_start = None;
+            app.grip = None;
+        } else if app.settings.right_click_enter && !app.context_osnap {
+            app.enter();
+        }
+    }
+
+    let shift = ctx.input(|i| i.modifiers.shift);
+    let tol = app.pick_tol();
+
+    // Window selection by dragging.
+    if resp.drag_started_by(PointerButton::Primary) && selecting(app) && app.window_start.is_none() {
+        if let Some(origin) = ctx.input(|i| i.pointer.press_origin()) {
+            let w = app.view.s2w(origin);
+            if app.doc.pick(w, tol).is_none() && grip_at(app, origin).is_none() {
+                app.window_start = Some(w);
+            }
+        }
+    }
+    if resp.drag_stopped_by(PointerButton::Primary) {
+        if let (Some(a), Some(b)) = (app.window_start, app.raw_cursor) {
+            if app.view.w2s(a).distance(app.view.w2s(b)) > 4.0 {
+                finish_window(app, a, b, shift);
+            }
+        }
+    }
+
+    if resp.clicked_by(PointerButton::Primary) {
+        let Some(raw) = app.raw_cursor else { return };
+        let pt = app.cursor.unwrap_or(raw);
+        if let Some(g) = app.grip {
+            let _ = g;
+            app.finish_grip(pt);
+            return;
+        }
+        match mode(app) {
+            Some(InputMode::Point | InputMode::Value | InputMode::Angle) => {
+                app.input.clear();
+                app.osnap_override = None;
+                app.engine.point(pt, &mut app.doc, &mut app.selection, tol);
+            }
+            Some(InputMode::Entity) => {
+                app.engine.point(raw, &mut app.doc, &mut app.selection, tol);
+            }
+            Some(InputMode::Text | InputMode::Keyword) => {}
+            Some(InputMode::Selection) | None => {
+                if let Some(a) = app.window_start {
+                    finish_window(app, a, raw, shift);
+                    return;
+                }
+                if mode(app).is_none() {
+                    if let Some((id, index, origin)) = grip_at(app, app.view.w2s(raw)) {
+                        app.grip = Some(GripDrag { id, index, origin });
+                        app.engine.print("** STRETCH ** Specify stretch point:");
+                        return;
+                    }
+                }
+                match app.doc.pick(raw, tol) {
+                    Some(id) => {
+                        if shift {
+                            app.selection.retain(|x| *x != id);
+                        } else if !app.selection.contains(&id) {
+                            app.selection.push(id);
+                            if mode(app).is_some() {
+                                app.engine.print("1 found");
+                            }
+                        }
+                    }
+                    None => app.window_start = Some(raw),
+                }
+            }
+        }
+    }
+}
+
+fn finish_window(app: &mut SmartCadApp, a: Point2, b: Point2, remove: bool) {
+    app.window_start = None;
+    let area = BBox::new(a, b);
+    // Left to right: window; right to left: crossing.
+    let ids = if b.x >= a.x { app.doc.select_window(&area) } else { app.doc.select_crossing(&area) };
+    let n = ids.len();
+    for id in ids {
+        if remove {
+            app.selection.retain(|x| *x != id);
+        } else if !app.selection.contains(&id) {
+            app.selection.push(id);
+        }
+    }
+    if mode(app).is_some() {
+        app.engine.print(tf!("{} found", n));
+    }
+}
+
+/// Grip under screen point `p` (only when no command is active).
+fn grip_at(app: &SmartCadApp, p: Pos2) -> Option<(smartcad_core::EntityId, usize, Point2)> {
+    if app.engine.is_active() || app.selection.len() > MAX_GRIP_ENTITIES {
+        return None;
+    }
+    for id in &app.selection {
+        let e = app.doc.entity(*id)?;
+        if app.doc.is_locked(*id) {
+            continue;
+        }
+        for (i, g) in grip_points(&e.kind).into_iter().enumerate() {
+            if app.view.w2s(g).distance(p) <= app.settings.pickbox * 0.6 + 2.0 {
+                return Some((*id, i, g));
+            }
+        }
+    }
+    None
+}
+
+fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
+    let rect = app.view.rect;
+    let bg = Color32::from_rgb(app.settings.canvas_bg[0], app.settings.canvas_bg[1], app.settings.canvas_bg[2]);
+    let light = app.settings.light_canvas();
+    painter.rect_filled(rect, 0.0, bg);
+    if app.settings.grid {
+        draw_grid(app, painter);
+    }
+    app.cache.update(&app.doc, &app.view);
+    let raster = Raster::new(
+        painter,
+        &app.view,
+        Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: light, mask: bg },
+    );
+    let grip_entity: Vec<_> = app.grip.map(|g| g.id).into_iter().collect();
+    raster.draw_cache(&app.cache, &[]);
+
+    // Highlights.
+    let mut hl = app.selection.clone();
+    hl.extend(app.engine.highlighted());
+    raster.highlight(&app.cache, &hl, theme::SELECT_GLOW, 2.0);
+    if let Some(h) = app.hover {
+        if !hl.contains(&h) {
+            raster.highlight(&app.cache, &[h], theme::HOVER_GLOW, 2.0);
+        }
+    }
+
+    // Command and grip previews.
+    if let Some(c) = app.cursor.filter(|_| hovered) {
+        let mut prev: Vec<Entity> = app.engine.preview(&app.doc, c);
+        if let Some(g) = app.grip {
+            if let Some(e) = app.doc.entity(g.id) {
+                if let Some(k) = apply_grip(&e.kind, g.index, c) {
+                    prev.extend(crate::grips::preview_entities(&app.doc, e, k));
+                }
+            }
+            raster.highlight(&app.cache, &grip_entity, theme::SELECT_GLOW, 2.0);
+        }
+        raster.draw_entities(&app.doc, &prev, None);
+        // Rubber band from the base point.
+        if let Some(b) = base_point(app).filter(|_| wants_point(app)) {
+            let pts = [app.view.w2s(b), app.view.w2s(c)];
+            painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, theme::foreground(light)), 6.0, 4.0));
+        }
+    }
+
+    draw_grips(app, painter);
+
+    // Selection window.
+    if let (Some(a), Some(b)) = (app.window_start, app.raw_cursor) {
+        let (sa, sb) = (app.view.w2s(a), app.view.w2s(b));
+        let r = Rect::from_two_pos(sa, sb);
+        let crossing = b.x < a.x;
+        painter.rect_filled(r, 0.0, if crossing { theme::CROSSING_FILL } else { theme::WINDOW_FILL });
+        let col = if crossing { Color32::from_rgb(120, 220, 120) } else { Color32::from_rgb(120, 160, 255) };
+        if crossing {
+            let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+            painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, col), 5.0, 4.0));
+        } else {
+            painter.rect_stroke(r, 0.0, Stroke::new(1.0, col), egui::StrokeKind::Middle);
+        }
+    }
+
+    // Object snap tracking: acquired points and alignment lines.
+    for t in &app.track_points {
+        let s = app.view.w2s(*t);
+        let st = Stroke::new(1.5, Color32::from_rgb(110, 220, 120));
+        painter.line_segment([s - vec2(5.0, 0.0), s + vec2(5.0, 0.0)], st);
+        painter.line_segment([s - vec2(0.0, 5.0), s + vec2(0.0, 5.0)], st);
+    }
+    if let Some(c) = app.cursor.filter(|_| !app.track_lines.is_empty()) {
+        for (o, a) in &app.track_lines {
+            let dir = Vec2::from_angle(*a);
+            let reach = app.view.px(4000.0);
+            let pts = [app.view.w2s(*o - dir * reach), app.view.w2s(*o + dir * reach)];
+            painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_rgb(110, 220, 120)), 3.0, 3.0));
+        }
+        let (o, a) = app.track_lines[0];
+        let label = if app.track_lines.len() > 1 { t!("Tracking intersection").to_string() } else { format!("{}: {:.4} < {:.0}°", t!("Tracking"), o.distance(c), smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(if (c - o).dot(Vec2::from_angle(a)) < 0.0 { a + std::f64::consts::PI } else { a }))) };
+        tooltip(painter, app.view.w2s(c) + vec2(16.0, -34.0), &label);
+    }
+    // Polar tracking.
+    if let (Some((b, ang)), Some(c)) = (app.polar_track, app.cursor) {
+        let far = b + Vec2::from_angle(ang) * app.view.px(4000.0);
+        let pts = [app.view.w2s(b), app.view.w2s(far)];
+        painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_rgb(100, 200, 120)), 3.0, 3.0));
+        let dist = b.distance(c);
+        let label = format!("{}: {:.4} < {:.0}°", t!("Polar"), dist, smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(ang)));
+        tooltip(painter, app.view.w2s(c) + vec2(16.0, 22.0), &label);
+    }
+
+    if let Some(h) = app.snap_hit.filter(|_| hovered) {
+        draw_snap_marker(painter, app.view.w2s(h.point), h.kind);
+    }
+
+    if app.settings.show_ucs_icon {
+        draw_ucs_icon(painter, rect);
+    }
+
+    if hovered {
+        if let Some(raw) = app.raw_cursor {
+            let sp = app.view.w2s(app.cursor.unwrap_or(raw));
+            draw_crosshair(app, painter, sp);
+            if app.settings.dynamic_input {
+                draw_dynamic_input(app, painter, app.view.w2s(raw));
+            }
+        }
+    }
+}
+
+fn draw_grid(app: &SmartCadApp, painter: &Painter) {
+    let (minor, major) = theme::grid_colors(Color32::from_rgb(app.settings.canvas_bg[0], app.settings.canvas_bg[1], app.settings.canvas_bg[2]));
+    let rect = app.view.rect;
+    let mut step = app.settings.snap_spacing;
+    while step * app.view.scale < 10.0 {
+        step *= 5.0;
+    }
+    while step * app.view.scale > 80.0 {
+        step /= 5.0;
+    }
+    let vb = app.view.world_bbox();
+    let i0 = (vb.min.x / step).floor() as i64;
+    let i1 = (vb.max.x / step).ceil() as i64;
+    let j0 = (vb.min.y / step).floor() as i64;
+    let j1 = (vb.max.y / step).ceil() as i64;
+    if (i1 - i0) > 600 || (j1 - j0) > 600 {
+        return;
+    }
+    for i in i0..=i1 {
+        let x = app.view.w2s(Point2::new(i as f64 * step, 0.0)).x;
+        let c = if i == 0 { theme::AXIS_Y } else if i % 5 == 0 { major } else { minor };
+        painter.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, c));
+    }
+    for j in j0..=j1 {
+        let y = app.view.w2s(Point2::new(0.0, j as f64 * step)).y;
+        let c = if j == 0 { theme::AXIS_X } else if j % 5 == 0 { major } else { minor };
+        painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0, c));
+    }
+}
+
+fn draw_grips(app: &SmartCadApp, painter: &Painter) {
+    if app.engine.is_active() || app.selection.len() > MAX_GRIP_ENTITIES {
+        return;
+    }
+    let s = app.settings.pickbox * 0.9;
+    let hover = app.raw_cursor.map(|c| app.view.w2s(c));
+    for id in &app.selection {
+        let Some(e) = app.doc.entity(*id) else { continue };
+        for (i, g) in grip_points(&e.kind).into_iter().enumerate() {
+            let p = app.view.w2s(g);
+            let hot = app.grip.is_some_and(|gd| gd.id == *id && gd.index == i)
+                || hover.is_some_and(|h| h.distance(p) <= app.settings.pickbox * 0.6 + 2.0);
+            let r = Rect::from_center_size(p, vec2(s, s));
+            painter.rect_filled(r, 0.0, if hot { theme::GRIP_HOT } else { theme::GRIP });
+            painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::from_rgb(10, 20, 40)), egui::StrokeKind::Outside);
+        }
+    }
+}
+
+fn draw_crosshair(app: &SmartCadApp, painter: &Painter, p: Pos2) {
+    let rect = app.view.rect;
+    let col = theme::foreground(app.settings.light_canvas());
+    let st = Stroke::new(1.0, col);
+    let entity_mode = mode(app) == Some(InputMode::Entity);
+    if !entity_mode {
+        let arm = rect.width().max(rect.height()) * app.settings.cursor_size / 100.0;
+        let gap = if selecting(app) { app.settings.pickbox / 2.0 } else { 0.0 };
+        painter.line_segment([pos2(p.x - arm, p.y), pos2(p.x - gap, p.y)], st);
+        painter.line_segment([pos2(p.x + gap, p.y), pos2(p.x + arm, p.y)], st);
+        painter.line_segment([pos2(p.x, p.y - arm), pos2(p.x, p.y - gap)], st);
+        painter.line_segment([pos2(p.x, p.y + gap), pos2(p.x, p.y + arm)], st);
+    }
+    if selecting(app) || entity_mode {
+        let b = app.settings.pickbox;
+        painter.rect_stroke(Rect::from_center_size(p, vec2(b, b)), 0.0, st, egui::StrokeKind::Middle);
+    }
+}
+
+fn tooltip(painter: &Painter, at: Pos2, text: &str) {
+    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), Color32::from_rgb(230, 233, 238));
+    let r = Rect::from_min_size(at, galley.size() + vec2(10.0, 6.0));
+    painter.rect_filled(r, 2.0, Color32::from_rgba_unmultiplied(48, 56, 68, 235));
+    painter.rect_stroke(r, 2.0, Stroke::new(1.0, Color32::from_rgb(90, 100, 118)), egui::StrokeKind::Inside);
+    painter.galley(at + vec2(5.0, 3.0), galley, Color32::from_rgb(230, 233, 238));
+}
+
+/// Dynamic input (F12): prompt and typed text next to the cursor.
+fn draw_dynamic_input(app: &SmartCadApp, painter: &Painter, p: Pos2) {
+    let mut text = match app.engine.prompt() {
+        Some(pr) => pr.message.trim_end_matches(':').to_string(),
+        None => String::new(),
+    };
+    if !app.input.is_empty() {
+        if text.is_empty() {
+            text = app.input.clone();
+        } else {
+            text = format!("{text}:  {}", app.input);
+        }
+    } else if let (Some(b), Some(c)) = (base_point(app).filter(|_| wants_point(app)), app.cursor) {
+        let d = c - b;
+        text = format!(
+            "{text}   {:.4} < {:.0}°",
+            d.length(),
+            smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(d.angle()))
+        );
+    } else if text.is_empty() {
+        return;
+    }
+    tooltip(painter, p + vec2(18.0, 18.0), &text);
+}
+
+fn draw_ucs_icon(painter: &Painter, rect: Rect) {
+    let o = pos2(rect.left() + 30.0, rect.bottom() - 30.0);
+    let len = 42.0;
+    let rx = Stroke::new(2.0, Color32::from_rgb(230, 70, 70));
+    let gy = Stroke::new(2.0, Color32::from_rgb(90, 200, 90));
+    painter.line_segment([o, o + vec2(len, 0.0)], rx);
+    painter.add(Shape::convex_polygon(vec![o + vec2(len + 6.0, 0.0), o + vec2(len - 2.0, -4.0), o + vec2(len - 2.0, 4.0)], rx.color, Stroke::NONE));
+    painter.line_segment([o, o - vec2(0.0, len)], gy);
+    painter.add(Shape::convex_polygon(vec![o - vec2(0.0, len + 6.0), o - vec2(4.0, len - 2.0), o - vec2(-4.0, len - 2.0)], gy.color, Stroke::NONE));
+    painter.text(o + vec2(len + 10.0, 0.0), Align2::LEFT_CENTER, "X", FontId::proportional(12.0), rx.color);
+    painter.text(o - vec2(0.0, len + 12.0), Align2::CENTER_BOTTOM, "Y", FontId::proportional(12.0), gy.color);
+    painter.rect_filled(Rect::from_center_size(o, vec2(6.0, 6.0)), 0.0, Color32::from_rgb(200, 200, 200));
+}
+
+/// OSNAP marker with the standard shape for each snap kind.
+fn draw_snap_marker(painter: &Painter, p: Pos2, kind: SnapKind) {
+    let s = 7.0;
+    let st = Stroke::new(2.0, theme::SNAP_MARKER);
+    match kind {
+        SnapKind::Endpoint => {
+            painter.rect_stroke(Rect::from_center_size(p, vec2(2.0 * s, 2.0 * s)), 0.0, st, egui::StrokeKind::Middle);
+        }
+        SnapKind::Midpoint => {
+            let pts = vec![pos2(p.x, p.y - s), pos2(p.x + s, p.y + s * 0.8), pos2(p.x - s, p.y + s * 0.8), pos2(p.x, p.y - s)];
+            painter.add(Shape::line(pts, st));
+        }
+        SnapKind::Center => {
+            painter.circle_stroke(p, s, st);
+        }
+        SnapKind::Node => {
+            painter.circle_stroke(p, s, st);
+            painter.line_segment([pos2(p.x - s * 0.7, p.y - s * 0.7), pos2(p.x + s * 0.7, p.y + s * 0.7)], st);
+            painter.line_segment([pos2(p.x - s * 0.7, p.y + s * 0.7), pos2(p.x + s * 0.7, p.y - s * 0.7)], st);
+        }
+        SnapKind::Quadrant => {
+            let pts = vec![pos2(p.x, p.y - s), pos2(p.x + s, p.y), pos2(p.x, p.y + s), pos2(p.x - s, p.y), pos2(p.x, p.y - s)];
+            painter.add(Shape::line(pts, st));
+        }
+        SnapKind::Intersection => {
+            painter.line_segment([pos2(p.x - s, p.y - s), pos2(p.x + s, p.y + s)], st);
+            painter.line_segment([pos2(p.x - s, p.y + s), pos2(p.x + s, p.y - s)], st);
+        }
+        SnapKind::Insertion => {
+            let pts = vec![
+                pos2(p.x - s, p.y - s), pos2(p.x + 2.0, p.y - s), pos2(p.x + 2.0, p.y - 2.0), pos2(p.x + s, p.y - 2.0),
+                pos2(p.x + s, p.y + s), pos2(p.x - 2.0, p.y + s), pos2(p.x - 2.0, p.y + 2.0), pos2(p.x - s, p.y + 2.0), pos2(p.x - s, p.y - s),
+            ];
+            painter.add(Shape::line(pts, st));
+        }
+        SnapKind::Perpendicular => {
+            painter.line_segment([pos2(p.x - s, p.y + s), pos2(p.x + s, p.y + s)], st);
+            painter.line_segment([pos2(p.x - s, p.y + s), pos2(p.x - s, p.y - s)], st);
+            painter.add(Shape::line(vec![pos2(p.x - s, p.y), pos2(p.x, p.y), pos2(p.x, p.y + s)], st));
+        }
+        SnapKind::Tangent => {
+            painter.circle_stroke(p, s * 0.8, st);
+            painter.line_segment([pos2(p.x - s, p.y - s * 0.8), pos2(p.x + s, p.y - s * 0.8)], st);
+        }
+        SnapKind::Nearest => {
+            let pts = vec![pos2(p.x - s, p.y - s), pos2(p.x + s, p.y - s), pos2(p.x - s, p.y + s), pos2(p.x + s, p.y + s), pos2(p.x - s, p.y - s)];
+            painter.add(Shape::line(pts, st));
+        }
+        SnapKind::Grid => {
+            painter.circle_filled(p, 3.0, theme::SNAP_MARKER);
+        }
+    }
+    painter.text(p + vec2(12.0, 12.0), Align2::LEFT_TOP, t!(snap_name(kind)), FontId::proportional(11.0), theme::SNAP_MARKER);
+}
+
+fn snap_name(k: SnapKind) -> &'static str {
+    match k {
+        SnapKind::Endpoint => "Endpoint",
+        SnapKind::Midpoint => "Midpoint",
+        SnapKind::Center => "Center",
+        SnapKind::Node => "Node",
+        SnapKind::Quadrant => "Quadrant",
+        SnapKind::Intersection => "Intersection",
+        SnapKind::Insertion => "Insertion",
+        SnapKind::Perpendicular => "Perpendicular",
+        SnapKind::Tangent => "Tangent",
+        SnapKind::Nearest => "Nearest",
+        SnapKind::Grid => "Grid",
+    }
+}
