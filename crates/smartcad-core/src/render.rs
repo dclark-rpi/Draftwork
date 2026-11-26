@@ -1,0 +1,540 @@
+//! GUI-independent *display list* generation.
+//!
+//! Every entity is converted into simple primitives in world coordinates
+//! (polylines, filled areas, texts, points) with color, linetype and lineweight
+//! already resolved (ByLayer/ByBlock, layer 0 inside blocks, etc.).
+
+use crate::color::{Color, Rgb};
+use crate::document::Document;
+use crate::entity::*;
+use crate::geometry::{MTEXT_LINE_FACTOR, ellipse_points, polyline_points, spline_points};
+use crate::style::{Layer, LineWeight};
+use smartcad_geom::{Affine2, Point2, Vec2, tessellate_arc};
+use std::f64::consts::TAU;
+use std::sync::Arc as Shared;
+
+/// Pattern name marking a WIPEOUT mask (solid fill drawn with the background color).
+pub const WIPEOUT_PATTERN: &str = "_WIPEOUT";
+/// Sentinel color of mask fills: renderers replace it with the background.
+pub const MASK_RGB: Rgb = Rgb(1, 2, 3);
+
+/// Vertical position of the text with respect to its anchor point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextVPos {
+    Baseline,
+    Bottom,
+    Middle,
+    Top,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Prim {
+    /// Polyline (width in drawing units; 0 = thin line).
+    Path { pts: Vec<Point2>, closed: bool, width: f64 },
+    /// Filled area (rings with the even-odd rule).
+    Fill { loops: Vec<Vec<Point2>> },
+    /// Text line. `h_frac` = fraction of the width to shift to the left (0, 0.5, 1).
+    Text {
+        anchor: Point2,
+        angle: f64,
+        height: f64,
+        width_factor: f64,
+        h_frac: f64,
+        v_pos: TextVPos,
+        /// When present the text must fit this width (Aligned/Fit).
+        fit_width: Option<f64>,
+        text: String,
+    },
+    Dot { pos: Point2 },
+    /// Infinite line or ray: clipped to the view by the renderer.
+    Infinite { base: Point2, dir: Vec2, ray: bool },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawItem {
+    pub color: Rgb,
+    /// Linetype pattern already scaled (None = continuous).
+    pub pattern: Option<Shared<Vec<f64>>>,
+    pub lineweight_mm: f64,
+    pub prim: Prim,
+}
+
+/// Inheritance context for entities nested in blocks.
+#[derive(Clone)]
+struct Inherit<'a> {
+    xf: Affine2,
+    layer: Option<&'a Layer>,
+    color: Rgb,
+    linetype: Option<String>,
+    lineweight: LineWeight,
+    ltscale: f64,
+    depth: u32,
+}
+
+const MAX_DEPTH: u32 = 16;
+const MAX_HATCH_LINES: usize = 20_000;
+
+impl Document {
+    /// Generates the draw primitives of a model space entity.
+    pub fn draw_items(&self, e: &Entity, tol: f64, out: &mut Vec<DrawItem>) {
+        let ctx = Inherit {
+            xf: Affine2::IDENTITY,
+            layer: None,
+            color: Rgb::WHITE,
+            linetype: None,
+            lineweight: LineWeight::Default,
+            ltscale: 1.0,
+            depth: 0,
+        };
+        self.draw_inner(e, tol, &ctx, out);
+    }
+
+    fn draw_inner<'a>(&'a self, e: &Entity, tol: f64, ctx: &Inherit<'a>, out: &mut Vec<DrawItem>) {
+        // Inside blocks, entities on layer 0 take the layer of the insert.
+        let layer = if ctx.depth > 0 && e.layer == "0" {
+            ctx.layer.unwrap_or_else(|| self.layer_or_default(&e.layer))
+        } else {
+            self.layer_or_default(&e.layer)
+        };
+        if !layer.is_visible() {
+            return;
+        }
+        let color = match e.color {
+            Color::ByLayer => layer.color.rgb(),
+            Color::ByBlock => if ctx.depth > 0 { ctx.color } else { Rgb::WHITE },
+            c => c.rgb(),
+        };
+        let lt_name = if e.linetype.eq_ignore_ascii_case("ByLayer") {
+            Some(layer.linetype.clone())
+        } else if e.linetype.eq_ignore_ascii_case("ByBlock") {
+            ctx.linetype.clone()
+        } else {
+            Some(e.linetype.clone())
+        };
+        let lineweight = match e.lineweight {
+            LineWeight::ByLayer => layer.lineweight,
+            LineWeight::ByBlock => ctx.lineweight,
+            w => w,
+        };
+        let ltscale = ctx.ltscale * e.linetype_scale;
+        let pattern = lt_name.as_deref().and_then(|n| self.linetypes.get(n)).and_then(|lt| {
+            if lt.is_continuous() {
+                None
+            } else {
+                let s = self.header.ltscale * ltscale;
+                Some(Shared::new(lt.pattern.iter().map(|v| v * s).collect::<Vec<_>>()))
+            }
+        });
+
+        // Entity in world coordinates.
+        let kind = if ctx.depth == 0 {
+            std::borrow::Cow::Borrowed(&e.kind)
+        } else {
+            let mut k = e.kind.clone();
+            k.transform(&ctx.xf);
+            std::borrow::Cow::Owned(k)
+        };
+
+        let mut push = |prim: Prim, pattern: Option<Shared<Vec<f64>>>| {
+            out.push(DrawItem { color, pattern, lineweight_mm: lineweight.mm(), prim });
+        };
+
+        match kind.as_ref() {
+            EntityKind::Line(l) => {
+                push(Prim::Path { pts: vec![l.start, l.end], closed: false, width: 0.0 }, pattern)
+            }
+            EntityKind::Circle(c) => push(
+                Prim::Path {
+                    pts: tessellate_arc(c.center, c.radius, 0.0, TAU, tol),
+                    closed: true,
+                    width: 0.0,
+                },
+                pattern,
+            ),
+            EntityKind::Arc(a) => push(
+                Prim::Path {
+                    pts: tessellate_arc(a.center, a.radius, a.start_angle, a.end_angle, tol),
+                    closed: false,
+                    width: 0.0,
+                },
+                pattern,
+            ),
+            EntityKind::Ellipse(el) => push(
+                Prim::Path { pts: ellipse_points(el, tol), closed: el.is_full(), width: 0.0 },
+                pattern,
+            ),
+            EntityKind::Polyline(pl) => {
+                let width = pl.vertices.first().map(|v| v.start_width.max(v.end_width)).unwrap_or(0.0);
+                let mut pts = polyline_points(pl, tol);
+                if pl.closed && pts.len() > 1 && pts.first() == pts.last() {
+                    pts.pop();
+                }
+                push(Prim::Path { pts, closed: pl.closed, width }, pattern)
+            }
+            EntityKind::Spline(s) => {
+                push(Prim::Path { pts: spline_points(s), closed: s.closed, width: 0.0 }, pattern)
+            }
+            EntityKind::Point(p) => push(Prim::Dot { pos: p.pos }, None),
+            EntityKind::Solid(s) => {
+                let p = s.points;
+                push(Prim::Fill { loops: vec![vec![p[0], p[1], p[3], p[2]]] }, None)
+            }
+            EntityKind::Viewport(v) => {
+                let c = v.corners();
+                push(Prim::Path { pts: c.to_vec(), closed: true, width: 0.0 }, None)
+            }
+            EntityKind::XLine(x) => {
+                push(Prim::Infinite { base: x.base, dir: x.direction, ray: x.ray }, pattern)
+            }
+            EntityKind::Text(t) => push(text_prim(t), None),
+            EntityKind::MText(m) => {
+                for p in mtext_prims(m) {
+                    push(p, None);
+                }
+            }
+            EntityKind::Hatch(h) => {
+                let loops: Vec<Vec<Point2>> = h
+                    .loops
+                    .iter()
+                    .map(|lp| {
+                        let mut pts = polyline_points(
+                            &Polyline { vertices: lp.vertices.clone(), closed: true },
+                            tol,
+                        );
+                        if pts.len() > 1 && pts.first() == pts.last() {
+                            pts.pop();
+                        }
+                        pts
+                    })
+                    .filter(|l| l.len() >= 3)
+                    .collect();
+                if h.pattern == WIPEOUT_PATTERN {
+                    out.push(DrawItem { color: MASK_RGB, pattern: None, lineweight_mm: 0.0, prim: Prim::Fill { loops } });
+                } else if h.solid {
+                    push(Prim::Fill { loops }, None);
+                } else {
+                    for seg in hatch_pattern_segments(&loops, &h.effective_pattern(), tol) {
+                        push(Prim::Path { pts: seg, closed: false, width: 0.0 }, None);
+                    }
+                }
+            }
+            EntityKind::Insert(ins) => {
+                drop(push);
+                if ctx.depth >= MAX_DEPTH {
+                    return;
+                }
+                let Some(block) = self.block(&ins.block) else { return };
+                let child_ctx_base = Inherit {
+                    xf: Affine2::IDENTITY,
+                    layer: Some(layer),
+                    color,
+                    linetype: lt_name.clone(),
+                    lineweight,
+                    ltscale,
+                    depth: ctx.depth + 1,
+                };
+                for r in 0..ins.rows.max(1) {
+                    for c in 0..ins.columns.max(1) {
+                        // The original (untransformed) INSERT defines the local matrix.
+                        let local = match &e.kind {
+                            EntityKind::Insert(orig) => orig.transform(block.base, c, r),
+                            _ => continue,
+                        };
+                        let child = Inherit { xf: local.then(&ctx.xf), ..child_ctx_base.clone() };
+                        for be in &block.entities {
+                            self.draw_inner(be, tol, &child, out);
+                        }
+                    }
+                }
+                for a in &ins.attributes {
+                    if !a.invisible {
+                        out.push(DrawItem {
+                            color,
+                            pattern: None,
+                            lineweight_mm: lineweight.mm(),
+                            prim: text_prim(&a.text),
+                        });
+                    }
+                }
+            }
+            EntityKind::Dimension(d) => {
+                drop(push);
+                if ctx.depth >= MAX_DEPTH {
+                    return;
+                }
+                if let Some(block) = self.block(&d.block) {
+                    let orig_xf = match &e.kind {
+                        EntityKind::Dimension(o) => o.block_transform,
+                        _ => Affine2::IDENTITY,
+                    };
+                    let child = Inherit {
+                        xf: orig_xf.then(&ctx.xf),
+                        layer: Some(layer),
+                        color,
+                        linetype: lt_name.clone(),
+                        lineweight,
+                        ltscale,
+                        depth: ctx.depth + 1,
+                    };
+                    for be in &block.entities {
+                        self.draw_inner(be, tol, &child, out);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn text_prim(t: &Text) -> Prim {
+    let fit = matches!(t.h_align, HAlign::Aligned | HAlign::Fit) && t.align_point.is_some();
+    if fit {
+        let p2 = t.align_point.unwrap();
+        return Prim::Text {
+            anchor: t.insert,
+            angle: t.insert.angle_to(p2),
+            height: t.height,
+            width_factor: t.width_factor,
+            h_frac: 0.0,
+            v_pos: TextVPos::Baseline,
+            fit_width: Some(t.insert.distance(p2)),
+            text: crate::text::decode_percent_codes(&t.value),
+        };
+    }
+    let h_frac = match t.h_align {
+        HAlign::Center | HAlign::Middle => 0.5,
+        HAlign::Right => 1.0,
+        _ => 0.0,
+    };
+    let v_pos = if t.h_align == HAlign::Middle {
+        TextVPos::Middle
+    } else {
+        match t.v_align {
+            VAlign::Baseline => TextVPos::Baseline,
+            VAlign::Bottom => TextVPos::Bottom,
+            VAlign::Middle => TextVPos::Middle,
+            VAlign::Top => TextVPos::Top,
+        }
+    };
+    Prim::Text {
+        anchor: t.anchor(),
+        angle: t.rotation,
+        height: t.height,
+        width_factor: t.width_factor,
+        h_frac,
+        v_pos,
+        fit_width: None,
+        text: crate::text::decode_percent_codes(&t.value),
+    }
+}
+
+fn mtext_prims(m: &MText) -> Vec<Prim> {
+    let lines = m.plain_lines();
+    let n = lines.len().max(1) as f64;
+    let step = m.height * MTEXT_LINE_FACTOR * m.line_spacing;
+    let total = m.height + (n - 1.0) * step;
+    let a = m.attachment.clamp(1, 9) - 1;
+    let dx = Vec2::from_angle(m.rotation);
+    let up = dx.perp();
+    let top_offset = match a / 3 {
+        0 => 0.0,
+        1 => total / 2.0,
+        _ => total,
+    };
+    let h_frac = match a % 3 {
+        0 => 0.0,
+        1 => 0.5,
+        _ => 1.0,
+    };
+    lines
+        .into_iter()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(i, text)| {
+            let baseline = top_offset - m.height - i as f64 * step;
+            Prim::Text {
+                anchor: m.insert + up * baseline,
+                angle: m.rotation,
+                height: m.height,
+                width_factor: 1.0,
+                h_frac,
+                v_pos: TextVPos::Baseline,
+                fit_width: None,
+                text,
+            }
+        })
+        .collect()
+}
+
+/// Splits a polyline according to a dash pattern (lengths in world units).
+/// Dots (length 0) become degenerate segments `[p, p]`.
+pub fn dash_polyline(pts: &[Point2], pattern: &[f64], closed: bool) -> Vec<Vec<Point2>> {
+    let total: f64 = pattern.iter().map(|v| v.abs()).sum();
+    if pattern.is_empty() || total <= 0.0 || pts.len() < 2 {
+        return vec![pts.to_vec()];
+    }
+    let mut path: Vec<Point2> = pts.to_vec();
+    if closed {
+        path.push(pts[0]);
+    }
+    let mut out: Vec<Vec<Point2>> = Vec::new();
+    let mut idx = 0usize; // current pattern element
+    let mut remaining = pattern[0].abs(); // remaining length of the current element
+    let mut current: Vec<Point2> = Vec::new();
+    let draw = |i: usize| pattern[i] >= 0.0;
+    if pattern[0] == 0.0 {
+        out.push(vec![path[0], path[0]]);
+    }
+    for w in path.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let seg_len = a.distance(b);
+        if seg_len == 0.0 {
+            continue;
+        }
+        let dir = (b - a) / seg_len;
+        let mut pos = 0.0;
+        if draw(idx) && pattern[idx] > 0.0 && current.is_empty() {
+            current.push(a);
+        }
+        while seg_len - pos > remaining {
+            pos += remaining;
+            let p = a + dir * pos;
+            if draw(idx) && pattern[idx] > 0.0 {
+                current.push(p);
+                out.push(std::mem::take(&mut current));
+            }
+            idx = (idx + 1) % pattern.len();
+            remaining = pattern[idx].abs();
+            if pattern[idx] == 0.0 {
+                out.push(vec![p, p]);
+            } else if draw(idx) {
+                current.push(p);
+            }
+            if out.len() > 200_000 {
+                return vec![pts.to_vec()];
+            }
+        }
+        remaining -= seg_len - pos;
+        if draw(idx) && pattern[idx] > 0.0 {
+            current.push(b);
+        }
+    }
+    if current.len() >= 2 {
+        out.push(current);
+    }
+    out
+}
+
+/// Generates the segments of a pattern hatch inside the boundaries (even-odd rule).
+pub fn hatch_pattern_segments(
+    loops: &[Vec<Point2>],
+    families: &[PatternLine],
+    tol: f64,
+) -> Vec<Vec<Point2>> {
+    let mut out = Vec::new();
+    for fam in families {
+        let rot = Affine2::rotation(-fam.angle);
+        let back = Affine2::rotation(fam.angle);
+        let rloops: Vec<Vec<Point2>> =
+            loops.iter().map(|l| l.iter().map(|p| rot.apply(*p)).collect()).collect();
+        let base = rot.apply(fam.base);
+        let off = rot.apply_vec(fam.offset);
+        if off.y.abs() < tol.max(1e-12) * 0.5 {
+            continue;
+        }
+        let (mut ymin, mut ymax) = (f64::INFINITY, f64::NEG_INFINITY);
+        for p in rloops.iter().flatten() {
+            ymin = ymin.min(p.y);
+            ymax = ymax.max(p.y);
+        }
+        if !ymin.is_finite() {
+            continue;
+        }
+        let k0 = ((ymin - base.y) / off.y).floor() as i64;
+        let k1 = ((ymax - base.y) / off.y).ceil() as i64;
+        let (k0, k1) = (k0.min(k1), k0.max(k1));
+        if (k1 - k0) as usize > MAX_HATCH_LINES {
+            continue;
+        }
+        let pat_len: f64 = fam.dashes.iter().map(|v| v.abs()).sum();
+        let mut xs: Vec<f64> = Vec::new();
+        for k in k0..=k1 {
+            let y = base.y + k as f64 * off.y;
+            let x0 = base.x + k as f64 * off.x;
+            xs.clear();
+            for lp in &rloops {
+                let n = lp.len();
+                for i in 0..n {
+                    let a = lp[i];
+                    let b = lp[(i + 1) % n];
+                    if (a.y <= y && b.y > y) || (b.y <= y && a.y > y) {
+                        xs.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x));
+                    }
+                }
+            }
+            xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            for pair in xs.chunks_exact(2) {
+                let (xa, xb) = (pair[0], pair[1]);
+                if pat_len <= 0.0 {
+                    out.push(vec![back.apply(Point2::new(xa, y)), back.apply(Point2::new(xb, y))]);
+                } else {
+                    // Align the pattern phase with the line origin.
+                    let phase = (xa - x0).rem_euclid(pat_len);
+                    let mut x = xa - phase;
+                    let mut i = 0usize;
+                    let mut guard = 0;
+                    while x < xb && guard < 100_000 {
+                        let d = fam.dashes[i % fam.dashes.len()];
+                        let len = d.abs();
+                        if d >= 0.0 {
+                            let s = x.max(xa);
+                            let e = (x + len).min(xb);
+                            if e >= s && (d == 0.0 || e > s) {
+                                out.push(vec![
+                                    back.apply(Point2::new(s, y)),
+                                    back.apply(Point2::new(e, y)),
+                                ]);
+                            }
+                        }
+                        x += len;
+                        i += 1;
+                        guard += 1;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dashes_split_line() {
+        let pts = [Point2::new(0.0, 0.0), Point2::new(10.0, 0.0)];
+        let d = dash_polyline(&pts, &[2.0, -1.0], false);
+        // 0-2, 3-5, 6-8, 9-10
+        assert_eq!(d.len(), 4);
+        assert!(d[1][0].approx_eq(Point2::new(3.0, 0.0), 1e-9));
+        assert!(d[3][1].approx_eq(Point2::new(10.0, 0.0), 1e-9));
+    }
+
+    #[test]
+    fn hatch_square() {
+        let sq = vec![
+            Point2::new(0.0, 0.0),
+            Point2::new(10.0, 0.0),
+            Point2::new(10.0, 10.0),
+            Point2::new(0.0, 10.0),
+        ];
+        let fam = PatternLine {
+            angle: 0.0,
+            base: Point2::ZERO,
+            offset: Vec2::new(0.0, 1.0),
+            dashes: vec![],
+        };
+        let segs = hatch_pattern_segments(&[sq], &[fam], 0.01);
+        assert!(segs.len() >= 9 && segs.len() <= 11);
+    }
+}

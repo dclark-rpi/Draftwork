@@ -1,0 +1,763 @@
+//! CAD document: tables, blocks, model space entities and history.
+
+use crate::color::Color;
+use crate::entity::{Entity, EntityId, EntityKind};
+use crate::history::{Change, History, Transaction};
+use crate::style::{Layer, LineWeight, Linetype, Table, TextStyle};
+use indexmap::IndexMap;
+use smartcad_geom::{Affine2, BBox, Curve, Point2};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// System variables stored in the drawing (subset of the DXF HEADER).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Header {
+    pub version: String,
+    pub ltscale: f64,
+    pub pdmode: i32,
+    pub pdsize: f64,
+    pub text_size: f64,
+    pub current_layer: String,
+    pub current_color: Color,
+    pub current_linetype: String,
+    pub current_lineweight: LineWeight,
+    pub current_text_style: String,
+    /// Current dimension style (DIMSTYLE).
+    pub current_dim_style: String,
+    /// Insertion units (4 = millimeters).
+    pub insunits: i16,
+    /// 0 = imperial, 1 = metric.
+    pub measurement: i16,
+    pub dimscale: f64,
+    pub fillet_radius: f64,
+    pub insbase: Point2,
+}
+
+impl Default for Header {
+    fn default() -> Self {
+        Self {
+            version: "AC1027".into(),
+            ltscale: 1.0,
+            pdmode: 0,
+            pdsize: 0.0,
+            text_size: 2.5,
+            current_layer: "0".into(),
+            current_color: Color::ByLayer,
+            current_linetype: "ByLayer".into(),
+            current_lineweight: LineWeight::ByLayer,
+            current_text_style: "Standard".into(),
+            current_dim_style: "ISO-25".into(),
+            insunits: 4,
+            measurement: 1,
+            dimscale: 1.0,
+            fillet_radius: 0.0,
+            insbase: Point2::ZERO,
+        }
+    }
+}
+
+/// Block definition.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    pub name: String,
+    pub base: Point2,
+    pub entities: Vec<Entity>,
+    pub description: String,
+}
+
+impl Block {
+    pub fn new(name: &str, base: Point2) -> Self {
+        Self { name: name.into(), base, entities: vec![], description: String::new() }
+    }
+
+    /// Anonymous blocks (*D dimensions, *U, *X hatches...) and layout spaces.
+    pub fn is_anonymous(&self) -> bool {
+        self.name.starts_with('*')
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Document {
+    pub header: Header,
+    pub layers: Table<Layer>,
+    pub linetypes: Table<Linetype>,
+    pub text_styles: Table<TextStyle>,
+    pub dim_styles: Table<crate::dimension::DimStyle>,
+    /// Paper space layouts (tabs), in tab order.
+    pub layouts: Vec<crate::entity::Layout>,
+    blocks: IndexMap<String, Block>,
+    entities: IndexMap<EntityId, Entity>,
+    bboxes: HashMap<EntityId, BBox>,
+    next_id: u64,
+    history: History,
+    tx: Option<Transaction>,
+    /// Incremented on every change: used by the renderer caches.
+    revision: u64,
+    /// Lazily rebuilt spatial index (see `spatial.rs`).
+    index: std::cell::RefCell<Option<crate::spatial::SpatialIndex>>,
+    pub file_path: Option<PathBuf>,
+    /// Name shown for drawings never saved (e.g. "Drawing2.dwg").
+    pub display_name: Option<String>,
+    pub modified: bool,
+}
+
+impl Default for Document {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Document {
+    pub fn new() -> Self {
+        let mut layers = Table::default();
+        layers.insert(Layer::new("0"));
+        let mut linetypes = Table::default();
+        for lt in Linetype::standard_set() {
+            linetypes.insert(lt);
+        }
+        let mut text_styles = Table::default();
+        text_styles.insert(TextStyle::standard());
+        let mut dim_styles = Table::default();
+        dim_styles.insert(crate::dimension::DimStyle::iso25("ISO-25"));
+        dim_styles.insert(crate::dimension::DimStyle::iso25("Standard"));
+        Self {
+            header: Header::default(),
+            layers,
+            linetypes,
+            text_styles,
+            dim_styles,
+            layouts: vec![],
+            blocks: IndexMap::new(),
+            entities: IndexMap::new(),
+            bboxes: HashMap::new(),
+            next_id: 1,
+            history: History::default(),
+            tx: None,
+            revision: 0,
+            index: Default::default(),
+            file_path: None,
+            display_name: None,
+            modified: false,
+        }
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn touch(&mut self) {
+        self.revision += 1;
+        self.modified = true;
+    }
+
+    /// Display name (file name or "Drawing1").
+    pub fn title(&self) -> String {
+        self.file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .or_else(|| self.display_name.clone())
+            .unwrap_or_else(|| smartcad_i18n::tr("Drawing1.dwg").into())
+    }
+
+    // ---------------------------------------------------------------- layers
+
+    /// Layer by name, falling back to layer "0".
+    pub fn layer_or_default(&self, name: &str) -> &Layer {
+        self.layers.get(name).or_else(|| self.layers.get("0")).expect("layer 0 is always present")
+    }
+
+    /// Creates the layer if it does not exist.
+    pub fn ensure_layer(&mut self, name: &str) {
+        if !self.layers.contains(name) {
+            self.layers.insert(Layer::new(name));
+        }
+    }
+
+    /// Replaces/creates a layer, recording the change for Undo.
+    pub fn set_layer(&mut self, layer: Layer) {
+        let before = self.layers.insert(layer.clone());
+        self.record(Change::Layer { name: layer.name.clone(), before, after: Some(layer) });
+        self.touch();
+    }
+
+    /// Deletes a layer (only if unused and not "0" / the current layer).
+    pub fn delete_layer(&mut self, name: &str) -> Result<(), String> {
+        if name == "0" || name.eq_ignore_ascii_case(&self.header.current_layer) {
+            return Err("Cannot delete layer 0 or the current layer".into());
+        }
+        if self.entities.values().any(|e| e.layer.eq_ignore_ascii_case(name))
+            || self.blocks.values().any(|b| b.entities.iter().any(|e| e.layer.eq_ignore_ascii_case(name)))
+        {
+            return Err(smartcad_i18n::tf!("Layer \"{}\" contains objects", name));
+        }
+        if let Some(before) = self.layers.remove(name) {
+            self.record(Change::Layer { name: name.into(), before: Some(before), after: None });
+            self.touch();
+        }
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------- blocks
+
+    pub fn block(&self, name: &str) -> Option<&Block> {
+        self.blocks.get(&name.to_uppercase())
+    }
+
+    pub fn blocks(&self) -> impl Iterator<Item = &Block> {
+        self.blocks.values()
+    }
+
+    /// Removes a block definition.
+    pub fn remove_block(&mut self, name: &str) -> Option<Block> {
+        let b = self.blocks.shift_remove(&name.to_uppercase());
+        if b.is_some() {
+            self.touch();
+        }
+        b
+    }
+
+    /// Names of the blocks referenced by model space entities (recursively).
+    pub fn used_blocks(&self) -> std::collections::HashSet<String> {
+        fn visit(doc: &Document, e: &Entity, used: &mut std::collections::HashSet<String>) {
+            let name = match &e.kind {
+                EntityKind::Insert(i) => i.block.to_uppercase(),
+                EntityKind::Dimension(d) => d.block.to_uppercase(),
+                _ => return,
+            };
+            if used.insert(name.clone()) {
+                if let Some(b) = doc.block(&name) {
+                    for be in &b.entities {
+                        visit(doc, be, used);
+                    }
+                }
+            }
+        }
+        let mut used = std::collections::HashSet::new();
+        for e in self.entities.values() {
+            visit(self, e, &mut used);
+        }
+        used
+    }
+
+    /// Removes unused blocks and layers (PURGE). Returns (blocks, layers) removed.
+    pub fn purge(&mut self) -> (usize, usize) {
+        let used = self.used_blocks();
+        let unused: Vec<String> = self
+            .blocks
+            .values()
+            .filter(|b| !used.contains(&b.name.to_uppercase()) && !b.name.to_uppercase().starts_with("*MODEL_SPACE") && !b.name.to_uppercase().starts_with("*PAPER_SPACE"))
+            .map(|b| b.name.clone())
+            .collect();
+        for n in &unused {
+            self.blocks.shift_remove(&n.to_uppercase());
+        }
+        let layers: Vec<String> = self.layers.iter().map(|l| l.name.clone()).collect();
+        let mut removed_layers = 0;
+        for l in layers {
+            if self.delete_layer(&l).is_ok() {
+                removed_layers += 1;
+            }
+        }
+        self.touch();
+        (unused.len(), removed_layers)
+    }
+
+    pub fn insert_block(&mut self, block: Block) {
+        self.blocks.insert(block.name.to_uppercase(), block);
+        // Existing INSERTs may change their extents.
+        self.recompute_bboxes();
+        self.touch();
+    }
+
+    // ---------------------------------------------------------------- entities
+
+    pub fn entity(&self, id: EntityId) -> Option<&Entity> {
+        self.entities.get(&id)
+    }
+
+    /// Model space entities in draw order.
+    pub fn entities(&self) -> impl Iterator<Item = &Entity> {
+        self.entities.values()
+    }
+
+    pub fn entity_count(&self) -> usize {
+        self.entities.len()
+    }
+
+    pub fn bbox_of(&self, id: EntityId) -> BBox {
+        self.bboxes.get(&id).copied().unwrap_or(BBox::EMPTY)
+    }
+
+    /// Adds an entity to the model space and returns its new id.
+    pub fn add(&mut self, mut e: Entity) -> EntityId {
+        let id = EntityId(self.next_id);
+        self.next_id += 1;
+        e.id = id;
+        self.ensure_layer(&e.layer.clone());
+        self.bboxes.insert(id, self.compute_bbox(&e));
+        let index = self.entities.len();
+        self.record(Change::Added { entity: e.clone(), index });
+        self.entities.insert(id, e);
+        self.touch();
+        id
+    }
+
+    /// Removes an entity.
+    pub fn erase(&mut self, id: EntityId) -> Option<Entity> {
+        let index = self.entities.get_index_of(&id)?;
+        let e = self.entities.shift_remove(&id)?;
+        self.bboxes.remove(&id);
+        self.record(Change::Removed { entity: e.clone(), index });
+        self.touch();
+        Some(e)
+    }
+
+    /// Replaces an entity keeping its id and draw order position.
+    pub fn replace(&mut self, id: EntityId, mut new: Entity) -> bool {
+        new.id = id;
+        let Some(old) = self.entities.get(&id).cloned() else { return false };
+        if old == new {
+            return true;
+        }
+        self.ensure_layer(&new.layer.clone());
+        self.bboxes.insert(id, self.compute_bbox(&new));
+        self.entities.insert(id, new.clone());
+        self.record(Change::Modified { before: old, after: new });
+        self.touch();
+        true
+    }
+
+    /// Modifies an entity through a closure.
+    pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
+        let Some(mut e) = self.entities.get(&id).cloned() else { return false };
+        f(&mut e);
+        self.replace(id, e)
+    }
+
+    /// Transforms a set of entities.
+    pub fn transform_entities(&mut self, ids: &[EntityId], t: &Affine2) {
+        for id in ids {
+            self.modify(*id, |e| e.kind.transform(t));
+        }
+    }
+
+    /// Entity with the current properties (layer, color, linetype, lineweight).
+    pub fn new_entity(&self, kind: impl Into<EntityKind>) -> Entity {
+        let mut e = Entity::new(kind);
+        e.layer = self.header.current_layer.clone();
+        e.color = self.header.current_color;
+        e.linetype = self.header.current_linetype.clone();
+        e.lineweight = self.header.current_lineweight;
+        e
+    }
+
+    /// True if the entity lies on a locked layer.
+    pub fn is_locked(&self, id: EntityId) -> bool {
+        self.entity(id).map(|e| self.layer_or_default(&e.layer).locked).unwrap_or(false)
+    }
+
+    /// True if the entity is visible (layer on and thawed).
+    pub fn is_visible(&self, e: &Entity) -> bool {
+        self.layer_or_default(&e.layer).is_visible()
+    }
+
+    // ---------------------------------------------------------------- geometry
+
+    fn compute_bbox(&self, e: &Entity) -> BBox {
+        let mut bb = BBox::EMPTY;
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&k.local_bbox()));
+        bb
+    }
+
+    fn recompute_bboxes(&mut self) {
+        let boxes: Vec<(EntityId, BBox)> =
+            self.entities.values().map(|e| (e.id, self.compute_bbox(e))).collect();
+        self.bboxes = boxes.into_iter().collect();
+    }
+
+    /// Visits the "leaf" geometries of an entity in world coordinates,
+    /// recursively expanding blocks and dimensions.
+    pub fn visit_world_kinds(
+        &self,
+        e: &Entity,
+        xf: &Affine2,
+        depth: u32,
+        f: &mut dyn FnMut(&EntityKind),
+    ) {
+        if depth > 16 {
+            return;
+        }
+        match &e.kind {
+            EntityKind::Insert(ins) => {
+                if let Some(block) = self.block(&ins.block) {
+                    for r in 0..ins.rows.max(1) {
+                        for c in 0..ins.columns.max(1) {
+                            let local = ins.transform(block.base, c, r).then(xf);
+                            for be in &block.entities {
+                                self.visit_world_kinds(be, &local, depth + 1, f);
+                            }
+                        }
+                    }
+                } else {
+                    let mut k = e.kind.clone();
+                    k.transform(xf);
+                    f(&k);
+                }
+                for a in &ins.attributes {
+                    let mut k = EntityKind::Text(a.text.clone());
+                    k.transform(xf);
+                    f(&k);
+                }
+            }
+            EntityKind::Dimension(d) => {
+                if let Some(block) = self.block(&d.block) {
+                    let local = d.block_transform.then(xf);
+                    for be in &block.entities {
+                        self.visit_world_kinds(be, &local, depth + 1, f);
+                    }
+                } else {
+                    let mut k = e.kind.clone();
+                    k.transform(xf);
+                    f(&k);
+                }
+            }
+            _ => {
+                if *xf == Affine2::IDENTITY {
+                    f(&e.kind);
+                } else {
+                    let mut k = e.kind.clone();
+                    k.transform(xf);
+                    f(&k);
+                }
+            }
+        }
+    }
+
+    /// Geometric curves in world coordinates (blocks expanded).
+    pub fn world_curves(&self, e: &Entity) -> Vec<Curve> {
+        let mut out = Vec::new();
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| out.extend(k.curves()));
+        out
+    }
+
+    /// Picking curves in world coordinates.
+    pub fn pick_curves(&self, e: &Entity) -> Vec<Curve> {
+        let mut out = Vec::new();
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| out.extend(k.pick_curves()));
+        out
+    }
+
+    /// Extents of the whole drawing (visible entities).
+    pub fn extents(&self) -> BBox {
+        self.entities
+            .values()
+            .filter(|e| self.is_visible(e))
+            .fold(BBox::EMPTY, |acc, e| {
+                let b = self.bbox_of(e.id);
+                // XLINEs do not contribute to the extents.
+                if matches!(e.kind, EntityKind::XLine(_)) { acc } else { acc.union(&b) }
+            })
+    }
+
+    /// Visible entities whose extents intersect `area`.
+    pub fn query(&self, area: &BBox) -> Vec<EntityId> {
+        let stale = self.index.borrow().as_ref().is_none_or(|i| i.revision() != self.revision);
+        if stale {
+            let built = crate::spatial::SpatialIndex::build(self);
+            *self.index.borrow_mut() = Some(built);
+        }
+        self.index.borrow().as_ref().map(|i| i.query(area)).unwrap_or_default()
+    }
+
+    /// Entity closest to the point within the tolerance (topmost objects win).
+    pub fn pick(&self, p: Point2, tol: f64) -> Option<EntityId> {
+        let area = BBox::new(p, p).inflate(tol);
+        let mut best: Option<(f64, EntityId)> = None;
+        for id in self.query(&area).into_iter().rev() {
+            let e = &self.entities[&id];
+            let d = self.distance_to(e, p);
+            if d <= tol && best.is_none_or(|(bd, _)| d < bd - 1e-12) {
+                best = Some((d, id));
+            }
+        }
+        best.map(|(_, id)| id)
+    }
+
+    /// Distance of a point from an entity (0 if inside a text or a filled area).
+    pub fn distance_to(&self, e: &Entity, p: Point2) -> f64 {
+        let mut best = f64::INFINITY;
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| {
+            match k {
+                EntityKind::Text(_) | EntityKind::MText(_) => {
+                    if k.local_bbox().contains_point(p) {
+                        // Approximation: for rotated texts use the real frame.
+                        let curves = k.pick_curves();
+                        let pts: Vec<Point2> = curves.iter().filter_map(|c| c.start_point()).collect();
+                        if point_in_polygon(p, &pts) {
+                            best = 0.0;
+                        }
+                    }
+                }
+                EntityKind::Solid(s) => {
+                    let q = [s.points[0], s.points[1], s.points[3], s.points[2]];
+                    if point_in_polygon(p, &q) {
+                        best = 0.0;
+                    }
+                }
+                _ => {}
+            }
+            for c in k.pick_curves() {
+                best = best.min(c.distance_to(p));
+            }
+        });
+        best
+    }
+
+    /// Window selection (entities fully inside).
+    pub fn select_window(&self, area: &BBox) -> Vec<EntityId> {
+        self.entities
+            .values()
+            .filter(|e| self.is_visible(e))
+            .filter(|e| area.contains_box(&self.bbox_of(e.id)))
+            .map(|e| e.id)
+            .collect()
+    }
+
+    /// Crossing selection (entities touching or inside the rectangle).
+    pub fn select_crossing(&self, area: &BBox) -> Vec<EntityId> {
+        let c = area.corners();
+        let edges = [
+            Curve::Segment { a: c[0], b: c[1] },
+            Curve::Segment { a: c[1], b: c[2] },
+            Curve::Segment { a: c[2], b: c[3] },
+            Curve::Segment { a: c[3], b: c[0] },
+        ];
+        self.query(area)
+            .into_iter()
+            .filter(|id| {
+                let e = &self.entities[id];
+                let bb = self.bbox_of(*id);
+                if area.contains_box(&bb) {
+                    return true;
+                }
+                let curves = self.pick_curves(e);
+                curves.iter().any(|cv| {
+                    cv.start_point().is_some_and(|p| area.contains_point(p))
+                        || edges.iter().any(|ed| !smartcad_geom::intersect::intersect(cv, ed, 1e-9).is_empty())
+                }) || (curves.is_empty() && bb.intersects(area))
+            })
+            .collect()
+    }
+
+    // ---------------------------------------------------------------- history
+
+    /// Opens a transaction (group of changes undone in a single step).
+    pub fn begin(&mut self, name: &str) {
+        if self.tx.is_none() {
+            self.tx = Some(Transaction::new(name));
+        }
+    }
+
+    pub fn in_transaction(&self) -> bool {
+        self.tx.is_some()
+    }
+
+    /// Closes the current transaction storing it in the history.
+    pub fn commit(&mut self) {
+        if let Some(tx) = self.tx.take() {
+            if !tx.changes.is_empty() {
+                self.history.push(tx);
+            }
+        }
+    }
+
+    /// Reverts the changes of the open transaction.
+    pub fn rollback(&mut self) {
+        if let Some(tx) = self.tx.take() {
+            for ch in tx.changes.into_iter().rev() {
+                self.apply_change(ch.inverse());
+            }
+            self.touch();
+        }
+    }
+
+    fn record(&mut self, ch: Change) {
+        if let Some(tx) = self.tx.as_mut() {
+            tx.changes.push(ch);
+        }
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    /// Undoes the last transaction; returns its name.
+    pub fn undo(&mut self) -> Option<String> {
+        self.commit();
+        let tx = self.history.undo()?.clone();
+        for ch in tx.changes.iter().rev() {
+            self.apply_change(ch.clone().inverse());
+        }
+        self.recompute_bboxes();
+        self.touch();
+        Some(tx.name.clone())
+    }
+
+    /// Redoes the last undone transaction.
+    pub fn redo(&mut self) -> Option<String> {
+        self.commit();
+        let tx = self.history.redo()?.clone();
+        for ch in tx.changes.iter() {
+            self.apply_change(ch.clone());
+        }
+        self.recompute_bboxes();
+        self.touch();
+        Some(tx.name.clone())
+    }
+
+    fn apply_change(&mut self, ch: Change) {
+        match ch {
+            Change::Added { entity, index } => {
+                let id = entity.id;
+                self.bboxes.insert(id, self.compute_bbox(&entity));
+                let idx = index.min(self.entities.len());
+                self.entities.shift_insert(idx, id, entity);
+            }
+            Change::Removed { entity, .. } => {
+                self.entities.shift_remove(&entity.id);
+                self.bboxes.remove(&entity.id);
+            }
+            Change::Modified { after, .. } => {
+                self.bboxes.insert(after.id, self.compute_bbox(&after));
+                self.entities.insert(after.id, after);
+            }
+            Change::Layer { name, after, .. } => match after {
+                Some(l) => {
+                    self.layers.insert(l);
+                }
+                None => {
+                    self.layers.remove(&name);
+                }
+            },
+        }
+    }
+
+    /// Clears the history (e.g. after opening a file).
+    pub fn clear_history(&mut self) {
+        self.tx = None;
+        self.history = History::default();
+        self.modified = false;
+    }
+}
+
+/// Point in polygon test (even-odd rule).
+pub fn point_in_polygon(p: Point2, poly: &[Point2]) -> bool {
+    let n = poly.len();
+    if n < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[j]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entity::{Circle, Line};
+
+    fn line(a: (f64, f64), b: (f64, f64)) -> Entity {
+        Entity::new(Line::new(Point2::new(a.0, a.1), Point2::new(b.0, b.1)))
+    }
+
+    #[test]
+    fn undo_redo_add_erase() {
+        let mut d = Document::new();
+        d.begin("LINE");
+        let id = d.add(line((0.0, 0.0), (10.0, 0.0)));
+        d.commit();
+        d.begin("ERASE");
+        d.erase(id);
+        d.commit();
+        assert_eq!(d.entity_count(), 0);
+        assert_eq!(d.undo().as_deref(), Some("ERASE"));
+        assert_eq!(d.entity_count(), 1);
+        assert_eq!(d.undo().as_deref(), Some("LINE"));
+        assert_eq!(d.entity_count(), 0);
+        d.redo();
+        assert!(d.entity(id).is_some());
+    }
+
+    #[test]
+    fn undo_preserves_draw_order() {
+        let mut d = Document::new();
+        let a = d.add(line((0.0, 0.0), (1.0, 0.0)));
+        let b = d.add(line((0.0, 1.0), (1.0, 1.0)));
+        let c = d.add(line((0.0, 2.0), (1.0, 2.0)));
+        d.begin("ERASE");
+        d.erase(b);
+        d.commit();
+        d.undo();
+        let ids: Vec<_> = d.entities().map(|e| e.id).collect();
+        assert_eq!(ids, vec![a, b, c]);
+    }
+
+    #[test]
+    fn modify_and_undo() {
+        let mut d = Document::new();
+        let id = d.add(line((0.0, 0.0), (1.0, 0.0)));
+        d.begin("MOVE");
+        d.transform_entities(&[id], &Affine2::translation(Point2::new(5.0, 0.0)));
+        d.commit();
+        assert!((d.bbox_of(id).min.x - 5.0).abs() < 1e-12);
+        d.undo();
+        assert!(d.bbox_of(id).min.x.abs() < 1e-12);
+    }
+
+    #[test]
+    fn window_vs_crossing() {
+        let mut d = Document::new();
+        let a = d.add(line((0.0, 0.0), (10.0, 0.0)));
+        let b = d.add(Entity::new(Circle { center: Point2::new(20.0, 0.0), radius: 1.0 }));
+        let area = BBox::new(Point2::new(5.0, -2.0), Point2::new(22.0, 2.0));
+        assert_eq!(d.select_window(&area), vec![b]);
+        let mut cross = d.select_crossing(&area);
+        cross.sort();
+        assert_eq!(cross, vec![a, b]);
+    }
+
+    #[test]
+    fn pick_nearest() {
+        let mut d = Document::new();
+        let a = d.add(line((0.0, 0.0), (10.0, 0.0)));
+        assert_eq!(d.pick(Point2::new(5.0, 0.05), 0.1), Some(a));
+        assert_eq!(d.pick(Point2::new(5.0, 1.0), 0.1), None);
+    }
+
+    #[test]
+    fn block_insert_bbox() {
+        use crate::entity::Insert;
+        let mut d = Document::new();
+        let mut b = Block::new("SQUARE", Point2::ZERO);
+        b.entities.push(line((0.0, 0.0), (1.0, 1.0)));
+        d.insert_block(b);
+        let mut ins = Insert::new("square", Point2::new(10.0, 10.0));
+        ins.scale = Point2::new(2.0, 2.0);
+        let id = d.add(Entity::new(ins));
+        let bb = d.bbox_of(id);
+        assert!(bb.min.approx_eq(Point2::new(10.0, 10.0), 1e-9));
+        assert!(bb.max.approx_eq(Point2::new(12.0, 12.0), 1e-9));
+    }
+}

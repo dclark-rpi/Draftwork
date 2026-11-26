@@ -1,0 +1,28 @@
+//! # smartcad-core
+//!
+//! 2D CAD document model: entities, tables (layers, linetypes, styles),
+//! blocks, Undo/Redo history, object snaps and display list generation.
+//!
+//! This crate depends neither on file formats nor on the user interface.
+
+pub mod color;
+pub mod dimension;
+pub mod document;
+pub mod entity;
+pub mod geometry;
+pub mod history;
+pub mod render;
+pub mod snap;
+pub mod spatial;
+pub mod style;
+pub mod text;
+
+pub use color::{Color, Rgb};
+pub use dimension::{ArrowKind, DimGeom, DimStyle};
+pub use document::{Block, Document, Header};
+pub use entity::*;
+pub use geometry::SnapKind;
+pub use snap::{OsnapModes, SnapHit};
+pub use style::{Layer, LineWeight, Linetype, TextStyle};
+
+pub use smartcad_geom as geom;

@@ -1,0 +1,577 @@
+//! 2D graphic entity definitions.
+
+use crate::color::Color;
+use crate::style::LineWeight;
+use smartcad_geom::{Affine2, Point2, Vec2};
+
+/// Unique identifier of an entity in the document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct EntityId(pub u64);
+
+/// Entity with common properties.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entity {
+    pub id: EntityId,
+    pub layer: String,
+    pub color: Color,
+    /// Linetype name, or "ByLayer" / "ByBlock".
+    pub linetype: String,
+    pub linetype_scale: f64,
+    pub lineweight: LineWeight,
+    pub kind: EntityKind,
+}
+
+impl Entity {
+    /// New entity with ByLayer properties on layer "0".
+    pub fn new(kind: impl Into<EntityKind>) -> Self {
+        Self {
+            id: EntityId(0),
+            layer: "0".into(),
+            color: Color::ByLayer,
+            linetype: "ByLayer".into(),
+            linetype_scale: 1.0,
+            lineweight: LineWeight::ByLayer,
+            kind: kind.into(),
+        }
+    }
+
+    pub fn on_layer(mut self, layer: &str) -> Self {
+        self.layer = layer.into();
+        self
+    }
+
+    pub fn with_color(mut self, c: Color) -> Self {
+        self.color = c;
+        self
+    }
+
+    /// Copies the properties (layer, color, linetype, scale, lineweight) from another entity.
+    pub fn with_props_of(mut self, o: &Entity) -> Self {
+        self.layer = o.layer.clone();
+        self.color = o.color;
+        self.linetype = o.linetype.clone();
+        self.linetype_scale = o.linetype_scale;
+        self.lineweight = o.lineweight;
+        self
+    }
+
+    pub fn type_name(&self) -> &'static str {
+        self.kind.type_name()
+    }
+
+    pub fn transformed(&self, t: &Affine2) -> Entity {
+        let mut e = self.clone();
+        e.kind.transform(t);
+        e
+    }
+}
+
+/// Entity-specific geometry.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EntityKind {
+    Line(Line),
+    Circle(Circle),
+    Arc(Arc),
+    Ellipse(Ellipse),
+    Polyline(Polyline),
+    Point(PointEnt),
+    Text(Text),
+    MText(MText),
+    Spline(Spline),
+    Insert(Insert),
+    Hatch(Hatch),
+    Solid(Solid),
+    Dimension(Dimension),
+    XLine(XLine),
+    /// Paper space viewport showing the model space.
+    Viewport(Viewport),
+}
+
+impl EntityKind {
+    /// DXF name of the entity.
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            EntityKind::Line(_) => "LINE",
+            EntityKind::Circle(_) => "CIRCLE",
+            EntityKind::Arc(_) => "ARC",
+            EntityKind::Ellipse(_) => "ELLIPSE",
+            EntityKind::Polyline(_) => "LWPOLYLINE",
+            EntityKind::Point(_) => "POINT",
+            EntityKind::Text(_) => "TEXT",
+            EntityKind::MText(_) => "MTEXT",
+            EntityKind::Spline(_) => "SPLINE",
+            EntityKind::Insert(_) => "INSERT",
+            EntityKind::Hatch(_) => "HATCH",
+            EntityKind::Solid(_) => "SOLID",
+            EntityKind::Dimension(_) => "DIMENSION",
+            EntityKind::Viewport(_) => "VIEWPORT",
+            EntityKind::XLine(x) => {
+                if x.ray {
+                    "RAY"
+                } else {
+                    "XLINE"
+                }
+            }
+        }
+    }
+}
+
+macro_rules! impl_from_kind {
+    ($($t:ident),*) => {
+        $(impl From<$t> for EntityKind {
+            fn from(v: $t) -> Self { EntityKind::$t(v) }
+        })*
+    };
+}
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport);
+
+impl From<PointEnt> for EntityKind {
+    fn from(v: PointEnt) -> Self {
+        EntityKind::Point(v)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    pub start: Point2,
+    pub end: Point2,
+}
+
+impl Line {
+    pub fn new(start: Point2, end: Point2) -> Self {
+        Self { start, end }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Circle {
+    pub center: Point2,
+    pub radius: f64,
+}
+
+/// Counter-clockwise arc (angles in radians).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arc {
+    pub center: Point2,
+    pub radius: f64,
+    pub start_angle: f64,
+    pub end_angle: f64,
+}
+
+impl Arc {
+    pub fn start_point(&self) -> Point2 {
+        self.center.polar(self.start_angle, self.radius)
+    }
+    pub fn end_point(&self) -> Point2 {
+        self.center.polar(self.end_angle, self.radius)
+    }
+}
+
+/// Ellipse or elliptical arc.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ellipse {
+    pub center: Point2,
+    /// Major semi-axis (vector relative to the center).
+    pub major_axis: Vec2,
+    /// Minor axis / major axis ratio.
+    pub ratio: f64,
+    pub start_param: f64,
+    pub end_param: f64,
+}
+
+impl Ellipse {
+    pub fn minor_axis(&self) -> Vec2 {
+        self.major_axis.perp() * self.ratio
+    }
+
+    pub fn point_at(&self, u: f64) -> Point2 {
+        self.center + self.major_axis * u.cos() + self.minor_axis() * u.sin()
+    }
+
+    pub fn is_full(&self) -> bool {
+        let s = smartcad_geom::ccw_sweep(self.start_param, self.end_param);
+        (s - std::f64::consts::TAU).abs() < 1e-9
+    }
+}
+
+/// Polyline vertex with bulge and widths.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct PolyVertex {
+    pub pos: Point2,
+    pub bulge: f64,
+    pub start_width: f64,
+    pub end_width: f64,
+}
+
+impl PolyVertex {
+    pub fn new(pos: Point2) -> Self {
+        Self { pos, ..Default::default() }
+    }
+
+    pub fn with_bulge(pos: Point2, bulge: f64) -> Self {
+        Self { pos, bulge, ..Default::default() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Polyline {
+    pub vertices: Vec<PolyVertex>,
+    pub closed: bool,
+}
+
+impl Polyline {
+    pub fn from_points(pts: &[Point2], closed: bool) -> Self {
+        Self { vertices: pts.iter().map(|p| PolyVertex::new(*p)).collect(), closed }
+    }
+
+    /// Number of segments.
+    pub fn segment_count(&self) -> usize {
+        let n = self.vertices.len();
+        if n < 2 {
+            0
+        } else if self.closed {
+            n
+        } else {
+            n - 1
+        }
+    }
+
+    /// Start and end vertices (with bulge) of segment `i`.
+    pub fn segment(&self, i: usize) -> (PolyVertex, PolyVertex) {
+        let n = self.vertices.len();
+        (self.vertices[i], self.vertices[(i + 1) % n])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointEnt {
+    pub pos: Point2,
+}
+
+/// Horizontal alignment of TEXT (DXF code 72).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum HAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Aligned,
+    Middle,
+    Fit,
+}
+
+/// Vertical alignment of TEXT (DXF code 73).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum VAlign {
+    #[default]
+    Baseline,
+    Bottom,
+    Middle,
+    Top,
+}
+
+/// Single-line text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Text {
+    pub insert: Point2,
+    /// Second alignment point (used when the alignment is not Left/Baseline).
+    pub align_point: Option<Point2>,
+    pub height: f64,
+    pub rotation: f64,
+    pub width_factor: f64,
+    pub oblique: f64,
+    pub value: String,
+    pub style: String,
+    pub h_align: HAlign,
+    pub v_align: VAlign,
+}
+
+impl Text {
+    pub fn new(insert: Point2, height: f64, value: &str) -> Self {
+        Self {
+            insert,
+            align_point: None,
+            height,
+            rotation: 0.0,
+            width_factor: 1.0,
+            oblique: 0.0,
+            value: value.into(),
+            style: "Standard".into(),
+            h_align: HAlign::Left,
+            v_align: VAlign::Baseline,
+        }
+    }
+
+    /// Effective reference point for the alignment.
+    pub fn anchor(&self) -> Point2 {
+        if self.h_align == HAlign::Left && self.v_align == VAlign::Baseline {
+            self.insert
+        } else {
+            self.align_point.unwrap_or(self.insert)
+        }
+    }
+}
+
+/// Multiline text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MText {
+    pub insert: Point2,
+    pub height: f64,
+    /// Width of the reference box (0 = no automatic wrapping).
+    pub width: f64,
+    pub rotation: f64,
+    /// 1..9: TopLeft, TopCenter, TopRight, MiddleLeft, ..., BottomRight.
+    pub attachment: u8,
+    /// Content with the original MTEXT formatting codes.
+    pub value: String,
+    pub style: String,
+    pub line_spacing: f64,
+}
+
+impl MText {
+    pub fn new(insert: Point2, height: f64, value: &str) -> Self {
+        Self {
+            insert,
+            height,
+            width: 0.0,
+            rotation: 0.0,
+            attachment: 1,
+            value: value.into(),
+            style: "Standard".into(),
+            line_spacing: 1.0,
+        }
+    }
+
+    /// Plain text lines, without formatting codes.
+    pub fn plain_lines(&self) -> Vec<String> {
+        crate::text::mtext_to_plain(&self.value).split('\n').map(str::to_string).collect()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Spline {
+    pub degree: usize,
+    pub control_points: Vec<Point2>,
+    pub weights: Vec<f64>,
+    pub knots: Vec<f64>,
+    pub fit_points: Vec<Point2>,
+    pub closed: bool,
+}
+
+/// Block reference (also MINSERT with rows/columns).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Insert {
+    pub block: String,
+    pub insert: Point2,
+    pub scale: Vec2,
+    pub rotation: f64,
+    pub columns: u16,
+    pub rows: u16,
+    pub column_spacing: f64,
+    pub row_spacing: f64,
+    /// Attributes (ATTRIB) already placed in world coordinates.
+    pub attributes: Vec<Attribute>,
+}
+
+impl Insert {
+    pub fn new(block: &str, insert: Point2) -> Self {
+        Self {
+            block: block.into(),
+            insert,
+            scale: Vec2::new(1.0, 1.0),
+            rotation: 0.0,
+            columns: 1,
+            rows: 1,
+            column_spacing: 0.0,
+            row_spacing: 0.0,
+            attributes: vec![],
+        }
+    }
+
+    /// Block → world transform for cell (col, row), given the block base point.
+    pub fn transform(&self, base: Point2, col: u16, row: u16) -> Affine2 {
+        let offset = Vec2::new(col as f64 * self.column_spacing, row as f64 * self.row_spacing);
+        Affine2::translation(-base + offset)
+            .then(&Affine2::scale(self.scale.x, self.scale.y))
+            .then(&Affine2::rotation(self.rotation))
+            .then(&Affine2::translation(self.insert))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Attribute {
+    pub tag: String,
+    pub text: Text,
+    pub invisible: bool,
+}
+
+/// Hatch boundary: vertices with bulge, always closed.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct HatchLoop {
+    pub vertices: Vec<PolyVertex>,
+}
+
+/// Line family of a hatch pattern (already scaled and rotated, as in DXF).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PatternLine {
+    pub angle: f64,
+    pub base: Point2,
+    pub offset: Vec2,
+    pub dashes: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hatch {
+    pub pattern: String,
+    pub solid: bool,
+    pub angle: f64,
+    pub scale: f64,
+    pub loops: Vec<HatchLoop>,
+    /// Pattern definition; when empty a predefined pattern (or ANSI31) is used.
+    pub pattern_lines: Vec<PatternLine>,
+}
+
+impl Hatch {
+    /// Effective pattern lines: file definition, predefined pattern or ANSI31.
+    pub fn effective_pattern(&self) -> Vec<PatternLine> {
+        if !self.pattern_lines.is_empty() {
+            return self.pattern_lines.clone();
+        }
+        predefined_pattern(&self.pattern, self.angle, self.scale)
+            .or_else(|| predefined_pattern("ANSI31", self.angle, self.scale))
+            .unwrap_or_default()
+    }
+}
+
+/// Predefined patterns (subset of acadiso.pat): (angle, origin x, origin y, shift, spacing, dashes).
+const PATTERNS: &[(&str, &[(f64, f64, f64, f64, f64, &[f64])])] = &[
+    ("ANSI31", &[(45.0, 0.0, 0.0, 0.0, 3.175, &[])]),
+    ("ANSI32", &[(45.0, 0.0, 0.0, 0.0, 9.525, &[]), (45.0, 4.49013, 0.0, 0.0, 9.525, &[])]),
+    ("ANSI37", &[(45.0, 0.0, 0.0, 0.0, 3.175, &[]), (135.0, 0.0, 0.0, 0.0, 3.175, &[])]),
+    ("NET", &[(0.0, 0.0, 0.0, 0.0, 3.175, &[]), (90.0, 0.0, 0.0, 0.0, 3.175, &[])]),
+    ("LINE", &[(0.0, 0.0, 0.0, 0.0, 3.175, &[])]),
+    ("DASH", &[(0.0, 0.0, 0.0, 3.175, 3.175, &[3.175, -3.175])]),
+    ("SQUARE", &[(0.0, 0.0, 0.0, 0.0, 3.175, &[3.175, -3.175]), (90.0, 0.0, 0.0, 0.0, 3.175, &[3.175, -3.175])]),
+    ("BRICK", &[(0.0, 0.0, 0.0, 0.0, 6.35, &[]), (90.0, 0.0, 0.0, 6.35, 6.35, &[6.35, -6.35]), (90.0, 6.35, 0.0, 6.35, 6.35, &[-6.35, 6.35])]),
+    ("CROSS", &[(0.0, 0.0, 0.0, 6.35, 6.35, &[3.175, -9.525]), (90.0, 1.5875, -1.5875, 6.35, 6.35, &[3.175, -9.525])]),
+    ("DOTS", &[(0.0, 0.0, 0.0, 0.79375, 1.5875, &[0.0, -1.5875])]),
+];
+
+/// Names of the available patterns (SOLID included).
+pub fn pattern_names() -> Vec<&'static str> {
+    let mut v = vec!["SOLID"];
+    v.extend(PATTERNS.iter().map(|(n, _)| *n));
+    v
+}
+
+/// Lines of a predefined pattern, rotated and scaled.
+pub fn predefined_pattern(name: &str, angle: f64, scale: f64) -> Option<Vec<PatternLine>> {
+    let (_, lines) = PATTERNS.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))?;
+    let s = if scale > 0.0 { scale } else { 1.0 };
+    Some(
+        lines
+            .iter()
+            .map(|(a, ox, oy, dx, dy, dashes)| {
+                let la = a.to_radians() + angle;
+                PatternLine {
+                    angle: la,
+                    base: Point2::new(*ox, *oy).rotate(angle) * s,
+                    offset: Vec2::new(*dx, *dy).rotate(la) * s,
+                    dashes: dashes.iter().map(|d| d * s).collect(),
+                }
+            })
+            .collect(),
+    )
+}
+
+/// 2D SOLID: four vertices (DXF order 1,2,3,4 drawn as 1-2-4-3).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Solid {
+    pub points: [Point2; 4],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum DimensionType {
+    #[default]
+    Linear,
+    Aligned,
+    Angular,
+    Diameter,
+    Radius,
+    Angular3Point,
+    Ordinate,
+}
+
+/// Dimension. The displayed geometry lives in the anonymous block (*D...).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dimension {
+    pub dim_type: DimensionType,
+    pub block: String,
+    pub style: String,
+    pub definition_point: Point2,
+    pub text_mid_point: Point2,
+    pub def_point2: Point2,
+    pub def_point3: Point2,
+    /// Angular vertex (DXF code 15), unused by the other types.
+    pub def_point4: Point2,
+    pub text: String,
+    pub measurement: f64,
+    pub rotation: f64,
+    /// Transform applied after import (MOVE/ROTATE...) to the block geometry.
+    pub block_transform: Affine2,
+}
+
+/// Infinite construction line (XLINE) or ray (RAY).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct XLine {
+    pub base: Point2,
+    pub direction: Vec2,
+    pub ray: bool,
+}
+
+/// Paper space viewport (DXF VIEWPORT): a window on the paper showing part of the model.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Viewport {
+    /// Center on the paper (paper units).
+    pub center: Point2,
+    pub width: f64,
+    pub height: f64,
+    /// Model space point at the center of the viewport.
+    pub view_center: Point2,
+    /// Model space height shown by the viewport.
+    pub view_height: f64,
+    /// Viewport id: 1 is the paper space "viewport" itself and is not drawn.
+    pub id: i32,
+}
+
+impl Viewport {
+    /// Model → paper scale factor.
+    pub fn scale(&self) -> f64 {
+        if self.view_height.abs() > 1e-12 { self.height / self.view_height } else { 1.0 }
+    }
+
+    /// Model space → paper space transform.
+    pub fn model_to_paper(&self) -> Affine2 {
+        Affine2::translation(-self.view_center)
+            .then(&Affine2::scale(self.scale(), self.scale()))
+            .then(&Affine2::translation(self.center))
+    }
+
+    pub fn corners(&self) -> [Point2; 4] {
+        let (w, h) = (self.width / 2.0, self.height / 2.0);
+        let c = self.center;
+        [Point2::new(c.x - w, c.y - h), Point2::new(c.x + w, c.y - h), Point2::new(c.x + w, c.y + h), Point2::new(c.x - w, c.y + h)]
+    }
+}
+
+/// Paper space layout (tab).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layout {
+    pub name: String,
+    /// Block holding the paper space entities (e.g. "*Paper_Space").
+    pub block: String,
+    /// Paper size in paper units (usually mm).
+    pub paper_width: f64,
+    pub paper_height: f64,
+    pub tab_order: i32,
+}
