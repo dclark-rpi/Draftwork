@@ -1,0 +1,15 @@
+[package]
+name = "smartcad-dwg"
+description = "DWG support through external converters (ODA File Converter, LibreDWG)"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+smartcad-i18n.workspace = true
+smartcad-core.workspace = true
+smartcad-dxf.workspace = true
+thiserror.workspace = true
+log.workspace = true
+tempfile.workspace = true

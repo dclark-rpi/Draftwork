@@ -1,0 +1,371 @@
+//! # smartcad-dwg
+//!
+//! DWG support through external converters. DWG is a proprietary, officially
+//! undocumented format: instead of re-implementing it (huge and fragile work), the
+//! file is converted to DXF with one of the available engines and then read with
+//! `smartcad-dxf`. Saving follows the reverse path.
+//!
+//! Supported engines, in order of preference:
+//! 1. **ODA File Converter** (free, Open Design Alliance);
+//! 2. **LibreDWG** (`dwg2dxf` / `dxf2dwg` in PATH);
+//! 3. **AutoCAD Core Console** (`accoreconsole.exe`, when AutoCAD is installed).
+//!
+//! New engines (e.g. a native Rust DWG reader) are added by implementing
+//! [`DwgBackend`].
+
+use smartcad_core::Document;
+use smartcad_dxf::ImportReport;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+#[derive(Debug, thiserror::Error)]
+pub enum DwgError {
+    #[error(
+        "no DWG converter available. Install ODA File Converter \
+         (free: https://www.opendesign.com/guestfiles/oda_file_converter) or LibreDWG"
+    )]
+    NoBackend,
+    #[error("DWG conversion failed ({backend}): {msg}")]
+    Conversion { backend: String, msg: String },
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Dxf(#[from] smartcad_dxf::DxfError),
+}
+
+pub type Result<T> = std::result::Result<T, DwgError>;
+
+/// DWG version used when saving.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum DwgVersion {
+    R2000,
+    R2004,
+    R2007,
+    R2010,
+    R2013,
+    #[default]
+    R2018,
+}
+
+impl DwgVersion {
+    pub const ALL: [DwgVersion; 6] = [
+        DwgVersion::R2000,
+        DwgVersion::R2004,
+        DwgVersion::R2007,
+        DwgVersion::R2010,
+        DwgVersion::R2013,
+        DwgVersion::R2018,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DwgVersion::R2000 => "AutoCAD 2000",
+            DwgVersion::R2004 => "AutoCAD 2004",
+            DwgVersion::R2007 => "AutoCAD 2007",
+            DwgVersion::R2010 => "AutoCAD 2010",
+            DwgVersion::R2013 => "AutoCAD 2013",
+            DwgVersion::R2018 => "AutoCAD 2018",
+        }
+    }
+
+    fn year(self) -> &'static str {
+        match self {
+            DwgVersion::R2000 => "2000",
+            DwgVersion::R2004 => "2004",
+            DwgVersion::R2007 => "2007",
+            DwgVersion::R2010 => "2010",
+            DwgVersion::R2013 => "2013",
+            DwgVersion::R2018 => "2018",
+        }
+    }
+}
+
+/// DWG ⇄ DXF conversion engine.
+pub trait DwgBackend: Send + Sync {
+    fn name(&self) -> &str;
+    fn dwg_to_dxf(&self, dwg: &Path, dxf_out: &Path) -> Result<()>;
+    fn dxf_to_dwg(&self, dxf: &Path, dwg_out: &Path, version: DwgVersion) -> Result<()>;
+}
+
+const TIMEOUT: Duration = Duration::from_secs(180);
+
+fn run(backend: &str, mut cmd: Command) -> Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    log::info!("{backend}: {cmd:?}");
+    let mut child = cmd.spawn().map_err(|e| DwgError::Conversion {
+        backend: backend.into(),
+        msg: format!("could not start: {e}"),
+    })?;
+    let start = Instant::now();
+    loop {
+        if let Some(_status) = child.try_wait()? {
+            // Some converters return unreliable exit codes: success is
+            // checked by the existence of the produced file.
+            return Ok(());
+        }
+        if start.elapsed() > TIMEOUT {
+            let _ = child.kill();
+            return Err(DwgError::Conversion { backend: backend.into(), msg: "timed out".into() });
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn ensure_output(backend: &str, path: &Path) -> Result<()> {
+    match std::fs::metadata(path) {
+        Ok(m) if m.len() > 0 => Ok(()),
+        _ => Err(DwgError::Conversion {
+            backend: backend.into(),
+            msg: "the converter produced no file".into(),
+        }),
+    }
+}
+
+// ------------------------------------------------------------------ ODA
+
+pub struct OdaConverter {
+    exe: PathBuf,
+}
+
+impl OdaConverter {
+    pub fn find() -> Option<Self> {
+        let roots = [r"C:\Program Files\ODA", r"C:\Program Files (x86)\ODA"];
+        for root in roots {
+            let Ok(dirs) = std::fs::read_dir(root) else { continue };
+            let mut found: Vec<PathBuf> = dirs
+                .flatten()
+                .map(|d| d.path().join("ODAFileConverter.exe"))
+                .filter(|p| p.exists())
+                .collect();
+            found.sort();
+            if let Some(exe) = found.pop() {
+                return Some(Self { exe });
+            }
+        }
+        which("ODAFileConverter").map(|exe| Self { exe })
+    }
+
+    fn convert(&self, input: &Path, out: &Path, version: &str, kind: &str) -> Result<()> {
+        let in_dir = tempfile::tempdir()?;
+        let out_dir = tempfile::tempdir()?;
+        let fname = input.file_name().unwrap_or_default();
+        std::fs::copy(input, in_dir.path().join(fname))?;
+        let mut cmd = Command::new(&self.exe);
+        cmd.arg(in_dir.path()).arg(out_dir.path()).arg(version).arg(kind).arg("0").arg("1");
+        run(self.name(), cmd)?;
+        let ext = if kind == "DXF" { "dxf" } else { "dwg" };
+        let produced = std::fs::read_dir(out_dir.path())?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)))
+            .ok_or_else(|| DwgError::Conversion {
+                backend: self.name().into(),
+                msg: "no file produced".into(),
+            })?;
+        std::fs::copy(produced, out)?;
+        ensure_output(self.name(), out)
+    }
+}
+
+impl DwgBackend for OdaConverter {
+    fn name(&self) -> &str {
+        "ODA File Converter"
+    }
+    fn dwg_to_dxf(&self, dwg: &Path, dxf_out: &Path) -> Result<()> {
+        self.convert(dwg, dxf_out, "ACAD2018", "DXF")
+    }
+    fn dxf_to_dwg(&self, dxf: &Path, dwg_out: &Path, version: DwgVersion) -> Result<()> {
+        self.convert(dxf, dwg_out, &format!("ACAD{}", version.year()), "DWG")
+    }
+}
+
+// ------------------------------------------------------------------ LibreDWG
+
+pub struct LibreDwg {
+    dwg2dxf: PathBuf,
+    dxf2dwg: Option<PathBuf>,
+}
+
+impl LibreDwg {
+    pub fn find() -> Option<Self> {
+        Some(Self { dwg2dxf: which("dwg2dxf")?, dxf2dwg: which("dxf2dwg") })
+    }
+}
+
+impl DwgBackend for LibreDwg {
+    fn name(&self) -> &str {
+        "LibreDWG"
+    }
+    fn dwg_to_dxf(&self, dwg: &Path, dxf_out: &Path) -> Result<()> {
+        let mut cmd = Command::new(&self.dwg2dxf);
+        cmd.arg("-y").arg("-o").arg(dxf_out).arg(dwg);
+        run(self.name(), cmd)?;
+        ensure_output(self.name(), dxf_out)
+    }
+    fn dxf_to_dwg(&self, dxf: &Path, dwg_out: &Path, _version: DwgVersion) -> Result<()> {
+        let exe = self.dxf2dwg.as_ref().ok_or_else(|| DwgError::Conversion {
+            backend: self.name().into(),
+            msg: "dxf2dwg not found".into(),
+        })?;
+        let mut cmd = Command::new(exe);
+        cmd.arg("-y").arg("-o").arg(dwg_out).arg(dxf);
+        run(self.name(), cmd)?;
+        ensure_output(self.name(), dwg_out)
+    }
+}
+
+// ------------------------------------------------------------------ AutoCAD Core Console
+
+pub struct AutoCadConsole {
+    exe: PathBuf,
+}
+
+impl AutoCadConsole {
+    pub fn find() -> Option<Self> {
+        let root = Path::new(r"C:\Program Files\Autodesk");
+        let mut found: Vec<PathBuf> = std::fs::read_dir(root)
+            .ok()?
+            .flatten()
+            .filter(|d| d.file_name().to_string_lossy().starts_with("AutoCAD"))
+            .map(|d| d.path().join("accoreconsole.exe"))
+            .filter(|p| p.exists())
+            .collect();
+        found.sort();
+        found.pop().map(|exe| Self { exe })
+    }
+
+    fn run_script(&self, input: &Path, script: &str) -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let scr = dir.path().join("smartcad.scr");
+        std::fs::write(&scr, script)?;
+        let mut cmd = Command::new(&self.exe);
+        cmd.arg("/i").arg(input).arg("/s").arg(&scr).arg("/l").arg("en-US");
+        run(self.name(), cmd)
+    }
+}
+
+fn scr_path(p: &Path) -> String {
+    format!("\"{}\"", p.display())
+}
+
+impl DwgBackend for AutoCadConsole {
+    fn name(&self) -> &str {
+        "AutoCAD Core Console"
+    }
+    fn dwg_to_dxf(&self, dwg: &Path, dxf_out: &Path) -> Result<()> {
+        let script = format!(
+            "(setvar \"FILEDIA\" 0)\n_.DXFOUT\n{}\n_V\n2018\n16\n_.QUIT\n_Y\n",
+            scr_path(dxf_out)
+        );
+        self.run_script(dwg, &script)?;
+        ensure_output(self.name(), dxf_out)
+    }
+    fn dxf_to_dwg(&self, dxf: &Path, dwg_out: &Path, version: DwgVersion) -> Result<()> {
+        let script = format!(
+            "(setvar \"FILEDIA\" 0)\n_.SAVEAS\n{}\n{}\n_.QUIT\n_Y\n",
+            version.year(),
+            scr_path(dwg_out)
+        );
+        self.run_script(dxf, &script)?;
+        ensure_output(self.name(), dwg_out)
+    }
+}
+
+// ------------------------------------------------------------------ API
+
+fn which(name: &str) -> Option<PathBuf> {
+    let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths).find_map(|dir| {
+            exts.iter().map(|e| dir.join(format!("{name}{e}"))).find(|p| p.is_file())
+        })
+    })
+}
+
+/// Engines available on the system, in order of preference.
+pub fn available_backends() -> Vec<Box<dyn DwgBackend>> {
+    let mut v: Vec<Box<dyn DwgBackend>> = Vec::new();
+    if let Some(b) = OdaConverter::find() {
+        v.push(Box::new(b));
+    }
+    if let Some(b) = LibreDwg::find() {
+        v.push(Box::new(b));
+    }
+    if let Some(b) = AutoCadConsole::find() {
+        v.push(Box::new(b));
+    }
+    v
+}
+
+/// Opens a DWG by converting it to DXF. Also returns the name of the engine used.
+pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, String)> {
+    let path = path.as_ref();
+    let backends = available_backends();
+    if backends.is_empty() {
+        return Err(DwgError::NoBackend);
+    }
+    let mut last_err = None;
+    for b in backends {
+        let dir = tempfile::tempdir()?;
+        let dxf = dir.path().join("converted.dxf");
+        match b.dwg_to_dxf(path, &dxf).and_then(|_| Ok(smartcad_dxf::read_file(&dxf)?)) {
+            Ok((mut doc, report)) => {
+                doc.file_path = Some(path.to_path_buf());
+                return Ok((doc, report, b.name().to_string()));
+            }
+            Err(e) => {
+                log::warn!("{}: {e}", b.name());
+                last_err = Some(e);
+            }
+        }
+    }
+    Err(last_err.unwrap_or(DwgError::NoBackend))
+}
+
+/// Saves the document as DWG.
+pub fn write_file(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<String> {
+    let path = path.as_ref();
+    let backends = available_backends();
+    if backends.is_empty() {
+        return Err(DwgError::NoBackend);
+    }
+    let dir = tempfile::tempdir()?;
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let dxf = dir.path().join(format!("{stem}.dxf"));
+    smartcad_dxf::write_file(doc, &dxf)?;
+    let mut last_err = None;
+    for b in backends {
+        let tmp_out = dir.path().join(format!("{stem}.dwg"));
+        match b.dxf_to_dwg(&dxf, &tmp_out, version) {
+            Ok(()) => {
+                std::fs::copy(&tmp_out, path)?;
+                return Ok(b.name().to_string());
+            }
+            Err(e) => {
+                log::warn!("{}: {e}", b.name());
+                last_err = Some(e);
+            }
+        }
+    }
+    Err(last_err.unwrap_or(DwgError::NoBackend))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_labels() {
+        assert_eq!(DwgVersion::default().year(), "2018");
+        assert_eq!(DwgVersion::ALL.len(), 6);
+    }
+}
