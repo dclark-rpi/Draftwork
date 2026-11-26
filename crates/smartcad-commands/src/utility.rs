@@ -1,0 +1,330 @@
+//! Utility commands: zoom, inquiry, files, settings.
+
+use crate::draw::{ghost, rectangle};
+use crate::engine::{Command, Ctx, Request};
+use crate::modify::deg;
+use crate::prompt::{Input, Prompt, Step};
+use smartcad_core::entity::*;
+use smartcad_core::{Document, Entity, EntityId};
+use smartcad_geom::{BBox, Point2};
+
+fn n(v: f64) -> String {
+    let s = format!("{v:.4}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// Command that immediately sends a request to the application.
+pub struct RequestCmd(pub Request);
+
+impl Command for RequestCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        ctx.requests.push(self.0.clone());
+        Step::Done
+    }
+    fn input(&mut self, _ctx: &mut Ctx, _input: Input) -> Step {
+        Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ ZOOM
+
+#[derive(Default)]
+pub struct ZoomCmd {
+    corner: Option<Point2>,
+}
+
+impl Command for ZoomCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(
+            Prompt::point("Specify corner of window, enter a scale factor (nX)")
+                .keywords(&[("All", "A"), ("Center", "C"), ("Extents", "E"), ("Previous", "P"), ("Window", "W")])
+                .with_default("real time")
+                .accept_text(),
+        )
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Some(a) = self.corner {
+            if let Input::Point(b) = input {
+                ctx.requests.push(Request::ZoomWindow(BBox::new(a, b)));
+            }
+            return Step::Done;
+        }
+        match input {
+            Input::Keyword(k) => match k.as_str() {
+                "A" | "E" => {
+                    ctx.requests.push(Request::ZoomExtents);
+                    Step::Done
+                }
+                "P" => {
+                    ctx.requests.push(Request::ZoomPrevious);
+                    Step::Done
+                }
+                "C" => Step::Prompt(Prompt::point("Specify center point")),
+                _ => Step::Prompt(Prompt::point("Specify first corner")),
+            },
+            Input::Point(p) => {
+                self.corner = Some(p);
+                Step::Prompt(Prompt::point("Specify opposite corner").with_base(p))
+            }
+            Input::Text(t) => {
+                let t = t.trim().to_uppercase();
+                let num = t.trim_end_matches("XP").trim_end_matches('X');
+                match crate::coords::parse_number(num) {
+                    Some(f) if f > 0.0 => ctx.requests.push(Request::ZoomScale(f)),
+                    _ => ctx.print("Invalid option."),
+                }
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.corner.map(|a| vec![ghost(rectangle(a, cursor))]).unwrap_or_default()
+    }
+}
+
+/// ZOOM Extents shortcut command.
+#[derive(Default)]
+pub struct ZoomExtentsCmd;
+
+impl Command for ZoomExtentsCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        ctx.requests.push(Request::ZoomExtents);
+        Step::Done
+    }
+    fn input(&mut self, _ctx: &mut Ctx, _input: Input) -> Step {
+        Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ DIST / ID
+
+#[derive(Default)]
+pub struct DistCmd {
+    first: Option<Point2>,
+}
+
+impl Command for DistCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::point("Specify first point"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (self.first, input) {
+            (None, Input::Point(p)) => {
+                self.first = Some(p);
+                Step::Prompt(Prompt::point("Specify second point").with_base(p))
+            }
+            (Some(a), Input::Point(b)) => {
+                let d = b - a;
+                ctx.print(smartcad_i18n::tf!(
+                    "Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0",
+                    n(d.length()),
+                    deg(smartcad_geom::normalize_angle(d.angle()))
+                ));
+                ctx.print(format!("Delta X = {},  Delta Y = {},  Delta Z = 0", n(d.x), n(d.y)));
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.first.map(|a| vec![ghost(Line::new(a, cursor))]).unwrap_or_default()
+    }
+}
+
+#[derive(Default)]
+pub struct IdCmd;
+
+impl Command for IdCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::point("Specify point"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Input::Point(p) = input {
+            ctx.print(format!("X = {}     Y = {}     Z = 0", n(p.x), n(p.y)));
+        }
+        Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ LIST
+
+#[derive(Default)]
+pub struct ListCmd {
+    ids: Vec<EntityId>,
+}
+
+/// Text description of an entity (as the LIST command).
+pub fn describe(doc: &Document, e: &Entity) -> Vec<String> {
+    let mut v = vec![smartcad_i18n::tf!(
+        "{}  Layer: \"{}\"  Color: {}  Linetype: {}",
+        e.type_name(),
+        e.layer,
+        e.color.display_name(),
+        e.linetype
+    )];
+    let p = |q: Point2| format!("X={} Y={}", n(q.x), n(q.y));
+    match &e.kind {
+        EntityKind::Line(l) => {
+            v.push(smartcad_i18n::tf!("  from point {}  to point {}", p(l.start), p(l.end)));
+            v.push(smartcad_i18n::tf!(
+                "  Length = {},  Angle = {}",
+                n(l.start.distance(l.end)),
+                deg(smartcad_geom::normalize_angle(l.start.angle_to(l.end)))
+            ));
+        }
+        EntityKind::Circle(c) => {
+            v.push(smartcad_i18n::tf!("  center {}  radius {}", p(c.center), n(c.radius)));
+            v.push(smartcad_i18n::tf!(
+                "  circumference {}  area {}",
+                n(std::f64::consts::TAU * c.radius),
+                n(std::f64::consts::PI * c.radius * c.radius)
+            ));
+        }
+        EntityKind::Arc(a) => {
+            v.push(smartcad_i18n::tf!("  center {}  radius {}", p(a.center), n(a.radius)));
+            v.push(smartcad_i18n::tf!("  start angle {}  end angle {}", deg(a.start_angle), deg(a.end_angle)));
+        }
+        EntityKind::Polyline(pl) => {
+            v.push(smartcad_i18n::tf!("  {} vertices, {}", pl.vertices.len(), smartcad_i18n::tr(if pl.closed { "closed" } else { "open" })));
+            let len: f64 = smartcad_core::geometry::polyline_curves(pl).iter().map(|c| c.length()).sum();
+            v.push(smartcad_i18n::tf!("  length {}", n(len)));
+            for vx in &pl.vertices {
+                v.push(smartcad_i18n::tf!("  at point {}", p(vx.pos)));
+            }
+        }
+        EntityKind::Text(t) => v.push(smartcad_i18n::tf!("  text \"{}\"  height {}  point {}", t.value, n(t.height), p(t.insert))),
+        EntityKind::MText(m) => v.push(smartcad_i18n::tf!("  text \"{}\"  height {}", m.value, n(m.height))),
+        EntityKind::Insert(i) => v.push(smartcad_i18n::tf!(
+            "  block \"{}\"  point {}  scale {}/{}  rotation {}",
+            i.block,
+            p(i.insert),
+            n(i.scale.x),
+            n(i.scale.y),
+            deg(i.rotation)
+        )),
+        _ => {
+            let bb = doc.bbox_of(e.id);
+            if !bb.is_empty() {
+                v.push(smartcad_i18n::tf!("  extents {} - {}", p(bb.min), p(bb.max)));
+            }
+        }
+    }
+    v
+}
+
+impl ListCmd {
+    fn run(&self, ctx: &mut Ctx) -> Step {
+        for id in &self.ids {
+            if let Some(e) = ctx.doc.entity(*id).cloned() {
+                for l in describe(ctx.doc, &e) {
+                    ctx.print(l);
+                }
+            }
+        }
+        Step::Done
+    }
+}
+
+impl Command for ListCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let pre = std::mem::take(ctx.selection);
+        if pre.is_empty() {
+            Step::Prompt(Prompt::select("Select objects"))
+        } else {
+            self.ids = pre;
+            self.run(ctx)
+        }
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Input::SelectionDone = input {
+            self.ids = std::mem::take(ctx.selection);
+            return self.run(ctx);
+        }
+        Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ LTSCALE
+
+#[derive(Default)]
+pub struct LtScaleCmd;
+
+impl Command for LtScaleCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        Step::Prompt(
+            Prompt::value("Enter new linetype scale factor").with_default(n(ctx.doc.header.ltscale)),
+        )
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Input::Value(v) = input {
+            if v > 0.0 {
+                ctx.doc.header.ltscale = v;
+                ctx.requests.push(Request::Regen);
+                ctx.print("Regenerating model.");
+            }
+        }
+        Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ PLOT
+
+/// PLOT: chooses the area, then the application opens the plot dialog.
+#[derive(Default)]
+pub struct PlotCmd {
+    corner: Option<Point2>,
+    window: bool,
+}
+
+impl Command for PlotCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(
+            Prompt::new("Specify plot area", crate::prompt::InputMode::Keyword)
+                .keywords(&[("Extents", "E"), ("Display", "D"), ("Window", "W")])
+                .with_default("Extents"),
+        )
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        use crate::engine::PlotArea;
+        if self.window {
+            return match (self.corner, input) {
+                (None, Input::Point(p)) => {
+                    self.corner = Some(p);
+                    Step::Prompt(Prompt::point("Specify opposite corner").with_base(p))
+                }
+                (Some(a), Input::Point(b)) => {
+                    ctx.requests.push(Request::Plot(PlotArea::Window(BBox::new(a, b))));
+                    Step::Done
+                }
+                _ => Step::Done,
+            };
+        }
+        match input {
+            Input::Keyword(k) if k == "W" => {
+                self.window = true;
+                Step::Prompt(Prompt::point("Specify first corner"))
+            }
+            Input::Keyword(k) if k == "D" => {
+                ctx.requests.push(Request::Plot(PlotArea::Display));
+                Step::Done
+            }
+            _ => {
+                ctx.requests.push(Request::Plot(PlotArea::Extents));
+                Step::Done
+            }
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.corner.map(|a| vec![ghost(rectangle(a, cursor))]).unwrap_or_default()
+    }
+}

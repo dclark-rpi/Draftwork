@@ -1,0 +1,292 @@
+//! Block commands: BLOCK, INSERT, WBLOCK, PURGE.
+
+use crate::engine::{Command, Ctx, Request};
+use crate::prompt::{Input, Prompt, Step};
+use smartcad_core::entity::*;
+use smartcad_core::{Block, Document, Entity, EntityId};
+use smartcad_geom::{Affine2, Point2, Vec2};
+
+// ------------------------------------------------------------------ BLOCK
+
+#[derive(Default)]
+pub struct BlockCmd {
+    name: String,
+    base: Option<Point2>,
+}
+
+impl Command for BlockCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::text("Enter block name"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::Text(t) if self.name.is_empty() => {
+                let name = t.trim().to_string();
+                if name.is_empty() || name.starts_with('*') || name.contains(['<', '>', '/', '\\', '"', ':', '?', '|', '=']) {
+                    ctx.print("Invalid block name.");
+                    return Step::Prompt(Prompt::text("Enter block name"));
+                }
+                if ctx.doc.block(&name).is_some() {
+                    ctx.print(smartcad_i18n::tf!("Block \"{}\" already exists and will be redefined.", name));
+                }
+                self.name = name;
+                Step::Prompt(Prompt::point("Specify insertion base point"))
+            }
+            Input::Point(p) if self.base.is_none() => {
+                self.base = Some(p);
+                Step::Prompt(Prompt::select("Select objects"))
+            }
+            Input::SelectionDone => {
+                let ids = ctx.take_selection();
+                if ids.is_empty() {
+                    ctx.print("No objects selected: block not created.");
+                    return Step::Done;
+                }
+                let base = self.base.unwrap();
+                let mut block = Block::new(&self.name, base);
+                block.entities = ids.iter().filter_map(|id| ctx.doc.entity(*id).cloned()).collect();
+                ctx.doc.insert_block(block);
+                // As AutoCAD "Convert to block": the objects are replaced by an insert.
+                for id in &ids {
+                    ctx.doc.erase(*id);
+                }
+                let ins = Insert::new(&self.name, base);
+                ctx.doc.add(ctx.doc.new_entity(ins));
+                ctx.print(smartcad_i18n::tf!("Block \"{}\" created with {} objects.", self.name, ids.len()));
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+}
+
+// ------------------------------------------------------------------ INSERT
+
+#[derive(Default)]
+pub struct InsertCmd {
+    name: Option<String>,
+    scale: f64,
+    rotation_deg: f64,
+    /// Pending sub-prompt: 'S' scale, 'R' rotation.
+    sub: Option<char>,
+}
+
+impl InsertCmd {
+    fn point_prompt(&self) -> Step {
+        Step::Prompt(Prompt::point("Specify insertion point").keywords(&[("Scale", "S"), ("Rotate", "R")]))
+    }
+
+    fn entity_at(&self, p: Point2) -> Option<Entity> {
+        let mut ins = Insert::new(self.name.as_deref()?, p);
+        ins.scale = Vec2::new(self.scale, self.scale);
+        ins.rotation = smartcad_geom::deg_to_rad(self.rotation_deg);
+        Some(Entity::new(ins))
+    }
+}
+
+impl Command for InsertCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        self.scale = ctx.vars.insert_scale;
+        self.rotation_deg = ctx.vars.insert_rotation;
+        let mut p = Prompt::text("Enter block name");
+        if let Some(d) = ctx.vars.last_block.clone() {
+            p = p.with_default(d);
+        }
+        Step::Prompt(p)
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Some(which) = self.sub.take() {
+            if let Input::Value(v) = input {
+                if which == 'S' && v > 0.0 {
+                    self.scale = v;
+                    ctx.vars.insert_scale = v;
+                } else if which == 'R' {
+                    self.rotation_deg = v;
+                    ctx.vars.insert_rotation = v;
+                }
+            }
+            return self.point_prompt();
+        }
+        match input {
+            Input::Text(t) if self.name.is_none() => {
+                let name = t.trim();
+                match ctx.doc.block(name) {
+                    Some(b) => {
+                        self.name = Some(b.name.clone());
+                        ctx.vars.last_block = Some(b.name.clone());
+                        self.point_prompt()
+                    }
+                    None => {
+                        ctx.print(smartcad_i18n::tf!("Block \"{}\" not found.", name));
+                        Step::Prompt(Prompt::text("Enter block name"))
+                    }
+                }
+            }
+            Input::Enter if self.name.is_none() => match ctx.vars.last_block.clone() {
+                Some(n) if ctx.doc.block(&n).is_some() => {
+                    self.name = Some(n);
+                    self.point_prompt()
+                }
+                _ => Step::Done,
+            },
+            Input::Keyword(k) => {
+                let s = k == "S";
+                self.sub = Some(if s { 'S' } else { 'R' });
+                Step::Prompt(if s {
+                    Prompt::value("Specify scale factor").with_default(self.scale)
+                } else {
+                    Prompt::value("Specify rotation angle (degrees)").with_default(self.rotation_deg)
+                })
+            }
+            Input::Point(p) => {
+                if let Some(mut e) = self.entity_at(p) {
+                    let props = ctx.doc.new_entity(PointEnt { pos: p });
+                    e = e.with_props_of(&props);
+                    ctx.doc.add(e);
+                }
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.entity_at(cursor).into_iter().collect()
+    }
+}
+
+// ------------------------------------------------------------------ WBLOCK
+
+#[derive(Default)]
+pub struct WBlockCmd {
+    ids: Vec<EntityId>,
+}
+
+impl Command for WBlockCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let pre = ctx.take_selection();
+        if pre.is_empty() {
+            return Step::Prompt(Prompt::select("Select objects to write to file"));
+        }
+        self.ids = pre;
+        Step::Prompt(Prompt::point("Specify base point"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::SelectionDone => {
+                self.ids = ctx.take_selection();
+                if self.ids.is_empty() {
+                    return Step::Done;
+                }
+                Step::Prompt(Prompt::point("Specify base point"))
+            }
+            Input::Point(p) => {
+                ctx.requests.push(Request::WriteBlock { ids: self.ids.clone(), base: p });
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+}
+
+/// Builds a new document containing copies of `ids` moved so that `base` is the origin,
+/// with the layers, linetypes and blocks they need (WBLOCK).
+pub fn extract_document(doc: &Document, ids: &[EntityId], base: Point2) -> Document {
+    let mut out = Document::new();
+    let t = Affine2::translation(-base);
+    let mut needed_blocks: Vec<String> = vec![];
+    for id in ids {
+        let Some(e) = doc.entity(*id) else { continue };
+        collect_blocks(doc, e, &mut needed_blocks);
+        if let Some(l) = doc.layers.get(&e.layer) {
+            out.layers.insert(l.clone());
+        }
+        out.add(e.transformed(&t));
+    }
+    for name in needed_blocks {
+        if let Some(b) = doc.block(&name) {
+            for e in &b.entities {
+                if let Some(l) = doc.layers.get(&e.layer) {
+                    out.layers.insert(l.clone());
+                }
+            }
+            out.insert_block(b.clone());
+        }
+    }
+    for lt in doc.linetypes.iter() {
+        out.linetypes.insert(lt.clone());
+    }
+    for d in doc.dim_styles.iter() {
+        out.dim_styles.insert(d.clone());
+    }
+    out.clear_history();
+    out
+}
+
+fn collect_blocks(doc: &Document, e: &Entity, out: &mut Vec<String>) {
+    let name = match &e.kind {
+        EntityKind::Insert(i) => i.block.clone(),
+        EntityKind::Dimension(d) => d.block.clone(),
+        _ => return,
+    };
+    if out.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+        return;
+    }
+    out.push(name.clone());
+    if let Some(b) = doc.block(&name) {
+        for be in &b.entities {
+            collect_blocks(doc, be, out);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ PURGE
+
+pub struct PurgeCmd;
+
+impl Command for PurgeCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let (b, l) = ctx.doc.purge();
+        ctx.print(smartcad_i18n::tf!("Purged {} unused blocks and {} layers.", b, l));
+        Step::Done
+    }
+
+    fn input(&mut self, _ctx: &mut Ctx, _input: Input) -> Step {
+        Step::Done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Engine, default_registry};
+    use smartcad_core::{Document, EntityKind};
+    use smartcad_geom::Point2;
+
+    #[test]
+    fn block_then_insert() {
+        let mut e = Engine::new(default_registry());
+        let mut d = Document::new();
+        let mut s = vec![];
+        let c = Point2::ZERO;
+        for t in ["C", "0,0", "5", "L", "-5,0", "5,0", ""] {
+            e.text(t, c, &mut d, &mut s, 0.1);
+        }
+        s = d.entities().map(|x| x.id).collect();
+        for t in ["BLOCK", "SCREW", "0,0"] {
+            e.text(t, c, &mut d, &mut s, 0.1);
+        }
+        e.enter(&mut d, &mut s, 0.1);
+        assert!(d.block("SCREW").is_some());
+        assert_eq!(d.entity_count(), 1);
+        for t in ["INSERTCMD", "SCREW", "100,0"] {
+            e.text(t, c, &mut d, &mut s, 0.1);
+        }
+        assert_eq!(d.entity_count(), 2);
+        assert!(d.entities().all(|x| matches!(x.kind, EntityKind::Insert(_))));
+        let bb = d.extents();
+        assert!((bb.max.x - 105.0).abs() < 1e-9);
+    }
+}

@@ -1,0 +1,563 @@
+//! Command engine: registry, context, prompt/input loop.
+
+use crate::coords::{parse_number, parse_point};
+use crate::prompt::{Input, InputMode, Prompt, Step};
+use smartcad_core::{Document, Entity, EntityId};
+use smartcad_geom::{BBox, Point2, deg_to_rad};
+use std::collections::HashMap;
+
+/// Actions a command asks the application to perform (view, files, windows).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    ZoomExtents,
+    ZoomWindow(BBox),
+    ZoomScale(f64),
+    ZoomPrevious,
+    ZoomCenter(Point2),
+    Regen,
+    New,
+    Open,
+    Save,
+    SaveAs,
+    Close,
+    Exit,
+    LayerManager,
+    Properties,
+    OsnapSettings,
+    Options,
+    DimStyleManager,
+    /// Open the plot dialog (PLOT).
+    PlotDialog,
+    /// Plot area picked on the command line (-PLOT, or the dialog's Window< button).
+    Plot(PlotArea),
+    /// Write the given objects to a DXF file (WBLOCK).
+    WriteBlock { ids: Vec<EntityId>, base: Point2 },
+    /// Open the block insertion dialog.
+    InsertDialog,
+}
+
+/// Area chosen in the PLOT command.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlotArea {
+    Extents,
+    Display,
+    Window(BBox),
+}
+
+/// Session variables kept between commands.
+#[derive(Clone, Debug)]
+pub struct Vars {
+    pub offset_dist: Option<f64>,
+    pub polygon_sides: u32,
+    pub polygon_inscribed: bool,
+    pub text_rotation: f64,
+    pub circle_radius: f64,
+    pub pline_width: f64,
+    pub chamfer_d1: f64,
+    pub chamfer_d2: f64,
+    pub array_rows: u32,
+    pub array_cols: u32,
+    pub array_row_dist: f64,
+    pub array_col_dist: f64,
+    pub array_count: u32,
+    pub hatch_pattern: String,
+    pub hatch_scale: f64,
+    pub hatch_angle: f64,
+    /// Last dimension created (for DIMCONTINUE / DIMBASELINE).
+    pub last_dim: Option<EntityId>,
+    pub last_block: Option<String>,
+    pub insert_scale: f64,
+    pub insert_rotation: f64,
+    pub lengthen_value: f64,
+    /// Clipboard shared by all open drawings.
+    pub clipboard: Option<crate::clipboard::Clip>,
+}
+
+impl Default for Vars {
+    fn default() -> Self {
+        Self {
+            offset_dist: None,
+            polygon_sides: 4,
+            polygon_inscribed: true,
+            text_rotation: 0.0,
+            circle_radius: 10.0,
+            pline_width: 0.0,
+            chamfer_d1: 0.0,
+            chamfer_d2: 0.0,
+            array_rows: 3,
+            array_cols: 4,
+            array_row_dist: 10.0,
+            array_col_dist: 10.0,
+            array_count: 6,
+            hatch_pattern: "ANSI31".into(),
+            hatch_scale: 1.0,
+            hatch_angle: 0.0,
+            last_dim: None,
+            last_block: None,
+            insert_scale: 1.0,
+            insert_rotation: 0.0,
+            lengthen_value: 10.0,
+            clipboard: None,
+        }
+    }
+}
+
+/// Context passed to the commands.
+pub struct Ctx<'a> {
+    pub doc: &'a mut Document,
+    /// Current selection set (pre-selection or collected by the command).
+    pub selection: &'a mut Vec<EntityId>,
+    pub requests: &'a mut Vec<Request>,
+    pub vars: &'a mut Vars,
+    out: &'a mut Vec<String>,
+    /// Picking tolerance in drawing units (pickbox size).
+    pub pick_tol: f64,
+    /// Last selection window (used by STRETCH).
+    pub window: Option<BBox>,
+}
+
+impl Ctx<'_> {
+    /// Message in the command line history.
+    pub fn print(&mut self, msg: impl Into<String>) {
+        self.out.push(translate(msg.into()));
+    }
+
+    /// Takes the current selection excluding objects on locked layers.
+    pub fn take_selection(&mut self) -> Vec<EntityId> {
+        let all = std::mem::take(self.selection);
+        let (ok, locked): (Vec<_>, Vec<_>) = all.into_iter().partition(|id| !self.doc.is_locked(*id));
+        if !locked.is_empty() {
+            self.print(smartcad_i18n::tf!("{} objects are on a locked layer.", locked.len()));
+        }
+        ok.into_iter().filter(|id| self.doc.entity(*id).is_some()).collect()
+    }
+}
+
+/// An interactive command.
+pub trait Command {
+    /// Start: returns the first prompt (or `Done` for immediate commands).
+    fn start(&mut self, ctx: &mut Ctx) -> Step;
+    /// Receives an input and returns the next step.
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step;
+    /// Dynamic preview depending on the cursor position.
+    fn preview(&self, _doc: &Document, _cursor: Point2) -> Vec<Entity> {
+        vec![]
+    }
+    /// Objects to highlight during the command.
+    fn highlighted(&self) -> Vec<EntityId> {
+        vec![]
+    }
+    /// Called on ESC: the command may complete its partial work.
+    fn cancel(&mut self, _ctx: &mut Ctx) {}
+}
+
+/// Translates a message for the command line history.
+fn translate(s: String) -> String {
+    match smartcad_i18n::tr(&s) {
+        t if std::ptr::eq(t, s.as_str()) => s,
+        t => t.to_string(),
+    }
+}
+
+pub type Factory = fn() -> Box<dyn Command>;
+
+/// Description of a registered command.
+#[derive(Clone)]
+pub struct CommandInfo {
+    /// Global (English) name, e.g. "LINE".
+    pub name: &'static str,
+    /// Local name in the translation table (e.g. the Italian name); equal to `name` if none.
+    pub local: &'static str,
+    pub aliases: &'static [&'static str],
+    pub description: &'static str,
+    pub factory: Factory,
+}
+
+impl CommandInfo {
+    /// Name shown to the user in the current language.
+    pub fn display(&self) -> &'static str {
+        smartcad_i18n::command_display(self.name)
+    }
+
+    /// Description in the current language.
+    pub fn desc(&self) -> &'static str {
+        smartcad_i18n::tr(self.description)
+    }
+}
+
+/// Command registry: global names, local names and aliases.
+#[derive(Default, Clone)]
+pub struct Registry {
+    commands: Vec<CommandInfo>,
+    lookup: HashMap<String, usize>,
+}
+
+impl Registry {
+    /// Registers a command; local names and aliases of every translation are added too.
+    pub fn register(&mut self, mut info: CommandInfo) {
+        let idx = self.commands.len();
+        self.lookup.insert(info.name.to_uppercase(), idx);
+        for a in info.aliases {
+            self.lookup.entry(a.to_uppercase()).or_insert(idx);
+        }
+        for (name, local, aliases) in smartcad_i18n::command_names() {
+            if name == info.name {
+                info.local = local;
+                self.lookup.entry(local.to_uppercase()).or_insert(idx);
+                for a in aliases {
+                    self.lookup.entry(a.to_uppercase()).or_insert(idx);
+                }
+            }
+        }
+        self.commands.push(info);
+    }
+
+    /// Lookup by name, local name or alias. Accepts the `_`, `.`, `-` prefixes.
+    pub fn find(&self, name: &str) -> Option<&CommandInfo> {
+        // Command line variants such as -PLOT are registered with their dash.
+        if let Some(i) = self.lookup.get(&name.trim().trim_start_matches(['_', '.']).to_uppercase()) {
+            return Some(&self.commands[*i]);
+        }
+        let n = name.trim().trim_start_matches(['_', '.', '-', '\'']).to_uppercase();
+        self.lookup.get(&n).map(|i| &self.commands[*i])
+    }
+
+    /// Adds a user alias pointing to an existing command (acad.pgp style).
+    pub fn add_alias(&mut self, alias: &str, target: &str) -> bool {
+        let t = target.trim().trim_start_matches(['_', '.']).to_uppercase();
+        match self.lookup.get(&t).copied() {
+            Some(i) => {
+                self.lookup.insert(alias.trim().to_uppercase(), i);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn all(&self) -> &[CommandInfo] {
+        &self.commands
+    }
+
+    /// Names starting with the typed prefix (for auto-completion).
+    pub fn complete(&self, prefix: &str) -> Vec<&'static str> {
+        let p = prefix.trim().to_uppercase();
+        if p.is_empty() {
+            return vec![];
+        }
+        let mut v: Vec<&'static str> = self
+            .commands
+            .iter()
+            .flat_map(|c| [c.name, c.local])
+            .filter(|n| n.starts_with(&p))
+            .collect();
+        v.sort();
+        v.dedup();
+        v
+    }
+}
+
+/// Command engine state.
+pub struct Engine {
+    pub registry: Registry,
+    active: Option<(CommandInfo, Box<dyn Command>)>,
+    prompt: Option<Prompt>,
+    last_command: Option<String>,
+    pub last_point: Option<Point2>,
+    /// Text history (prompts and messages).
+    pub history: Vec<String>,
+    pub vars: Vars,
+    pub requests: Vec<Request>,
+    /// Last selection window drawn by the user.
+    pub last_window: Option<BBox>,
+    /// Number of inputs delivered to commands (used by ribbon macros to wait for the user).
+    pub inputs: u64,
+    /// Recently used commands, most recent first.
+    pub recent: Vec<&'static str>,
+}
+
+impl Engine {
+    pub fn new(registry: Registry) -> Self {
+        Self {
+            registry,
+            active: None,
+            prompt: None,
+            last_command: None,
+            last_point: None,
+            history: vec![],
+            vars: Vars::default(),
+            requests: vec![],
+            last_window: None,
+            inputs: 0,
+            recent: vec![],
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active.is_some()
+    }
+
+    pub fn active_name(&self) -> Option<&'static str> {
+        self.active.as_ref().map(|(i, _)| i.name)
+    }
+
+    pub fn prompt(&self) -> Option<&Prompt> {
+        self.prompt.as_ref()
+    }
+
+    /// Current prompt, or "Command:" when idle.
+    pub fn prompt_text(&self) -> String {
+        self.prompt.as_ref().map(|p| p.full_text()).unwrap_or_else(|| "Command:".into())
+    }
+
+    pub fn last_command(&self) -> Option<&str> {
+        self.last_command.as_deref()
+    }
+
+    pub fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.active.as_ref().map(|(_, c)| c.preview(doc, cursor)).unwrap_or_default()
+    }
+
+    pub fn highlighted(&self) -> Vec<EntityId> {
+        self.active.as_ref().map(|(_, c)| c.highlighted()).unwrap_or_default()
+    }
+
+    pub fn print(&mut self, s: impl Into<String>) {
+        self.history.push(translate(s.into()));
+    }
+
+    fn ctx<'a>(
+        doc: &'a mut Document,
+        selection: &'a mut Vec<EntityId>,
+        requests: &'a mut Vec<Request>,
+        vars: &'a mut Vars,
+        out: &'a mut Vec<String>,
+        pick_tol: f64,
+        window: Option<BBox>,
+    ) -> Ctx<'a> {
+        Ctx { doc, selection, requests, vars, out, pick_tol, window }
+    }
+
+    /// Starts a command by name/alias.
+    pub fn run(&mut self, name: &str, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        if self.active.is_some() {
+            self.cancel(doc, selection, pick_tol);
+        }
+        let upper = name.trim().trim_start_matches(['_', '.', '-']).to_uppercase();
+        // Commands handled directly by the engine.
+        let global = smartcad_i18n::global_command(&upper);
+        match global.as_str() {
+            "U" | "UNDO" => {
+                self.history.push(smartcad_i18n::tf!("Command: {}", upper));
+                match doc.undo() {
+                    Some(n) => self.history.push(smartcad_i18n::tf!("Undo: {}", n)),
+                    None => self.print("Nothing to undo."),
+                }
+                selection.clear();
+                self.last_command = Some(upper);
+                return;
+            }
+            "REDO" | "MREDO" => {
+                self.history.push(smartcad_i18n::tf!("Command: {}", upper));
+                match doc.redo() {
+                    Some(n) => self.history.push(smartcad_i18n::tf!("Redo: {}", n)),
+                    None => self.print("Nothing to redo."),
+                }
+                self.last_command = Some(upper);
+                return;
+            }
+            _ => {}
+        }
+        let Some(info) = self.registry.find(name).cloned() else {
+            self.history.push(smartcad_i18n::tf!("Unknown command \"{}\". Press F1 for help.", name.trim()));
+            return;
+        };
+        self.history.push(smartcad_i18n::tf!("Command: {}", info.display()));
+        self.last_command = Some(info.name.to_string());
+        self.recent.retain(|n| *n != info.name);
+        self.recent.insert(0, info.name);
+        self.recent.truncate(10);
+        let mut cmd = (info.factory)();
+        doc.begin(info.name);
+        let step = {
+            let mut ctx = Self::ctx(doc, selection, &mut self.requests, &mut self.vars, &mut self.history, pick_tol, self.last_window);
+            cmd.start(&mut ctx)
+        };
+        self.active = Some((info, cmd));
+        self.apply_step(step, doc);
+    }
+
+    /// Repeats the last command (empty Enter/Space).
+    pub fn repeat_last(&mut self, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        if let Some(name) = self.last_command.clone() {
+            self.run(&name, doc, selection, pick_tol);
+        }
+    }
+
+    fn apply_step(&mut self, step: Step, doc: &mut Document) {
+        match step {
+            Step::Prompt(p) => self.prompt = Some(p),
+            Step::Done => {
+                self.active = None;
+                self.prompt = None;
+                doc.commit();
+            }
+        }
+    }
+
+    fn deliver(&mut self, input: Input, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        self.inputs += 1;
+        if let Input::Point(p) = &input {
+            self.last_point = Some(*p);
+        }
+        let Some((_, cmd)) = self.active.as_mut() else { return };
+        let step = {
+            let mut ctx = Self::ctx(doc, selection, &mut self.requests, &mut self.vars, &mut self.history, pick_tol, self.last_window);
+            cmd.input(&mut ctx, input)
+        };
+        self.apply_step(step, doc);
+    }
+
+    /// Click in the drawing area (point with snap/ortho already applied).
+    pub fn point(&mut self, p: Point2, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        let Some(prompt) = self.prompt.clone() else { return };
+        match prompt.mode {
+            InputMode::Entity => match doc.pick(p, pick_tol) {
+                Some(id) => self.deliver(Input::Entity(id, p), doc, selection, pick_tol),
+                None => self.print("No objects found."),
+            },
+            InputMode::Point | InputMode::Value | InputMode::Angle => {
+                self.deliver(Input::Point(p), doc, selection, pick_tol)
+            }
+            // Click selection is handled by the application.
+            InputMode::Selection | InputMode::Text | InputMode::Keyword => {}
+        }
+    }
+
+    /// Empty Enter (or Space / right click).
+    pub fn enter(&mut self, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        match self.prompt.as_ref().map(|p| p.mode) {
+            None => self.repeat_last(doc, selection, pick_tol),
+            Some(InputMode::Selection) => self.deliver(Input::SelectionDone, doc, selection, pick_tol),
+            Some(_) => self.deliver(Input::Enter, doc, selection, pick_tol),
+        }
+    }
+
+    /// ESC: cancels the current command.
+    pub fn cancel(&mut self, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        if let Some((_, mut cmd)) = self.active.take() {
+            {
+                let mut ctx = Self::ctx(doc, selection, &mut self.requests, &mut self.vars, &mut self.history, pick_tol, self.last_window);
+                cmd.cancel(&mut ctx);
+            }
+            self.print("*Cancel*");
+            doc.commit();
+        }
+        self.prompt = None;
+    }
+
+    /// Text typed in the command line and confirmed with Enter.
+    /// `cursor` is the current position (for direct distance entry).
+    pub fn text(
+        &mut self,
+        text: &str,
+        cursor: Point2,
+        doc: &mut Document,
+        selection: &mut Vec<EntityId>,
+        pick_tol: f64,
+    ) {
+        let Some(prompt) = self.prompt.clone() else {
+            if text.trim().is_empty() {
+                self.repeat_last(doc, selection, pick_tol);
+            } else {
+                self.run(text, doc, selection, pick_tol);
+            }
+            return;
+        };
+        self.history.push(format!("{} {}", prompt.full_text(), text));
+        if prompt.mode == InputMode::Text {
+            if text.is_empty() {
+                self.deliver(Input::Enter, doc, selection, pick_tol);
+            } else {
+                self.deliver(Input::Text(text.to_string()), doc, selection, pick_tol);
+            }
+            return;
+        }
+        let t = text.trim();
+        if t.is_empty() {
+            self.enter(doc, selection, pick_tol);
+            return;
+        }
+        if let Some(k) = prompt.find_keyword(t) {
+            let key = k.key.clone();
+            self.deliver(Input::Keyword(key), doc, selection, pick_tol);
+            return;
+        }
+        if prompt.accepts_text && parse_point(t, self.last_point).is_none() && parse_number(t).is_none() {
+            self.deliver(Input::Text(t.to_string()), doc, selection, pick_tol);
+            return;
+        }
+        match prompt.mode {
+            InputMode::Point => {
+                if let Some(p) = parse_point(t, self.last_point.or(prompt.base)) {
+                    self.deliver(Input::Point(p), doc, selection, pick_tol);
+                } else if let Some(d) = parse_number(t) {
+                    // Direct distance entry along the cursor direction.
+                    match prompt.base.or(self.last_point) {
+                        Some(base) => {
+                            let dir = (cursor - base).normalize();
+                            let dir = if dir.length() == 0.0 { Point2::X } else { dir };
+                            self.deliver(Input::Point(base + dir * d), doc, selection, pick_tol);
+                        }
+                        None => self.print("Invalid point."),
+                    }
+                } else {
+                    self.print("Invalid point or option.");
+                }
+            }
+            InputMode::Value => match parse_number(t) {
+                Some(v) => self.deliver(Input::Value(v), doc, selection, pick_tol),
+                None => match parse_point(t, self.last_point) {
+                    Some(p) => self.deliver(Input::Point(p), doc, selection, pick_tol),
+                    None => self.print("Requires a numeric value or a point."),
+                },
+            },
+            InputMode::Angle => match parse_number(t) {
+                Some(v) => self.deliver(Input::Value(deg_to_rad(v)), doc, selection, pick_tol),
+                None => self.print("Requires a valid angle."),
+            },
+            InputMode::Selection => {
+                let u = t.to_uppercase();
+                if smartcad_i18n::is_word("ALL", &u) {
+                    let ids: Vec<EntityId> =
+                        doc.entities().filter(|e| doc.is_visible(e)).map(|e| e.id).collect();
+                    self.history.push(smartcad_i18n::tf!("{} found", ids.len()));
+                    for id in ids {
+                        if !selection.contains(&id) {
+                            selection.push(id);
+                        }
+                    }
+                } else if let Some(p) = parse_point(t, self.last_point) {
+                    if let Some(id) = doc.pick(p, pick_tol) {
+                        if !selection.contains(&id) {
+                            selection.push(id);
+                        }
+                        self.print("1 found");
+                    }
+                } else {
+                    self.print("Invalid option. Specify objects or ALL.");
+                }
+            }
+            InputMode::Entity => match parse_point(t, self.last_point) {
+                Some(p) => self.point(p, doc, selection, pick_tol),
+                None => self.print("Select an object."),
+            },
+            InputMode::Keyword => self.print("Invalid option."),
+            InputMode::Text => unreachable!(),
+        }
+    }
+
+    /// Pending requests for the application.
+    pub fn take_requests(&mut self) -> Vec<Request> {
+        std::mem::take(&mut self.requests)
+    }
+}

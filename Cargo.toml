@@ -6,6 +6,7 @@ members = [
     "crates/smartcad-core",
     "crates/smartcad-dxf",
     "crates/smartcad-dwg",
+    "crates/smartcad-commands",
 ]
 
 [workspace.package]
@@ -20,6 +21,7 @@ smartcad-i18n = { path = "crates/smartcad-i18n" }
 smartcad-core = { path = "crates/smartcad-core" }
 smartcad-dxf = { path = "crates/smartcad-dxf" }
 smartcad-dwg = { path = "crates/smartcad-dwg" }
+smartcad-commands = { path = "crates/smartcad-commands" }
 
 indexmap = "2"
 thiserror = "2"
