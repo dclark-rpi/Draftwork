@@ -1,0 +1,956 @@
+//! DXF R2000 (AC1015) writing.
+
+use crate::encoding::encode_text;
+use smartcad_core::entity::*;
+use smartcad_core::{Block, Color, Document, LineWeight};
+use smartcad_geom::{Affine2, Point2, ccw_sweep, rad_to_deg};
+use std::fmt::Write as _;
+
+struct W {
+    out: String,
+    handle: u64,
+    /// Entities are written to the paper space (group code 67).
+    paper: bool,
+}
+
+impl W {
+    fn new() -> Self {
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false }
+    }
+
+    fn next_handle(&mut self) -> u64 {
+        self.handle += 1;
+        self.handle
+    }
+
+    fn pair(&mut self, code: i32, value: impl std::fmt::Display) {
+        let _ = write!(self.out, "{code:>3}\n{value}\n");
+    }
+
+    fn s(&mut self, code: i32, value: &str) {
+        let v = encode_text(value);
+        self.pair(code, v);
+    }
+
+    fn f(&mut self, code: i32, v: f64) {
+        let v = if v.is_finite() { v } else { 0.0 };
+        // Enough precision and no exponential notation.
+        let s = format!("{v:.12}");
+        let s = s.trim_end_matches('0').trim_end_matches('.');
+        let s = if s.is_empty() || s == "-" || s == "-0" { "0" } else { s };
+        self.pair(code, s);
+    }
+
+    fn h(&mut self, code: i32, handle: u64) {
+        self.pair(code, format!("{handle:X}"));
+    }
+
+    fn pt(&mut self, xcode: i32, p: Point2) {
+        self.f(xcode, p.x);
+        self.f(xcode + 10, p.y);
+        self.f(xcode + 20, 0.0);
+    }
+}
+
+/// Fixed handles of the tables and main objects.
+mod hd {
+    pub const VPORT_TABLE: u64 = 0x8;
+    pub const LTYPE_TABLE: u64 = 0x5;
+    pub const LAYER_TABLE: u64 = 0x2;
+    pub const STYLE_TABLE: u64 = 0x3;
+    pub const VIEW_TABLE: u64 = 0x6;
+    pub const UCS_TABLE: u64 = 0x7;
+    pub const APPID_TABLE: u64 = 0x9;
+    pub const DIMSTYLE_TABLE: u64 = 0xA;
+    pub const BLOCK_RECORD_TABLE: u64 = 0x1;
+    pub const ROOT_DICT: u64 = 0xC;
+    pub const GROUP_DICT: u64 = 0xD;
+    pub const MODEL_RECORD: u64 = 0x1F;
+    pub const PAPER_RECORD: u64 = 0x1B;
+    pub const PLOTSTYLE_DICT: u64 = 0xE;
+    pub const PLOTSTYLE_NORMAL: u64 = 0xF;
+}
+
+fn reactors(w: &mut W, owner: u64) {
+    w.pair(102, "{ACAD_REACTORS");
+    w.h(330, owner);
+    w.pair(102, "}");
+}
+
+/// Serializes the document into an R2000 DXF string.
+pub fn write_string(doc: &Document) -> String {
+    let mut w = W::new();
+
+    // Blocks to write: user blocks + dimensions (with transforms applied).
+    let mut blocks: Vec<Block> = doc.blocks().cloned().collect();
+    let mut dim_blocks: Vec<(EntityId, String)> = Vec::new();
+    let mut anon = 0;
+    for e in doc.entities() {
+        if let EntityKind::Dimension(d) = &e.kind {
+            if d.block_transform != Affine2::IDENTITY {
+                if let Some(b) = doc.block(&d.block) {
+                    anon += 1;
+                    let name = format!("*D{}", 9000 + anon);
+                    let mut nb = Block::new(&name, b.base);
+                    nb.entities = b.entities.iter().map(|x| x.transformed(&d.block_transform)).collect();
+                    blocks.push(nb);
+                    dim_blocks.push((e.id, name));
+                }
+            }
+        }
+    }
+    let block_records: Vec<(String, u64)> = blocks
+        .iter()
+        .filter(|b| !is_layout_block(&b.name))
+        .map(|b| (b.name.clone(), w.next_handle()))
+        .collect();
+
+    write_header(&mut w, doc);
+    w.pair(0, "SECTION");
+    w.pair(2, "CLASSES");
+    w.pair(0, "ENDSEC");
+    write_tables(&mut w, doc, &block_records);
+
+    // BLOCKS
+    w.pair(0, "SECTION");
+    w.pair(2, "BLOCKS");
+    write_block_def(&mut w, "*Model_Space", Point2::ZERO, hd::MODEL_RECORD, &[], doc, &dim_blocks);
+    write_block_def(&mut w, "*Paper_Space", Point2::ZERO, hd::PAPER_RECORD, &[], doc, &dim_blocks);
+    for (name, rec_h) in &block_records {
+        let b = blocks.iter().find(|b| &b.name == name).unwrap();
+        write_block_def(&mut w, &b.name, b.base, *rec_h, &b.entities, doc, &dim_blocks);
+    }
+    w.pair(0, "ENDSEC");
+
+    // ENTITIES
+    w.pair(0, "SECTION");
+    w.pair(2, "ENTITIES");
+    for e in doc.entities() {
+        write_entity(&mut w, e, hd::MODEL_RECORD, &dim_blocks);
+    }
+    // Paper space of the active layout (other layouts are not written yet).
+    if let Some(b) = doc.block("*Paper_Space") {
+        w.paper = true;
+        for e in &b.entities {
+            write_entity(&mut w, e, hd::PAPER_RECORD, &dim_blocks);
+        }
+        w.paper = false;
+    }
+    w.pair(0, "ENDSEC");
+
+    // OBJECTS
+    w.pair(0, "SECTION");
+    w.pair(2, "OBJECTS");
+    w.pair(0, "DICTIONARY");
+    w.h(5, hd::ROOT_DICT);
+    w.h(330, 0);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    w.pair(3, "ACAD_GROUP");
+    w.h(350, hd::GROUP_DICT);
+    w.pair(3, "ACAD_PLOTSTYLENAME");
+    w.h(350, hd::PLOTSTYLE_DICT);
+    w.pair(0, "DICTIONARY");
+    w.h(5, hd::GROUP_DICT);
+    reactors(&mut w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    // Plot styles by name: "Normal" is the placeholder referenced by the layers.
+    w.pair(0, "ACDBDICTIONARYWDFLT");
+    w.h(5, hd::PLOTSTYLE_DICT);
+    reactors(&mut w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    w.pair(3, "Normal");
+    w.h(350, hd::PLOTSTYLE_NORMAL);
+    w.pair(100, "AcDbDictionaryWithDefault");
+    w.h(340, hd::PLOTSTYLE_NORMAL);
+    w.pair(0, "ACDBPLACEHOLDER");
+    w.h(5, hd::PLOTSTYLE_NORMAL);
+    reactors(&mut w, hd::PLOTSTYLE_DICT);
+    w.h(330, hd::PLOTSTYLE_DICT);
+    w.pair(0, "ENDSEC");
+    w.pair(0, "EOF");
+
+    // Update $HANDSEED now that the count is known.
+    let seed = format!("{:X}", w.handle + 1);
+    w.out.replacen("__HANDSEED__", &seed, 1)
+}
+
+fn is_layout_block(name: &str) -> bool {
+    let u = name.to_uppercase();
+    u.starts_with("*MODEL_SPACE") || u.starts_with("*PAPER_SPACE")
+}
+
+fn write_header(w: &mut W, doc: &Document) {
+    let h = &doc.header;
+    let ext = doc.extents();
+    let (emin, emax) = if ext.is_empty() { (Point2::ZERO, Point2::ZERO) } else { (ext.min, ext.max) };
+    w.pair(0, "SECTION");
+    w.pair(2, "HEADER");
+    w.pair(9, "$ACADVER");
+    w.pair(1, "AC1015");
+    w.pair(9, "$DWGCODEPAGE");
+    w.pair(3, "ANSI_1252");
+    w.pair(9, "$HANDSEED");
+    w.pair(5, "__HANDSEED__");
+    w.pair(9, "$INSBASE");
+    w.pt(10, h.insbase);
+    w.pair(9, "$EXTMIN");
+    w.pt(10, emin);
+    w.pair(9, "$EXTMAX");
+    w.pt(10, emax);
+    w.pair(9, "$LTSCALE");
+    w.f(40, h.ltscale);
+    w.pair(9, "$DIMSTYLE");
+    w.s(2, &h.current_dim_style);
+    w.pair(9, "$TEXTSIZE");
+    w.f(40, h.text_size);
+    w.pair(9, "$CLAYER");
+    w.s(8, &h.current_layer);
+    w.pair(9, "$PDMODE");
+    w.pair(70, h.pdmode);
+    w.pair(9, "$PDSIZE");
+    w.f(40, h.pdsize);
+    w.pair(9, "$DIMSCALE");
+    w.f(40, h.dimscale);
+    w.pair(9, "$FILLETRAD");
+    w.f(40, h.fillet_radius);
+    w.pair(9, "$INSUNITS");
+    w.pair(70, h.insunits);
+    w.pair(9, "$MEASUREMENT");
+    w.pair(70, h.measurement);
+    w.pair(0, "ENDSEC");
+}
+
+fn table_start(w: &mut W, name: &str, handle: u64, count: usize) {
+    w.pair(0, "TABLE");
+    w.pair(2, name);
+    w.h(5, handle);
+    w.h(330, 0);
+    w.pair(100, "AcDbSymbolTable");
+    w.pair(70, count);
+}
+
+fn record_start(w: &mut W, kind: &str, table: u64, subclass: &str) -> u64 {
+    let h = w.next_handle();
+    w.pair(0, kind);
+    w.h(5, h);
+    w.h(330, table);
+    w.pair(100, "AcDbSymbolTableRecord");
+    w.pair(100, subclass);
+    h
+}
+
+fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)]) {
+    w.pair(0, "SECTION");
+    w.pair(2, "TABLES");
+
+    // VPORT looking at the drawing extents.
+    table_start(w, "VPORT", hd::VPORT_TABLE, 1);
+    record_start(w, "VPORT", hd::VPORT_TABLE, "AcDbViewportTableRecord");
+    let ext = doc.extents();
+    let (c, height) = if ext.is_empty() {
+        (Point2::new(0.0, 0.0), 100.0)
+    } else {
+        (ext.center(), ext.height().max(ext.width() / 1.6).max(1.0) * 1.1)
+    };
+    w.pair(2, "*Active");
+    w.pair(70, 0);
+    w.f(10, 0.0);
+    w.f(20, 0.0);
+    w.f(11, 1.0);
+    w.f(21, 1.0);
+    w.f(12, c.x);
+    w.f(22, c.y);
+    w.f(13, 0.0);
+    w.f(23, 0.0);
+    w.f(14, 10.0);
+    w.f(24, 10.0);
+    w.f(15, 10.0);
+    w.f(25, 10.0);
+    w.f(16, 0.0);
+    w.f(26, 0.0);
+    w.f(36, 1.0);
+    w.f(17, 0.0);
+    w.f(27, 0.0);
+    w.f(37, 0.0);
+    w.f(40, height);
+    w.f(41, 1.6);
+    w.f(42, 50.0);
+    w.f(43, 0.0);
+    w.f(44, 0.0);
+    w.f(50, 0.0);
+    w.f(51, 0.0);
+    w.pair(71, 0);
+    w.pair(72, 100);
+    w.pair(73, 1);
+    w.pair(74, 3);
+    w.pair(75, 0);
+    w.pair(76, 0);
+    w.pair(77, 0);
+    w.pair(78, 0);
+    w.pair(0, "ENDTAB");
+
+    // LTYPE
+    let lts: Vec<_> = doc.linetypes.iter().collect();
+    table_start(w, "LTYPE", hd::LTYPE_TABLE, lts.len());
+    for lt in lts {
+        record_start(w, "LTYPE", hd::LTYPE_TABLE, "AcDbLinetypeTableRecord");
+        w.s(2, &lt.name);
+        w.pair(70, 0);
+        w.s(3, &lt.description);
+        w.pair(72, 65);
+        w.pair(73, lt.pattern.len());
+        w.f(40, lt.pattern_length());
+        for d in &lt.pattern {
+            w.f(49, *d);
+            w.pair(74, 0);
+        }
+    }
+    w.pair(0, "ENDTAB");
+
+    // LAYER
+    let layers: Vec<_> = doc.layers.iter().collect();
+    table_start(w, "LAYER", hd::LAYER_TABLE, layers.len());
+    for l in layers {
+        record_start(w, "LAYER", hd::LAYER_TABLE, "AcDbLayerTableRecord");
+        w.s(2, &l.name);
+        let flags = (l.frozen as i32) | ((l.locked as i32) << 2);
+        w.pair(70, flags);
+        let (aci, tc) = match l.color {
+            Color::Aci(a) => (a as i32, None),
+            Color::True(rgb) => (smartcad_core::color::rgb_to_nearest_aci(rgb) as i32, Some(rgb)),
+            _ => (7, None),
+        };
+        w.pair(62, if l.on { aci } else { -aci });
+        if let Some(rgb) = tc {
+            w.pair(420, rgb.to_u32());
+        }
+        let lt = if doc.linetypes.contains(&l.linetype) { l.linetype.as_str() } else { "Continuous" };
+        w.s(6, lt);
+        w.pair(290, l.plot as i32);
+        w.pair(370, l.lineweight.to_dxf());
+        w.h(390, hd::PLOTSTYLE_NORMAL);
+    }
+    w.pair(0, "ENDTAB");
+
+    // STYLE
+    let styles: Vec<_> = doc.text_styles.iter().collect();
+    table_start(w, "STYLE", hd::STYLE_TABLE, styles.len());
+    for s in styles {
+        record_start(w, "STYLE", hd::STYLE_TABLE, "AcDbTextStyleTableRecord");
+        w.s(2, &s.name);
+        w.pair(70, 0);
+        w.f(40, s.height);
+        w.f(41, s.width_factor);
+        w.f(50, rad_to_deg(s.oblique));
+        w.pair(71, 0);
+        w.f(42, 2.5);
+        w.s(3, if s.font.is_empty() { "txt" } else { &s.font });
+        w.pair(4, "");
+    }
+    w.pair(0, "ENDTAB");
+
+    table_start(w, "VIEW", hd::VIEW_TABLE, 0);
+    w.pair(0, "ENDTAB");
+    table_start(w, "UCS", hd::UCS_TABLE, 0);
+    w.pair(0, "ENDTAB");
+
+    table_start(w, "APPID", hd::APPID_TABLE, 1);
+    record_start(w, "APPID", hd::APPID_TABLE, "AcDbRegAppTableRecord");
+    w.pair(2, "ACAD");
+    w.pair(70, 0);
+    w.pair(0, "ENDTAB");
+
+    // DIMSTYLE (uses code 105 as handle).
+    w.pair(0, "TABLE");
+    w.pair(2, "DIMSTYLE");
+    w.h(5, hd::DIMSTYLE_TABLE);
+    w.h(330, 0);
+    w.pair(100, "AcDbSymbolTable");
+    // All dimension styles in use (model space and blocks).
+    let mut dim_styles: Vec<String> = doc.dim_styles.iter().map(|d| d.name.clone()).collect();
+    let all = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter()));
+    for e in all {
+        if let EntityKind::Dimension(d) = &e.kind {
+            if !d.style.is_empty() && !dim_styles.iter().any(|s| s.eq_ignore_ascii_case(&d.style)) {
+                dim_styles.push(d.style.clone());
+            }
+        }
+    }
+    w.pair(70, dim_styles.len());
+    w.pair(100, "AcDbDimStyleTable");
+    w.pair(71, 0);
+    for name in &dim_styles {
+        let h = w.next_handle();
+        w.pair(0, "DIMSTYLE");
+        w.h(105, h);
+        w.h(330, hd::DIMSTYLE_TABLE);
+        w.pair(100, "AcDbSymbolTableRecord");
+        w.pair(100, "AcDbDimStyleTableRecord");
+        w.s(2, name);
+        w.pair(70, 0);
+        if let Some(d) = doc.dim_styles.get(name) {
+            w.f(40, d.scale);
+            w.f(41, d.arrow_size);
+            w.f(42, d.ext_offset);
+            w.f(43, d.baseline_spacing);
+            w.f(44, d.ext_extend);
+            w.f(140, d.text_height);
+            w.f(147, d.text_gap);
+            w.pair(271, d.decimals);
+            w.pair(278, d.decimal_separator as u32);
+        }
+    }
+    w.pair(0, "ENDTAB");
+
+    // BLOCK_RECORD
+    table_start(w, "BLOCK_RECORD", hd::BLOCK_RECORD_TABLE, block_records.len() + 2);
+    for (name, h) in [("*Model_Space", hd::MODEL_RECORD), ("*Paper_Space", hd::PAPER_RECORD)]
+        .into_iter()
+        .map(|(n, h)| (n.to_string(), h))
+        .chain(block_records.iter().cloned())
+    {
+        w.pair(0, "BLOCK_RECORD");
+        w.h(5, h);
+        w.h(330, hd::BLOCK_RECORD_TABLE);
+        w.pair(100, "AcDbSymbolTableRecord");
+        w.pair(100, "AcDbBlockTableRecord");
+        w.s(2, &name);
+    }
+    w.pair(0, "ENDTAB");
+
+    w.pair(0, "ENDSEC");
+}
+
+fn write_block_def(
+    w: &mut W,
+    name: &str,
+    base: Point2,
+    record: u64,
+    entities: &[Entity],
+    _doc: &Document,
+    dim_blocks: &[(EntityId, String)],
+) {
+    let h = w.next_handle();
+    w.pair(0, "BLOCK");
+    w.h(5, h);
+    w.h(330, record);
+    w.pair(100, "AcDbEntity");
+    w.pair(8, "0");
+    w.pair(100, "AcDbBlockBegin");
+    w.s(2, name);
+    w.pair(70, if name.starts_with('*') && !is_layout_block(name) { 1 } else { 0 });
+    w.pt(10, base);
+    w.s(3, name);
+    w.pair(1, "");
+    for e in entities {
+        write_entity(w, e, record, dim_blocks);
+    }
+    let h = w.next_handle();
+    w.pair(0, "ENDBLK");
+    w.h(5, h);
+    w.h(330, record);
+    w.pair(100, "AcDbEntity");
+    w.pair(8, "0");
+    w.pair(100, "AcDbBlockEnd");
+}
+
+fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
+    let h = w.next_handle();
+    w.pair(0, kind);
+    w.h(5, h);
+    w.h(330, owner);
+    w.pair(100, "AcDbEntity");
+    if w.paper {
+        w.pair(67, 1);
+    }
+    w.s(8, &e.layer);
+    if !e.linetype.eq_ignore_ascii_case("ByLayer") {
+        w.s(6, &e.linetype);
+    }
+    match e.color {
+        Color::ByLayer => {}
+        Color::ByBlock => w.pair(62, 0),
+        Color::Aci(a) => w.pair(62, a),
+        Color::True(rgb) => {
+            w.pair(62, smartcad_core::color::rgb_to_nearest_aci(rgb));
+            w.pair(420, rgb.to_u32());
+        }
+    }
+    if e.lineweight != LineWeight::ByLayer {
+        w.pair(370, e.lineweight.to_dxf());
+    }
+    if (e.linetype_scale - 1.0).abs() > 1e-12 {
+        w.f(48, e.linetype_scale);
+    }
+    h
+}
+
+fn h_code(a: HAlign) -> i32 {
+    match a {
+        HAlign::Left => 0,
+        HAlign::Center => 1,
+        HAlign::Right => 2,
+        HAlign::Aligned => 3,
+        HAlign::Middle => 4,
+        HAlign::Fit => 5,
+    }
+}
+
+fn v_code(a: VAlign) -> i32 {
+    match a {
+        VAlign::Baseline => 0,
+        VAlign::Bottom => 1,
+        VAlign::Middle => 2,
+        VAlign::Top => 3,
+    }
+}
+
+fn text_body(w: &mut W, t: &Text) {
+    w.pt(10, t.insert);
+    w.f(40, t.height);
+    w.s(1, &t.value);
+    w.f(50, rad_to_deg(t.rotation));
+    w.f(41, t.width_factor);
+    w.f(51, rad_to_deg(t.oblique));
+    w.s(7, &t.style);
+    w.pair(72, h_code(t.h_align));
+    if t.h_align != HAlign::Left || t.v_align != VAlign::Baseline {
+        w.pt(11, t.align_point.unwrap_or(t.insert));
+    }
+}
+
+fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, String)]) {
+    match &e.kind {
+        EntityKind::Line(l) => {
+            entity_head(w, "LINE", e, owner);
+            w.pair(100, "AcDbLine");
+            w.pt(10, l.start);
+            w.pt(11, l.end);
+        }
+        EntityKind::Circle(c) => {
+            entity_head(w, "CIRCLE", e, owner);
+            w.pair(100, "AcDbCircle");
+            w.pt(10, c.center);
+            w.f(40, c.radius);
+        }
+        EntityKind::Arc(a) => {
+            entity_head(w, "ARC", e, owner);
+            w.pair(100, "AcDbCircle");
+            w.pt(10, a.center);
+            w.f(40, a.radius);
+            w.pair(100, "AcDbArc");
+            w.f(50, rad_to_deg(a.start_angle));
+            w.f(51, rad_to_deg(a.end_angle));
+        }
+        EntityKind::Ellipse(el) => {
+            entity_head(w, "ELLIPSE", e, owner);
+            w.pair(100, "AcDbEllipse");
+            w.pt(10, el.center);
+            w.pt(11, el.major_axis);
+            w.f(40, el.ratio);
+            let (s, en) = if el.is_full() {
+                (0.0, std::f64::consts::TAU)
+            } else {
+                (el.start_param, el.start_param + ccw_sweep(el.start_param, el.end_param))
+            };
+            w.f(41, s);
+            w.f(42, en);
+        }
+        EntityKind::Polyline(pl) => {
+            entity_head(w, "LWPOLYLINE", e, owner);
+            w.pair(100, "AcDbPolyline");
+            w.pair(90, pl.vertices.len());
+            w.pair(70, if pl.closed { 1 } else { 0 });
+            let first = pl.vertices.first().map(|v| v.start_width).unwrap_or(0.0);
+            let constant = pl.vertices.iter().all(|v| v.start_width == first && v.end_width == first);
+            if constant {
+                w.f(43, first);
+            }
+            for v in &pl.vertices {
+                w.f(10, v.pos.x);
+                w.f(20, v.pos.y);
+                if !constant {
+                    w.f(40, v.start_width);
+                    w.f(41, v.end_width);
+                }
+                if v.bulge != 0.0 {
+                    w.f(42, v.bulge);
+                }
+            }
+        }
+        EntityKind::Point(p) => {
+            entity_head(w, "POINT", e, owner);
+            w.pair(100, "AcDbPoint");
+            w.pt(10, p.pos);
+        }
+        EntityKind::Text(t) => {
+            entity_head(w, "TEXT", e, owner);
+            w.pair(100, "AcDbText");
+            text_body(w, t);
+            w.pair(100, "AcDbText");
+            w.pair(73, v_code(t.v_align));
+        }
+        EntityKind::MText(m) => {
+            entity_head(w, "MTEXT", e, owner);
+            w.pair(100, "AcDbMText");
+            w.pt(10, m.insert);
+            w.f(40, m.height);
+            w.f(41, m.width);
+            w.pair(71, m.attachment);
+            w.pair(72, 1);
+            // Long text: 250-character chunks with code 3, the last one with code 1.
+            let enc = encode_text(&m.value);
+            let chars: Vec<char> = enc.chars().collect();
+            let chunks: Vec<String> = chars.chunks(250).map(|c| c.iter().collect()).collect();
+            if chunks.is_empty() {
+                w.pair(1, "");
+            }
+            for (i, c) in chunks.iter().enumerate() {
+                w.pair(if i + 1 == chunks.len() { 1 } else { 3 }, c);
+            }
+            w.s(7, &m.style);
+            w.pt(11, Point2::from_angle(m.rotation));
+            w.pair(73, 1);
+            w.f(44, m.line_spacing);
+        }
+        EntityKind::Spline(s) => write_spline(w, e, s, owner),
+        EntityKind::Insert(ins) => {
+            let h = entity_head(w, "INSERT", e, owner);
+            w.pair(100, "AcDbBlockReference");
+            if !ins.attributes.is_empty() {
+                w.pair(66, 1);
+            }
+            w.s(2, &ins.block);
+            w.pt(10, ins.insert);
+            w.f(41, ins.scale.x);
+            w.f(42, ins.scale.y);
+            w.f(43, 1.0);
+            w.f(50, rad_to_deg(ins.rotation));
+            if ins.columns > 1 || ins.rows > 1 {
+                w.pair(70, ins.columns);
+                w.pair(71, ins.rows);
+                w.f(44, ins.column_spacing);
+                w.f(45, ins.row_spacing);
+            }
+            if !ins.attributes.is_empty() {
+                for a in &ins.attributes {
+                    let ae = Entity::new(EntityKind::Text(a.text.clone())).with_props_of(e);
+                    entity_head(w, "ATTRIB", &ae, h);
+                    w.pair(100, "AcDbText");
+                    text_body(w, &a.text);
+                    w.pair(100, "AcDbAttribute");
+                    w.s(2, &a.tag);
+                    w.pair(70, if a.invisible { 1 } else { 0 });
+                    w.pair(74, v_code(a.text.v_align));
+                }
+                let se = Entity::new(EntityKind::Point(PointEnt { pos: Point2::ZERO })).with_props_of(e);
+                entity_head(w, "SEQEND", &se, h);
+            }
+        }
+        EntityKind::Hatch(hh) => {
+            // WIPEOUT masks are not written yet.
+            if hh.pattern != smartcad_core::render::WIPEOUT_PATTERN {
+                write_hatch(w, e, hh, owner)
+            }
+        }
+        EntityKind::Solid(s) => {
+            entity_head(w, "SOLID", e, owner);
+            w.pair(100, "AcDbTrace");
+            w.pt(10, s.points[0]);
+            w.pt(11, s.points[1]);
+            w.pt(12, s.points[2]);
+            w.pt(13, s.points[3]);
+        }
+        EntityKind::Dimension(d) => {
+            let block = dim_blocks
+                .iter()
+                .find(|(id, _)| *id == e.id)
+                .map(|(_, n)| n.clone())
+                .unwrap_or_else(|| d.block.clone());
+            entity_head(w, "DIMENSION", e, owner);
+            w.pair(100, "AcDbDimension");
+            w.s(2, &block);
+            w.pt(10, d.definition_point);
+            w.pt(11, d.text_mid_point);
+            let t = match d.dim_type {
+                DimensionType::Linear => 0,
+                DimensionType::Aligned => 1,
+                DimensionType::Angular => 2,
+                DimensionType::Diameter => 3,
+                DimensionType::Radius => 4,
+                DimensionType::Angular3Point => 5,
+                DimensionType::Ordinate => 6,
+            };
+            w.pair(70, t | 32);
+            w.s(1, &d.text);
+            w.s(3, &d.style);
+            w.f(42, d.measurement);
+            match d.dim_type {
+                DimensionType::Linear | DimensionType::Aligned => {
+                    w.pair(100, "AcDbAlignedDimension");
+                    w.pt(13, d.def_point2);
+                    w.pt(14, d.def_point3);
+                    if d.dim_type == DimensionType::Linear {
+                        w.f(50, rad_to_deg(d.rotation));
+                        w.pair(100, "AcDbRotatedDimension");
+                    }
+                }
+                DimensionType::Radius => {
+                    w.pair(100, "AcDbRadialDimension");
+                    w.pt(15, d.def_point2);
+                    w.f(40, 0.0);
+                }
+                DimensionType::Diameter => {
+                    w.pair(100, "AcDbDiametricDimension");
+                    w.pt(15, d.def_point2);
+                    w.f(40, 0.0);
+                }
+                DimensionType::Angular3Point => {
+                    w.pair(100, "AcDb3PointAngularDimension");
+                    w.pt(13, d.def_point2);
+                    w.pt(14, d.def_point3);
+                    w.pt(15, d.def_point4);
+                }
+                DimensionType::Angular => {
+                    w.pair(100, "AcDb2LineAngularDimension");
+                    w.pt(13, d.def_point2);
+                    w.pt(14, d.def_point3);
+                    w.pt(15, d.definition_point);
+                    w.pt(16, d.text_mid_point);
+                }
+                DimensionType::Ordinate => {
+                    w.pair(100, "AcDbOrdinateDimension");
+                    w.pt(13, d.def_point2);
+                    w.pt(14, d.def_point3);
+                }
+            }
+        }
+        EntityKind::Viewport(v) => {
+            entity_head(w, "VIEWPORT", e, owner);
+            w.pair(100, "AcDbViewport");
+            w.pt(10, v.center);
+            w.f(40, v.width);
+            w.f(41, v.height);
+            w.pair(68, 1);
+            w.pair(69, v.id.max(1));
+            w.f(12, v.view_center.x);
+            w.f(22, v.view_center.y);
+            w.f(13, 0.0);
+            w.f(23, 0.0);
+            w.f(14, 10.0);
+            w.f(24, 10.0);
+            w.f(15, 10.0);
+            w.f(25, 10.0);
+            w.f(16, 0.0);
+            w.f(26, 0.0);
+            w.f(36, 1.0);
+            w.f(17, 0.0);
+            w.f(27, 0.0);
+            w.f(37, 0.0);
+            w.f(42, 50.0);
+            w.f(43, 0.0);
+            w.f(44, 0.0);
+            w.f(45, v.view_height);
+            w.f(50, 0.0);
+            w.f(51, 0.0);
+            w.pair(72, 1000);
+            w.pair(90, 32864);
+            w.pair(1, "");
+            w.pair(281, 0);
+            w.pair(71, 1);
+            w.pair(74, 0);
+            w.pt(110, Point2::ZERO);
+            w.pt(111, Point2::new(1.0, 0.0));
+            w.pt(112, Point2::new(0.0, 1.0));
+            w.pair(79, 0);
+            w.f(146, 0.0);
+        }
+        EntityKind::XLine(x) => {
+            let (kind, sub) = if x.ray { ("RAY", "AcDbRay") } else { ("XLINE", "AcDbXline") };
+            entity_head(w, kind, e, owner);
+            w.pair(100, sub);
+            w.pt(10, x.base);
+            w.pt(11, x.direction);
+        }
+    }
+}
+
+fn write_spline(w: &mut W, e: &Entity, s: &Spline, owner: u64) {
+    // Splines with fit points only are written as NURBS on the points themselves.
+    let (ctrl, knots, degree) = if s.control_points.len() > s.degree && !s.knots.is_empty() {
+        (s.control_points.clone(), s.knots.clone(), s.degree)
+    } else {
+        let pts = if s.fit_points.len() >= 2 { s.fit_points.clone() } else { s.control_points.clone() };
+        let deg = s.degree.min(pts.len().saturating_sub(1)).max(1);
+        let k = smartcad_geom::spline::clamped_uniform_knots(pts.len(), deg);
+        (pts, k, deg)
+    };
+    let rational = s.weights.len() == ctrl.len() && s.weights.iter().any(|w| (*w - 1.0).abs() > 1e-12);
+    entity_head(w, "SPLINE", e, owner);
+    w.pair(100, "AcDbSpline");
+    w.f(210, 0.0);
+    w.f(220, 0.0);
+    w.f(230, 1.0);
+    w.pair(70, 8 | (s.closed as i32) | if rational { 4 } else { 0 });
+    w.pair(71, degree);
+    w.pair(72, knots.len());
+    w.pair(73, ctrl.len());
+    w.pair(74, 0);
+    w.f(42, 1e-10);
+    w.f(43, 1e-10);
+    w.f(44, 1e-10);
+    for k in &knots {
+        w.f(40, *k);
+    }
+    if rational {
+        for wt in &s.weights {
+            w.f(41, *wt);
+        }
+    }
+    for p in &ctrl {
+        w.pt(10, *p);
+    }
+}
+
+fn write_hatch(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
+    entity_head(w, "HATCH", e, owner);
+    w.pair(100, "AcDbHatch");
+    w.pt(10, Point2::ZERO);
+    w.f(210, 0.0);
+    w.f(220, 0.0);
+    w.f(230, 1.0);
+    w.s(2, if h.solid { "SOLID" } else { &h.pattern });
+    w.pair(70, h.solid as i32);
+    w.pair(71, 0);
+    w.pair(91, h.loops.len());
+    for lp in &h.loops {
+        let has_bulge = lp.vertices.iter().any(|v| v.bulge != 0.0);
+        w.pair(92, 2 | 1);
+        w.pair(72, has_bulge as i32);
+        w.pair(73, 1);
+        w.pair(93, lp.vertices.len());
+        for v in &lp.vertices {
+            w.f(10, v.pos.x);
+            w.f(20, v.pos.y);
+            if has_bulge {
+                w.f(42, v.bulge);
+            }
+        }
+        w.pair(97, 0);
+    }
+    w.pair(75, 0);
+    w.pair(76, 1);
+    if !h.solid {
+        w.f(52, rad_to_deg(h.angle));
+        w.f(41, h.scale);
+        w.pair(77, 0);
+        let lines = h.effective_pattern();
+        w.pair(78, lines.len());
+        for l in &lines {
+            w.f(53, rad_to_deg(l.angle));
+            w.f(43, l.base.x);
+            w.f(44, l.base.y);
+            w.f(45, l.offset.x);
+            w.f(46, l.offset.y);
+            w.pair(79, l.dashes.len());
+            for d in &l.dashes {
+                w.f(49, *d);
+            }
+        }
+    }
+    w.pair(98, 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read_bytes;
+    use smartcad_geom::Vec2;
+
+    fn sample() -> Document {
+        let mut d = Document::new();
+        d.set_layer(smartcad_core::Layer::new("WALLS").with_color(Color::RED));
+        d.add(Entity::new(Line::new(Point2::new(0.0, 0.0), Point2::new(100.0, 50.0))).on_layer("WALLS"));
+        d.add(Entity::new(Circle { center: Point2::new(10.0, 10.0), radius: 5.0 }).with_color(Color::Aci(3)));
+        d.add(Entity::new(Arc { center: Point2::ZERO, radius: 3.0, start_angle: 0.0, end_angle: 1.0 }));
+        d.add(Entity::new(Polyline {
+            vertices: vec![
+                PolyVertex::with_bulge(Point2::new(0.0, 0.0), 0.5),
+                PolyVertex::new(Point2::new(10.0, 0.0)),
+                PolyVertex::new(Point2::new(10.0, 10.0)),
+            ],
+            closed: true,
+        }));
+        d.add(Entity::new(Text::new(Point2::new(1.0, 2.0), 2.5, "Dimension Ø50 €°")));
+        d.add(Entity::new(MText::new(Point2::new(5.0, 5.0), 3.0, "Line 1\\PLine 2")));
+        d.add(Entity::new(Ellipse {
+            center: Point2::ZERO,
+            major_axis: Vec2::new(10.0, 0.0),
+            ratio: 0.5,
+            start_param: 0.0,
+            end_param: std::f64::consts::TAU,
+        }));
+        d.add(Entity::new(Hatch {
+            pattern: "ANSI31".into(),
+            solid: false,
+            angle: 0.0,
+            scale: 1.0,
+            loops: vec![HatchLoop {
+                vertices: vec![
+                    PolyVertex::new(Point2::new(0.0, 0.0)),
+                    PolyVertex::new(Point2::new(5.0, 0.0)),
+                    PolyVertex::new(Point2::new(5.0, 5.0)),
+                ],
+            }],
+            pattern_lines: vec![],
+        }));
+        let mut b = Block::new("SCREW", Point2::ZERO);
+        b.entities.push(Entity::new(Circle { center: Point2::ZERO, radius: 1.0 }));
+        d.insert_block(b);
+        let mut ins = Insert::new("SCREW", Point2::new(50.0, 50.0));
+        ins.attributes.push(Attribute {
+            tag: "N".into(),
+            text: Text::new(Point2::new(50.0, 52.0), 1.0, "M6"),
+            invisible: false,
+        });
+        d.add(Entity::new(ins));
+        d
+    }
+
+    #[test]
+    fn roundtrip_preserves_entities() {
+        let d = sample();
+        let s = write_string(&d);
+        let (d2, rep) = read_bytes(s.as_bytes()).unwrap();
+        assert!(rep.unsupported.is_empty(), "{:?}", rep.unsupported);
+        assert_eq!(d2.entity_count(), d.entity_count());
+        for (a, b) in d.entities().zip(d2.entities()) {
+            assert_eq!(a.type_name(), b.type_name());
+            assert_eq!(a.layer, b.layer);
+            assert_eq!(a.color, b.color);
+        }
+        let t: Vec<_> = d2.entities().filter_map(|e| match &e.kind {
+            EntityKind::Text(t) => Some(t.value.clone()),
+            _ => None,
+        }).collect();
+        assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
+        assert!(d2.block("SCREW").is_some());
+        assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn output_is_valid_for_independent_parser() {
+        let s = write_string(&sample());
+        let mut cur = std::io::Cursor::new(s.as_bytes());
+        let drawing = dxf::Drawing::load(&mut cur).expect("the dxf parser must accept the file");
+        // The `dxf` crate does not support HATCH: it sees 8 entities out of 9.
+        let types: Vec<String> = drawing.entities().map(|e| format!("{:?}", e.specific).split('(').next().unwrap().to_string()).collect();
+        assert_eq!(drawing.entities().count(), 8, "{types:?}");
+        assert!(drawing.layers().any(|l| l.name == "WALLS"));
+    }
+}

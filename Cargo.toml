@@ -4,6 +4,7 @@ members = [
     "crates/smartcad-geom",
     "crates/smartcad-i18n",
     "crates/smartcad-core",
+    "crates/smartcad-dxf",
 ]
 
 [workspace.package]
@@ -16,6 +17,7 @@ license = "MIT OR Apache-2.0"
 smartcad-geom = { path = "crates/smartcad-geom" }
 smartcad-i18n = { path = "crates/smartcad-i18n" }
 smartcad-core = { path = "crates/smartcad-core" }
+smartcad-dxf = { path = "crates/smartcad-dxf" }
 
 indexmap = "2"
 thiserror = "2"

@@ -1,0 +1,1233 @@
+//! DXF reading → `Document`.
+
+use crate::codes::{Pair, tokenize};
+use crate::encoding::decode_unicode_escapes;
+use crate::Result;
+use smartcad_core::entity::*;
+use smartcad_core::{Block, Color, Document, Layer, LineWeight, Linetype, Rgb, TextStyle};
+use smartcad_geom::{Point2, Vec2, bulge_to_arc, ccw_sweep, deg_to_rad, normalize_angle};
+use std::collections::{BTreeMap, HashMap};
+use std::f64::consts::{PI, TAU};
+
+/// Import summary.
+#[derive(Clone, Debug, Default)]
+pub struct ImportReport {
+    pub version: String,
+    pub entities: usize,
+    pub blocks: usize,
+    pub layers: usize,
+    /// Unsupported entities (type → count).
+    pub unsupported: BTreeMap<String, usize>,
+    /// Ignored paper space entities.
+    pub paper_space_skipped: usize,
+    /// Anonymous blocks generated while reading (MULTILEADER geometry).
+    pub generated_blocks: Vec<smartcad_core::Block>,
+}
+
+impl ImportReport {
+    pub fn summary(&self) -> String {
+        let mut s = smartcad_i18n::tf!(
+            "DXF {}: {} objects, {} blocks, {} layers",
+            self.version, self.entities, self.blocks, self.layers
+        );
+        if self.paper_space_skipped > 0 {
+            s.push_str(&smartcad_i18n::tf!(", {} objects in paper space", self.paper_space_skipped));
+        }
+        if !self.unsupported.is_empty() {
+            let list: Vec<String> =
+                self.unsupported.iter().map(|(k, v)| format!("{k}×{v}")).collect();
+            s.push_str(&smartcad_i18n::tf!(". Not supported: {}", list.join(", ")));
+        }
+        s
+    }
+}
+
+/// Reads a DXF from memory.
+pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
+    let pairs = tokenize(bytes)?;
+    let mut doc = Document::new();
+    let mut report = ImportReport::default();
+    // BLOCK_RECORD handle → block name, paper space entities and LAYOUT objects.
+    let mut records: HashMap<String, String> = HashMap::new();
+    let mut paper_entities: Vec<Entity> = vec![];
+    let mut layouts: Vec<(Layout, String)> = vec![];
+    let mut i = 0;
+    while i < pairs.len() {
+        if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
+            let name = pairs[i + 1].value.trim().to_uppercase();
+            let start = i + 2;
+            let mut end = start;
+            while end < pairs.len() && !pairs[end].is(0, "ENDSEC") && !pairs[end].is(0, "EOF") {
+                end += 1;
+            }
+            let body = &pairs[start..end];
+            match name.as_str() {
+                "HEADER" => read_header(body, &mut doc, &mut report),
+                "TABLES" => read_tables(body, &mut doc, &mut records),
+                "BLOCKS" => read_blocks(body, &mut doc, &mut report),
+                "ENTITIES" => {
+                    let (model, paper) = read_entity_list(body, &mut report, false);
+                    for e in model {
+                        doc.add(e);
+                    }
+                    paper_entities = paper;
+                }
+                "OBJECTS" => layouts = read_layouts(body),
+                _ => {}
+            }
+            i = end + 1;
+        } else {
+            i += 1;
+        }
+    }
+    for b in std::mem::take(&mut report.generated_blocks) {
+        doc.insert_block(b);
+    }
+    assign_layouts(&mut doc, layouts, &records, paper_entities);
+    report.entities = doc.entity_count();
+    report.blocks = doc.blocks().filter(|b| !b.name.starts_with('*')).count();
+    report.layers = doc.layers.len();
+    // Layers referenced by entities but not defined are already created by `add`.
+    doc.clear_history();
+    Ok((doc, report))
+}
+
+// ------------------------------------------------------------------ record
+
+/// Record of an entity/object: type and following pairs.
+struct Rec<'a> {
+    kind: String,
+    pairs: &'a [Pair],
+}
+
+impl<'a> Rec<'a> {
+    fn get(&self, code: i32) -> Option<&'a Pair> {
+        self.pairs.iter().find(|p| p.code == code)
+    }
+    fn f(&self, code: i32) -> Option<f64> {
+        self.get(code).map(|p| p.f())
+    }
+    fn fd(&self, code: i32, default: f64) -> f64 {
+        self.f(code).unwrap_or(default)
+    }
+    fn i(&self, code: i32) -> Option<i64> {
+        self.get(code).map(|p| p.i())
+    }
+    fn s(&self, code: i32) -> Option<String> {
+        self.get(code).map(|p| decode_unicode_escapes(&p.value))
+    }
+    fn pt(&self, xcode: i32) -> Option<Point2> {
+        let x = self.f(xcode)?;
+        let y = self.fd(xcode + 10, 0.0);
+        Some(Point2::new(x, y))
+    }
+    fn pt0(&self, xcode: i32) -> Point2 {
+        self.pt(xcode).unwrap_or(Point2::ZERO)
+    }
+    /// True if the extrusion has a negative Z (OCS mirrored with respect to WCS).
+    fn mirrored_ocs(&self) -> bool {
+        self.f(230).is_some_and(|z| z < 0.0)
+    }
+}
+
+/// Splits a list of pairs into records starting with code 0.
+fn split_records(pairs: &[Pair]) -> Vec<Rec<'_>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < pairs.len() {
+        if pairs[i].code == 0 {
+            let start = i + 1;
+            let mut end = start;
+            while end < pairs.len() && pairs[end].code != 0 {
+                end += 1;
+            }
+            out.push(Rec { kind: pairs[i].value.trim().to_uppercase(), pairs: &pairs[start..end] });
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+// ------------------------------------------------------------------ header
+
+fn read_header(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
+    let mut i = 0;
+    while i < pairs.len() {
+        if pairs[i].code == 9 {
+            let name = pairs[i].value.trim().to_uppercase();
+            let start = i + 1;
+            let mut end = start;
+            while end < pairs.len() && pairs[end].code != 9 {
+                end += 1;
+            }
+            let vals = Rec { kind: name.clone(), pairs: &pairs[start..end] };
+            let h = &mut doc.header;
+            match name.as_str() {
+                "$ACADVER" => {
+                    h.version = vals.s(1).unwrap_or_default();
+                    report.version = h.version.clone();
+                }
+                "$LTSCALE" => h.ltscale = vals.fd(40, 1.0),
+                "$PDMODE" => h.pdmode = vals.i(70).unwrap_or(0) as i32,
+                "$PDSIZE" => h.pdsize = vals.fd(40, 0.0),
+                "$TEXTSIZE" => h.text_size = vals.fd(40, 2.5),
+                "$CLAYER" => h.current_layer = vals.s(8).unwrap_or_else(|| "0".into()),
+                "$INSUNITS" => h.insunits = vals.i(70).unwrap_or(4) as i16,
+                "$MEASUREMENT" => h.measurement = vals.i(70).unwrap_or(1) as i16,
+                "$DIMSCALE" => h.dimscale = vals.fd(40, 1.0),
+                "$FILLETRAD" => h.fillet_radius = vals.fd(40, 0.0),
+                "$INSBASE" => h.insbase = vals.pt0(10),
+                "$TEXTSTYLE" => h.current_text_style = vals.s(7).unwrap_or_else(|| "Standard".into()),
+                "$DIMSTYLE" => h.current_dim_style = vals.s(2).unwrap_or_else(|| "ISO-25".into()),
+                _ => {}
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    if doc.header.ltscale <= 0.0 {
+        doc.header.ltscale = 1.0;
+    }
+}
+
+// ------------------------------------------------------------------ tables
+
+fn read_color(rec: &Rec, code_aci: i32) -> Color {
+    if let Some(tc) = rec.i(420) {
+        return Color::True(Rgb::from_u32(tc as u32));
+    }
+    match rec.i(code_aci) {
+        None | Some(256) => Color::ByLayer,
+        Some(0) => Color::ByBlock,
+        Some(v) => {
+            let a = v.unsigned_abs().min(255) as u8;
+            Color::Aci(a.max(1))
+        }
+    }
+}
+
+fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String, String>) {
+    for rec in split_records(pairs) {
+        match rec.kind.as_str() {
+            "BLOCK_RECORD" => {
+                // Code 340 points to the LAYOUT object of a paper space block.
+                if let (Some(h), Some(n)) = (rec.s(340), rec.s(2)) {
+                    records.insert(h.trim().to_uppercase(), n);
+                }
+            }
+            "LAYER" => {
+                let Some(name) = rec.s(2) else { continue };
+                let mut l = Layer::new(&name);
+                let aci = rec.i(62).unwrap_or(7);
+                l.on = aci >= 0;
+                l.color = match read_color(&rec, 62) {
+                    Color::ByLayer | Color::ByBlock => Color::WHITE,
+                    c => c,
+                };
+                let flags = rec.i(70).unwrap_or(0);
+                l.frozen = flags & 1 != 0;
+                l.locked = flags & 4 != 0;
+                l.linetype = rec.s(6).unwrap_or_else(|| "Continuous".into());
+                l.lineweight = rec.i(370).map(|v| LineWeight::from_dxf(v as i16)).unwrap_or(LineWeight::Default);
+                l.plot = rec.i(290).unwrap_or(1) != 0;
+                doc.layers.insert(l);
+            }
+            "LTYPE" => {
+                let Some(name) = rec.s(2) else { continue };
+                let pattern: Vec<f64> = rec.pairs.iter().filter(|p| p.code == 49).map(|p| p.f()).collect();
+                let desc = rec.s(3).unwrap_or_default();
+                doc.linetypes.insert(Linetype { name, description: desc, pattern });
+            }
+            "DIMSTYLE" => {
+                let Some(name) = rec.s(2) else { continue };
+                let mut d = smartcad_core::DimStyle::iso25(&name);
+                d.text_height = rec.fd(140, d.text_height);
+                d.arrow_size = rec.fd(41, d.arrow_size);
+                d.ext_offset = rec.fd(42, d.ext_offset);
+                d.ext_extend = rec.fd(44, d.ext_extend);
+                d.baseline_spacing = rec.fd(43, d.baseline_spacing);
+                d.text_gap = rec.fd(147, d.text_gap);
+                d.scale = rec.fd(40, d.scale);
+                d.decimals = rec.i(271).unwrap_or(d.decimals as i64).clamp(0, 8) as usize;
+                if let Some(c) = rec.i(278).and_then(|c| char::from_u32(c as u32)) {
+                    d.decimal_separator = c;
+                }
+                doc.dim_styles.insert(d);
+            }
+            "STYLE" => {
+                let Some(name) = rec.s(2) else { continue };
+                if name.is_empty() {
+                    continue; // unnamed shape styles
+                }
+                doc.text_styles.insert(TextStyle {
+                    name,
+                    font: rec.s(3).unwrap_or_default(),
+                    height: rec.fd(40, 0.0),
+                    width_factor: rec.fd(41, 1.0),
+                    oblique: deg_to_rad(rec.fd(50, 0.0)),
+                });
+            }
+            _ => {}
+        }
+    }
+}
+
+// ------------------------------------------------------------------ blocks
+
+fn read_blocks(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
+    let mut i = 0;
+    while i < pairs.len() {
+        if pairs[i].is(0, "BLOCK") {
+            let head_start = i + 1;
+            let mut j = head_start;
+            while j < pairs.len() && pairs[j].code != 0 {
+                j += 1;
+            }
+            let head = Rec { kind: "BLOCK".into(), pairs: &pairs[head_start..j] };
+            let body_start = j;
+            let mut end = body_start;
+            while end < pairs.len() && !pairs[end].is(0, "ENDBLK") {
+                end += 1;
+            }
+            let name = head.s(2).or_else(|| head.s(3)).unwrap_or_default();
+            let flags = head.i(70).unwrap_or(0);
+            // Skip unresolved external references (xrefs).
+            if !name.is_empty() && flags & 4 == 0 {
+                let mut block = Block::new(&name, head.pt0(10));
+                block.entities = read_entity_list(&pairs[body_start..end], report, true).0;
+                doc.insert_block(block);
+            }
+            i = end + 1;
+        } else {
+            i += 1;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ entities
+
+/// Reads a list of entities; returns (model space, paper space) entities.
+fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -> (Vec<Entity>, Vec<Entity>) {
+    let recs = split_records(pairs);
+    let mut out = Vec::with_capacity(recs.len());
+    let mut paper_out = Vec::new();
+    let mut i = 0;
+    while i < recs.len() {
+        let rec = &recs[i];
+        i += 1;
+        let paper = !in_block && rec.i(67).unwrap_or(0) == 1;
+        let kind = match rec.kind.as_str() {
+            "POLYLINE" => {
+                let mut verts = Vec::new();
+                while i < recs.len() && recs[i].kind == "VERTEX" {
+                    verts.push(&recs[i]);
+                    i += 1;
+                }
+                if i < recs.len() && recs[i].kind == "SEQEND" {
+                    i += 1;
+                }
+                read_polyline(rec, &verts)
+            }
+            "INSERT" => {
+                let mut attribs = Vec::new();
+                if rec.i(66).unwrap_or(0) == 1 {
+                    while i < recs.len() && recs[i].kind == "ATTRIB" {
+                        attribs.push(&recs[i]);
+                        i += 1;
+                    }
+                    if i < recs.len() && recs[i].kind == "SEQEND" {
+                        i += 1;
+                    }
+                }
+                read_insert(rec, &attribs)
+            }
+            "VERTEX" | "SEQEND" | "ATTRIB" => continue,
+            "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
+            // Attribute definitions are not visible in block references.
+            "ATTDEF" => {
+                if in_block {
+                    continue;
+                }
+                read_text(rec)
+            }
+            _ => read_entity(rec),
+        };
+        match kind {
+            Some(k) => {
+                let e = common_props(rec, k);
+                if paper {
+                    report.paper_space_skipped += 1;
+                    paper_out.push(e);
+                } else {
+                    out.push(e);
+                }
+            }
+            None => {
+                *report.unsupported.entry(rec.kind.clone()).or_default() += 1;
+            }
+        }
+    }
+    (out, paper_out)
+}
+
+fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
+    let mut e = Entity::new(kind);
+    e.layer = rec.s(8).filter(|s| !s.is_empty()).unwrap_or_else(|| "0".into());
+    e.color = read_color(rec, 62);
+    e.linetype = rec.s(6).unwrap_or_else(|| "ByLayer".into());
+    e.linetype_scale = rec.fd(48, 1.0);
+    e.lineweight = rec.i(370).map(|v| LineWeight::from_dxf(v as i16)).unwrap_or(LineWeight::ByLayer);
+    e
+}
+
+/// Converts an OCS point to WCS for extrusion (0,0,-1).
+fn ocs(p: Point2, mirrored: bool) -> Point2 {
+    if mirrored { Point2::new(-p.x, p.y) } else { p }
+}
+
+fn ocs_angle(a: f64, mirrored: bool) -> f64 {
+    if mirrored { normalize_angle(PI - a) } else { a }
+}
+
+fn read_entity(rec: &Rec) -> Option<EntityKind> {
+    let m = rec.mirrored_ocs();
+    Some(match rec.kind.as_str() {
+        "LINE" | "3DLINE" => EntityKind::Line(Line::new(rec.pt0(10), rec.pt0(11))),
+        "POINT" => EntityKind::Point(PointEnt { pos: rec.pt0(10) }),
+        "CIRCLE" => EntityKind::Circle(Circle { center: ocs(rec.pt0(10), m), radius: rec.fd(40, 0.0) }),
+        "ARC" => {
+            let s = deg_to_rad(rec.fd(50, 0.0));
+            let e = deg_to_rad(rec.fd(51, 360.0));
+            let (s, e) = if m { (ocs_angle(e, true), ocs_angle(s, true)) } else { (s, e) };
+            EntityKind::Arc(Arc {
+                center: ocs(rec.pt0(10), m),
+                radius: rec.fd(40, 0.0),
+                start_angle: normalize_angle(s),
+                end_angle: normalize_angle(e),
+            })
+        }
+        "ELLIPSE" => {
+            let mut s = rec.fd(41, 0.0);
+            let mut e = rec.fd(42, TAU);
+            if m {
+                let (a, b) = (normalize_angle(-e), normalize_angle(-s));
+                s = a;
+                e = b;
+            }
+            EntityKind::Ellipse(Ellipse {
+                center: rec.pt0(10),
+                major_axis: rec.pt0(11),
+                ratio: rec.fd(40, 1.0),
+                start_param: s,
+                end_param: e,
+            })
+        }
+        "LWPOLYLINE" => read_lwpolyline(rec),
+        "TEXT" | "ATTDEF" => return read_text(rec),
+        "MTEXT" => read_mtext(rec),
+        "SPLINE" => read_spline(rec),
+        "HATCH" => read_hatch(rec),
+        "SOLID" | "TRACE" | "3DFACE" => {
+            let p = [
+                ocs(rec.pt0(10), m),
+                ocs(rec.pt0(11), m),
+                ocs(rec.pt0(12), m),
+                ocs(rec.pt(13).unwrap_or(rec.pt0(12)), m),
+            ];
+            if rec.kind == "3DFACE" {
+                EntityKind::Polyline(Polyline::from_points(&[p[0], p[1], p[2], p[3]], true))
+            } else {
+                EntityKind::Solid(Solid { points: p })
+            }
+        }
+        "DIMENSION" => read_dimension(rec),
+        "VIEWPORT" => EntityKind::Viewport(Viewport {
+            center: rec.pt0(10),
+            width: rec.fd(40, 0.0),
+            height: rec.fd(41, 0.0),
+            view_center: rec.pt0(12),
+            view_height: rec.fd(45, 1.0),
+            id: rec.i(69).unwrap_or(2) as i32,
+        }),
+        "XLINE" | "RAY" => EntityKind::XLine(XLine {
+            base: rec.pt0(10),
+            direction: rec.pt(11).unwrap_or(Vec2::X).normalize(),
+            ray: rec.kind == "RAY",
+        }),
+        "LEADER" => {
+            let pts: Vec<Point2> = points_seq(rec, 10);
+            if pts.len() < 2 {
+                return None;
+            }
+            EntityKind::Polyline(Polyline::from_points(&pts, false))
+        }
+        // Arc length dimension: displayed through its anonymous block.
+        "ARC_DIMENSION" => EntityKind::Insert(Insert::new(&rec.s(2)?, Point2::ZERO)),
+        "MULTILEADER" | "MLEADER" => return None,
+        "WIPEOUT" => return read_wipeout(rec),
+        "ACAD_TABLE" => {
+            let block = rec.s(2)?;
+            let mut ins = Insert::new(&block, rec.pt0(10));
+            if let Some(d) = rec.pt(11) {
+                ins.rotation = d.angle();
+            }
+            EntityKind::Insert(ins)
+        }
+        _ => return None,
+    })
+}
+
+/// Consecutive points with codes (x, x+10) in order of appearance.
+fn points_seq(rec: &Rec, xcode: i32) -> Vec<Point2> {
+    let mut pts = Vec::new();
+    for p in rec.pairs {
+        if p.code == xcode {
+            pts.push(Point2::new(p.f(), 0.0));
+        } else if p.code == xcode + 10 {
+            if let Some(last) = pts.last_mut() {
+                last.y = p.f();
+            }
+        }
+    }
+    pts
+}
+
+fn read_lwpolyline(rec: &Rec) -> EntityKind {
+    let m = rec.mirrored_ocs();
+    let cw = rec.fd(43, 0.0);
+    let mut verts: Vec<PolyVertex> = Vec::new();
+    for p in rec.pairs {
+        match p.code {
+            10 => verts.push(PolyVertex {
+                pos: Point2::new(p.f(), 0.0),
+                bulge: 0.0,
+                start_width: cw,
+                end_width: cw,
+            }),
+            20 => {
+                if let Some(v) = verts.last_mut() {
+                    v.pos.y = p.f();
+                }
+            }
+            40 => {
+                if let Some(v) = verts.last_mut() {
+                    v.start_width = p.f();
+                }
+            }
+            41 => {
+                if let Some(v) = verts.last_mut() {
+                    v.end_width = p.f();
+                }
+            }
+            42 => {
+                if let Some(v) = verts.last_mut() {
+                    v.bulge = p.f();
+                }
+            }
+            _ => {}
+        }
+    }
+    if m {
+        for v in &mut verts {
+            v.pos = ocs(v.pos, true);
+            v.bulge = -v.bulge;
+        }
+    }
+    let closed = rec.i(70).unwrap_or(0) & 1 != 0;
+    EntityKind::Polyline(Polyline { vertices: verts, closed })
+}
+
+fn read_polyline(rec: &Rec, verts: &[&Rec]) -> Option<EntityKind> {
+    let flags = rec.i(70).unwrap_or(0);
+    // Polygon meshes and polyface meshes: not supported in 2D.
+    if flags & (16 | 64) != 0 {
+        return None;
+    }
+    let is3d = flags & 8 != 0;
+    let m = !is3d && rec.mirrored_ocs();
+    let dsw = rec.fd(40, 0.0);
+    let dew = rec.fd(41, 0.0);
+    let vertices: Vec<PolyVertex> = verts
+        .iter()
+        // Skip the control points of spline-fit polylines (flag 16).
+        .filter(|v| v.i(70).unwrap_or(0) & 16 == 0)
+        .map(|v| {
+            let bulge = v.fd(42, 0.0);
+            PolyVertex {
+                pos: ocs(v.pt0(10), m),
+                bulge: if m { -bulge } else { bulge },
+                start_width: v.fd(40, dsw),
+                end_width: v.fd(41, dew),
+            }
+        })
+        .collect();
+    if vertices.is_empty() {
+        return None;
+    }
+    Some(EntityKind::Polyline(Polyline { vertices, closed: flags & 1 != 0 }))
+}
+
+fn h_align(v: i64) -> HAlign {
+    match v {
+        1 => HAlign::Center,
+        2 => HAlign::Right,
+        3 => HAlign::Aligned,
+        4 => HAlign::Middle,
+        5 => HAlign::Fit,
+        _ => HAlign::Left,
+    }
+}
+
+fn v_align(v: i64) -> VAlign {
+    match v {
+        1 => VAlign::Bottom,
+        2 => VAlign::Middle,
+        3 => VAlign::Top,
+        _ => VAlign::Baseline,
+    }
+}
+
+fn text_from_rec(rec: &Rec, vcode: i32) -> Text {
+    let m = rec.mirrored_ocs();
+    let mut t = Text::new(ocs(rec.pt0(10), m), rec.fd(40, 2.5), &rec.s(1).unwrap_or_default());
+    t.rotation = ocs_angle(deg_to_rad(rec.fd(50, 0.0)), m);
+    t.width_factor = rec.fd(41, 1.0);
+    t.oblique = deg_to_rad(rec.fd(51, 0.0));
+    t.style = rec.s(7).unwrap_or_else(|| "Standard".into());
+    t.h_align = h_align(rec.i(72).unwrap_or(0));
+    t.v_align = v_align(rec.i(vcode).unwrap_or(0));
+    t.align_point = rec.pt(11).map(|p| ocs(p, m));
+    t
+}
+
+fn read_text(rec: &Rec) -> Option<EntityKind> {
+    // TEXT stores the vertical alignment in code 73, ATTDEF/ATTRIB in code 74.
+    let vcode = if rec.kind == "TEXT" { 73 } else { 74 };
+    let t = text_from_rec(rec, vcode);
+    if t.value.is_empty() && rec.kind == "ATTDEF" {
+        let mut t2 = t;
+        t2.value = rec.s(2).unwrap_or_default();
+        return Some(EntityKind::Text(t2));
+    }
+    Some(EntityKind::Text(t))
+}
+
+fn read_mtext(rec: &Rec) -> EntityKind {
+    let mut value = String::new();
+    for p in rec.pairs {
+        if p.code == 101 {
+            break; // embedded object (R2018)
+        }
+        if p.code == 3 || p.code == 1 {
+            value.push_str(&p.value);
+        }
+    }
+    let value = decode_unicode_escapes(&value);
+    let mut m = MText::new(rec.pt0(10), rec.fd(40, 2.5), &value);
+    m.width = rec.fd(41, 0.0);
+    m.attachment = rec.i(71).unwrap_or(1).clamp(1, 9) as u8;
+    m.style = rec.s(7).unwrap_or_else(|| "Standard".into());
+    m.line_spacing = rec.fd(44, 1.0);
+    m.rotation = match rec.pt(11) {
+        Some(d) if d.length() > 0.0 => normalize_angle(d.angle()),
+        _ => deg_to_rad(rec.fd(50, 0.0)),
+    };
+    EntityKind::MText(m)
+}
+
+fn read_spline(rec: &Rec) -> EntityKind {
+    let flags = rec.i(70).unwrap_or(0);
+    EntityKind::Spline(Spline {
+        degree: rec.i(71).unwrap_or(3).max(1) as usize,
+        control_points: points_seq(rec, 10),
+        weights: rec.pairs.iter().filter(|p| p.code == 41).map(|p| p.f()).collect(),
+        knots: rec.pairs.iter().filter(|p| p.code == 40).map(|p| p.f()).collect(),
+        fit_points: points_seq(rec, 11),
+        closed: flags & 1 != 0,
+    })
+}
+
+fn read_insert(rec: &Rec, attribs: &[&Rec]) -> Option<EntityKind> {
+    let m = rec.mirrored_ocs();
+    let name = rec.s(2)?;
+    let mut ins = Insert::new(&name, ocs(rec.pt0(10), m));
+    let sx = rec.fd(41, 1.0);
+    let sy = rec.fd(42, sx);
+    let rot = deg_to_rad(rec.fd(50, 0.0));
+    if m {
+        ins.rotation = normalize_angle(PI - rot);
+        ins.scale = Vec2::new(sx, -sy);
+    } else {
+        ins.rotation = rot;
+        ins.scale = Vec2::new(sx, sy);
+    }
+    ins.columns = rec.i(70).unwrap_or(1).max(1) as u16;
+    ins.rows = rec.i(71).unwrap_or(1).max(1) as u16;
+    ins.column_spacing = rec.fd(44, 0.0);
+    ins.row_spacing = rec.fd(45, 0.0);
+    ins.attributes = attribs
+        .iter()
+        .map(|a| Attribute {
+            tag: a.s(2).unwrap_or_default(),
+            text: text_from_rec(a, 74),
+            invisible: a.i(70).unwrap_or(0) & 1 != 0,
+        })
+        .collect();
+    Some(EntityKind::Insert(ins))
+}
+
+fn read_dimension(rec: &Rec) -> EntityKind {
+    let t = rec.i(70).unwrap_or(0) & 7;
+    let dim_type = match t {
+        1 => DimensionType::Aligned,
+        2 => DimensionType::Angular,
+        3 => DimensionType::Diameter,
+        4 => DimensionType::Radius,
+        5 => DimensionType::Angular3Point,
+        6 => DimensionType::Ordinate,
+        _ => DimensionType::Linear,
+    };
+    let (p2, p3) = match dim_type {
+        DimensionType::Radius | DimensionType::Diameter => (rec.pt0(15), rec.pt0(15)),
+        _ => (rec.pt0(13), rec.pt0(14)),
+    };
+    EntityKind::Dimension(Dimension {
+        dim_type,
+        block: rec.s(2).unwrap_or_default(),
+        style: rec.s(3).unwrap_or_else(|| "Standard".into()),
+        definition_point: rec.pt0(10),
+        text_mid_point: rec.pt0(11),
+        def_point2: p2,
+        def_point3: p3,
+        def_point4: rec.pt0(15),
+        text: rec.s(1).unwrap_or_default(),
+        measurement: rec.fd(42, 0.0),
+        rotation: deg_to_rad(rec.fd(50, 0.0)),
+        block_transform: smartcad_geom::Affine2::IDENTITY,
+    })
+}
+
+// ------------------------------------------------------------------ HATCH
+
+struct Cursor<'a> {
+    pairs: &'a [Pair],
+    i: usize,
+}
+
+impl<'a> Cursor<'a> {
+    fn peek(&self) -> Option<&'a Pair> {
+        self.pairs.get(self.i)
+    }
+    fn next(&mut self) -> Option<&'a Pair> {
+        let p = self.pairs.get(self.i);
+        self.i += 1;
+        p
+    }
+    /// Advances to the given code and returns its value.
+    fn seek(&mut self, code: i32) -> Option<&'a Pair> {
+        while let Some(p) = self.next() {
+            if p.code == code {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn read_f(&mut self, code: i32) -> f64 {
+        match self.peek() {
+            Some(p) if p.code == code => {
+                self.i += 1;
+                p.f()
+            }
+            _ => self.seek(code).map(|p| p.f()).unwrap_or(0.0),
+        }
+    }
+    fn read_pt(&mut self, xcode: i32) -> Point2 {
+        let x = self.read_f(xcode);
+        let y = self.read_f(xcode + 10);
+        Point2::new(x, y)
+    }
+    fn opt(&mut self, code: i32) -> Option<&'a Pair> {
+        match self.peek() {
+            Some(p) if p.code == code => {
+                self.i += 1;
+                Some(p)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn read_hatch(rec: &Rec) -> EntityKind {
+    let m = rec.mirrored_ocs();
+    let mut c = Cursor { pairs: rec.pairs, i: 0 };
+    let pattern = rec.s(2).unwrap_or_else(|| "SOLID".into());
+    let solid = rec.i(70).unwrap_or(0) == 1;
+    let mut loops = Vec::new();
+    let n_loops = c.seek(91).map(|p| p.i()).unwrap_or(0).max(0) as usize;
+    for _ in 0..n_loops {
+        let Some(flags) = c.seek(92).map(|p| p.i()) else { break };
+        let mut verts: Vec<PolyVertex> = Vec::new();
+        if flags & 2 != 0 {
+            let has_bulge = c.read_f(72) != 0.0;
+            let _closed = c.opt(73);
+            let n = c.seek(93).map(|p| p.i()).unwrap_or(0).max(0) as usize;
+            for _ in 0..n {
+                let pos = c.read_pt(10);
+                let bulge = if has_bulge { c.opt(42).map(|p| p.f()).unwrap_or(0.0) } else { 0.0 };
+                verts.push(PolyVertex::with_bulge(pos, bulge));
+            }
+        } else {
+            let n_edges = c.seek(93).map(|p| p.i()).unwrap_or(0).max(0) as usize;
+            for _ in 0..n_edges {
+                let et = c.seek(72).map(|p| p.i()).unwrap_or(1);
+                read_hatch_edge(&mut c, et, &mut verts);
+            }
+        }
+        // Associative source objects.
+        if let Some(p) = c.opt(97) {
+            for _ in 0..p.i().max(0) {
+                c.opt(330);
+            }
+        }
+        if m {
+            for v in &mut verts {
+                v.pos = ocs(v.pos, true);
+                v.bulge = -v.bulge;
+            }
+        }
+        if verts.len() >= 2 {
+            loops.push(HatchLoop { vertices: verts });
+        }
+    }
+    let angle = deg_to_rad(rec.fd(52, 0.0));
+    let scale = rec.fd(41, 1.0);
+    let mut pattern_lines = Vec::new();
+    if !solid {
+        if let Some(n) = c.seek(78).map(|p| p.i()) {
+            for _ in 0..n.max(0) {
+                let a = deg_to_rad(c.read_f(53));
+                let base = Point2::new(c.read_f(43), c.read_f(44));
+                let offset = Vec2::new(c.read_f(45), c.read_f(46));
+                let nd = c.read_f(79) as usize;
+                let dashes = (0..nd).map(|_| c.read_f(49)).collect();
+                let (base, offset, a) = if m {
+                    (ocs(base, true), Vec2::new(-offset.x, offset.y), ocs_angle(a, true))
+                } else {
+                    (base, offset, a)
+                };
+                pattern_lines.push(PatternLine { angle: a, base, offset, dashes });
+            }
+        }
+    }
+    EntityKind::Hatch(Hatch { pattern, solid, angle, scale, loops, pattern_lines })
+}
+
+fn read_hatch_edge(c: &mut Cursor, edge_type: i64, verts: &mut Vec<PolyVertex>) {
+    match edge_type {
+        1 => {
+            let a = c.read_pt(10);
+            let _b = c.read_pt(11);
+            verts.push(PolyVertex::new(a));
+        }
+        2 => {
+            let center = c.read_pt(10);
+            let r = c.read_f(40);
+            let s = deg_to_rad(c.read_f(50));
+            let e = deg_to_rad(c.read_f(51));
+            let ccw = c.read_f(73) != 0.0;
+            let (start, sweep) = if ccw {
+                (s, ccw_sweep(s, e))
+            } else {
+                // Clockwise arcs are stored with mirrored angles.
+                (-s, -ccw_sweep(-e, -s))
+            };
+            if (sweep.abs() - TAU).abs() < 1e-9 {
+                // Full circle: two half circles.
+                verts.push(PolyVertex::with_bulge(center.polar(start, r), sweep.signum()));
+                verts.push(PolyVertex::with_bulge(center.polar(start + PI, r), sweep.signum()));
+            } else {
+                verts.push(PolyVertex::with_bulge(center.polar(start, r), (sweep / 4.0).tan()));
+            }
+        }
+        3 => {
+            let center = c.read_pt(10);
+            let major = c.read_pt(11);
+            let ratio = c.read_f(40);
+            let s = deg_to_rad(c.read_f(50));
+            let e = deg_to_rad(c.read_f(51));
+            let ccw = c.read_f(73) != 0.0;
+            let el = Ellipse { center, major_axis: major, ratio, start_param: 0.0, end_param: TAU };
+            let (start, sweep) = if ccw { (s, ccw_sweep(s, e)) } else { (-s, -ccw_sweep(-e, -s)) };
+            let n = 32;
+            for k in 0..n {
+                // Ellipse angles in hatches are geometric angles: convert them to parameters.
+                let ang = start + sweep * k as f64 / n as f64;
+                let u = (ang.sin() / ratio.max(1e-12)).atan2(ang.cos());
+                verts.push(PolyVertex::new(el.point_at(u)));
+            }
+        }
+        4 => {
+            let degree = c.read_f(94) as usize;
+            let _rational = c.opt(73);
+            let _periodic = c.opt(74);
+            let nk = c.read_f(95) as usize;
+            let nc = c.read_f(96) as usize;
+            let knots: Vec<f64> = (0..nk).map(|_| c.read_f(40)).collect();
+            let mut ctrl = Vec::with_capacity(nc);
+            let mut weights = Vec::new();
+            for _ in 0..nc {
+                ctrl.push(c.read_pt(10));
+                if let Some(w) = c.opt(42) {
+                    weights.push(w.f());
+                }
+            }
+            let mut fit = Vec::new();
+            if let Some(nf) = c.opt(97) {
+                for _ in 0..nf.i().max(0) {
+                    fit.push(c.read_pt(11));
+                }
+                c.opt(12);
+                c.opt(22);
+                c.opt(13);
+                c.opt(23);
+            }
+            let sp = Spline { degree: degree.max(1), control_points: ctrl, weights, knots, fit_points: fit, closed: false };
+            let pts = smartcad_core::geometry::spline_points(&sp);
+            for p in pts.iter().take(pts.len().saturating_sub(1)) {
+                verts.push(PolyVertex::new(*p));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Used by tests: checks that the bulges of a boundary are consistent.
+#[allow(dead_code)]
+pub(crate) fn loop_is_consistent(l: &HatchLoop) -> bool {
+    let n = l.vertices.len();
+    (0..n).all(|i| {
+        let a = l.vertices[i];
+        let b = l.vertices[(i + 1) % n];
+        a.bulge == 0.0 || bulge_to_arc(a.pos, b.pos, a.bulge).is_some()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dxf(body: &str) -> Vec<u8> {
+        let mut s = String::from("0\nSECTION\n2\nENTITIES\n");
+        s.push_str(body);
+        s.push_str("0\nENDSEC\n0\nEOF\n");
+        s.into_bytes()
+    }
+
+    #[test]
+    fn reads_basic_entities() {
+        let (doc, rep) = read_bytes(&dxf(
+            "0\nLINE\n8\nWALLS\n62\n1\n10\n0\n20\n0\n11\n10\n21\n5\n\
+             0\nCIRCLE\n8\n0\n10\n5\n20\n5\n40\n2.5\n\
+             0\nARC\n10\n0\n20\n0\n40\n1\n50\n0\n51\n90\n",
+        ))
+        .unwrap();
+        assert_eq!(rep.entities, 3);
+        let e: Vec<_> = doc.entities().collect();
+        assert_eq!(e[0].layer, "WALLS");
+        assert_eq!(e[0].color, Color::RED);
+        assert!(doc.layers.contains("WALLS"));
+        match &e[2].kind {
+            EntityKind::Arc(a) => assert!((a.end_angle - PI / 2.0).abs() < 1e-12),
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn mirrored_ocs_circle_and_arc() {
+        let (doc, _) = read_bytes(&dxf(
+            "0\nARC\n10\n5\n20\n0\n40\n1\n50\n0\n51\n90\n210\n0\n220\n0\n230\n-1\n",
+        ))
+        .unwrap();
+        match &doc.entities().next().unwrap().kind {
+            EntityKind::Arc(a) => {
+                assert!(a.center.approx_eq(Point2::new(-5.0, 0.0), 1e-12));
+                // OCS 0..90° becomes WCS 90..180°.
+                assert!((a.start_angle - PI / 2.0).abs() < 1e-9);
+                assert!((a.end_angle - PI).abs() < 1e-9);
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn lwpolyline_with_bulge() {
+        let (doc, _) = read_bytes(&dxf(
+            "0\nLWPOLYLINE\n90\n2\n70\n1\n10\n0\n20\n0\n42\n1\n10\n2\n20\n0\n",
+        ))
+        .unwrap();
+        match &doc.entities().next().unwrap().kind {
+            EntityKind::Polyline(p) => {
+                assert!(p.closed);
+                assert_eq!(p.vertices.len(), 2);
+                assert_eq!(p.vertices[0].bulge, 1.0);
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn polyline_with_vertices_and_insert_attribs() {
+        let (doc, _) = read_bytes(&dxf(
+            "0\nPOLYLINE\n66\n1\n70\n1\n0\nVERTEX\n10\n0\n20\n0\n0\nVERTEX\n10\n1\n20\n0\n0\nVERTEX\n10\n1\n20\n1\n0\nSEQEND\n\
+             0\nINSERT\n66\n1\n2\nBLK\n10\n1\n20\n2\n0\nATTRIB\n10\n1\n20\n2\n40\n2.5\n1\nVAL\n2\nTAG\n0\nSEQEND\n\
+             0\nLINE\n10\n0\n20\n0\n11\n1\n21\n1\n",
+        ))
+        .unwrap();
+        let e: Vec<_> = doc.entities().collect();
+        assert_eq!(e.len(), 3);
+        match &e[0].kind {
+            EntityKind::Polyline(p) => assert_eq!(p.vertices.len(), 3),
+            _ => panic!(),
+        }
+        match &e[1].kind {
+            EntityKind::Insert(i) => {
+                assert_eq!(i.attributes.len(), 1);
+                assert_eq!(i.attributes[0].text.value, "VAL");
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn hatch_polyline_and_edges() {
+        let body = "0\nHATCH\n10\n0\n20\n0\n30\n0\n210\n0\n220\n0\n230\n1\n2\nANSI31\n70\n0\n71\n0\n91\n2\n\
+            92\n2\n72\n0\n73\n1\n93\n4\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n10\n0\n20\n10\n97\n0\n\
+            92\n1\n93\n2\n72\n1\n10\n2\n20\n2\n11\n4\n21\n2\n72\n2\n10\n3\n20\n2\n40\n1\n50\n0\n51\n180\n73\n1\n97\n0\n\
+            75\n0\n76\n1\n52\n0\n41\n1\n77\n0\n78\n1\n53\n45\n43\n0\n44\n0\n45\n-2.245\n46\n2.245\n79\n0\n98\n0\n";
+        let (doc, _) = read_bytes(&dxf(body)).unwrap();
+        match &doc.entities().next().unwrap().kind {
+            EntityKind::Hatch(h) => {
+                assert_eq!(h.loops.len(), 2);
+                assert_eq!(h.loops[0].vertices.len(), 4);
+                assert_eq!(h.loops[1].vertices.len(), 2);
+                assert!((h.loops[1].vertices[1].bulge - 1.0).abs() < 1e-9);
+                assert!(loop_is_consistent(&h.loops[1]));
+                assert_eq!(h.pattern_lines.len(), 1);
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn paper_space_is_skipped() {
+        let (doc, rep) = read_bytes(&dxf("0\nLINE\n67\n1\n10\n0\n20\n0\n11\n1\n21\n1\n")).unwrap();
+        assert_eq!(doc.entity_count(), 0);
+        assert_eq!(rep.paper_space_skipped, 1);
+    }
+}
+
+// ------------------------------------------------------------------ layouts
+
+/// LAYOUT objects: layout data and the handle of their paper space block record.
+fn read_layouts(pairs: &[Pair]) -> Vec<(Layout, String)> {
+    let mut out = vec![];
+    for rec in split_records(pairs) {
+        if rec.kind != "LAYOUT" {
+            continue;
+        }
+        // The layout name is the code 1 after the AcDbLayout marker (the first one is the page setup).
+        let name = rec
+            .pairs
+            .iter()
+            .skip_while(|p| !(p.code == 100 && p.value.trim() == "AcDbLayout"))
+            .find(|p| p.code == 1)
+            .map(|p| decode_unicode_escapes(&p.value))
+            .unwrap_or_default();
+        if name.eq_ignore_ascii_case("Model") || name.is_empty() {
+            continue;
+        }
+        // The layout handle is matched with the block record pointing to it.
+        let record = rec.s(5).unwrap_or_default().trim().to_uppercase();
+        let (mut w, mut h) = (rec.fd(44, 0.0), rec.fd(45, 0.0));
+        if rec.i(72).unwrap_or(1) == 0 {
+            w *= 25.4;
+            h *= 25.4;
+        }
+        if rec.i(73).unwrap_or(0) % 2 == 1 {
+            std::mem::swap(&mut w, &mut h);
+        }
+        if w <= 0.0 || h <= 0.0 {
+            (w, h) = (420.0, 297.0);
+        }
+        // AutoCAD stores the plot rotation separately: show the layout landscape when wider.
+        let layout = Layout {
+            name,
+            block: String::new(),
+            paper_width: w.max(h),
+            paper_height: w.min(h),
+            tab_order: rec.i(71).unwrap_or(1) as i32,
+        };
+        out.push((layout, record));
+    }
+    out
+}
+
+/// Resolves the layout blocks and moves the active paper space entities into "*Paper_Space".
+fn assign_layouts(doc: &mut Document, layouts: Vec<(Layout, String)>, records: &HashMap<String, String>, paper: Vec<Entity>) {
+    if !paper.is_empty() {
+        let mut block = doc.block("*Paper_Space").cloned().unwrap_or_else(|| Block::new("*Paper_Space", Point2::ZERO));
+        block.entities.extend(paper);
+        doc.insert_block(block);
+    }
+    let mut list: Vec<Layout> = layouts
+        .into_iter()
+        .filter_map(|(mut l, h)| {
+            l.block = records.get(&h).cloned()?;
+            doc.block(&l.block)?;
+            Some(l)
+        })
+        .collect();
+    if list.is_empty() && doc.block("*Paper_Space").is_some_and(|b| !b.entities.is_empty()) {
+        list.push(Layout { name: "Layout1".into(), block: "*Paper_Space".into(), paper_width: 420.0, paper_height: 297.0, tab_order: 1 });
+    }
+    list.sort_by_key(|l| l.tab_order);
+    doc.layouts = list;
+}
+
+// ------------------------------------------------------------------ MULTILEADER / WIPEOUT
+
+/// MULTILEADER: converted to an anonymous block (leader lines, arrowheads, landing, text)
+/// referenced by an INSERT, so it stays a single selectable object.
+fn read_mleader(rec: &Rec, report: &mut ImportReport) -> Option<EntityKind> {
+    let mut text = String::new();
+    let mut text_pos: Option<Point2> = None;
+    let mut text_height = 2.5;
+    let mut arrow = 0.0;
+    let mut leaders: Vec<(Option<Point2>, Vec2, f64, Vec<Vec<Point2>>)> = vec![];
+    let mut in_context = false;
+    let mut in_leader = false;
+    let mut in_line = false;
+    let mut pending_x: Option<f64> = None;
+    for p in rec.pairs {
+        match (p.code, p.value.trim()) {
+            (300, "CONTEXT_DATA{") => in_context = true,
+            (302, "LEADER{") => {
+                in_leader = true;
+                leaders.push((None, Vec2::X, 0.0, vec![]));
+            }
+            (304, "LEADER_LINE{") => {
+                in_line = true;
+                if let Some(l) = leaders.last_mut() {
+                    l.3.push(vec![]);
+                }
+            }
+            (305, "}") => in_line = false,
+            (303, "}") => in_leader = false,
+            (301, "}") => in_context = false,
+            (304, v) if in_context && !in_leader => text = v.to_string(),
+            (41, _) if in_context && !in_leader => text_height = p.f(),
+            (140, _) if in_context => arrow = p.f(),
+            (12, _) if in_context && !in_leader => pending_x = Some(p.f()),
+            (22, _) if pending_x.is_some() && !in_leader => text_pos = Some(Point2::new(pending_x.take().unwrap(), p.f())),
+            (10, _) if in_line => pending_x = Some(p.f()),
+            (20, _) if in_line => {
+                if let (Some(x), Some(l)) = (pending_x.take(), leaders.last_mut()) {
+                    if let Some(line) = l.3.last_mut() {
+                        line.push(Point2::new(x, p.f()));
+                    }
+                }
+            }
+            (10, _) if in_leader && !in_line => pending_x = Some(p.f()),
+            (20, _) if in_leader && !in_line => {
+                if let (Some(x), Some(l)) = (pending_x.take(), leaders.last_mut()) {
+                    l.0 = Some(Point2::new(x, p.f()));
+                }
+            }
+            (11, _) if in_leader && !in_line => pending_x = Some(p.f()),
+            (21, _) if in_leader && !in_line => {
+                if let (Some(x), Some(l)) = (pending_x.take(), leaders.last_mut()) {
+                    l.1 = Vec2::new(x, p.f());
+                }
+            }
+            (40, _) if in_leader && !in_line => {
+                if let Some(l) = leaders.last_mut() {
+                    l.2 = p.f();
+                }
+            }
+            _ => {}
+        }
+    }
+    // Arrow sizes stored relative to the style are tiny compared to the text: use a readable size.
+    if arrow < text_height * 0.05 {
+        arrow = text_height * 0.5;
+    }
+    let mut ents: Vec<Entity> = vec![];
+    for (conn, dir, dogleg, lines) in &leaders {
+        for line in lines {
+            let mut pts = line.clone();
+            if let Some(c) = conn {
+                pts.push(*c);
+            }
+            if pts.len() >= 2 {
+                // Arrowhead at the first vertex, pointing at the object.
+                let (tip, next) = (pts[0], pts[1]);
+                let d = (tip - next).normalize();
+                let base = tip - d * arrow;
+                let n = d.perp() * (arrow / 6.0);
+                ents.push(Entity::new(Solid { points: [tip, base + n, base - n, base - n] }).with_color(smartcad_core::Color::ByBlock));
+                ents.push(Entity::new(Polyline::from_points(&pts, false)).with_color(smartcad_core::Color::ByBlock));
+            }
+        }
+        if let Some(c) = conn {
+            if *dogleg > 0.0 {
+                ents.push(Entity::new(Line::new(*c, *c + dir.normalize() * *dogleg)).with_color(smartcad_core::Color::ByBlock));
+            }
+        }
+    }
+    if !text.is_empty() {
+        let pos = text_pos.or_else(|| leaders.first().and_then(|l| l.0)).unwrap_or(Point2::ZERO);
+        let mut m = MText::new(pos, text_height, &decode_unicode_escapes(&text));
+        m.attachment = 1;
+        ents.push(Entity::new(m).with_color(smartcad_core::Color::ByBlock));
+    }
+    if ents.is_empty() {
+        return None;
+    }
+    let name = format!("*U{}", 90000 + report.generated_blocks.len());
+    let mut block = Block::new(&name, Point2::ZERO);
+    block.entities = ents;
+    report.generated_blocks.push(block);
+    Some(EntityKind::Insert(Insert::new(&name, Point2::ZERO)))
+}
+
+/// WIPEOUT: a mask polygon, stored as a special solid hatch drawn with the background color.
+fn read_wipeout(rec: &Rec) -> Option<EntityKind> {
+    let ins = rec.pt0(10);
+    let u = rec.pt(11).unwrap_or(Vec2::X);
+    let v = rec.pt(12).unwrap_or(Vec2::Y);
+    let raw = points_seq(rec, 14);
+    let pts: Vec<Point2> = if rec.i(71).unwrap_or(2) == 1 && raw.len() == 2 {
+        let (a, b) = (raw[0], raw[1]);
+        vec![a, Point2::new(b.x, a.y), b, Point2::new(a.x, b.y)]
+    } else {
+        raw
+    };
+    let world: Vec<PolyVertex> = pts
+        .iter()
+        .map(|p| PolyVertex::new(ins + u * (p.x + 0.5) + v * (0.5 - p.y)))
+        .collect();
+    if world.len() < 3 {
+        return None;
+    }
+    Some(EntityKind::Hatch(Hatch {
+        pattern: smartcad_core::render::WIPEOUT_PATTERN.into(),
+        solid: true,
+        angle: 0.0,
+        scale: 1.0,
+        loops: vec![HatchLoop { vertices: world }],
+        pattern_lines: vec![],
+    }))
+}

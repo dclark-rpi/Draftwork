@@ -1,0 +1,18 @@
+[package]
+name = "smartcad-dxf"
+description = "DXF reading/writing (ASCII and binary, R12-R2018) for the SmartCAD model"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+smartcad-geom.workspace = true
+smartcad-i18n.workspace = true
+smartcad-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Independent parser used only in tests to validate the written files.
+dxf.workspace = true
