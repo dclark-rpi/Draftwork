@@ -1,0 +1,97 @@
+# SmartCAD architecture
+
+```
+smartcad-app  (egui/eframe GUI)
+   │   ribbon · canvas · command line · status bar · dialogs · plot dialog
+   ▼
+smartcad-commands  (command engine, prompts, coordinates, commands)
+   │
+   ├──► smartcad-plot (vector PDF output)
+   ├──► smartcad-dwg  (DWG ⇄ DXF through external converters)
+   │        │
+   ├──► smartcad-dxf  (native DXF reader/writer)
+   │        │
+   ▼        ▼
+smartcad-core  (Document, entities, layers, blocks, layouts, undo/redo, snaps, display list)
+   │
+   ▼
+smartcad-geom  (vectors, transforms, arcs, curves, intersections, NURBS)
+
+smartcad-i18n  (translations, used by every crate that shows text to the user)
+```
+
+Dependencies only point downwards: `core` knows nothing about file formats or the GUI,
+and the GUI can be replaced (for example with a `wgpu` renderer) without touching the rest.
+
+## Conventions
+- Everything in the source code is in **English**: identifiers, comments, user-facing
+  strings, documentation and commit messages.
+- Translations live only in `crates/smartcad-i18n/locales/<lang>.tsv`.
+- Every new command has at least one test that simulates typing on the command line.
+
+## smartcad-i18n
+- Source strings are English. `t!("text")` returns the translation for the current
+  language (or the text itself); `tf!("{} objects", n)` translates a template and fills
+  its `{}` placeholders in order.
+- The table file has four kinds of rows (tab separated):
+  `str` (string), `cmd` (local command name and aliases), `kw` (prompt option label and
+  shortcut) and `word` (words accepted as input, e.g. `ALL`).
+- Prompt messages, keywords, ribbon buttons, menu items and dialog buttons are
+  translated where they are displayed, so most code just uses English literals.
+- Commands always receive the English keyword key; the translated label and shortcut
+  are accepted too, whatever the current language.
+
+## smartcad-geom
+Pure `f64` math. `Curve` (segment, arc, circle) is the common base for snaps,
+intersections, TRIM/EXTEND and hit testing: every complex entity is split into curves.
+
+## smartcad-core
+- **`Document`**: tables (layers, linetypes, text and dimension styles), blocks, model
+  space entities in drawing order, layouts and a `Header` with the system variables.
+- **Transactions**: every change (`add`, `erase`, `replace`, `set_layer`) records a
+  reversible `Change` in the open transaction; `undo`/`redo` apply them again.
+  The command engine opens a transaction when a command starts, so a whole command is
+  undone with a single `U`, as in AutoCAD.
+- **Display list** (`render.rs`): every entity becomes `DrawItem`s (polylines, fills,
+  texts, points) with colors and linetypes already resolved (ByLayer, ByBlock, layer 0
+  inside blocks). It is GUI independent: the screen and the PDF plotter share it.
+- **Spatial index** (`spatial.rs`): a lazy uniform grid for picking, snaps and culling.
+- **Snaps** (`snap.rs`): OSNAP search on the nearby entities, inside blocks too.
+
+## smartcad-dxf
+Code/value pair parser (ASCII and binary) → records → entities. Writing in R2000 with
+handles, tables and the minimal dictionaries; the written files are validated by
+opening them with AutoCAD 2022 (`accoreconsole`).
+
+## smartcad-dwg
+`DwgBackend` trait with three implementations (ODA File Converter, LibreDWG,
+AutoCAD Core Console). A future native DWG reader will simply be another backend.
+
+## smartcad-plot
+Converts the display list into PDF path operators: strokes with native dash patterns,
+even-odd fills, Helvetica texts with real metrics. `PlotSettings` holds paper,
+orientation, plot area, scale (fit or ratio), offset or centering, upside-down plotting,
+pen assignments (none, `monochrome.ctb`, `Grayscale.ctb`), lineweights and the plot stamp.
+Layouts are plotted at 1:1 with the model clipped by each viewport.
+
+## smartcad-commands
+- `Command` is a state machine: `start` → `Prompt`, then `input(Input)` → `Step`.
+- `Engine` parses the typed text according to the `Prompt` (point, value, angle,
+  selection, object, text, keywords) and handles Enter/ESC/repeat and U/REDO.
+- `Registry` maps the English name, the translated names and the aliases to a factory.
+- Actions concerning the interface (zoom, dialogs, files, plotting) are `Request`s that
+  the application executes.
+
+### Adding a command
+1. Create a struct implementing `Command` (see `draw.rs` for examples).
+2. Register it in `default_registry()` with `cmd!("NAME", ["ALIAS"], "Description", Type::default())`.
+3. Add its translated name and aliases to `locales/it.tsv` (`cmd` row) and its strings (`str` rows).
+4. Add a test in `lib.rs` that simulates typing.
+
+## smartcad-app
+- `canvas.rs`: view, zoom/pan, OSNAP/ORTHO/POLAR/OTRACK, window/crossing selection, grips.
+- `raster.rs`: drawing of the display list with caching and culling.
+- `ribbon.rs`, `cmdline.rs`, `statusbar.rs`, `dialogs.rs`: AutoCAD-style interface.
+- `plotdlg.rs`: the plot dialog (page setup, plotter, paper, plot area, offset, scale,
+  plot style table, options, orientation, partial and full preview).
+- `settings.rs`: preferences saved in `%APPDATA%\SmartCAD\settings.ini`.

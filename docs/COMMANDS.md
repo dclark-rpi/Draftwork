@@ -1,0 +1,105 @@
+# Available commands
+
+Commands can be typed anywhere (there is no need to click on the command line) and are
+confirmed with **Enter** or **Space**. The English name (also with the `_` prefix, e.g.
+`_LINE`), the translated name of the selected language and the aliases are accepted.
+The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
+
+| Command | Alias | Notes |
+|---|---|---|
+| LINE | L | Close / Undo |
+| PLINE | PL | Arc, Close, Undo, Width |
+| CIRCLE | C | center-radius, Diameter, 2P, 3P |
+| ARC | A | 3 points, Center |
+| RECTANG | REC | Center, Dimensions |
+| POLYGON | POL | inscribed / circumscribed |
+| ELLIPSE | EL | axis, Center |
+| POINT | PO | multiple points |
+| TEXT | DT | single line, several lines |
+| MTEXT | T, MT | `\P` for a new line |
+| XLINE / RAY | XL | Hor, Ver |
+| ERASE | E, Del | |
+| MOVE | M | Displacement |
+| COPY | CO, CP | multiple copies, Undo |
+| ROTATE | RO | Copy |
+| SCALE | SC | Copy |
+| MIRROR | MI | erase source Yes/No |
+| OFFSET | O | distance or Through; lines, arcs, circles, polylines |
+| TRIM | TR | quick mode (every object is an edge), Fence |
+| EXTEND | EX | lines, arcs, open polylines |
+| FILLET | F | lines, Radius (0 = sharp corner), Polyline |
+| EXPLODE | X | polylines, blocks, dimensions, multiline texts |
+| CHAMFER | CHA | lines, Distance, Polyline |
+| BREAK / BREAKATPOINT | BR, BP | First point |
+| ARRAYRECT / ARRAYPOLAR | AR | rows, columns, spacing / center, count |
+| STRETCH | S | crossing window from right to left |
+| MATCHPROP | MA | |
+| HATCH | H | closed boundaries; Select objects, Pattern, Scale, Angle |
+| LAYOFF, LAYFRZ, LAYLCK, LAYULK, LAYMCUR, LAYON, LAYTHW | | layer tools |
+| JOIN | J | contiguous lines, arcs, polylines |
+| LENGTHEN | LEN | DElta, Percent, Total |
+| ALIGN | AL | 1 or 2 pairs of points, optional scaling |
+| ARRAYPATH | ARP | evenly spaced copies along a path |
+| DIMLINEAR | DLI | automatic horizontal/vertical, Enter = select object |
+| DIMALIGNED | DAL | |
+| DIMRADIUS / DIMDIAMETER | DRA / DDI | |
+| DIMANGULAR | DAN | two lines or an arc |
+| DIMCONTINUE / DIMBASELINE | DCO / DBA | from the last linear dimension |
+| DIMSTYLE | D | dimension style manager |
+| BLOCK | B | turns the selection into a block |
+| INSERT | I | dialog with thumbnails; INSERTCMD from the command line |
+| WBLOCK | W | writes objects to a new DXF |
+| PURGE | PU | unused blocks and layers |
+| PLOT | Ctrl+P | plot dialog (see below) |
+| -PLOT | | plot area on the command line: Extents, Display, Window |
+| COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |
+| ZOOM | Z | All, Center, Extents, Previous, Window, nX |
+| DIST | DI | |
+| ID | | |
+| LIST | LI | |
+| LTSCALE | LTS | |
+| REGEN | RE | |
+| LAYER | LA | layer properties manager |
+| PROPERTIES | PR, Ctrl+1 | |
+| OSNAP | OS | |
+| OPTIONS | OP | theme, interface, language, crosshairs, DWG |
+| NEW / OPEN / QSAVE / SAVEAS / QUIT | Ctrl+N/O/S | |
+| U, UNDO / REDO | Ctrl+Z / Ctrl+Y | |
+
+## Plot dialog
+- **Page setup**: `<None>` or `<Previous plot>` (the last used settings).
+- **Printer/plotter**: `SmartCAD PDF.pc3`, a vector PDF writer; the file is chosen with
+  *Browse for Plot File*.
+- **Paper size**: ISO A4–A0, B4–B3, ANSI A–E, Legal, ARCH C–E.
+- **Plot area**: Display, Extents, Window< (pick two corners), Layout.
+- **Plot offset**: X/Y from the printable area or *Center the plot*.
+- **Plot scale**: *Fit to paper* or a standard scale (1:1 … 1:1000, 2:1 … 10:1) or a
+  custom `mm = units` ratio; *Scale lineweights*.
+- **Plot style table**: None, `monochrome.ctb`, `Grayscale.ctb`.
+- **Plot options**: object lineweights, plot stamp, open in the PDF viewer when done.
+- **Drawing orientation**: Portrait, Landscape, Plot upside-down.
+- **Preview...**: full-screen preview (Esc or Enter closes it, *Plot* plots directly).
+
+## Coordinates
+- `100,50` absolute · `@20,0` relative to the last point · `@50<30` relative polar
+- a single number = direct distance in the cursor direction
+- simple expressions: `100/3`, `25+12.5`
+
+## Customization
+- **Options → Shortcut keys**: every shortcut can be changed (click the combination,
+  then press the new keys); saved in `%APPDATA%\SmartCAD\keys.ini`.
+- **Options → Command aliases**: personal `acad.pgp`-style aliases, saved in
+  `%APPDATA%\SmartCAD\aliases.pgp`.
+- "Space = Enter / repeat last command" and "right click = Enter" are set in
+  **Options → Selection and input**.
+- **Options → Display → Language**: System, English or Italian.
+
+## Mouse
+- wheel: zoom at the cursor · dragged middle button: pan · middle double click: zoom extents
+- right click: context menu (repeat, recent, edit, command options); Shift+right click: temporary snap
+- selection: click on an object, window from the left (blue) or crossing from the right (green), Shift to remove
+- grips: click a blue grip of a selected object to stretch/move it
+
+## Function keys
+F1 command list · F2 history · F3 OSNAP · F7 grid · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK ·
+F12 dynamic input · Ctrl+9 command line · Ctrl+0 clean screen · Del erases the selection · ESC cancels

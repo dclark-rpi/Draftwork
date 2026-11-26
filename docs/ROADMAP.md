@@ -1,0 +1,90 @@
+# SmartCAD — Development plan
+
+Goal: a lightweight **2D** CAD written in Rust, with an interface, commands, aliases
+and workflow as close as possible to AutoCAD, reading and writing **DXF** natively
+and **DWG** through a converter.
+
+Legend: ✅ done · 🚧 partial · ⏳ planned
+
+---
+
+## Foundations ✅
+Multi-crate Cargo workspace, local git repository, automated tests (about 100),
+documentation in `docs/`. The project is entirely in English; the user interface is
+localized through `smartcad-i18n` (English and Italian).
+
+## Geometry (`smartcad-geom`) ✅
+Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation with holes.
+
+## Document model (`smartcad-core`) ✅
+- Entities: LINE, CIRCLE, ARC, ELLIPSE, LWPOLYLINE/POLYLINE, POINT, TEXT, MTEXT, SPLINE,
+  INSERT+ATTRIB, HATCH, SOLID, DIMENSION, XLINE/RAY, VIEWPORT.
+- Layers, linetypes, lineweights, text styles, **dimension styles**, blocks, **layouts**.
+- Transaction-based Undo/Redo, OSNAP, GUI-independent display list.
+- Grid **spatial index** for fast queries, picking and snapping.
+
+## DXF (`smartcad-dxf`) ✅
+- Reading ASCII/binary R12→R2018, code pages, mirrored OCS, complete HATCH,
+  DIMSTYLE, LAYOUT/VIEWPORT/paper space, **MULTILEADER** (as a block), **WIPEOUT** (mask).
+- R2000 writing validated with AutoCAD 2022 (dimensions and paper space included).
+- 🚧 Not written yet: LAYOUT objects (sheet size), layouts after the first one,
+  WIPEOUT, MULTILEADER as a native entity.
+
+## DWG (`smartcad-dwg`) ✅ through a converter
+ODA File Converter, LibreDWG or AutoCAD Core Console. ⏳ Native DWG reader in Rust.
+
+## Localization (`smartcad-i18n`) ✅
+English source strings, Italian translation table, language from the system or chosen
+in Options; commands and options accepted in both languages.
+
+## Interface (`smartcad-app`) ✅
+- Integrated title bar, application menu, quick access toolbar, ribbon with the
+  Home/Insert/Annotate/View/Manage/Output tabs, split buttons, rich tooltips.
+- **Drawing tabs** (several open files), **Model/Layout** tabs.
+- Command line with clickable options and completion, status bar with icons.
+- Context menus (right click, Shift+right click for temporary snaps).
+- Properties palette, Layer manager, Dimension style manager, Options (light/dark theme,
+  background, interface elements, crosshairs, DWG, automatic save, language),
+  **customizable shortcut keys and aliases**.
+- Grips with stretching (dimensions too), OSNAP, ORTHO, POLAR, **OTRACK**, dynamic input.
+- **Clipboard** Ctrl+C/X/V across drawings, **automatic save** with recovery.
+
+## Commands ✅
+Draw: LINE, PLINE, CIRCLE, ARC, RECTANG (center, dimensions), POLYGON, ELLIPSE,
+POINT, TEXT, MTEXT, XLINE, RAY, **HATCH** (internal point with islands).
+
+Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM and EXTEND
+(quick and fence), FILLET and CHAMFER (polylines too), EXPLODE, BREAK, ARRAY
+(rectangular, polar, path), STRETCH, JOIN, LENGTHEN, ALIGN, MATCHPROP.
+
+Dimensions: **DIMLINEAR, DIMALIGNED, DIMRADIUS, DIMDIAMETER, DIMANGULAR, DIMCONTINUE,
+DIMBASELINE**, DIMSTYLE.
+
+Blocks: **BLOCK, INSERT** (dialog with thumbnails), **WBLOCK**, PURGE, attributes.
+
+Plotting: **PLOT** with an AutoCAD-style dialog — page setup (`<Previous plot>`),
+plotter, ISO/ANSI/ARCH paper sizes, plot area (Display, Extents, Window<, Layout),
+plot offset or centering, standard scales or fit to paper, scale lineweights, plot style
+tables (monochrome, grayscale), plot stamp, portrait/landscape/upside-down, partial and
+full-screen preview. **-PLOT** chooses the area on the command line. Layouts plot at 1:1
+with their viewports.
+
+---
+
+## Next steps ⏳
+1. Layout editing: creating/moving viewports, objects in paper space.
+2. Complete layout writing (LAYOUT and PLOTSETTINGS objects) and WIPEOUT.
+3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
+4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
+5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
+6. SHX fonts and text styles with real fonts.
+7. Native DWG reader (R2000–R2018) to remove the dependency on external converters.
+8. Plotting to Windows printers and raster output (PNG); named page setups.
+9. Plugins / scripting (Lua or WASM) and ribbon customization.
+
+## Architectural principles
+1. **Clear separation**: geometry → model → formats → commands → UI.
+2. **Formats behind an interface**: the application only sees `Document`.
+3. **Commands as plugins**: `Command` trait + registry with names and aliases.
+4. **Every change goes through a transaction**: Undo/Redo always guaranteed.
+5. **English source, translated at display**: new languages need only a table file.
