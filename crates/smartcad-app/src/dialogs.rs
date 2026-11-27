@@ -223,15 +223,134 @@ pub fn current_props(app: &mut SmartCadApp, ui: &mut Ui) {
 
 // ------------------------------------------------------------------ Properties palette
 
+/// Where the Properties palette is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PaletteDock {
+    Left,
+    Right,
+    Float,
+}
+
+impl PaletteDock {
+    fn of(app: &SmartCadApp) -> Self {
+        match app.settings.props_dock.as_str() {
+            "right" => PaletteDock::Right,
+            "float" => PaletteDock::Float,
+            _ => PaletteDock::Left,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            PaletteDock::Left => "left",
+            PaletteDock::Right => "right",
+            PaletteDock::Float => "float",
+        }
+    }
+}
+
+/// Opens a window at the center of the screen every time it appears (it can then be
+/// moved), as the AutoCAD dialogs.
+pub fn centered<'a>(w: egui::Window<'a>, ctx: &Context, key: &str) -> egui::Window<'a> {
+    let id = Id::NULL.with(("window_shown", key));
+    let pass = ctx.cumulative_pass_nr();
+    let last: Option<u64> = ctx.data(|d| d.get_temp(id));
+    ctx.data_mut(|d| d.insert_temp(id, pass));
+    let center = ctx.content_rect().center();
+    let w = w.pivot(egui::Align2::CENTER_CENTER);
+    if last.is_none_or(|l| l + 1 < pass) { w.current_pos(center) } else { w.default_pos(center) }
+}
+
+/// Properties palette, as in AutoCAD: docked on the left or on the right, floating
+/// (movable and resizable anywhere) or collapsed to a thin strip (auto-hide).
 pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
-    egui::Panel::left("properties").resizable(true).default_size(270.0).show(ui, |ui| {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+    let dock = PaletteDock::of(app);
+    let ctx = ui.ctx().clone();
+    if app.settings.props_collapsed && dock != PaletteDock::Float {
+        let panel = if dock == PaletteDock::Right { egui::Panel::right("properties_strip") } else { egui::Panel::left("properties_strip") };
+        panel.resizable(false).exact_size(28.0).show(ui, |ui| collapsed_strip(app, ui));
+        return;
+    }
+    match dock {
+        PaletteDock::Float => {
+            let screen = ctx.content_rect();
+            let mut open = true;
+            egui::Window::new(t!("Properties"))
+                .id(Id::NULL.with("properties_window"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(true)
+                .default_size([290.0, screen.height() * 0.6])
+                .default_pos(screen.left_top() + vec2(screen.width() * 0.18, screen.height() * 0.18))
+                .show(&ctx, |ui| {
+                    palette_header(app, ui, dock);
+                    properties_body(app, ui);
+                });
+            if !open {
+                app.settings.show_properties = false;
+            }
+        }
+        _ => {
+            let panel = if dock == PaletteDock::Right { egui::Panel::right("properties") } else { egui::Panel::left("properties") };
+            panel.resizable(true).default_size(270.0).show(ui, |ui| {
+                palette_header(app, ui, dock);
+                properties_body(app, ui);
+            });
+        }
+    }
+}
+
+/// Title bar of the palette with the docking, auto-hide and close buttons.
+fn palette_header(app: &mut SmartCadApp, ui: &mut Ui, dock: PaletteDock) {
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        // The floating palette has its own (draggable) title bar.
+        if dock != PaletteDock::Float {
+            let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
             crate::icons::paint(ui.painter(), r, "properties", ui.visuals().dark_mode);
-            ui.heading(t!("Properties"));
+            ui.label(RichText::new(t!("Properties")).strong().size(13.5));
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if dock != PaletteDock::Float && ui.small_button("✖").on_hover_text(t!("Close (Ctrl+1)")).clicked() {
+                app.settings.show_properties = false;
+            }
+            let mut set = |ui: &mut Ui, d: PaletteDock, icon: &str, tip: &str| {
+                if ui.add_enabled(dock != d, egui::Button::new(icon).small()).on_hover_text(t!(tip)).clicked() {
+                    app.settings.props_dock = d.code().into();
+                }
+            };
+            set(ui, PaletteDock::Float, "⧉", "Floating palette (move it anywhere)");
+            set(ui, PaletteDock::Right, "▶", "Dock on the right");
+            set(ui, PaletteDock::Left, "◀", "Dock on the left");
+            if dock != PaletteDock::Float && ui.small_button("⇤").on_hover_text(t!("Collapse (auto-hide)")).clicked() {
+                app.settings.props_collapsed = true;
+            }
         });
-        ui.separator();
+    });
+    ui.separator();
+}
+
+/// Collapsed palette: a thin strip with the vertical title; a click expands it.
+fn collapsed_strip(app: &mut SmartCadApp, ui: &mut Ui) {
+    let rect = ui.max_rect();
+    let resp = ui.interact(rect, Id::NULL.with("properties_strip_click"), Sense::click());
+    let painter = ui.painter();
+    if resp.hovered() {
+        painter.rect_filled(rect, 0.0, ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    let icon = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 16.0), vec2(18.0, 18.0));
+    crate::icons::paint(painter, icon, "properties", ui.visuals().dark_mode);
+    // Vertical title, read from bottom to top as in AutoCAD.
+    let galley = painter.layout_no_wrap(t!("Properties").to_string(), egui::FontId::proportional(13.0), ui.visuals().text_color());
+    let pos = egui::pos2(rect.center().x - galley.size().y / 2.0, rect.top() + 36.0 + galley.size().x);
+    painter.add(egui::epaint::TextShape::new(pos, galley, ui.visuals().text_color()).with_angle(-std::f32::consts::FRAC_PI_2));
+    if resp.on_hover_text(t!("Show the Properties palette")).clicked() {
+        app.settings.props_collapsed = false;
+    }
+}
+
+fn properties_body(app: &mut SmartCadApp, ui: &mut Ui) {
+    {
         egui::ScrollArea::vertical().show(ui, |ui| {
             if app.selection.is_empty() {
                 ui.label(RichText::new(t!("No selection")).strong());
@@ -347,7 +466,7 @@ pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
                 }
             }
         });
-    });
+    }
 }
 
 /// Dimension properties: style and size overrides (overall scale, text height,
@@ -563,19 +682,19 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
 pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     if app.show_layers {
         let mut open = true;
-        egui::Window::new(t!("🗂 Layer Properties Manager")).open(&mut open).default_size([760.0, 380.0]).show(ctx, |ui| layer_manager(app, ui));
+        centered(egui::Window::new(t!("🗂 Layer Properties Manager")).open(&mut open).default_size([760.0, 380.0]), ctx, "layers").show(ctx, |ui| layer_manager(app, ui));
         app.show_layers = open;
     }
     if app.show_osnap {
         let mut open = true;
-        egui::Window::new(t!("🎯 Drafting Settings — Object Snap")).open(&mut open).resizable(false).show(ctx, |ui| {
+        centered(egui::Window::new(t!("🎯 Drafting Settings — Object Snap")).open(&mut open).resizable(false), ctx, "osnap").show(ctx, |ui| {
             osnap_settings(&mut app.settings, ui);
         });
         app.show_osnap = open;
     }
     if app.show_options {
         let mut open = true;
-        egui::Window::new(t!("⚙ Options")).open(&mut open).default_size([640.0, 520.0]).show(ctx, |ui| {
+        centered(egui::Window::new(t!("⚙ Options")).open(&mut open).default_size([640.0, 520.0]), ctx, "options").show(ctx, |ui| {
             if options(app, ui) {
                 app.show_options = false;
             }
@@ -587,12 +706,12 @@ pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     }
     if app.show_help {
         let mut open = true;
-        egui::Window::new(t!("❓ Command List (F1)")).open(&mut open).default_size([560.0, 460.0]).show(ctx, |ui| help(app, ui));
+        centered(egui::Window::new(t!("❓ Command List (F1)")).open(&mut open).default_size([560.0, 460.0]), ctx, "help").show(ctx, |ui| help(app, ui));
         app.show_help = open;
     }
     if app.show_dimstyle {
         let mut open = true;
-        egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 540.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true).show(ctx, |ui| dimstyle_manager(app, ui));
+        centered(egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 540.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true), ctx, "dimstyle").show(ctx, |ui| dimstyle_manager(app, ui));
         app.show_dimstyle = open;
     }
     if let Some(p) = app.pending.clone() {

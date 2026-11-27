@@ -125,6 +125,8 @@ pub fn apply(ctx: &egui::Context, theme: UiTheme, scale: f32) {
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
         s.spacing.button_padding = egui::vec2(6.0, 2.0);
+        // Smaller titles for windows and palettes.
+        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(14.5));
     });
     ctx.set_zoom_factor(scale.clamp(0.75, 2.0));
 }

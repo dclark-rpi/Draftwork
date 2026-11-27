@@ -999,3 +999,9 @@ str	Plot and Publish job complete: {}	Stampa e pubblicazione completate: {}
 str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	Stampa e pubblicazione completate: {} (ridotta al {}% per stare nel foglio della stampante)
 str	Horizontal/vertical magnet when ORTHO and POLAR are off	Aggancio orizzontale/verticale quando ORTO e POLARE sono spenti
 str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	I segmenti quasi orizzontali o verticali si agganciano alla direzione (circa 8 pixel), con una linea di allineamento tratteggiata
+str	Close (Ctrl+1)	Chiudi (Ctrl+1)
+str	Floating palette (move it anywhere)	Palette mobile (spostabile ovunque)
+str	Dock on the right	Ancora a destra
+str	Dock on the left	Ancora a sinistra
+str	Collapse (auto-hide)	Comprimi (nascondi automaticamente)
+str	Show the Properties palette	Mostra la palette Proprietà

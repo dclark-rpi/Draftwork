@@ -39,6 +39,10 @@ pub struct DraftSettings {
     pub show_cmdline: bool,
     pub show_statusbar: bool,
     pub show_properties: bool,
+    /// Properties palette: "left", "right" or "float".
+    pub props_dock: String,
+    /// Docked Properties palette collapsed to a strip (auto-hide).
+    pub props_collapsed: bool,
     pub show_ucs_icon: bool,
     /// History lines visible above the command line.
     pub cmdline_lines: usize,
@@ -83,6 +87,8 @@ impl Default for DraftSettings {
             show_cmdline: true,
             show_statusbar: true,
             show_properties: true,
+            props_dock: "left".into(),
+            props_collapsed: false,
             show_ucs_icon: true,
             cmdline_lines: 3,
             ui_scale: 1.0,
@@ -152,6 +158,8 @@ impl DraftSettings {
                 "show_cmdline" => s.show_cmdline = b,
                 "show_statusbar" => s.show_statusbar = b,
                 "show_properties" => s.show_properties = b,
+                "props_dock" => s.props_dock = v.to_string(),
+                "props_collapsed" => s.props_collapsed = b,
                 "show_ucs_icon" => s.show_ucs_icon = b,
                 "cmdline_lines" => s.cmdline_lines = v.parse().unwrap_or(s.cmdline_lines),
                 "ui_scale" => s.ui_scale = v.parse().unwrap_or(s.ui_scale),
@@ -193,6 +201,8 @@ impl DraftSettings {
             ("show_cmdline", b(self.show_cmdline)),
             ("show_statusbar", b(self.show_statusbar)),
             ("show_properties", b(self.show_properties)),
+            ("props_dock", self.props_dock.clone()),
+            ("props_collapsed", b(self.props_collapsed)),
             ("show_ucs_icon", b(self.show_ucs_icon)),
             ("cmdline_lines", self.cmdline_lines.to_string()),
             ("ui_scale", self.ui_scale.to_string()),

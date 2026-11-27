@@ -40,7 +40,7 @@ pub fn show(app: &mut SmartCadApp, ctx: &egui::Context) {
     let names: Vec<String> = app.doc.blocks().filter(|b| !b.is_anonymous()).map(|b| b.name.clone()).collect();
     let sel_id = egui::Id::NULL.with("insert_sel");
     let mut sel: String = ctx.data_mut(|d| d.get_temp::<String>(sel_id)).unwrap_or_else(|| names.first().cloned().unwrap_or_default());
-    egui::Window::new(t!("📦 Insert Block")).open(&mut open).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+    crate::dialogs::centered(egui::Window::new(t!("📦 Insert Block")).open(&mut open).collapsible(false).resizable(false), ctx, "insert").show(ctx, |ui| {
         if names.is_empty() {
             ui.label(t!("The drawing contains no blocks. Use BLOCK to create one."));
             return;

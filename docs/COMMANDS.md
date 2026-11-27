@@ -115,6 +115,10 @@ With ORTHO and POLAR off, a segment close to horizontal or vertical (about 8 pix
 - Right click on a layout tab: New layout, Rename, Delete, Paper size (A4–A0, landscape or portrait); the **+** button adds a layout.
 - Layouts are saved in DXF/DWG with their viewports and sheet size, and plotted 1:1 from the plot dialog.
 
+## Properties palette
+- Buttons on its title bar: dock on the left (◀) or on the right (▶), floating (⧉: a window you can move and resize anywhere), collapse (⇤: a thin strip with the vertical title; click it to open the palette again), close (Ctrl+1 shows it again).
+- The position is remembered between sessions.
+
 ## Mouse
 - wheel: zoom at the cursor · dragged middle button: pan · middle double click: zoom extents
 - right click: context menu (repeat, recent, edit, command options); Shift+right click: temporary snap

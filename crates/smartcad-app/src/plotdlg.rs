@@ -202,12 +202,8 @@ pub fn show(app: &mut SmartCadApp, ctx: &egui::Context) {
         Some(l) => format!("🖨 {} - {}", t!("Plot"), l.name),
         None => format!("🖨 {} - {}", t!("Plot"), t!("Model")),
     };
-    egui::Window::new(title)
-        .id(egui::Id::NULL.with("plot_dialog"))
-        .open(&mut open)
-        .resizable(false)
-        .collapsible(false)
-        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+    let win = egui::Window::new(title).id(egui::Id::NULL.with("plot_dialog")).open(&mut open).resizable(false).collapsible(false);
+    crate::dialogs::centered(win, ctx, "plot")
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing.y = 5.0;
             ui.horizontal_top(|ui| {

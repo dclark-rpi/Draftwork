@@ -39,7 +39,7 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
         });
     if app.show_text_window {
         let mut open = true;
-        egui::Window::new(t!("📜 Text Window (F2)")).open(&mut open).default_size([640.0, 400.0]).show(ui.ctx(), |ui| {
+        crate::dialogs::centered(egui::Window::new(t!("📜 Text Window (F2)")).open(&mut open).default_size([640.0, 400.0]), &ui.ctx().clone(), "textwindow").show(ui.ctx(), |ui| {
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for l in &app.engine.history {
                     ui.label(RichText::new(l).monospace());

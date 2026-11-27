@@ -277,7 +277,7 @@ pub fn show_recovery(app: &mut SmartCadApp, ctx: &egui::Context) {
     }
     let mut open = true;
     let mut action: Option<(usize, bool)> = None;
-    egui::Window::new(t!("🛟 Drawing Recovery")).open(&mut open).collapsible(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+    crate::dialogs::centered(egui::Window::new(t!("🛟 Drawing Recovery")).open(&mut open).collapsible(false), ctx, "recovery").show(ctx, |ui| {
         ui.label(t!("SmartCAD was not closed properly. These automatic save copies are available:"));
         ui.add_space(6.0);
         egui::Grid::new("recovery").striped(true).num_columns(3).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
