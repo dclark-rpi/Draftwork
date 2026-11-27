@@ -2,7 +2,7 @@
 
 use crate::app::SmartCadApp;
 use crate::{dialogs, files, icons, theme};
-use egui::{Align2, FontId, Frame, Margin, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, FontId, Frame, Id, Margin, Rect, Sense, Ui, pos2, vec2};
 
 const TABS: [&str; 6] = ["Home", "Insert", "Annotate", "View", "Manage", "Output"];
 
@@ -32,13 +32,17 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
         .resizable(false)
         .frame(Frame::NONE.fill(c.ribbon).inner_margin(Margin::symmetric(6, 4)))
         .show(ui, |ui| {
-            ui.horizontal(|ui| match app.ribbon_tab {
-                0 => home_tab(app, ui),
-                1 => insert_tab(app, ui),
-                2 => annotate_tab(app, ui),
-                3 => view_tab(app, ui),
-                4 => manage_tab(app, ui),
-                _ => output_tab(app, ui),
+            ui.horizontal(|ui| {
+                let mut rb = Rb::new(ui, app.ribbon_tab, app.settings.theme);
+                match app.ribbon_tab {
+                    0 => home_tab(app, ui, &mut rb),
+                    1 => insert_tab(app, ui, &mut rb),
+                    2 => annotate_tab(app, ui, &mut rb),
+                    3 => view_tab(app, ui, &mut rb),
+                    4 => manage_tab(app, ui, &mut rb),
+                    _ => output_tab(app, ui, &mut rb),
+                }
+                rb.finish(ui);
             });
         });
 }
@@ -243,6 +247,30 @@ pub fn tool_icon(ui: &mut Ui, icon: &str, size: f32, dark: bool) -> egui::Respon
     resp
 }
 
+/// Text truncated with "…" to `max_width`.
+fn paint_label(ui: &Ui, pos: egui::Pos2, align: Align2, text: &str, size: f32, max_width: f32, color: egui::Color32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), FontId::proportional(size), color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(max_width.max(1.0));
+    let galley = ui.painter().layout_job(job);
+    let rect = align.anchor_size(pos, galley.size());
+    ui.painter().galley(rect.min, galley, color);
+}
+
+/// Marks that a ribbon button was used (closes the popup of a collapsed panel).
+fn fired(ui: &Ui) {
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("ribbon_fired"), true));
+}
+
+/// Display level of the panel being drawn: 0 full, 1 compact (small buttons
+/// without labels).
+fn level(ui: &Ui) -> u8 {
+    ui.data(|d| d.get_temp(Id::NULL.with("ribbon_level"))).unwrap_or(0)
+}
+
+fn set_level(ui: &Ui, l: u8) {
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("ribbon_level"), l));
+}
+
 fn big(app: &SmartCadApp, ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bool {
     let (label, tip) = (t!(label), t!(tip));
     let dark = app.settings.theme == crate::settings::UiTheme::Dark;
@@ -254,49 +282,165 @@ fn big(app: &SmartCadApp, ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bo
     icons::paint(ui.painter(), icon_rect, icon, dark);
     let text_col = theme::ui(app.settings.theme).text;
     for (i, line) in label.split('\n').enumerate() {
-        ui.painter().text(
-            pos2(rect.center().x, rect.top() + 46.0 + i as f32 * 13.0),
-            Align2::CENTER_TOP,
-            line,
-            FontId::proportional(11.5),
-            text_col,
-        );
+        let pos = pos2(rect.center().x, rect.top() + 46.0 + i as f32 * 13.0);
+        paint_label(ui, pos, Align2::CENTER_TOP, line, 11.5, rect.width() - 2.0, text_col);
     }
-    rich_tip(resp, icon, label, tip, dark).clicked()
+    let clicked = rich_tip(resp, icon, label, tip, dark).clicked();
+    if clicked {
+        fired(ui);
+    }
+    clicked
 }
 
 fn small(app: &SmartCadApp, ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bool {
     let (label, tip) = (t!(label), t!(tip));
     let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let (rect, resp) = ui.allocate_exact_size(vec2(92.0, 22.0), Sense::click());
+    let compact = level(ui) >= 1;
+    let (rect, resp) = ui.allocate_exact_size(vec2(if compact { 24.0 } else { 92.0 }, 22.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
     }
     icons::paint(ui.painter(), Rect::from_min_size(rect.min + vec2(2.0, 2.0), vec2(18.0, 18.0)), icon, dark);
-    ui.painter().text(
-        pos2(rect.left() + 24.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        FontId::proportional(12.0),
-        theme::ui(app.settings.theme).text,
-    );
-    rich_tip(resp, icon, label, tip, dark).clicked()
+    if !compact {
+        let col = theme::ui(app.settings.theme).text;
+        paint_label(ui, pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, 12.0, rect.width() - 26.0, col);
+    }
+    let clicked = rich_tip(resp, icon, label, tip, dark).clicked();
+    if clicked {
+        fired(ui);
+    }
+    clicked
 }
 
-/// Ribbon panel with the title at the bottom.
-fn panel(th: crate::settings::UiTheme, ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
+/// Height of every ribbon panel (title included): the ribbon keeps the same height
+/// on every tab.
+const PANEL_H: f32 = 92.0;
+
+/// Width of a collapsed panel button.
+const COLLAPSED_W: f32 = 64.0;
+
+/// Widths of a panel measured at each display level (full, compact, collapsed).
+#[derive(Clone, Debug)]
+struct PanelInfo {
+    title: String,
+    widths: [Option<f32>; 3],
+}
+
+/// Adaptive layout of the panels of a ribbon tab: when the window is too narrow the
+/// panels are reduced from right to left, first to compact (small buttons without
+/// labels), then collapsed into a single button that opens the panel in a popup.
+/// Widths are measured while drawing and kept between frames.
+struct Rb {
+    th: crate::settings::UiTheme,
+    key: Id,
+    stored: Vec<PanelInfo>,
+    levels: Vec<u8>,
+    seen: Vec<PanelInfo>,
+}
+
+impl Rb {
+    fn new(ui: &Ui, tab: usize, th: crate::settings::UiTheme) -> Self {
+        let key = Id::NULL.with(("ribbon_layout", tab));
+        let stored: Vec<PanelInfo> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+        let levels = plan(&stored, ui.available_width());
+        Rb { th, key, stored, levels, seen: vec![] }
+    }
+
+    fn finish(self, ui: &Ui) {
+        let same = |a: &Option<f32>, b: &Option<f32>| match (a, b) {
+            (Some(x), Some(y)) => (x - y).abs() <= 0.5,
+            (x, y) => x.is_some() == y.is_some(),
+        };
+        let changed = self.seen.len() != self.stored.len()
+            || self.seen.iter().zip(&self.stored).any(|(a, b)| a.title != b.title || !a.widths.iter().zip(&b.widths).all(|(x, y)| same(x, y)));
+        if changed {
+            ui.ctx().request_repaint();
+        }
+        ui.data_mut(|d| d.insert_temp(self.key, self.seen));
+        set_level(ui, 0);
+    }
+}
+
+/// Display level of every panel so that the tab fits in `avail` pixels.
+fn plan(panels: &[PanelInfo], avail: f32) -> Vec<u8> {
+    let width = |p: &PanelInfo, l: u8| match l {
+        0 => p.widths[0].unwrap_or(250.0),
+        1 => p.widths[1].or(p.widths[0].map(|w| w * 0.7)).unwrap_or(180.0),
+        _ => p.widths[2].unwrap_or(COLLAPSED_W + 10.0),
+    };
+    let mut lv = vec![0u8; panels.len()];
+    let total = |lv: &[u8]| panels.iter().zip(lv).map(|(p, &l)| width(p, l)).sum::<f32>();
+    for step in 1..=2 {
+        for i in (0..panels.len()).rev() {
+            if total(&lv) <= avail {
+                return lv;
+            }
+            // Skip the compact step when it would not gain space.
+            if step == 1 && width(&panels[i], 1) >= width(&panels[i], 0) - 1.0 {
+                continue;
+            }
+            lv[i] = step;
+        }
+    }
+    lv
+}
+
+/// Ribbon panel with the title at the bottom (or collapsed into a single button).
+fn panel(rb: &mut Rb, ui: &mut Ui, icon: &str, title: &str, content: impl FnOnce(&mut Ui)) {
+    let lvl = rb.levels.get(rb.seen.len()).copied().unwrap_or(0).min(2);
+    let mut info = rb.stored.iter().find(|p| p.title == title).cloned().unwrap_or(PanelInfo { title: title.to_string(), widths: [None; 3] });
+    let x0 = ui.cursor().min.x;
+    if lvl == 2 {
+        collapsed_panel(rb.th, ui, icon, title, content);
+    } else {
+        set_level(ui, lvl);
+        panel_body(rb.th, ui, title, content);
+        set_level(ui, 0);
+    }
+    ui.separator();
+    info.widths[lvl as usize] = Some(ui.cursor().min.x - x0);
+    rb.seen.push(info);
+}
+
+fn panel_body(th: crate::settings::UiTheme, ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
     let title = t!(title);
     let c = theme::ui(th);
     ui.vertical(|ui| {
-        ui.set_min_height(92.0);
+        ui.set_height(PANEL_H);
         ui.horizontal(|ui| {
-            ui.set_min_height(76.0);
+            ui.set_height(PANEL_H - 16.0);
             content(ui);
         });
         ui.add_space(2.0);
         ui.label(egui::RichText::new(title).size(11.0).color(c.text_dim));
     });
-    ui.separator();
+}
+
+/// Collapsed panel: a button with the panel icon and name that opens the full panel.
+fn collapsed_panel(th: crate::settings::UiTheme, ui: &mut Ui, icon: &str, title: &str, content: impl FnOnce(&mut Ui)) {
+    let c = theme::ui(th);
+    let dark = th == crate::settings::UiTheme::Dark;
+    let (rect, resp) = ui.allocate_exact_size(vec2(COLLAPSED_W, PANEL_H), Sense::click());
+    let name = t!(title);
+    let resp = resp.on_hover_text(name);
+    let popup = egui::Popup::menu(&resp)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .frame(Frame::popup(ui.style()).fill(c.ribbon));
+    if popup.is_open() || resp.hovered() {
+        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 24.0), vec2(32.0, 32.0));
+    icons::paint(ui.painter(), icon_rect, icon, dark);
+    paint_label(ui, pos2(rect.center().x, rect.top() + 50.0), Align2::CENTER_TOP, name, 11.5, rect.width() - 4.0, c.text);
+    ui.painter().text(pos2(rect.center().x, rect.top() + 66.0), Align2::CENTER_TOP, "▾", FontId::proportional(11.0), c.text);
+    popup.show(|ui| {
+        ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired")));
+        set_level(ui, 0);
+        ui.horizontal(|ui| panel_body(th, ui, title, content));
+        if ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired"))).unwrap_or(false) {
+            ui.close();
+        }
+    });
 }
 
 /// Runs a command from the ribbon.
@@ -316,6 +460,7 @@ fn variants_popup(app: &mut SmartCadApp, resp: &egui::Response, variants: &[Vari
         ui.set_min_width(200.0);
         for (icon, label, tokens) in variants {
             if icons::menu_item(ui, icon, label, "").clicked() {
+                fired(ui);
                 app.run_macro(tokens);
                 ui.close();
             }
@@ -340,9 +485,10 @@ fn split_big(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, variant
     }
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(34.0, 34.0)), variants[0].0, dark);
     let text_col = theme::ui(app.settings.theme).text;
-    ui.painter().text(pos2(rect.center().x, rect.top() + 46.0), Align2::CENTER_TOP, label, FontId::proportional(11.5), text_col);
+    paint_label(ui, pos2(rect.center().x, rect.top() + 46.0), Align2::CENTER_TOP, label, 11.5, rect.width() - 2.0, text_col);
     ui.painter().text(pos2(rect.center().x, rect.top() + 60.0), Align2::CENTER_TOP, "▾", FontId::proportional(11.0), text_col);
     if rich_tip(main, variants[0].0, label, tip, dark).clicked() {
+        fired(ui);
         app.run_macro(variants[0].2);
     }
     variants_popup(app, &more, variants);
@@ -352,7 +498,8 @@ fn split_big(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, variant
 fn split_small(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, variants: &[Variant]) {
     let (label, tip) = (t!(label), t!(tip));
     let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let (rect, _) = ui.allocate_exact_size(vec2(104.0, 22.0), Sense::hover());
+    let compact = level(ui) >= 1;
+    let (rect, _) = ui.allocate_exact_size(vec2(if compact { 38.0 } else { 104.0 }, 22.0), Sense::hover());
     let left = Rect::from_min_max(rect.min, pos2(rect.right() - 16.0, rect.bottom()));
     let right = Rect::from_min_max(pos2(rect.right() - 16.0, rect.top()), rect.max);
     let id = ui.make_persistent_id(("split_small", label));
@@ -365,9 +512,12 @@ fn split_small(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, varia
     }
     icons::paint(ui.painter(), Rect::from_min_size(rect.min + vec2(2.0, 2.0), vec2(18.0, 18.0)), variants[0].0, dark);
     let text_col = theme::ui(app.settings.theme).text;
-    ui.painter().text(pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), text_col);
+    if !compact {
+        paint_label(ui, pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, 12.0, rect.width() - 42.0, text_col);
+    }
     ui.painter().text(right.center(), Align2::CENTER_CENTER, "▾", FontId::proportional(11.0), text_col);
     if rich_tip(main, variants[0].0, label, tip, dark).clicked() {
+        fired(ui);
         app.run_macro(variants[0].2);
     }
     variants_popup(app, &more, variants);
@@ -406,9 +556,9 @@ const DIM_V: &[Variant] = &[
     ("dim_base", "Baseline", &["DIMBASELINE"]),
 ];
 
-fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
+fn home_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
     let th = app.settings.theme;
-    panel(th, ui, "Draw", |ui| {
+    panel(rb, ui, "line", "Draw", |ui| {
         cmd_btn!(app, ui, big, "line", "Line", "LINE", "LINE (L): creates line segments");
         cmd_btn!(app, ui, big, "pline", "Polyline", "PLINE", "PLINE (PL): creates a polyline");
         split_big(app, ui, "Circle", "CIRCLE (C)", CIRCLE_V);
@@ -429,7 +579,7 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             cmd_btn!(app, ui, small, "revcloud", "Rev. Cloud", "REVCLOUD", "REVCLOUD: revision cloud (rectangular, polygonal, object)");
         });
     });
-    panel(th, ui, "Modify", |ui| {
+    panel(rb, ui, "move", "Modify", |ui| {
         ui.vertical(|ui| {
             cmd_btn!(app, ui, small, "move", "Move", "MOVE", "MOVE (M)");
             cmd_btn!(app, ui, small, "copy", "Copy", "COPY", "COPY (CO)");
@@ -460,11 +610,11 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             cmd_btn!(app, ui, small, "align", "Align", "ALIGN", "ALIGN (AL)");
         });
     });
-    panel(th, ui, "Annotation", |ui| {
+    panel(rb, ui, "mtext", "Annotation", |ui| {
         split_big(app, ui, "Text", "MTEXT (T) / TEXT (DT)", TEXT_V);
         split_big(app, ui, "Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V);
     });
-    panel(th, ui, "Layer", |ui| {
+    panel(rb, ui, "layers", "Layer", |ui| {
         if big(app, ui, "layers", "Layer\nProperties", "LAYER (LA): layer properties manager") {
             app.show_layers = true;
         }
@@ -489,10 +639,10 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             });
         });
     });
-    panel(th, ui, "Properties", |ui| {
+    panel(rb, ui, "matchprop", "Properties", |ui| {
         ui.vertical(|ui| dialogs::current_props(app, ui));
     });
-    panel(th, ui, "Utilities", |ui| {
+    panel(rb, ui, "dist", "Utilities", |ui| {
         ui.vertical(|ui| {
             cmd_btn!(app, ui, small, "dist", "Distance", "DIST", "DIST (DI): measures distance");
             cmd_btn!(app, ui, small, "id", "ID Point", "ID", "ID: coordinates of a point");
@@ -501,13 +651,12 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
     });
 }
 
-fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui) {
-    let th = app.settings.theme;
-    panel(th, ui, "Text", |ui| {
+fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
+    panel(rb, ui, "mtext", "Text", |ui| {
         cmd_btn!(app, ui, big, "mtext", "Multiline\nText", "MTEXT", "MTEXT (T)");
         cmd_btn!(app, ui, big, "text", "Single\nLine", "TEXT", "TEXT (DT)");
     });
-    panel(th, ui, "Hatch", |ui| {
+    panel(rb, ui, "hatch", "Hatch", |ui| {
         cmd_btn!(app, ui, big, "hatch", "Hatch", "HATCH", "HATCH (H)");
         ui.vertical(|ui| {
             ui.label(t!("Pattern:"));
@@ -523,24 +672,30 @@ fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             });
         });
     });
-    panel(th, ui, "Dimensions", |ui| {
+    panel(rb, ui, "dim_lin", "Dimensions", |ui| {
         split_big(app, ui, "Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V);
         ui.vertical(|ui| {
             cmd_btn!(app, ui, small, "dim_cont", "Continue", "DIMCONTINUE", "DIMCONTINUE (DCO)");
             cmd_btn!(app, ui, small, "dim_base", "Baseline", "DIMBASELINE", "DIMBASELINE (DBA)");
             cmd_btn!(app, ui, small, "dimstyle", "Dim Styles", "DIMSTYLE", "DIMSTYLE (D)");
+        });
+        ui.vertical(|ui| {
             cmd_btn!(app, ui, small, "leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text");
             cmd_btn!(app, ui, small, "table", "Table", "TABLE", "TABLE (TB): table with editable cells");
         });
         ui.vertical(|ui| {
-            ui.label(t!("Current style:"));
             let cur = app.doc.header.current_dim_style.clone();
             let names: Vec<String> = app.doc.dim_styles.iter().map(|s| s.name.clone()).collect();
-            egui::ComboBox::from_id_salt("cur_dimstyle").selected_text(cur.as_str()).width(110.0).show_ui(ui, |ui| {
-                for n in names {
-                    ui.selectable_value(&mut app.doc.header.current_dim_style, n.clone(), n);
-                }
-            });
+            egui::ComboBox::from_id_salt("cur_dimstyle")
+                .selected_text(cur.as_str())
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    for n in names {
+                        ui.selectable_value(&mut app.doc.header.current_dim_style, n.clone(), n);
+                    }
+                })
+                .response
+                .on_hover_text(t!("Current style:"));
             // Sizes of the current style (DIMTXT / DIMASZ): existing dimensions follow.
             let mut st = app.doc.current_dim_style();
             let before = st.clone();
@@ -564,9 +719,8 @@ fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui) {
     });
 }
 
-fn view_tab(app: &mut SmartCadApp, ui: &mut Ui) {
-    let th = app.settings.theme;
-    panel(th, ui, "Navigate", |ui| {
+fn view_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
+    panel(rb, ui, "zoom_ext", "Navigate", |ui| {
         if big(app, ui, "zoom_ext", "Extents", "ZOOM Extents (double-click the wheel)") {
             app.zoom_extents();
         }
@@ -577,13 +731,13 @@ fn view_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             }
         });
     });
-    panel(th, ui, "Layouts", |ui| {
+    panel(rb, ui, "zoom_win", "Layouts", |ui| {
         if big(app, ui, "layers", "New\nLayout", "New layout (A3): draw in paper space, add viewports with MVIEW") {
             app.new_layout();
         }
         cmd_btn!(app, ui, big, "zoom_win", "Viewport", "MVIEW", "MVIEW (MV): creates a viewport in the active layout");
     });
-    panel(th, ui, "Interface", |ui| {
+    panel(rb, ui, "st_clean", "Interface", |ui| {
         ui.vertical(|ui| {
             ui.checkbox(&mut app.settings.show_properties, t!("Properties (Ctrl+1)"));
             ui.checkbox(&mut app.settings.show_cmdline, t!("Command line (Ctrl+9)"));
@@ -598,7 +752,7 @@ fn view_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             app.do_action("@cleanscreen");
         }
     });
-    panel(th, ui, "Theme", |ui| {
+    panel(rb, ui, "gear", "Theme", |ui| {
         ui.vertical(|ui| {
             ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Dark, t!("Dark"));
             ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Light, t!("Light"));
@@ -609,9 +763,8 @@ fn view_tab(app: &mut SmartCadApp, ui: &mut Ui) {
     });
 }
 
-fn manage_tab(app: &mut SmartCadApp, ui: &mut Ui) {
-    let th = app.settings.theme;
-    panel(th, ui, "Customization", |ui| {
+fn manage_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
+    panel(rb, ui, "gear", "Customization", |ui| {
         if big(app, ui, "gear", "Options", "OPTIONS (OP)") {
             app.show_options = true;
             app.options_tab = 0;
@@ -624,14 +777,13 @@ fn manage_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             app.show_help = true;
         }
     });
-    panel(th, ui, "Application", |ui| {
+    panel(rb, ui, "repeat", "Application", |ui| {
         cmd_btn!(app, ui, big, "repeat", "Regen", "REGEN", "REGEN (RE)");
     });
 }
 
-fn output_tab(app: &mut SmartCadApp, ui: &mut Ui) {
-    let th = app.settings.theme;
-    panel(th, ui, "Export", |ui| {
+fn output_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
+    panel(rb, ui, "plot", "Export", |ui| {
         if big(app, ui, "saveas", "Save\nAs", "Save as DXF or DWG") {
             files::save(app, true);
         }
@@ -666,9 +818,8 @@ fn ribbon_tab(ui: &mut Ui, active: bool, label: &str, c: &theme::Ui) -> bool {
     resp.clicked()
 }
 
-fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui) {
-    let th = app.settings.theme;
-    panel(th, ui, "Block", |ui| {
+fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
+    panel(rb, ui, "block_insert", "Block", |ui| {
         if big(app, ui, "block_insert", "Insert", "INSERT (I): inserts a block") {
             app.show_insert = true;
         }
@@ -679,7 +830,7 @@ fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             cmd_btn!(app, ui, small, "purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers");
         });
     });
-    panel(th, ui, "Attributes", |ui| {
+    panel(rb, ui, "attedit", "Attributes", |ui| {
         if big(app, ui, "attedit", "Edit\nAttributes", "Select a block: attributes are edited in the Properties palette") {
             app.settings.show_properties = true;
             app.engine.print("Select a block: attribute values are edited in the Properties palette.");

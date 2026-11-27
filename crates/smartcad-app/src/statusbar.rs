@@ -3,7 +3,7 @@
 use crate::app::SmartCadApp;
 use crate::menus::osnap_icon;
 use crate::{icons, theme};
-use egui::{Frame, Margin, RichText, Sense, Ui, vec2};
+use egui::{FontId, Frame, Id, Margin, RichText, Sense, Ui, vec2};
 use smartcad_core::OsnapModes;
 
 /// Icon toggle button; returns true when clicked.
@@ -20,6 +20,15 @@ fn icon_toggle(ui: &mut Ui, on: bool, icon: &str, tip: &str, dark: bool) -> egui
     resp.on_hover_text(tip)
 }
 
+/// Width of the right part of the status bar without the object count (annotation
+/// scale, options, clean screen and separators).
+const RIGHT_CORE_W: f32 = 175.0;
+
+/// Text width in the status bar font.
+fn text_width(ui: &Ui, text: &str, font: FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_string(), font, egui::Color32::WHITE).size().x
+}
+
 pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
     let c = theme::ui(app.settings.theme);
     let dark = c.dark;
@@ -34,9 +43,24 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                     .or(app.raw_cursor)
                     .map(|p| format!("{:.4}, {:.4}, 0.0000", p.x, p.y))
                     .unwrap_or_else(|| "—".into());
-                ui.label(RichText::new(coords).monospace().size(12.0));
-                ui.add_space(8.0);
-                ui.separator();
+                let count = tf!("{} objects  |  {} selected", app.doc.entity_count(), app.selection.len()).to_string();
+                // Adaptive layout: when the window is narrow the object count is hidden
+                // first, then the coordinates. The layout tabs and toggles are measured
+                // while drawing (previous frame).
+                let key = Id::NULL.with("statusbar_widths");
+                let middle_w: f32 = ui.data(|d| d.get_temp(key)).unwrap_or(330.0);
+                let coords_w = text_width(ui, "-00000.0000, -00000.0000, 0.0000", FontId::monospace(12.0)) + 22.0;
+                let count_w = text_width(ui, &count, FontId::proportional(11.5)) + 12.0;
+                let busy_w = if app.job.is_some() { 130.0 } else { 0.0 };
+                let avail = ui.available_width();
+                let base = middle_w + RIGHT_CORE_W + busy_w;
+                let show_coords = base + coords_w <= avail;
+                let show_count = base + coords_w + count_w <= avail;
+                if show_coords {
+                    ui.add_sized([coords_w - 12.0, 18.0], egui::Label::new(RichText::new(coords).monospace().size(12.0)).truncate());
+                    ui.separator();
+                }
+                let x0 = ui.cursor().min.x;
                 crate::layoutview::tabs(app, ui);
                 ui.separator();
                 let sc = |app: &SmartCadApp, a: &str| {
@@ -96,6 +120,11 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                     }
                 }
                 ui.separator();
+                let middle = ui.cursor().min.x - x0;
+                if (middle - middle_w).abs() > 0.5 {
+                    ui.data_mut(|d| d.insert_temp(key, middle));
+                    ui.ctx().request_repaint();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let r = icon_toggle(ui, false, "st_clean", &format!("{}{}", t!("Clean screen"), sc(app, "@cleanscreen")), dark);
                     if r.clicked() {
@@ -106,24 +135,23 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                         app.show_options = true;
                     }
                     ui.separator();
-                    annotation_scale(app, ui);
+                    annotation_scale(app, ui, if show_count { None } else { Some(&count) });
                     ui.separator();
                     if app.job.is_some() {
                         ui.spinner();
                         ui.label(t!("Processing..."));
                     }
-                    ui.label(
-                        RichText::new(tf!("{} objects  |  {} selected", app.doc.entity_count(), app.selection.len()))
-                            .size(11.5)
-                            .color(c.text_dim),
-                    );
+                    if show_count {
+                        ui.label(RichText::new(&count).size(11.5).color(c.text_dim));
+                    }
                 });
             });
         });
 }
 
 /// Annotation scale list of the status bar (annotative dimensions follow it).
-fn annotation_scale(app: &mut SmartCadApp, ui: &mut Ui) {
+/// `extra`: text added to the tooltip (the object count when it is hidden).
+fn annotation_scale(app: &mut SmartCadApp, ui: &mut Ui, extra: Option<&str>) {
     use smartcad_commands::utility::annotation_scale_label;
     let current = app.doc.header.annotation_scale;
     let mut chosen = None;
@@ -138,7 +166,11 @@ fn annotation_scale(app: &mut SmartCadApp, ui: &mut Ui) {
                 }
             }
         });
-    resp.response.on_hover_text(t!("Annotation scale: sets the size of annotative dimensions (CANNOSCALE)"));
+    let tip = t!("Annotation scale: sets the size of annotative dimensions (CANNOSCALE)");
+    resp.response.on_hover_text(match extra {
+        Some(e) => format!("{tip}\n{e}"),
+        None => tip.to_string(),
+    });
     if let Some(s) = chosen {
         app.doc.begin("CANNOSCALE");
         let n = app.doc.set_annotation_scale(s);
