@@ -278,7 +278,7 @@ pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
             egui::Window::new(t!("Properties"))
                 .id(Id::NULL.with("properties_window"))
                 .open(&mut open)
-                .collapsible(false)
+                .title_bar(false)
                 .resizable(true)
                 .default_size([290.0, screen.height() * 0.6])
                 .default_pos(screen.left_top() + vec2(screen.width() * 0.18, screen.height() * 0.18))
@@ -302,32 +302,91 @@ pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
 
 /// Title bar of the palette with the docking, auto-hide and close buttons.
 fn palette_header(app: &mut SmartCadApp, ui: &mut Ui, dock: PaletteDock) {
-    ui.add_space(2.0);
-    ui.horizontal(|ui| {
-        // The floating palette has its own (draggable) title bar.
-        if dock != PaletteDock::Float {
-            let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-            crate::icons::paint(ui.painter(), r, "properties", ui.visuals().dark_mode);
-            ui.label(RichText::new(t!("Properties")).strong().size(13.5));
+    // Title band as the AutoCAD palettes: icon and title on the left, flat vector
+    // buttons on the right (options menu, auto-hide, close). In the floating palette
+    // the band is also the handle to drag the window.
+    let c = theme::ui(app.settings.theme);
+    let width = ui.available_width();
+    let (band, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
+    let painter = ui.painter().clone();
+    painter.rect_filled(band, egui::CornerRadius::same(3), c.title);
+    let icon = egui::Rect::from_min_size(band.left_top() + vec2(6.0, 5.0), vec2(16.0, 16.0));
+    crate::icons::paint(&painter, icon, "properties", c.dark);
+    painter.text(band.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, t!("Properties"), egui::FontId::proportional(13.0), c.text);
+    let mut x = band.right() - 4.0;
+    let mut button = |ui: &mut Ui, kind: PaletteButton, tip: &str| -> egui::Response {
+        x -= 22.0;
+        let r = egui::Rect::from_min_size(egui::pos2(x, band.top() + 2.0), vec2(22.0, 22.0));
+        let resp = ui.interact(r, Id::NULL.with(("palette_btn", kind as u8)), Sense::click()).on_hover_text(t!(tip));
+        let hot = resp.hovered() || resp.is_pointer_button_down_on();
+        if hot {
+            let bg = if kind == PaletteButton::Close { Color32::from_rgb(196, 43, 28) } else { c.hover };
+            painter.rect_filled(r.shrink(1.0), egui::CornerRadius::same(3), bg);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if dock != PaletteDock::Float && ui.small_button("✖").on_hover_text(t!("Close (Ctrl+1)")).clicked() {
-                app.settings.show_properties = false;
+        let col = if hot { if kind == PaletteButton::Close { Color32::WHITE } else { c.text } } else { c.text_dim };
+        paint_palette_button(&painter, r.shrink(6.0), kind, dock, egui::Stroke::new(1.3, col));
+        resp
+    };
+    if button(ui, PaletteButton::Close, "Close (Ctrl+1)").clicked() {
+        app.settings.show_properties = false;
+    }
+    if dock != PaletteDock::Float && button(ui, PaletteButton::AutoHide, "Collapse (auto-hide)").clicked() {
+        app.settings.props_collapsed = true;
+    }
+    let menu = button(ui, PaletteButton::Menu, "Palette options");
+    egui::Popup::menu(&menu).show(|ui| {
+        ui.set_min_width(220.0);
+        for (d, label) in [(PaletteDock::Left, "Dock on the left"), (PaletteDock::Right, "Dock on the right"), (PaletteDock::Float, "Floating palette (move it anywhere)")] {
+            if ui.selectable_label(dock == d, t!(label)).clicked() {
+                app.settings.props_dock = d.code().into();
+                ui.close();
             }
-            let mut set = |ui: &mut Ui, d: PaletteDock, icon: &str, tip: &str| {
-                if ui.add_enabled(dock != d, egui::Button::new(icon).small()).on_hover_text(t!(tip)).clicked() {
-                    app.settings.props_dock = d.code().into();
-                }
-            };
-            set(ui, PaletteDock::Float, "⧉", "Floating palette (move it anywhere)");
-            set(ui, PaletteDock::Right, "▶", "Dock on the right");
-            set(ui, PaletteDock::Left, "◀", "Dock on the left");
-            if dock != PaletteDock::Float && ui.small_button("⇤").on_hover_text(t!("Collapse (auto-hide)")).clicked() {
-                app.settings.props_collapsed = true;
-            }
-        });
+        }
+        ui.separator();
+        if ui.add_enabled(dock != PaletteDock::Float, egui::Button::new(t!("Collapse (auto-hide)")).frame(false)).clicked() {
+            app.settings.props_collapsed = true;
+            ui.close();
+        }
+        if ui.add(egui::Button::new(t!("Close (Ctrl+1)")).frame(false)).clicked() {
+            app.settings.show_properties = false;
+            ui.close();
+        }
     });
-    ui.separator();
+    ui.add_space(4.0);
+}
+
+/// Buttons of the palette title band.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PaletteButton {
+    Close,
+    AutoHide,
+    Menu,
+}
+
+/// Flat monochrome vector icons of the palette buttons.
+fn paint_palette_button(p: &egui::Painter, r: egui::Rect, kind: PaletteButton, dock: PaletteDock, st: egui::Stroke) {
+    match kind {
+        PaletteButton::Close => {
+            p.line_segment([r.left_top(), r.right_bottom()], st);
+            p.line_segment([r.right_top(), r.left_bottom()], st);
+        }
+        PaletteButton::AutoHide => {
+            // Double chevron pointing to the docking side.
+            let dir = if dock == PaletteDock::Right { 1.0 } else { -1.0 };
+            for k in [0.0, 4.5] {
+                let tip_x = if dir < 0.0 { r.left() + k } else { r.right() - k };
+                let back_x = tip_x - dir * 4.0;
+                p.line_segment([egui::pos2(back_x, r.top() + 1.0), egui::pos2(tip_x, r.center().y)], st);
+                p.line_segment([egui::pos2(tip_x, r.center().y), egui::pos2(back_x, r.bottom() - 1.0)], st);
+            }
+        }
+        PaletteButton::Menu => {
+            for k in 0..3 {
+                let y = r.top() + 1.5 + k as f32 * (r.height() - 3.0) / 2.0;
+                p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right(), y)], st);
+            }
+        }
+    }
 }
 
 /// Collapsed palette: a thin strip with the vertical title; a click expands it.

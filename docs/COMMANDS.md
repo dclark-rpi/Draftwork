@@ -116,7 +116,7 @@ With ORTHO and POLAR off, a segment close to horizontal or vertical (about 8 pix
 - Layouts are saved in DXF/DWG with their viewports and sheet size, and plotted 1:1 from the plot dialog.
 
 ## Properties palette
-- Buttons on its title bar: dock on the left (◀) or on the right (▶), floating (⧉: a window you can move and resize anywhere), collapse (⇤: a thin strip with the vertical title; click it to open the palette again), close (Ctrl+1 shows it again).
+- Title band buttons: options menu (≡: dock on the left, dock on the right, floating window that can be moved and resized anywhere), collapse («: a thin strip with the vertical title, click it to open the palette again) and close (✕; Ctrl+1 shows it again). The floating palette is moved by dragging its title band.
 - The position is remembered between sessions.
 
 ## Mouse
