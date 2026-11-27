@@ -52,6 +52,8 @@ pub struct DraftSettings {
     pub space_is_enter: bool,
     /// Right click acts as Enter instead of opening the shortcut menu.
     pub right_click_enter: bool,
+    /// Horizontal/vertical magnet when ORTHO and POLAR are off.
+    pub axis_magnet: bool,
     /// Autosave interval in minutes (0 = disabled).
     pub autosave_minutes: u32,
     /// User interface language: "auto" (system), "en" or "it".
@@ -88,6 +90,7 @@ impl Default for DraftSettings {
             native_titlebar: false,
             space_is_enter: true,
             right_click_enter: false,
+            axis_magnet: true,
             autosave_minutes: 10,
             language: "auto".into(),
         }
@@ -156,6 +159,7 @@ impl DraftSettings {
                 "native_titlebar" => s.native_titlebar = b,
                 "space_is_enter" => s.space_is_enter = b,
                 "right_click_enter" => s.right_click_enter = b,
+                "axis_magnet" => s.axis_magnet = b,
                 "autosave_minutes" => s.autosave_minutes = v.parse().unwrap_or(s.autosave_minutes),
                 "language" => s.language = v.to_string(),
                 _ => {}
@@ -196,6 +200,7 @@ impl DraftSettings {
             ("native_titlebar", b(self.native_titlebar)),
             ("space_is_enter", b(self.space_is_enter)),
             ("right_click_enter", b(self.right_click_enter)),
+            ("axis_magnet", b(self.axis_magnet)),
             ("autosave_minutes", self.autosave_minutes.to_string()),
             ("language", self.language.clone()),
         ];

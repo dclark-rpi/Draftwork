@@ -106,13 +106,15 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
         let d = p - b;
         if app.settings.ortho {
             p = if d.x.abs() >= d.y.abs() { Point2::new(p.x, b.y) } else { Point2::new(b.x, p.y) };
-        } else if app.settings.polar && d.length() > 0.0 {
-            let inc = deg_to_rad(app.settings.polar_angle);
+        } else if (app.settings.polar || app.settings.axis_magnet) && d.length() > 0.0 {
+            // POLAR uses its increment; otherwise the horizontal/vertical magnet (90°).
+            let inc = if app.settings.polar { deg_to_rad(app.settings.polar_angle) } else { std::f64::consts::FRAC_PI_2 };
             let a = d.angle();
             let snapped = (a / inc).round() * inc;
-            // Snapping tolerance of about 10 pixels perpendicular to the ray.
+            // Snapping tolerance perpendicular to the ray: 10 pixels for POLAR, 8 for the magnet.
+            let tol_px = if app.settings.polar { 10.0 } else { 8.0 };
             let perp = d.length() * (a - snapped).sin().abs();
-            if perp * app.view.scale < 10.0 {
+            if perp * app.view.scale < tol_px {
                 let dir = Vec2::from_angle(snapped);
                 p = b + dir * d.dot(dir);
                 app.polar_track = Some((b, snapped));

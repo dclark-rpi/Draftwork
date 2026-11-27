@@ -769,6 +769,8 @@ fn options(app: &mut SmartCadApp, ui: &mut Ui) -> bool {
                 ui.add(egui::Slider::new(&mut s.aperture, 4.0..=40.0));
             });
             section(ui, "st_polar", "Polar tracking and grid");
+            ui.checkbox(&mut s.axis_magnet, t!("Horizontal/vertical magnet when ORTHO and POLAR are off"))
+                .on_hover_text(t!("Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line"));
             ui.horizontal(|ui| {
                 ui.label(t!("Polar angle increment:"));
                 ComboBox::from_id_salt("polar_inc").selected_text(format!("{}°", s.polar_angle)).show_ui(ui, |ui| {

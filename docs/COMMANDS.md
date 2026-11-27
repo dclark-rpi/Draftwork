@@ -107,6 +107,8 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 ## ORTHO and snaps
 With ORTHO on, an object snap or a tracking alignment gives the coordinate along the ortho direction: the segment stays horizontal or vertical and a dotted line shows the alignment. A snap chosen with Shift + right click uses the exact point.
 
+With ORTHO and POLAR off, a segment close to horizontal or vertical (about 8 pixels) locks to it, with a dotted alignment line; move a little further to release it. It can be turned off in **Options → Drafting** (horizontal/vertical magnet).
+
 ## Layouts
 - Click a layout tab to edit its paper space: every command works on the sheet (title blocks, notes, dimensions).
 - **MVIEW** creates a viewport showing the model; select it to set its standard or custom scale and view center in the Properties palette.
