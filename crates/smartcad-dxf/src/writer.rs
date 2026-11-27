@@ -11,11 +11,13 @@ struct W {
     handle: u64,
     /// Entities are written to the paper space (group code 67).
     paper: bool,
+    /// Tables and the anonymous block holding their graphics.
+    tables: Vec<(Table, String)>,
 }
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![] }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -231,6 +233,32 @@ pub fn write_string(doc: &Document) -> String {
                 }
             }
         }
+    }
+    // Tables: graphics in an anonymous block (AutoCAD shows them as a block), the
+    // data in SMARTCAD xdata of the INSERT. Table blocks of a previous save that are
+    // no longer used are dropped.
+    let used = doc.used_blocks();
+    blocks.retain(|b| !(b.name.to_uppercase().starts_with("*T") && !used.contains(&b.name.to_uppercase())));
+    let all_tables = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter())).filter_map(|e| match &e.kind {
+        EntityKind::Table(t) => Some(t.clone()),
+        _ => None,
+    });
+    let mut n_table = 0;
+    for t in all_tables {
+        if w.tables.iter().any(|(x, _)| *x == t) {
+            continue;
+        }
+        let name = loop {
+            n_table += 1;
+            let n = format!("*T{}", 9000 + n_table);
+            if !blocks.iter().any(|b| b.name.eq_ignore_ascii_case(&n)) {
+                break n;
+            }
+        };
+        let mut nb = Block::new(&name, Point2::ZERO);
+        nb.entities = table_graphics(&t);
+        blocks.push(nb);
+        w.tables.push((t, name));
     }
     let block_records: Vec<(String, u64)> = blocks
         .iter()
@@ -522,8 +550,8 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     table_start(w, "UCS", hd::UCS_TABLE, 0);
     w.pair(0, "ENDTAB");
 
-    table_start(w, "APPID", hd::APPID_TABLE, 2);
-    for app in ["ACAD", "AcadAnnotative"] {
+    table_start(w, "APPID", hd::APPID_TABLE, 3);
+    for app in ["ACAD", "AcadAnnotative", "SMARTCAD"] {
         record_start(w, "APPID", hd::APPID_TABLE, "AcDbRegAppTableRecord");
         w.pair(2, app);
         w.pair(70, 0);
@@ -808,6 +836,7 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.f(44, m.line_spacing);
         }
         EntityKind::Leader(l) => write_leader(w, e, l, owner),
+        EntityKind::Table(t) => write_table(w, e, t, owner),
         EntityKind::Spline(s) => write_spline(w, e, s, owner),
         EntityKind::Insert(ins) => {
             let h = entity_head(w, "INSERT", e, owner);
@@ -1021,6 +1050,44 @@ fn write_spline(w: &mut W, e: &Entity, s: &Spline, owner: u64) {
     }
 }
 
+/// Lines and texts of a table (layer 0, color ByBlock: they take the INSERT props).
+fn table_graphics(t: &Table) -> Vec<Entity> {
+    let mut v: Vec<Entity> = t.grid_lines().into_iter().map(|[a, b]| Entity::new(Line::new(a, b)).with_color(Color::ByBlock)).collect();
+    for (c, s) in t.cell_texts() {
+        let mut tx = Text::new(c, t.text_height, &s);
+        tx.rotation = t.rotation;
+        tx.h_align = HAlign::Middle;
+        tx.align_point = Some(c);
+        v.push(Entity::new(tx).with_color(Color::ByBlock));
+    }
+    v
+}
+
+/// Table: INSERT of its block with the table data in SMARTCAD xdata.
+fn write_table(w: &mut W, e: &Entity, t: &Table, owner: u64) {
+    let Some(name) = w.tables.iter().find(|(x, _)| x == t).map(|(_, n)| n.clone()) else { return };
+    entity_head(w, "INSERT", e, owner);
+    w.pair(100, "AcDbBlockReference");
+    w.s(2, &name);
+    w.pt(10, Point2::ZERO);
+    w.pair(1001, "SMARTCAD");
+    w.pair(1000, "TABLE");
+    w.pair(1070, t.rows());
+    w.pair(1070, t.cols());
+    w.pair(1070, if t.title { 1 } else { 0 });
+    w.pt(1010, t.insert);
+    w.f(1040, t.rotation);
+    w.f(1040, t.text_height);
+    for v in t.row_heights.iter().chain(t.col_widths.iter()) {
+        w.f(1040, *v);
+    }
+    for c in &t.cells {
+        // Xdata strings are limited to 255 characters.
+        let enc: String = encode_text(c).chars().take(250).collect();
+        w.pair(1000, enc);
+    }
+}
+
 /// LEADER followed by its MTEXT annotation (linked by handle, as AutoCAD writes them
 /// in R2000); the arrow size is stored as a DSTYLE override.
 fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
@@ -1224,6 +1291,31 @@ mod tests {
         assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
         assert!(d2.block("SCREW").is_some());
         assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn roundtrip_preserves_tables() {
+        let mut d = Document::new();
+        let mut t = Table::new(Point2::new(10.0, 100.0), 3, 2, 8.0, 40.0, 3.5);
+        *t.cell_mut(0, 0).unwrap() = "Parts list".into();
+        *t.cell_mut(1, 0).unwrap() = "Item".into();
+        *t.cell_mut(1, 1).unwrap() = "Qty".into();
+        *t.cell_mut(2, 0).unwrap() = "Screw M6".into();
+        *t.cell_mut(2, 1).unwrap() = "4".into();
+        t.col_widths[1] = 20.0;
+        d.add(Entity::new(t.clone()));
+        let s = write_string(&d);
+        let (d2, _) = read_bytes(s.as_bytes()).unwrap();
+        assert_eq!(d2.entity_count(), 1);
+        let EntityKind::Table(t2) = &d2.entities().next().unwrap().kind else { panic!() };
+        assert_eq!(*t2, t);
+        // Saving again does not accumulate table blocks.
+        let s2 = write_string(&d2);
+        assert_eq!(s2.matches("
+BLOCK
+").count(), s.matches("
+BLOCK
+").count());
     }
 
     #[test]

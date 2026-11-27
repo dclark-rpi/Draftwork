@@ -117,6 +117,16 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.poly(&pts, false, FG);
             p.dot((0.5, 0.5), YEL);
         }
+        "table" => {
+            p.poly(&[(0.1, 0.18), (0.9, 0.18), (0.9, 0.82), (0.1, 0.82)], true, FG);
+            p.fill_rect((0.1, 0.18), (0.9, 0.36), BLUE);
+            for y in [0.36, 0.59] {
+                p.line((0.1, y), (0.9, y), FG);
+            }
+            for x in [0.37, 0.63] {
+                p.line((x, 0.36), (x, 0.82), FG);
+            }
+        }
         "leader" => {
             p.poly(&[(0.12, 0.85), (0.45, 0.42), (0.62, 0.42)], false, FG);
             p.poly(&[(0.12, 0.85), (0.27, 0.78), (0.19, 0.7)], true, FG);

@@ -487,3 +487,76 @@ impl Command for MLeaderCmd {
         }
     }
 }
+
+// ------------------------------------------------------------------ TABLE
+
+/// New table with a title row, a header row and `data_rows` rows; sizes from the
+/// current text height (as the AutoCAD Standard table style).
+pub fn new_table(doc: &Document, insert: Point2, cols: usize, data_rows: usize) -> Table {
+    let h = doc.header.text_size.max(1e-6);
+    let mut t = Table::new(insert, data_rows + 2, cols, h * 3.2, h * 25.0, h);
+    *t.cell_mut(0, 0).unwrap() = smartcad_i18n::tr("Title").to_string();
+    for c in 0..cols {
+        *t.cell_mut(1, c).unwrap() = smartcad_i18n::tf!("Header {}", c + 1);
+    }
+    t
+}
+
+/// TABLE: number of columns, number of data rows, insertion point (top-left corner).
+#[derive(Default)]
+pub struct TableCmd {
+    cols: Option<usize>,
+    rows: Option<usize>,
+}
+
+impl Command for TableCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::value("Enter the number of columns").with_default(ctx.vars.table_size.0))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let count = |input: &Input, default: usize| match input {
+            Input::Value(v) if *v >= 1.0 && *v <= 100.0 => Some(*v as usize),
+            Input::Enter => Some(default),
+            _ => None,
+        };
+        match (self.cols, self.rows) {
+            (None, _) => match count(&input, ctx.vars.table_size.0) {
+                Some(c) => {
+                    self.cols = Some(c);
+                    Step::Prompt(Prompt::value("Enter the number of data rows").with_default(ctx.vars.table_size.1))
+                }
+                None => {
+                    ctx.print("Requires an integer between 1 and 100.");
+                    Step::Prompt(Prompt::value("Enter the number of columns").with_default(ctx.vars.table_size.0))
+                }
+            },
+            (Some(_), None) => match count(&input, ctx.vars.table_size.1) {
+                Some(r) => {
+                    self.rows = Some(r);
+                    Step::Prompt(Prompt::point("Specify insertion point"))
+                }
+                None => {
+                    ctx.print("Requires an integer between 1 and 100.");
+                    Step::Prompt(Prompt::value("Enter the number of data rows").with_default(ctx.vars.table_size.1))
+                }
+            },
+            (Some(c), Some(r)) => {
+                if let Input::Point(p) = input {
+                    ctx.vars.table_size = (c, r);
+                    let t = new_table(ctx.doc, p, c, r);
+                    ctx.doc.add(ctx.doc.new_entity(t));
+                    ctx.print("Table created: edit the cells in the Properties palette.");
+                }
+                Step::Done
+            }
+        }
+    }
+
+    fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        match (self.cols, self.rows) {
+            (Some(c), Some(r)) => vec![ghost(new_table(doc, cursor, c, r))],
+            _ => vec![],
+        }
+    }
+}

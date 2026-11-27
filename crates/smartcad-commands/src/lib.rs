@@ -68,6 +68,7 @@ pub fn default_registry() -> Registry {
         cmd!("DIMCONTINUE", ["DCO", "DIMCONT"], "Continued dimension from the previous one", DimContinueCmd::default()),
         cmd!("DIMBASELINE", ["DBA", "DIMBASE"], "Baseline dimensions", DimContinueCmd::baseline()),
         cmd!("MLEADER", ["MLD", "LEADER", "LE", "QLEADER"], "Creates a leader with text", MLeaderCmd::default()),
+        cmd!("TABLE", ["TB"], "Creates a table", TableCmd::default()),
         cmd!("DONUT", ["DO"], "Creates filled rings", DonutCmd::default()),
         cmd!("REVCLOUD", [], "Creates a revision cloud", RevcloudCmd::default()),
         cmd!("SPLINE", ["SPL"], "Creates a spline through control vertices", SplineCmd::default()),
@@ -384,6 +385,18 @@ mod tests {
         h.type_("CAL");
         h.type_("(2+3)*4");
         assert_eq!(h.e.history.last().unwrap(), "20");
+    }
+
+    #[test]
+    fn table_command() {
+        let mut h = H::new();
+        for t in ["TABLE", "3", "2", "0,100"] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Table(t)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!((t.rows(), t.cols()), (4, 3));
+        assert_eq!(t.cell(1, 2), "Header 3");
+        assert!(t.insert.approx_eq(Point2::new(0.0, 100.0), 1e-9));
     }
 
     #[test]

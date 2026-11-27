@@ -511,6 +511,9 @@ fn properties_body(app: &mut SmartCadApp, ui: &mut Ui) {
                     egui::CollapsingHeader::new(t!("Geometry")).default_open(true).show(ui, |ui| {
                         changed |= geometry_editor(ui, &mut e.kind);
                     });
+                    if crate::tabledlg::take_request(ui.ctx()) {
+                        app.table_edit = Some(id);
+                    }
                     {
                         if changed && !app.doc.is_locked(id) {
                             let is_dim = matches!(e.kind, EntityKind::Dimension(_));
@@ -686,6 +689,22 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
         }
         EntityKind::Point(p) => {
             ch |= xy(ui, "Position", &mut p.pos);
+        }
+        EntityKind::Table(tb) => {
+            ch |= xy(ui, "Position", &mut tb.insert);
+            ch |= angle(ui, "Rotation", &mut tb.rotation);
+            ui.label(t!("Rows / columns"));
+            ui.label(format!("{} × {}", tb.rows(), tb.cols()));
+            ui.end_row();
+            ch |= num(ui, "Text height", &mut tb.text_height, 1e-9);
+            ui.label(t!("Title row (merged)"));
+            ch |= ui.checkbox(&mut tb.title, "").changed();
+            ui.end_row();
+            ui.label("");
+            if ui.button(t!("Edit cells...")).clicked() {
+                crate::tabledlg::request_edit(ui);
+            }
+            ui.end_row();
         }
         EntityKind::Leader(l) => {
             ui.label(t!("Arrowhead"));

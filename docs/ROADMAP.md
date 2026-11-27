@@ -59,6 +59,9 @@ in Options; commands and options accepted in both languages.
 Draw: LINE, PLINE, CIRCLE, ARC, RECTANG (center, dimensions), POLYGON, ELLIPSE,
 POINT, TEXT, MTEXT, XLINE, RAY, **SPLINE**, **DONUT**, **REVCLOUD**, **HATCH** (internal point with islands).
 
+Annotation: **MLEADER** (leaders with text), **TABLE** (editable tables, saved as a block with
+the table data so that AutoCAD shows them and SmartCAD can edit them again).
+
 Utilities: **QSELECT**, **SCALETEXT**, **CAL**, DIST, ID, LIST.
 
 Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM and EXTEND
@@ -82,7 +85,7 @@ with their viewports.
 ## Next steps ⏳
 1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
-3. Tables (editable ACAD_TABLE).
+3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
 6. Native DWG reader (R2000–R2018) to remove the dependency on external converters.

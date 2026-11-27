@@ -54,6 +54,8 @@ pub struct SmartCadApp {
     pub show_insert: bool,
     /// Quick select dialog (open) and the last settings used.
     pub quick_select: Option<crate::qselect::QuickSelect>,
+    /// Table being edited in the table editor.
+    pub table_edit: Option<smartcad_core::EntityId>,
     pub last_quick_select: Option<crate::qselect::QuickSelect>,
     pub plot: Option<crate::plotdlg::PlotDialog>,
     /// Settings of the last plot ("<Previous plot>" page setup).
@@ -150,6 +152,7 @@ impl SmartCadApp {
             show_dimstyle: false,
             show_insert: false,
             quick_select: None,
+            table_edit: None,
             last_quick_select: None,
             plot: None,
             last_plot: None,
@@ -714,6 +717,7 @@ impl eframe::App for SmartCadApp {
         plotdlg::show(self, &ctx);
         crate::blockdlg::show(self, &ctx);
         crate::qselect::show(self, &ctx);
+        crate::tabledlg::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);
         self.autosave_tick();
         if !self.native_titlebar {

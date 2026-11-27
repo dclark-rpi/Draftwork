@@ -375,7 +375,8 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
                         i += 1;
                     }
                 }
-                read_insert(rec, &attribs)
+                // A SmartCAD table is stored as an INSERT with the table data in xdata.
+                read_table(rec).or_else(|| read_insert(rec, &attribs))
             }
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
             "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
@@ -409,6 +410,32 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
     join_leader_texts(&mut out, &links);
     join_leader_texts(&mut paper_out, &paper_links);
     (out, paper_out)
+}
+
+/// Table written by SmartCAD: INSERT with `SMARTCAD` / `TABLE` xdata.
+fn read_table(rec: &Rec) -> Option<EntityKind> {
+    let pairs = rec.pairs;
+    let start = pairs.iter().position(|p| p.is(1001, "SMARTCAD"))?;
+    let data = &pairs[start + 1..];
+    if !data.first()?.is(1000, "TABLE") {
+        return None;
+    }
+    let ints: Vec<i64> = data.iter().filter(|p| p.code == 1070).map(|p| p.i()).collect();
+    let (rows, cols, title) = (*ints.first()? as usize, *ints.get(1)? as usize, *ints.get(2)? != 0);
+    let x = data.iter().find(|p| p.code == 1010)?.f();
+    let y = data.iter().find(|p| p.code == 1020)?.f();
+    let reals: Vec<f64> = data.iter().filter(|p| p.code == 1040).map(|p| p.f()).collect();
+    let texts: Vec<String> = data.iter().skip(1).filter(|p| p.code == 1000).map(|p| decode_unicode_escapes(&p.value)).collect();
+    if rows == 0 || cols == 0 || reals.len() < 2 + rows + cols || texts.len() < rows * cols {
+        return None;
+    }
+    let mut t = Table::new(Point2::new(x, y), rows, cols, 1.0, 1.0, reals[1]);
+    t.rotation = reals[0];
+    t.row_heights = reals[2..2 + rows].to_vec();
+    t.col_widths = reals[2 + rows..2 + rows + cols].to_vec();
+    t.cells = texts[..rows * cols].to_vec();
+    t.title = title;
+    Some(EntityKind::Table(t))
 }
 
 /// Moves the MTEXT annotation of each LEADER (code 340) into the leader.

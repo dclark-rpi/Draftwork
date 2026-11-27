@@ -330,6 +330,17 @@ impl EntityKind {
                 v.width *= s;
                 v.height *= s;
             }
+            EntityKind::Table(tb) => {
+                tb.insert = t.apply(tb.insert);
+                tb.rotation = t.apply_vec(Vec2::from_angle(tb.rotation)).angle();
+                for h in &mut tb.row_heights {
+                    *h *= s;
+                }
+                for w in &mut tb.col_widths {
+                    *w *= s;
+                }
+                tb.text_height *= s;
+            }
             EntityKind::Leader(l) => {
                 for p in &mut l.vertices {
                     *p = t.apply(*p);
@@ -375,6 +386,7 @@ impl EntityKind {
             }
             EntityKind::Viewport(v) if v.id <= 1 => vec![],
             EntityKind::Leader(l) => points_to_segments(&l.vertices),
+            EntityKind::Table(t) => t.grid_lines().into_iter().map(|[a, b]| Curve::Segment { a, b }).collect(),
             EntityKind::Viewport(v) => {
                 let c = v.corners();
                 points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
@@ -507,6 +519,11 @@ impl EntityKind {
                 }
             }
             EntityKind::Hatch(_) => {}
+            EntityKind::Table(t) => {
+                for c in t.corners() {
+                    out.push((SnapKind::Endpoint, c));
+                }
+            }
             EntityKind::Leader(l) => {
                 for p in &l.vertices {
                     out.push((SnapKind::Endpoint, *p));

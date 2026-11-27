@@ -485,6 +485,18 @@ pub fn explode_entity(doc: &Document, e: &Entity) -> Option<Vec<Entity>> {
                 })
                 .collect()
         }
+        EntityKind::Table(t) => {
+            // Lines and texts, as AutoCAD explodes a table.
+            let mut out: Vec<Entity> = t.grid_lines().into_iter().map(|[a, b]| Entity::new(Line::new(a, b)).with_props_of(e)).collect();
+            for (c, s) in t.cell_texts() {
+                let mut tx = Text::new(c, t.text_height, &s);
+                tx.rotation = t.rotation;
+                tx.h_align = HAlign::Middle;
+                tx.align_point = Some(c);
+                out.push(Entity::new(tx).with_props_of(e));
+            }
+            out
+        }
         EntityKind::Leader(l) => {
             // Leader line, arrowhead (solid) and text.
             let mut out = vec![Entity::new(Polyline::from_points(&l.vertices, false)).with_props_of(e)];

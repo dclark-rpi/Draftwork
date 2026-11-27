@@ -87,6 +87,8 @@ pub enum EntityKind {
     Viewport(Viewport),
     /// Leader with arrowhead and optional text (MLEADER / LEADER).
     Leader(Leader),
+    /// Table with editable cells.
+    Table(Table),
 }
 
 impl EntityKind {
@@ -108,6 +110,7 @@ impl EntityKind {
             EntityKind::Dimension(_) => "DIMENSION",
             EntityKind::Viewport(_) => "VIEWPORT",
             EntityKind::Leader(_) => "LEADER",
+            EntityKind::Table(_) => "TABLE",
             EntityKind::XLine(x) => {
                 if x.ray {
                     "RAY"
@@ -126,7 +129,7 @@ macro_rules! impl_from_kind {
         })*
     };
 }
-impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader);
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table);
 
 impl From<PointEnt> for EntityKind {
     fn from(v: PointEnt) -> Self {
@@ -560,6 +563,156 @@ pub struct Leader {
     pub arrow: bool,
     pub arrow_size: f64,
     pub text: Option<MText>,
+}
+
+/// Table (AutoCAD TABLE): a grid of cells with text, the first row optionally a
+/// title spanning every column. `insert` is the top-left corner.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Table {
+    pub insert: Point2,
+    pub rotation: f64,
+    pub row_heights: Vec<f64>,
+    pub col_widths: Vec<f64>,
+    /// Cell texts, row by row (rows x cols).
+    pub cells: Vec<String>,
+    pub text_height: f64,
+    /// The first row is a title merged across the columns.
+    pub title: bool,
+}
+
+impl Table {
+    pub fn new(insert: Point2, rows: usize, cols: usize, row_height: f64, col_width: f64, text_height: f64) -> Self {
+        Self {
+            insert,
+            rotation: 0.0,
+            row_heights: vec![row_height; rows.max(1)],
+            col_widths: vec![col_width; cols.max(1)],
+            cells: vec![String::new(); rows.max(1) * cols.max(1)],
+            text_height,
+            title: true,
+        }
+    }
+
+    pub fn rows(&self) -> usize {
+        self.row_heights.len()
+    }
+
+    pub fn cols(&self) -> usize {
+        self.col_widths.len()
+    }
+
+    pub fn cell(&self, r: usize, c: usize) -> &str {
+        self.cells.get(r * self.cols() + c).map(String::as_str).unwrap_or("")
+    }
+
+    pub fn cell_mut(&mut self, r: usize, c: usize) -> Option<&mut String> {
+        let cols = self.cols();
+        self.cells.get_mut(r * cols + c)
+    }
+
+    pub fn width(&self) -> f64 {
+        self.col_widths.iter().sum()
+    }
+
+    pub fn height(&self) -> f64 {
+        self.row_heights.iter().sum()
+    }
+
+    /// Local (unrotated) point → world point; local Y grows downwards from the top.
+    pub fn to_world(&self, x: f64, y_down: f64) -> Point2 {
+        self.insert + Vec2::new(x, -y_down).rotate(self.rotation)
+    }
+
+    /// Corners: top-left, top-right, bottom-right, bottom-left.
+    pub fn corners(&self) -> [Point2; 4] {
+        let (w, h) = (self.width(), self.height());
+        [self.to_world(0.0, 0.0), self.to_world(w, 0.0), self.to_world(w, h), self.to_world(0.0, h)]
+    }
+
+    /// Grid lines (world coordinates); the title row has no inner vertical lines.
+    pub fn grid_lines(&self) -> Vec<[Point2; 2]> {
+        let (w, h) = (self.width(), self.height());
+        let mut v = vec![];
+        let mut y = 0.0;
+        for r in 0..=self.rows() {
+            v.push([self.to_world(0.0, y), self.to_world(w, y)]);
+            if r < self.rows() {
+                y += self.row_heights[r];
+            }
+        }
+        let top = if self.title { self.row_heights.first().copied().unwrap_or(0.0) } else { 0.0 };
+        let mut x = 0.0;
+        for c in 0..=self.cols() {
+            let start = if c == 0 || c == self.cols() { 0.0 } else { top };
+            v.push([self.to_world(x, start), self.to_world(x, h)]);
+            if c < self.cols() {
+                x += self.col_widths[c];
+            }
+        }
+        v
+    }
+
+    /// Non-empty cell texts with the world point of the cell center.
+    pub fn cell_texts(&self) -> Vec<(Point2, String)> {
+        let mut out = vec![];
+        let mut y = 0.0;
+        for r in 0..self.rows() {
+            let rh = self.row_heights[r];
+            let mut x = 0.0;
+            for c in 0..self.cols() {
+                let cw = self.col_widths[c];
+                let txt = self.cell(r, c);
+                if r == 0 && self.title {
+                    // Title: the first cell spans the whole width.
+                    if c == 0 && !txt.is_empty() {
+                        out.push((self.to_world(self.width() / 2.0, y + rh / 2.0), txt.to_string()));
+                    }
+                } else if !txt.is_empty() {
+                    out.push((self.to_world(x + cw / 2.0, y + rh / 2.0), txt.to_string()));
+                }
+                x += cw;
+            }
+            y += rh;
+        }
+        out
+    }
+
+    /// Inserts a row after `r` (copying its height) or removes row `r`.
+    pub fn insert_row(&mut self, r: usize) {
+        let cols = self.cols();
+        let r = r.min(self.rows() - 1);
+        self.row_heights.insert(r + 1, self.row_heights[r]);
+        let at = (r + 1) * cols;
+        self.cells.splice(at..at, std::iter::repeat_n(String::new(), cols));
+    }
+
+    pub fn remove_row(&mut self, r: usize) {
+        if self.rows() > 1 && r < self.rows() {
+            let cols = self.cols();
+            self.row_heights.remove(r);
+            self.cells.drain(r * cols..(r + 1) * cols);
+        }
+    }
+
+    /// Inserts a column after `c` (copying its width) or removes column `c`.
+    pub fn insert_col(&mut self, c: usize) {
+        let c = c.min(self.cols() - 1);
+        let (rows, cols) = (self.rows(), self.cols());
+        self.col_widths.insert(c + 1, self.col_widths[c]);
+        for r in (0..rows).rev() {
+            self.cells.insert(r * cols + c + 1, String::new());
+        }
+    }
+
+    pub fn remove_col(&mut self, c: usize) {
+        if self.cols() > 1 && c < self.cols() {
+            let (rows, cols) = (self.rows(), self.cols());
+            self.col_widths.remove(c);
+            for r in (0..rows).rev() {
+                self.cells.remove(r * cols + c);
+            }
+        }
+    }
 }
 
 /// Paper space viewport (DXF VIEWPORT): a window on the paper showing part of the model.

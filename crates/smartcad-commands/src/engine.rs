@@ -80,6 +80,8 @@ pub struct Vars {
     pub donut: (f64, f64),
     /// REVCLOUD arc length.
     pub revcloud_arc: f64,
+    /// TABLE columns and data rows.
+    pub table_size: (usize, usize),
 }
 
 /// Data of the active layout used by MVIEW.
@@ -118,6 +120,7 @@ impl Default for Vars {
             paper: None,
             donut: (0.5, 1.0),
             revcloud_arc: 15.0,
+            table_size: (5, 3),
         }
     }
 }

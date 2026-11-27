@@ -212,6 +212,29 @@ impl Document {
                 }
                 None => push(with_font(text_prim(t), self.ttf_of(&t.style)), None),
             },
+            EntityKind::Table(t) => {
+                for [a, b] in t.grid_lines() {
+                    push(Prim::Path { pts: vec![a, b], closed: false, width: 0.0 }, None);
+                }
+                let shx = self.shx_of("Standard");
+                for (center, text) in t.cell_texts() {
+                    let p = Prim::Text {
+                        anchor: center,
+                        angle: t.rotation,
+                        height: t.text_height,
+                        width_factor: 1.0,
+                        h_frac: 0.5,
+                        v_pos: TextVPos::Middle,
+                        fit_width: None,
+                        text,
+                        font: None,
+                    };
+                    match &shx {
+                        Some(f) => shx_prims(f, p).into_iter().for_each(|q| push(q, None)),
+                        None => push(with_font(p, self.ttf_of("Standard")), None),
+                    }
+                }
+            }
             EntityKind::Leader(l) => {
                 if l.vertices.len() >= 2 {
                     push(Prim::Path { pts: l.vertices.clone(), closed: false, width: 0.0 }, pattern.clone());

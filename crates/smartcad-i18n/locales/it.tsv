@@ -1084,3 +1084,23 @@ str	Enter the text (\P for a new line)	Immettere il testo (\P per andare a capo)
 str	Leader	Direttrice
 str	MLEADER (MLD): leader with text	MULTIDIRETTRICE (MLD): direttrice con testo
 str	Arrowhead	Freccia
+cmd	TABLE	TABELLA	
+str	Creates a table	Crea una tabella
+str	Title	Titolo
+str	Header {}	Intestazione {}
+str	Enter the number of data rows	Immettere il numero di righe di dati
+str	Requires an integer between 1 and 100.	Richiede un intero compreso tra 1 e 100.
+str	Table created: edit the cells in the Properties palette.	Tabella creata: modificare le celle dalla palette Proprietà.
+str	▦ Table Editor	▦ Editor tabella
+str	Title row (merged)	Riga del titolo (unita)
+str	Active cell: {}{}	Cella attiva: {}{}
+str	Insert row below	Inserisci riga sotto
+str	Delete row	Elimina riga
+str	Insert column right	Inserisci colonna a destra
+str	Delete column	Elimina colonna
+str	Rows / columns	Righe / colonne
+str	Edit cells...	Modifica celle...
+str	Table	Tabella
+str	TABLE (TB): table with editable cells	TABELLA (TB): tabella con celle modificabili
+str	Column width	Larghezza colonna
+str	Row height	Altezza riga

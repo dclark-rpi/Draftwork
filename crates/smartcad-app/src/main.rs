@@ -18,6 +18,7 @@ mod layoutview;
 mod menus;
 mod plotdlg;
 mod qselect;
+mod tabledlg;
 mod raster;
 mod ribbon;
 mod settings;
