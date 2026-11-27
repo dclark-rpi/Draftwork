@@ -1272,6 +1272,11 @@ fn read_wipeout(rec: &Rec) -> Option<EntityKind> {
     } else {
         raw
     };
+    // The polygon is written closed (first vertex repeated): keep it once.
+    let mut pts = pts;
+    if pts.len() > 3 && pts.first().zip(pts.last()).is_some_and(|(f, l)| f.approx_eq(*l, 1e-9)) {
+        pts.pop();
+    }
     let world: Vec<PolyVertex> = pts
         .iter()
         .map(|p| PolyVertex::new(ins + u * (p.x + 0.5) + v * (0.5 - p.y)))

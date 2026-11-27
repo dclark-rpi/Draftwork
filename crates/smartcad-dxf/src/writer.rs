@@ -252,6 +252,14 @@ pub fn write_string(doc: &Document) -> String {
         w.pair(280, 0);
         w.pair(281, 0);
     }
+    // WIPEOUT entity class (as written by AutoCAD).
+    w.pair(0, "CLASS");
+    w.pair(1, "WIPEOUT");
+    w.pair(2, "AcDbWipeout");
+    w.pair(3, "WipeOut|AutoCAD Express Tool|expresstools@autodesk.com");
+    w.pair(90, 127);
+    w.pair(280, 0);
+    w.pair(281, 1);
     w.pair(0, "ENDSEC");
     write_tables(&mut w, doc, &block_records, &layouts);
 
@@ -822,8 +830,9 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             }
         }
         EntityKind::Hatch(hh) => {
-            // WIPEOUT masks are not written yet.
-            if hh.pattern != smartcad_core::render::WIPEOUT_PATTERN {
+            if hh.pattern == smartcad_core::render::WIPEOUT_PATTERN {
+                write_wipeout(w, e, hh, owner)
+            } else {
                 write_hatch(w, e, hh, owner)
             }
         }
@@ -999,6 +1008,46 @@ fn write_spline(w: &mut W, e: &Entity, s: &Spline, owner: u64) {
     }
 }
 
+/// WIPEOUT mask (stored as a `_WIPEOUT` hatch): AutoCAD writes it as a raster image
+/// with a square image space whose clip polygon is given in -0.5..0.5 coordinates.
+fn write_wipeout(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
+    let Some(lp) = h.loops.first().filter(|l| l.vertices.len() >= 3) else { return };
+    let mut pts: Vec<Point2> = lp.vertices.iter().map(|v| v.pos).collect();
+    if pts.len() > 3 && pts[0].approx_eq(pts[pts.len() - 1], 1e-9) {
+        pts.pop();
+    }
+    let bb = smartcad_geom::BBox::from_points(pts.iter().copied());
+    let side = bb.width().max(bb.height());
+    if side <= 0.0 {
+        return;
+    }
+    entity_head(w, "WIPEOUT", e, owner);
+    w.pair(100, "AcDbWipeout");
+    w.pair(90, 0);
+    w.pt(10, bb.min);
+    w.f(11, side);
+    w.f(21, 0.0);
+    w.f(31, 0.0);
+    w.f(12, 0.0);
+    w.f(22, side);
+    w.f(32, 0.0);
+    w.f(13, 1.0);
+    w.f(23, 1.0);
+    w.h(340, 0);
+    w.pair(70, 7);
+    w.pair(280, 1);
+    w.pair(281, 50);
+    w.pair(282, 50);
+    w.pair(283, 0);
+    w.h(360, 0);
+    w.pair(71, 2);
+    w.pair(91, pts.len() + 1);
+    for p in pts.iter().chain(std::iter::once(&pts[0])) {
+        w.f(14, (p.x - bb.min.x) / side - 0.5);
+        w.f(24, 0.5 - (p.y - bb.min.y) / side);
+    }
+}
+
 fn write_hatch(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
     entity_head(w, "HATCH", e, owner);
     w.pair(100, "AcDbHatch");
@@ -1123,6 +1172,34 @@ mod tests {
         assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
         assert!(d2.block("SCREW").is_some());
         assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn roundtrip_preserves_wipeouts() {
+        let mut d = Document::new();
+        let poly = [Point2::new(10.0, 10.0), Point2::new(50.0, 10.0), Point2::new(50.0, 40.0), Point2::new(10.0, 40.0)];
+        d.add(Entity::new(Hatch {
+            pattern: smartcad_core::render::WIPEOUT_PATTERN.into(),
+            solid: true,
+            angle: 0.0,
+            scale: 1.0,
+            loops: vec![HatchLoop { vertices: poly.iter().map(|p| PolyVertex::new(*p)).collect() }],
+            pattern_lines: vec![],
+        }));
+        let s = write_string(&d);
+        assert!(s.contains("
+WIPEOUT
+"));
+        // Twice, to check that the polygon does not grow.
+        let (d2, _) = read_bytes(s.as_bytes()).unwrap();
+        let (d3, _) = read_bytes(write_string(&d2).as_bytes()).unwrap();
+        let EntityKind::Hatch(h) = &d3.entities().next().unwrap().kind else { panic!() };
+        assert_eq!(h.pattern, smartcad_core::render::WIPEOUT_PATTERN);
+        let got: Vec<Point2> = h.loops[0].vertices.iter().map(|v| v.pos).collect();
+        assert_eq!(got.len(), 4);
+        for (a, b) in got.iter().zip(poly.iter()) {
+            assert!(a.approx_eq(*b, 1e-9), "{a:?} {b:?}");
+        }
     }
 
     #[test]
