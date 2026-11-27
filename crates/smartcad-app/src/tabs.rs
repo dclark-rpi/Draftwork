@@ -80,7 +80,7 @@ impl SmartCadApp {
         let reusable = self.doc.file_path.is_none() && !self.doc.modified && self.doc.entity_count() == 0;
         if doc.file_path.is_none() && doc.display_name.is_none() {
             self.untitled_counter += 1;
-            doc.display_name = Some(tf!("Drawing{}.dwg", self.untitled_counter));
+            doc.display_name = Some(tf!("Drawing{}.dxf", self.untitled_counter));
         }
         if reusable {
             self.set_document(doc);
@@ -107,7 +107,7 @@ impl SmartCadApp {
             self.active_tab = 0;
             self.untitled_counter += 1;
             let mut d = Document::new();
-            d.display_name = Some(tf!("Drawing{}.dwg", self.untitled_counter));
+            d.display_name = Some(tf!("Drawing{}.dxf", self.untitled_counter));
             self.load(DocSlot { doc: d, ..Default::default() });
             return;
         }

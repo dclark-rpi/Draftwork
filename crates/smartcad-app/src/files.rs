@@ -40,7 +40,7 @@ fn is_dwg(p: &Path) -> bool {
 pub fn pick_open() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title(t!("Select File"))
-        .add_filter(t!("Drawings (*.dwg, *.dxf)"), &["dwg", "dxf"])
+        .add_filter(t!("Drawings (*.dxf, *.dwg)"), &["dxf", "dwg"])
         .add_filter("DWG", &["dwg"])
         .add_filter("DXF", &["dxf"])
         .pick_file()
@@ -85,9 +85,10 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
                 .unwrap_or_else(|| t!("Drawing1").into());
             let Some(p) = rfd::FileDialog::new()
                 .set_title(t!("Save Drawing As"))
-                .set_file_name(format!("{name}.dwg"))
-                .add_filter(t!("AutoCAD Drawing (*.dwg)"), &["dwg"])
+                // DXF is the default format; DWG needs an external converter.
+                .set_file_name(format!("{name}.dxf"))
                 .add_filter("DXF AutoCAD R2000 (*.dxf)", &["dxf"])
+                .add_filter(t!("AutoCAD Drawing (*.dwg)"), &["dwg"])
                 .save_file()
             else {
                 return;

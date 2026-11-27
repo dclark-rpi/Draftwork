@@ -703,9 +703,9 @@ mod tests {
         let d = sample();
         let mut st = PlotSettings::new(d.extents());
         st.style = PlotStyle::Grayscale;
-        st.stamp = Some("Drawing1.dwg - Model".into());
+        st.stamp = Some("Drawing1.dxf - Model".into());
         let s = String::from_utf8_lossy(&plot_pdf(&d, &st)).into_owned();
-        assert!(s.contains("(Drawing1.dwg - Model) Tj"));
+        assert!(s.contains("(Drawing1.dxf - Model) Tj"));
         // Every stroke color is a gray level (r = g = b).
         for l in s.lines().filter(|l| l.ends_with(" rg") && l.contains(" RG ")) {
             let v: Vec<&str> = l.split_whitespace().collect();

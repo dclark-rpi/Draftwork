@@ -458,7 +458,7 @@ str	Closed filled	Chiusa piena
 str	Open arrow	Aperta
 str	Oblique (architectural)	Obliqua (architettonica)
 str	Dot	Punto
-str	Drawing1.dwg	Disegno1.dwg
+str	Drawing1.dxf	Disegno1.dxf
 str	Cannot delete layer 0 or the current layer	Impossibile eliminare il layer 0 o il layer corrente
 str	Layer "{}" contains objects	Il layer "{}" contiene oggetti
 str	Endpoint	Punto finale
@@ -842,7 +842,7 @@ str	Error: {}	Errore: {}
 str	on	attivato
 str	off	disattivato
 str	Select File	Seleziona file
-str	Drawings (*.dwg, *.dxf)	Disegni (*.dwg, *.dxf)
+str	Drawings (*.dxf, *.dwg)	Disegni (*.dxf, *.dwg)
 str	Opened {} [{}] — {} ({} s)	Aperto {} [{}] — {} ({} s)
 str	Opened {} — {} ({} s)	Aperto {} — {} ({} s)
 str	Wait for the current operation to finish.	Attendere il termine dell'operazione in corso.
@@ -881,7 +881,7 @@ str	Lineweights on/off	Spessori linea on/off
 str	Command line on/off	Riga di comando on/off
 str	Properties palette on/off	Palette Proprietà on/off
 str	Command {}	Comando {}
-str	Drawing{}.dwg	Disegno{}.dwg
+str	Drawing{}.dxf	Disegno{}.dxf
 str	New drawing (Ctrl+N)	Nuovo disegno (Ctrl+N)
 str	Drawing not saved yet	Disegno non ancora salvato
 str	🛟 Drawing Recovery	🛟 Recupero disegni

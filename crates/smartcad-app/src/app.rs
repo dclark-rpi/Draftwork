@@ -196,7 +196,7 @@ impl SmartCadApp {
         } else {
             app.engine.print(tf!("DWG through: {}", backends.join(", ")));
         }
-        app.doc.display_name = Some(t!("Drawing1.dwg").into());
+        app.doc.display_name = Some(t!("Drawing1.dxf").into());
         app.engine.print("Type a command (e.g. L, C, PL, TR) or F1 for the command list.");
         if let Some(f) = file {
             app.job = Some(files::open_async(f));

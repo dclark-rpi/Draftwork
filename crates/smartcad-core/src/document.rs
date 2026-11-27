@@ -100,7 +100,7 @@ pub struct Document {
     /// Lazily rebuilt spatial index (see `spatial.rs`).
     index: std::cell::RefCell<Option<crate::spatial::SpatialIndex>>,
     pub file_path: Option<PathBuf>,
-    /// Name shown for drawings never saved (e.g. "Drawing2.dwg").
+    /// Name shown for drawings never saved (e.g. "Drawing2.dxf").
     pub display_name: Option<String>,
     pub modified: bool,
 }
@@ -161,7 +161,7 @@ impl Document {
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
             .or_else(|| self.display_name.clone())
-            .unwrap_or_else(|| smartcad_i18n::tr("Drawing1.dwg").into())
+            .unwrap_or_else(|| smartcad_i18n::tr("Drawing1.dxf").into())
     }
 
     // ---------------------------------------------------------------- layers
