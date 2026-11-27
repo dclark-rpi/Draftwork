@@ -82,7 +82,20 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
     app.track_hover = None;
     if let Some(p) = tracking_point(app, raw) {
         match ortho_base {
-            None => return p,
+            None => {
+                // With POLAR or the horizontal/vertical magnet, as AutoCAD: when the segment
+                // from the base point is also aligned, use the intersection of the two
+                // alignments (e.g. the exact corner of a rectangle).
+                let aligned = base.filter(|_| (app.settings.polar || app.settings.axis_magnet) && app.track_lines.len() == 1);
+                if let Some(b) = aligned {
+                    let inc = if app.settings.polar { deg_to_rad(app.settings.polar_angle) } else { std::f64::consts::FRAC_PI_2 };
+                    if let Some((q, snapped)) = align_with_axis(b, p, app.track_lines[0], inc, 12.0 / app.view.scale) {
+                        app.polar_track = Some((b, snapped));
+                        return q;
+                    }
+                }
+                return p;
+            }
             Some(b) => {
                 // Intersection of the ortho line with the first alignment not parallel to it.
                 let axis = ortho_axis(b, raw);
@@ -122,6 +135,22 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
         }
     }
     p
+}
+
+/// Intersection of a tracking alignment `(t, a)` with the polar/axis ray from `base`
+/// closest to the tracked point `p`, when `p` is within `tol` (drawing units) of that
+/// ray. Returns the point and the ray angle.
+fn align_with_axis(base: Point2, p: Point2, (t, a): (Point2, f64), inc: f64, tol: f64) -> Option<(Point2, f64)> {
+    let d = p - base;
+    if d.length() <= 0.0 {
+        return None;
+    }
+    let snapped = (d.angle() / inc).round() * inc;
+    let dir = Vec2::from_angle(snapped);
+    if d.cross(dir).abs() >= tol || Vec2::from_angle(a).cross(dir).abs() <= 1e-6 {
+        return None;
+    }
+    smartcad_geom::intersect::line_line(base, base + dir, t, t + Vec2::from_angle(a)).map(|(q, _, _)| (q, snapped))
 }
 
 /// ORTHO direction (horizontal or vertical) chosen by the cursor position from the base.
@@ -653,5 +682,23 @@ fn snap_name(k: SnapKind) -> &'static str {
         SnapKind::Tangent => "Tangent",
         SnapKind::Nearest => "Nearest",
         SnapKind::Grid => "Grid",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rectangle_corner_from_tracking_and_axis() {
+        // Rectangle 100 x 60: drawing the top side from (100, 60) to the left; the first
+        // point (0, 0) is acquired: vertical tracking line x = 0. The tracked point is a
+        // little below the top side: the result is the exact corner (0, 60).
+        let corner = align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 59.2), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 2.0);
+        let (q, ang) = corner.unwrap();
+        assert!(q.approx_eq(Point2::new(0.0, 60.0), 1e-9), "{q:?}");
+        assert!((smartcad_geom::normalize_angle(ang) - std::f64::consts::PI).abs() < 1e-9);
+        // Too far from the horizontal: no alignment with the axis.
+        assert!(align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 40.0), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 2.0).is_none());
     }
 }
