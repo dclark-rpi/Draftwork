@@ -592,7 +592,7 @@ pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     }
     if app.show_dimstyle {
         let mut open = true;
-        egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([620.0, 420.0]).show(ctx, |ui| dimstyle_manager(app, ui));
+        egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 540.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true).show(ctx, |ui| dimstyle_manager(app, ui));
         app.show_dimstyle = open;
     }
     if let Some(p) = app.pending.clone() {
@@ -970,7 +970,7 @@ fn shortcuts_editor(app: &mut SmartCadApp, ui: &mut Ui) {
         let mut chosen: String = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| "@toggle_osnap".into());
         ComboBox::from_id_salt("new_binding").selected_text(binding_label(app, &chosen)).width(260.0).height(400.0).show_ui(ui, |ui| {
             for (a, l) in crate::keys::ACTIONS {
-                ui.selectable_value(&mut chosen, a.to_string(), *l);
+                ui.selectable_value(&mut chosen, a.to_string(), t!(*l));
             }
             ui.separator();
             for c in app.engine.registry.all() {
@@ -1210,6 +1210,43 @@ fn pending_label(p: &Pending) -> &'static str {
 // ------------------------------------------------------------------ dimension styles
 
 /// Dimension style manager: list of styles on the left, properties on the right.
+/// Sample part with linear, aligned and diameter dimensions drawn with `st`
+/// (sizes multiplied by the overall scale, as they would appear in the drawing).
+fn dim_style_preview(ui: &mut Ui, doc: &Document, st: &smartcad_core::DimStyle) {
+    use smartcad_core::DimGeom;
+    use smartcad_geom::Point2;
+    let (rect, _) = ui.allocate_exact_size(vec2(300.0, 240.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 4.0, Color32::from_rgb(33, 40, 48));
+    let k = st.scale.max(1e-6) * if st.annotative { doc.header.annotation_scale.max(1e-6) } else { 1.0 };
+    let mut st = st.clone();
+    if st.annotative {
+        st.scale = k;
+    }
+    let p = |x: f64, y: f64| Point2::new(x * k, y * k);
+    // Part: a plate with a slanted corner and a hole.
+    let outline = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 18.0), p(28.0, 28.0), p(0.0, 28.0), p(0.0, 0.0)];
+    let mut ents: Vec<Entity> = outline.windows(2).map(|w| Entity::new(Line::new(w[0], w[1]))).collect();
+    ents.push(Entity::new(Circle { center: p(13.0, 14.0), radius: 6.0 * k }));
+    let dims = [
+        DimGeom::Linear { p1: p(0.0, 0.0), p2: p(40.0, 0.0), line_point: p(0.0, -9.0), angle: 0.0, aligned: false },
+        DimGeom::Linear { p1: p(0.0, 0.0), p2: p(0.0, 28.0), line_point: p(-9.0, 0.0), angle: std::f64::consts::FRAC_PI_2, aligned: false },
+        DimGeom::Linear { p1: p(40.0, 18.0), p2: p(28.0, 28.0), line_point: p(40.0, 30.0), angle: (p(28.0, 28.0) - p(40.0, 18.0)).angle(), aligned: true },
+        DimGeom::Diameter { center: p(13.0, 14.0), radius: 6.0 * k, text_point: p(24.0, 22.0) },
+    ];
+    for g in &dims {
+        ents.extend(smartcad_core::dimension::build(&st, g, None).entities);
+    }
+    let mut bb = smartcad_geom::BBox::EMPTY;
+    for e in &ents {
+        bb = bb.union(&doc.compute_bbox(e));
+    }
+    let mut view = crate::view::View { center: bb.center(), scale: 1.0, rect };
+    view.fit(&bb);
+    let style = crate::raster::Style { lineweight: false, pdmode: 0, pdsize: 0.0, light_bg: false, mask: Color32::from_rgb(33, 40, 48) };
+    crate::raster::Raster::new(&painter, &view, style).draw_entities(doc, &ents, None);
+}
+
 fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
     let sel_id = Id::NULL.with("dimstyle_sel");
     let mut sel: String = ui.data_mut(|d| d.get_temp::<String>(sel_id)).unwrap_or_else(|| app.doc.header.current_dim_style.clone());
@@ -1248,11 +1285,14 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                 }
             }
         });
-        ui.separator();
+        // No vertical separator here: inside a horizontal layout it grows the window every frame.
+        ui.add_space(14.0);
         ui.vertical(|ui| {
             let Some(mut st) = app.doc.dim_styles.get(&sel).cloned() else { return };
             let before = st.clone();
             ui.label(RichText::new(tf!("Properties of \"{}\"", st.name)).strong());
+            ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
             egui::Grid::new("dimstyle_grid").num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
                 let num = |ui: &mut Ui, label: &str, v: &mut f64| {
                     ui.label(t!(label));
@@ -1297,6 +1337,14 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                 ui.label(t!("Suffix"));
                 ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(80.0));
                 ui.end_row();
+            });
+            });
+            ui.add_space(14.0);
+            // Live preview of the style being edited, as in the AutoCAD dialog.
+            ui.vertical(|ui| {
+                ui.label(RichText::new(t!("Preview")).strong());
+                dim_style_preview(ui, &app.doc, &st);
+            });
             });
             ui.add_space(6.0);
             ui.label(RichText::new(tf!("Example: {}", st.format(1234.5678))).color(theme::ACCENT));
