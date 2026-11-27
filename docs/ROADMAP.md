@@ -22,6 +22,9 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - Layers, linetypes, lineweights, text styles, **dimension styles**, blocks, **layouts**.
 - Transaction-based Undo/Redo, OSNAP, GUI-independent display list.
 - Grid **spatial index** for fast queries, picking and snapping.
+- **Text fonts**: SHX shape fonts (read from the AutoCAD installation or from
+  `%APPDATA%\SmartCAD\fonts`) drawn as strokes on screen, PDF and printers; TrueType
+  fonts of the text styles on screen and on printers (PDF uses Helvetica).
 
 ## DXF (`smartcad-dxf`) ✅
 - Reading ASCII/binary R12→R2018, code pages, mirrored OCS, complete HATCH,
@@ -79,10 +82,9 @@ with their viewports.
 3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
-6. SHX fonts and text styles with real fonts.
-7. Native DWG reader (R2000–R2018) to remove the dependency on external converters.
-8. Raster output (PNG) and named page setups.
-9. Plugins / scripting (Lua or WASM) and ribbon customization.
+6. Native DWG reader (R2000–R2018) to remove the dependency on external converters.
+7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
+8. Plugins / scripting (Lua or WASM) and ribbon customization.
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.

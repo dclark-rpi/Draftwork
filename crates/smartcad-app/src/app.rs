@@ -68,6 +68,8 @@ pub struct SmartCadApp {
     /// Model view and render cache while a layout is active.
     pub model_view: View,
     pub model_cache: RenderCache,
+    /// TrueType fonts of the text styles already looked for.
+    pub fonts_tried: std::collections::HashSet<String>,
     pub active_tab: usize,
     pub untitled_counter: usize,
     pub autosaved_rev: u64,
@@ -153,6 +155,7 @@ impl SmartCadApp {
             model_doc: None,
             model_view: View::default(),
             model_cache: RenderCache::default(),
+            fonts_tried: Default::default(),
             active_tab: 0,
             untitled_counter: 1,
             autosaved_rev: 0,
@@ -658,6 +661,7 @@ impl eframe::App for SmartCadApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.settings.apply_language();
+        crate::theme::load_document_fonts(&ctx, &self.doc, &mut self.fonts_tried);
         self.poll_job();
         // "Window<" of the plot dialog cancelled: show the dialog again.
         if self.plot_window_pick.is_some() && !self.engine.is_active() {

@@ -190,8 +190,9 @@ impl<'a> Raster<'a> {
                     self.fill_mesh(&v, &t, color);
                 }
             }
-            Prim::Text { anchor, angle, height, width_factor: _, h_frac, v_pos, fit_width, text } => {
-                self.text(*anchor, *angle, *height, *h_frac, *v_pos, *fit_width, text, color, over.is_some());
+            Prim::Text { anchor, angle, height, width_factor: _, h_frac, v_pos, fit_width, text, font } => {
+                let family = theme::family_for(font.as_deref());
+                self.text(*anchor, *angle, *height, *h_frac, *v_pos, *fit_width, text, color, over.is_some(), family);
             }
             Prim::Dot { pos } => self.point(*pos, color),
             Prim::Infinite { base, dir, ray } => {
@@ -269,6 +270,7 @@ impl<'a> Raster<'a> {
         text: &str,
         color: Color32,
         highlight: bool,
+        family: egui::FontFamily,
     ) {
         let h_px = height * self.view.scale;
         if h_px < 1.5 || text.is_empty() {
@@ -285,12 +287,12 @@ impl<'a> Raster<'a> {
         }
         // AutoCAD height = capital letter height ≈ 0.7 em.
         let mut font_px = (h_px / 0.72) as f32;
-        let mut galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, theme::cad_family()), color);
+        let mut galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, family.clone()), color);
         if let Some(fw) = fit_width {
             let target = (fw * self.view.scale) as f32;
             if galley.size().x > 0.0 {
                 font_px *= target / galley.size().x;
-                galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, theme::cad_family()), color);
+                galley = self.painter.layout_no_wrap(text.to_string(), FontId::new(font_px, family.clone()), color);
             }
         }
         let wpx = galley.size().x as f64;

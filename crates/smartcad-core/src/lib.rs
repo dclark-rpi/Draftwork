@@ -12,6 +12,7 @@ pub mod entity;
 pub mod geometry;
 pub mod history;
 pub mod render;
+pub mod shx;
 pub mod snap;
 pub mod spatial;
 pub mod style;

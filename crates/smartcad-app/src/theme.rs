@@ -128,3 +128,46 @@ pub fn apply(ctx: &egui::Context, theme: UiTheme, scale: f32) {
     });
     ctx.set_zoom_factor(scale.clamp(0.75, 2.0));
 }
+
+/// TrueType fonts of the text styles already loaded in egui (file name, lower case).
+fn loaded_fonts() -> &'static std::sync::RwLock<std::collections::HashSet<String>> {
+    static L: std::sync::OnceLock<std::sync::RwLock<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Font family for the TrueType font of a text style (the default CAD font if the
+/// font is not available).
+pub fn family_for(font: Option<&str>) -> FontFamily {
+    match font {
+        Some(f) if loaded_fonts().read().is_ok_and(|l| l.contains(f)) => FontFamily::Name(format!("ttf:{f}").into()),
+        _ => cad_family(),
+    }
+}
+
+/// Loads the TrueType fonts used by the text styles of the drawing (once each).
+pub fn load_document_fonts(ctx: &egui::Context, doc: &smartcad_core::Document, tried: &mut std::collections::HashSet<String>) {
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    // Fonts added in the previous frame are active now (egui applies them at the start
+    // of the next pass): only then can the text use their family.
+    static PENDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    if let (Ok(mut p), Ok(mut l)) = (PENDING.lock(), loaded_fonts().write()) {
+        l.extend(p.drain(..));
+    }
+    for st in doc.text_styles.iter() {
+        let f = st.font.trim().to_lowercase();
+        let f = f.rsplit(['\\', '/']).next().unwrap_or(&f).to_string();
+        if !(f.ends_with(".ttf") || f.ends_with(".ttc") || f.ends_with(".otf")) || !tried.insert(f.clone()) {
+            continue;
+        }
+        let Some(data) = load_system_font(&[f.as_str()]) else { continue };
+        let family = FontFamily::Name(format!("ttf:{f}").into());
+        ctx.add_font(FontInsert::new(&format!("ttf:{f}"), FontData::from_owned(data), vec![InsertFontFamily { family: family.clone(), priority: FontPriority::Highest }]));
+        // Missing glyphs (e.g. Ø, ±) fall back to the default CAD font.
+        if let Some(arial) = load_system_font(&["arial.ttf"]) {
+            ctx.add_font(FontInsert::new(&format!("ttf:{f}:fallback"), FontData::from_owned(arial), vec![InsertFontFamily { family, priority: FontPriority::Lowest }]));
+        }
+        if let Ok(mut p) = PENDING.lock() {
+            p.push(f);
+        }
+    }
+}

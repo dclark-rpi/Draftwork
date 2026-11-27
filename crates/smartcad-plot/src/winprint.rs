@@ -227,7 +227,7 @@ unsafe fn draw(hdc: HDC, map: &Mapping, op: &Op) {
                 SelectObject(hdc, old_b);
                 DeleteObject(brush);
             }
-            Op::Text { origin, angle, size, wf, text, color } => {
+            Op::Text { origin, angle, size, wf, text, color, font } => {
                 let h = map.len(*size).round() as i32;
                 if h < 1 {
                     return;
@@ -235,7 +235,8 @@ unsafe fn draw(hdc: HDC, map: &Mapping, op: &Op) {
                 // Negative height = em height; Arial average width is about half the em.
                 let width = if (*wf - 1.0).abs() > 1e-3 { (h as f64 * 0.5 * wf).round() as i32 } else { 0 };
                 let tenths = (angle.to_degrees() * 10.0).round() as i32;
-                let face = wide("Arial");
+                // Face of the style TrueType font, Arial otherwise.
+                let face = wide(&font.as_deref().and_then(face_name).unwrap_or_else(|| "Arial".to_string()));
                 let font = CreateFontW(-h, width, tenths, tenths, 400, 0, 0, 0, DEFAULT_CHARSET as u32, OUT_TT_PRECIS as u32, CLIP_DEFAULT_PRECIS as u32, ANTIALIASED_QUALITY as u32, 0, face.as_ptr());
                 let old = SelectObject(hdc, font);
                 SetTextColor(hdc, colorref(*color));
@@ -256,4 +257,19 @@ unsafe fn draw(hdc: HDC, map: &Mapping, op: &Op) {
             }
         }
     }
+}
+
+/// Family name of a TrueType/OpenType font file ("arial.ttf" → "Arial"), cached.
+fn face_name(file: &str) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(v) = cache.lock().ok()?.get(file) {
+        return v.clone();
+    }
+    let dir = std::env::var_os("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts"))?;
+    let name = std::fs::read(dir.join(file)).ok().and_then(|d| crate::ttf_family(&d));
+    cache.lock().ok()?.insert(file.to_string(), name.clone());
+    name
 }

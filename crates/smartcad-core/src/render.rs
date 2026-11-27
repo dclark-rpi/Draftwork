@@ -44,6 +44,8 @@ pub enum Prim {
         /// When present the text must fit this width (Aligned/Fit).
         fit_width: Option<f64>,
         text: String,
+        /// TrueType font file of the text style (e.g. "arial.ttf"); `None` = default font.
+        font: Option<Shared<str>>,
     },
     Dot { pos: Point2 },
     /// Infinite line or ray: clipped to the view by the renderer.
@@ -75,6 +77,20 @@ const MAX_DEPTH: u32 = 16;
 const MAX_HATCH_LINES: usize = 20_000;
 
 impl Document {
+    /// TrueType font file of a text style (lower case), if any.
+    fn ttf_of(&self, style: &str) -> Option<Shared<str>> {
+        let st = self.text_styles.get(style).or_else(|| self.text_styles.get("Standard"))?;
+        let f = st.font.trim().to_lowercase();
+        let f = f.rsplit(['\\', '/']).next().unwrap_or(&f).to_string();
+        (f.ends_with(".ttf") || f.ends_with(".ttc") || f.ends_with(".otf")).then(|| Shared::from(f.as_str()))
+    }
+
+    /// SHX font of a text style, when the style uses one that can be loaded.
+    fn shx_of(&self, style: &str) -> Option<std::sync::Arc<crate::shx::ShxFont>> {
+        let st = self.text_styles.get(style).or_else(|| self.text_styles.get("Standard"))?;
+        crate::shx::font(&st.font)
+    }
+
     /// Generates the draw primitives of a model space entity.
     pub fn draw_items(&self, e: &Entity, tol: f64, out: &mut Vec<DrawItem>) {
         let ctx = Inherit {
@@ -188,10 +204,21 @@ impl Document {
             EntityKind::XLine(x) => {
                 push(Prim::Infinite { base: x.base, dir: x.direction, ray: x.ray }, pattern)
             }
-            EntityKind::Text(t) => push(text_prim(t), None),
+            EntityKind::Text(t) => match self.shx_of(&t.style) {
+                Some(f) => {
+                    for p in shx_prims(&f, text_prim(t)) {
+                        push(p, None);
+                    }
+                }
+                None => push(with_font(text_prim(t), self.ttf_of(&t.style)), None),
+            },
             EntityKind::MText(m) => {
+                let shx = self.shx_of(&m.style);
                 for p in mtext_prims(m) {
-                    push(p, None);
+                    match &shx {
+                        Some(f) => shx_prims(f, p).into_iter().for_each(|q| push(q, None)),
+                        None => push(with_font(p, self.ttf_of(&m.style)), None),
+                    }
                 }
             }
             EntityKind::Hatch(h) => {
@@ -287,6 +314,40 @@ impl Document {
     }
 }
 
+/// Sets the TrueType font of a text primitive.
+fn with_font(p: Prim, f: Option<Shared<str>>) -> Prim {
+    match p {
+        Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, .. } => {
+            Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, font: f }
+        }
+        p => p,
+    }
+}
+
+/// Converts a text primitive into the strokes of an SHX font (same placement rules as
+/// the PDF writer: horizontal fraction, vertical position, fit width).
+fn shx_prims(font: &crate::shx::ShxFont, p: Prim) -> Vec<Prim> {
+    let Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, .. } = p else { return vec![p] };
+    let (strokes, w) = crate::shx::layout(font, &text, height, width_factor.max(0.01));
+    let (sx, w) = match fit_width {
+        Some(fw) if w > 1e-12 => (fw / w, fw),
+        _ => (1.0, w),
+    };
+    let dir = Vec2::from_angle(angle);
+    let up = dir.perp();
+    let base = match v_pos {
+        TextVPos::Baseline => anchor,
+        TextVPos::Bottom => anchor + up * (height * 0.3),
+        TextVPos::Middle => anchor - up * (height / 2.0),
+        TextVPos::Top => anchor - up * height,
+    };
+    let origin = base - dir * (h_frac * w);
+    strokes
+        .into_iter()
+        .map(|s| Prim::Path { pts: s.into_iter().map(|q| origin + dir * (q.x * sx) + up * q.y).collect(), closed: false, width: 0.0 })
+        .collect()
+}
+
 fn text_prim(t: &Text) -> Prim {
     let fit = matches!(t.h_align, HAlign::Aligned | HAlign::Fit) && t.align_point.is_some();
     if fit {
@@ -300,6 +361,7 @@ fn text_prim(t: &Text) -> Prim {
             v_pos: TextVPos::Baseline,
             fit_width: Some(t.insert.distance(p2)),
             text: crate::text::decode_percent_codes(&t.value),
+            font: None,
         };
     }
     let h_frac = match t.h_align {
@@ -326,6 +388,7 @@ fn text_prim(t: &Text) -> Prim {
         v_pos,
         fit_width: None,
         text: crate::text::decode_percent_codes(&t.value),
+        font: None,
     }
 }
 
@@ -362,6 +425,7 @@ fn mtext_prims(m: &MText) -> Vec<Prim> {
                 v_pos: TextVPos::Baseline,
                 fit_width: None,
                 text,
+                font: None,
             }
         })
         .collect()

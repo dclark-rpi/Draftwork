@@ -283,7 +283,8 @@ pub enum Op {
     Fill { loops: Vec<Vec<Point2>>, color: Rgb },
     /// Single line text (Helvetica metrics): `size` is the em size in mm, `angle` in
     /// radians, `wf` the horizontal scale factor.
-    Text { origin: Point2, angle: f64, size: f64, wf: f64, text: String, color: Rgb },
+    /// `font` is the TrueType file of the text style (used by printers; PDF uses Helvetica).
+    Text { origin: Point2, angle: f64, size: f64, wf: f64, text: String, color: Rgb, font: Option<String> },
     /// Restricts the following operations to a rectangle until `PopClip`.
     PushClip(BBox),
     PopClip,
@@ -375,7 +376,7 @@ impl Collector<'_> {
                 let op = Op::Stroke { pts: self.pts(&[a, *base + *dir * reach]), closed: false, width: lw, color, dash: None };
                 self.ops.push(op);
             }
-            Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text } => {
+            Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, font } => {
                 let h_mm = height * self.k;
                 if h_mm < 0.3 || text.is_empty() {
                     return;
@@ -402,7 +403,7 @@ impl Collector<'_> {
                 };
                 let origin = self.p(base - dir * (h_frac * w_world));
                 let angle = angle + self.st.text_rotation();
-                self.ops.push(Op::Text { origin, angle, size, wf, text: text.clone(), color });
+                self.ops.push(Op::Text { origin, angle, size, wf, text: text.clone(), color, font: font.as_deref().map(str::to_string) });
             }
         }
     }
@@ -411,7 +412,7 @@ impl Collector<'_> {
     fn stamp(&mut self) {
         let Some(text) = self.st.stamp.clone().filter(|t| !t.is_empty()) else { return };
         let m = self.st.margin_mm + 1.5;
-        self.ops.push(Op::Text { origin: Point2::new(m, m), angle: 0.0, size: 2.2 / 0.718, wf: 1.0, text, color: Rgb::BLACK });
+        self.ops.push(Op::Text { origin: Point2::new(m, m), angle: 0.0, size: 2.2 / 0.718, wf: 1.0, text, color: Rgb::BLACK, font: None });
     }
 }
 
@@ -549,7 +550,7 @@ fn pdf_content(sheet: &Sheet) -> String {
                 }
                 s.push_str("f*\n");
             }
-            Op::Text { origin, angle, size, wf, text, color: c } => {
+            Op::Text { origin, angle, size, wf, text, color: c, .. } => {
                 set_color(&mut s, &mut color, *c);
                 let (cs, sn) = (angle.cos(), angle.sin());
                 let _ = writeln!(
@@ -671,6 +672,15 @@ mod tests {
     }
 
     #[test]
+    fn truetype_family_name() {
+        // Uses the Windows fonts when available.
+        let Some(dir) = std::env::var_os("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")) else { return };
+        let Ok(data) = std::fs::read(dir.join("arial.ttf")) else { return };
+        assert_eq!(ttf_family(&data).as_deref(), Some("Arial"));
+        assert_eq!(ttf_family(b"not a font"), None);
+    }
+
+    #[test]
     fn sheet_operations_are_balanced() {
         let d = sample();
         let st = PlotSettings::new(d.extents());
@@ -725,4 +735,47 @@ mod tests {
         assert_eq!(pdf_string("Ø"), "(\\330)");
         assert_eq!(pdf_string("a(b)"), "(a\\(b\\))");
     }
+}
+
+/// Family name (name table, name id 1) of a TrueType/OpenType font or of the first
+/// font of a collection; the English Windows name is preferred.
+pub fn ttf_family(data: &[u8]) -> Option<String> {
+    let be16 = |o: usize| -> Option<u16> { Some(u16::from_be_bytes([*data.get(o)?, *data.get(o + 1)?])) };
+    let be32 = |o: usize| -> Option<u32> { Some(u32::from_be_bytes(data.get(o..o + 4)?.try_into().ok()?)) };
+    let mut font = 0usize;
+    if data.get(0..4)? == b"ttcf" {
+        font = be32(12)? as usize;
+    }
+    let tables = be16(font + 4)? as usize;
+    let mut name_off = None;
+    for i in 0..tables {
+        let rec = font + 12 + i * 16;
+        if data.get(rec..rec + 4)? == b"name" {
+            name_off = Some(be32(rec + 8)? as usize);
+        }
+    }
+    let base = name_off?;
+    let count = be16(base + 2)? as usize;
+    let strings = base + be16(base + 4)? as usize;
+    let mut best: Option<(u8, String)> = None;
+    for i in 0..count {
+        let r = base + 6 + i * 12;
+        let (platform, _enc, lang, id, len, off) = (be16(r)?, be16(r + 2)?, be16(r + 4)?, be16(r + 6)?, be16(r + 8)? as usize, be16(r + 10)? as usize);
+        if id != 1 {
+            continue;
+        }
+        let raw = data.get(strings + off..strings + off + len)?;
+        let (rank, text) = match platform {
+            3 => {
+                let units: Vec<u16> = raw.chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                (if lang == 0x409 { 0 } else { 1 }, String::from_utf16_lossy(&units))
+            }
+            1 => (2, raw.iter().map(|b| *b as char).collect()),
+            _ => continue,
+        };
+        if best.as_ref().is_none_or(|(b, _)| rank < *b) {
+            best = Some((rank, text));
+        }
+    }
+    best.map(|(_, t)| t).filter(|t| !t.is_empty())
 }
