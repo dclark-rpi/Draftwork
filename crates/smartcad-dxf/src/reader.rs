@@ -177,6 +177,11 @@ fn read_header(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
                 "$INSUNITS" => h.insunits = vals.i(70).unwrap_or(4) as i16,
                 "$MEASUREMENT" => h.measurement = vals.i(70).unwrap_or(1) as i16,
                 "$DIMSCALE" => h.dimscale = vals.fd(40, 1.0),
+                "$CANNOSCALE" => {
+                    if let Some(s) = vals.s(2).and_then(|n| parse_scale_name(&n)) {
+                        h.annotation_scale = s;
+                    }
+                }
                 "$FILLETRAD" => h.fillet_radius = vals.fd(40, 0.0),
                 "$INSBASE" => h.insbase = vals.pt0(10),
                 "$TEXTSTYLE" => h.current_text_style = vals.s(7).unwrap_or_else(|| "Standard".into()),
@@ -254,6 +259,17 @@ fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String,
                 d.decimals = rec.i(271).unwrap_or(d.decimals as i64).clamp(0, 8) as usize;
                 if let Some(c) = rec.i(278).and_then(|c| char::from_u32(c as u32)) {
                     d.decimal_separator = c;
+                }
+                // AutoCAD marks annotative styles with this xdata (second value 1 = annotative).
+                d.annotative = xdata_list(&rec, "AcadAnnotative", "AnnotativeData")
+                    .is_some_and(|l| l.iter().filter(|p| p.code == 1070).nth(1).is_some_and(|p| p.i() == 1));
+                if d.annotative && d.scale <= 0.0 {
+                    d.scale = 1.0;
+                }
+                // Files without $CANNOSCALE (R2000, as written by SmartCAD) keep the
+                // annotation scale in the DIMSCALE of the annotative styles.
+                if d.annotative && doc.header.annotation_scale == 1.0 {
+                    doc.header.annotation_scale = d.scale;
                 }
                 doc.dim_styles.insert(d);
             }
@@ -707,7 +723,48 @@ fn read_dimension(rec: &Rec) -> EntityKind {
         measurement: rec.fd(42, 0.0),
         rotation: deg_to_rad(rec.fd(50, 0.0)),
         block_transform: smartcad_geom::Affine2::IDENTITY,
+        overrides: dim_overrides(rec),
     })
+}
+
+/// Items of an xdata list `{ ... }` named `name` of the application `app`.
+fn xdata_list<'a>(rec: &Rec<'a>, app: &str, name: &str) -> Option<&'a [Pair]> {
+    let pairs = rec.pairs;
+    let start = pairs.iter().position(|p| p.is(1001, app))?;
+    let rest = &pairs[start + 1..];
+    let n = rest.iter().take_while(|p| p.code != 1001).position(|p| p.is(1000, name))?;
+    let rest = &rest[n + 1..];
+    let open = rest.iter().position(|p| p.code == 1002 && p.value.trim() == "{")?;
+    let rest = &rest[open + 1..];
+    let close = rest.iter().position(|p| p.code == 1002 && p.value.trim() == "}").unwrap_or(rest.len());
+    Some(&rest[..close])
+}
+
+/// Dimension style overrides stored by AutoCAD as `ACAD` xdata (`DSTYLE` list of
+/// 1070 group code / value pairs).
+fn dim_overrides(rec: &Rec) -> smartcad_core::entity::DimOverrides {
+    let mut o = smartcad_core::entity::DimOverrides::default();
+    let Some(list) = xdata_list(rec, "ACAD", "DSTYLE") else { return o };
+    for pair in list.chunks(2) {
+        let [code, value] = pair else { continue };
+        if code.code != 1070 {
+            continue;
+        }
+        match code.i() {
+            40 => o.scale = Some(value.f()),
+            41 => o.arrow_size = Some(value.f()),
+            140 => o.text_height = Some(value.f()),
+            _ => {}
+        }
+    }
+    o
+}
+
+/// Annotation scale of a `$CANNOSCALE` name such as "1:50" (drawing units per paper unit).
+fn parse_scale_name(s: &str) -> Option<f64> {
+    let (a, b) = s.trim().split_once(':')?;
+    let (a, b): (f64, f64) = (a.trim().parse().ok()?, b.trim().parse().ok()?);
+    (a > 0.0 && b > 0.0).then(|| b / a)
 }
 
 // ------------------------------------------------------------------ HATCH

@@ -512,10 +512,12 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     table_start(w, "UCS", hd::UCS_TABLE, 0);
     w.pair(0, "ENDTAB");
 
-    table_start(w, "APPID", hd::APPID_TABLE, 1);
-    record_start(w, "APPID", hd::APPID_TABLE, "AcDbRegAppTableRecord");
-    w.pair(2, "ACAD");
-    w.pair(70, 0);
+    table_start(w, "APPID", hd::APPID_TABLE, 2);
+    for app in ["ACAD", "AcadAnnotative"] {
+        record_start(w, "APPID", hd::APPID_TABLE, "AcDbRegAppTableRecord");
+        w.pair(2, app);
+        w.pair(70, 0);
+    }
     w.pair(0, "ENDTAB");
 
     // DIMSTYLE (uses code 105 as handle).
@@ -547,7 +549,8 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
         w.s(2, name);
         w.pair(70, 0);
         if let Some(d) = doc.dim_styles.get(name) {
-            w.f(40, d.scale);
+            // Annotative styles: R2000 has no annotation scale, the current one is the DIMSCALE.
+            w.f(40, if d.annotative { doc.header.annotation_scale } else { d.scale });
             w.f(41, d.arrow_size);
             w.f(42, d.ext_offset);
             w.f(43, d.baseline_spacing);
@@ -556,6 +559,15 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
             w.f(147, d.text_gap);
             w.pair(271, d.decimals);
             w.pair(278, d.decimal_separator as u32);
+            if d.annotative {
+                // Same xdata AutoCAD uses for annotative styles.
+                w.pair(1001, "AcadAnnotative");
+                w.pair(1000, "AnnotativeData");
+                w.pair(1002, "{");
+                w.pair(1070, 1);
+                w.pair(1070, 1);
+                w.pair(1002, "}");
+            }
         }
     }
     w.pair(0, "ENDTAB");
@@ -886,6 +898,19 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
                     w.pt(14, d.def_point3);
                 }
             }
+            // Dimension style overrides, as AutoCAD writes them (ACAD xdata, DSTYLE list).
+            if !d.overrides.is_empty() {
+                w.pair(1001, "ACAD");
+                w.pair(1000, "DSTYLE");
+                w.pair(1002, "{");
+                for (code, v) in [(40, d.overrides.scale), (41, d.overrides.arrow_size), (140, d.overrides.text_height)] {
+                    if let Some(v) = v {
+                        w.pair(1070, code);
+                        w.f(1040, v);
+                    }
+                }
+                w.pair(1002, "}");
+            }
         }
         EntityKind::Viewport(v) => {
             entity_head(w, "VIEWPORT", e, owner);
@@ -1098,6 +1123,34 @@ mod tests {
         assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
         assert!(d2.block("SCREW").is_some());
         assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn roundtrip_preserves_dimension_sizes() {
+        use smartcad_core::{DimGeom, DimStyle};
+        let mut d = Document::new();
+        let mut st = DimStyle::iso25("Annotative");
+        st.annotative = true;
+        d.dim_styles.insert(st);
+        d.header.current_dim_style = "Annotative".into();
+        d.header.annotation_scale = 50.0;
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(1000.0, 0.0), line_point: Point2::new(0.0, 300.0), angle: 0.0, aligned: false };
+        let id = d.create_dimension(g);
+        d.modify(id, |e| {
+            if let EntityKind::Dimension(x) = &mut e.kind {
+                x.overrides.text_height = Some(3.5);
+                x.overrides.arrow_size = Some(1.8);
+            }
+        });
+        let (d2, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        assert!(d2.dim_styles.get("Annotative").unwrap().annotative);
+        assert_eq!(d2.header.annotation_scale, 50.0);
+        let dim = d2.entities().find_map(|e| match &e.kind {
+            EntityKind::Dimension(x) => Some(x.clone()),
+            _ => None,
+        });
+        let o = dim.unwrap().overrides;
+        assert_eq!((o.text_height, o.arrow_size, o.scale), (Some(3.5), Some(1.8), None));
     }
 
     #[test]

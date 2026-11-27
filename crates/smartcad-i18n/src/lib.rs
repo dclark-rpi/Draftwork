@@ -222,6 +222,16 @@ mod tests {
     }
 
     #[test]
+    fn no_duplicate_strings() {
+        let src = include_str!("../locales/it.tsv");
+        let mut seen = std::collections::HashSet::new();
+        for l in src.lines().filter(|l| l.starts_with("str\t")) {
+            let key = l.split('\t').nth(1).unwrap();
+            assert!(seen.insert(key), "duplicate translation of {key:?}");
+        }
+    }
+
+    #[test]
     fn table_is_well_formed() {
         let t = italian();
         assert!(!t.strings.is_empty());

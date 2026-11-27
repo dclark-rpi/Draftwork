@@ -65,6 +65,10 @@ pub fn default_registry() -> Registry {
         cmd!("DIMANGULAR", ["DAN", "DIMANG"], "Angular dimension", DimAngularCmd::default()),
         cmd!("DIMCONTINUE", ["DCO", "DIMCONT"], "Continued dimension from the previous one", DimContinueCmd::default()),
         cmd!("DIMBASELINE", ["DBA", "DIMBASE"], "Baseline dimensions", DimContinueCmd::baseline()),
+        cmd!("DIMSCALE", ["DIMSCA"], "Overall scale of the current dimension style", DimVarCmd(DimVar::Scale)),
+        cmd!("DIMTXT", [], "Text height of the current dimension style", DimVarCmd(DimVar::TextHeight)),
+        cmd!("DIMASZ", [], "Arrow size of the current dimension style", DimVarCmd(DimVar::ArrowSize)),
+        cmd!("CANNOSCALE", ["ANNOSCALE"], "Annotation scale of the drawing", AnnoScaleCmd),
         cmd!("DIMSTYLE", ["D", "DST", "DDIM"], "Dimension style manager", RequestCmd(Request::DimStyleManager)),
         // Modify
         cmd!("ERASE", ["E", "DELETE"], "Erases objects", EraseCmd::default()),
@@ -329,6 +333,22 @@ mod tests {
             _ => None,
         }).sum();
         assert!((ext - 60.0).abs() < 1e-9, "{ext}");
+    }
+
+    #[test]
+    fn dimension_size_variables() {
+        let mut h = H::new();
+        for t in ["DLI", "0,0", "100,0", "50,20"] {
+            h.type_(t);
+        }
+        h.type_("DIMTXT");
+        h.type_("5");
+        assert_eq!(h.d.current_dim_style().text_height, 5.0);
+        assert!(h.e.history.iter().any(|l| l.contains("1 dimensions updated")));
+        h.type_("CANNOSCALE");
+        h.type_("1:50");
+        assert_eq!(h.d.header.annotation_scale, 50.0);
+        assert_eq!(crate::utility::annotation_scale_label(0.5), "2:1");
     }
 
     #[test]

@@ -85,13 +85,17 @@ pub fn color_picker(ui: &mut Ui, color: &mut Color, allow_by: bool) -> bool {
 
 fn linetype_combo(ui: &mut Ui, id: &str, doc: &Document, value: &mut String, allow_by: bool) -> bool {
     let mut changed = false;
-    ComboBox::from_id_salt(id).selected_text(value.as_str()).width(140.0).show_ui(ui, |ui| {
+    // ByLayer / ByBlock / Continuous are shown translated; the stored names stay English.
+    let shown = |n: &str| -> String {
+        if ["ByLayer", "ByBlock", "Continuous"].iter().any(|k| k.eq_ignore_ascii_case(n)) { t!(n).to_string() } else { n.to_string() }
+    };
+    ComboBox::from_id_salt(id).selected_text(shown(value)).width(140.0).show_ui(ui, |ui| {
         for lt in doc.linetypes.iter() {
             let by = lt.name.eq_ignore_ascii_case("ByLayer") || lt.name.eq_ignore_ascii_case("ByBlock");
             if by && !allow_by {
                 continue;
             }
-            if ui.selectable_label(value.eq_ignore_ascii_case(&lt.name), &lt.name).on_hover_text(&lt.description).clicked() {
+            if ui.selectable_label(value.eq_ignore_ascii_case(&lt.name), shown(&lt.name)).on_hover_text(&lt.description).clicked() {
                 *value = lt.name.clone();
                 changed = true;
             }
@@ -315,8 +319,22 @@ pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
             if n == 1 {
                 let id = app.selection[0];
                 if let Some(mut e) = app.doc.entity(id).cloned() {
+                    let mut changed = false;
+                    if let EntityKind::Dimension(d) = &mut e.kind {
+                        // Style, scale, text and arrow sizes (overrides), as the AutoCAD palette.
+                        let styles: Vec<String> = app.doc.dim_styles.iter().map(|s| s.name.clone()).collect();
+                        let mut base = d.clone();
+                        base.overrides = Default::default();
+                        let base = app.doc.effective_dim_style(&base);
+                        egui::CollapsingHeader::new(t!("Dimension")).default_open(true).show(ui, |ui| {
+                            changed = dimension_editor(ui, d, &styles, &base);
+                        });
+                    }
                     egui::CollapsingHeader::new(t!("Geometry")).default_open(true).show(ui, |ui| {
-                        if geometry_editor(ui, &mut e.kind) && !app.doc.is_locked(id) {
+                        changed |= geometry_editor(ui, &mut e.kind);
+                    });
+                    {
+                        if changed && !app.doc.is_locked(id) {
                             let is_dim = matches!(e.kind, EntityKind::Dimension(_));
                             app.doc.begin("PROPERTIES");
                             app.doc.replace(id, e);
@@ -325,11 +343,54 @@ pub fn properties_panel(app: &mut SmartCadApp, ui: &mut Ui) {
                             }
                             app.doc.commit();
                         }
-                    });
+                    }
                 }
             }
         });
     });
+}
+
+/// Dimension properties: style and size overrides (overall scale, text height,
+/// arrow size). An overridden value is shown highlighted with a reset button.
+fn dimension_editor(ui: &mut Ui, d: &mut smartcad_core::Dimension, styles: &[String], base: &smartcad_core::DimStyle) -> bool {
+    let mut ch = false;
+    egui::Grid::new("dim_props").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
+        ui.label(t!("Dim style"));
+        ComboBox::from_id_salt("prop_dimstyle").selected_text(&d.style).width(140.0).show_ui(ui, |ui| {
+            for s in styles {
+                ch |= ui.selectable_value(&mut d.style, s.clone(), s).changed();
+            }
+        });
+        ui.end_row();
+        if base.annotative {
+            ui.label(t!("Annotative"));
+            ui.label(RichText::new(t!("Yes")).color(theme::ACCENT));
+            ui.end_row();
+        }
+        let mut row = |ui: &mut Ui, label: &str, value: &mut Option<f64>, style_value: f64| {
+            ui.label(t!(label));
+            ui.horizontal(|ui| {
+                let mut v = value.unwrap_or(style_value);
+                let mut dv = DragValue::new(&mut v).speed(0.05).max_decimals(4).range(1e-6..=1e9);
+                if value.is_some() {
+                    dv = dv.prefix("● ");
+                }
+                if ui.add(dv).on_hover_text(t!("● = override of the dimension style")).changed() {
+                    *value = Some(v);
+                    ch = true;
+                }
+                if value.is_some() && ui.small_button("↺").on_hover_text(t!("Use the style value")).clicked() {
+                    *value = None;
+                    ch = true;
+                }
+            });
+            ui.end_row();
+        };
+        row(ui, "Overall scale", &mut d.overrides.scale, base.scale);
+        row(ui, "Text height", &mut d.overrides.text_height, base.text_height);
+        row(ui, "Arrow size", &mut d.overrides.arrow_size, base.arrow_size);
+    });
+    ch
 }
 
 fn xy(ui: &mut Ui, label: &str, p: &mut smartcad_geom::Point2) -> bool {
@@ -1163,7 +1224,7 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
             ui.label(RichText::new(tf!("Properties of \"{}\"", st.name)).strong());
             egui::Grid::new("dimstyle_grid").num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
                 let num = |ui: &mut Ui, label: &str, v: &mut f64| {
-                    ui.label(label);
+                    ui.label(t!(label));
                     ui.add(DragValue::new(v).speed(0.05).range(0.0..=1e6).max_decimals(4));
                     ui.end_row();
                 };
@@ -1173,7 +1234,13 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                 num(ui, "Extend beyond dimension line", &mut st.ext_extend);
                 num(ui, "Text offset from dimension line", &mut st.text_gap);
                 num(ui, "Baseline spacing", &mut st.baseline_spacing);
-                num(ui, "Overall scale (DIMSCALE)", &mut st.scale);
+                // Fit: annotative (follows the annotation scale) or a fixed overall scale.
+                ui.label(t!("Annotative"));
+                ui.checkbox(&mut st.annotative, "").on_hover_text(t!("Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale"));
+                ui.end_row();
+                ui.add_enabled_ui(!st.annotative, |ui| ui.label(t!("Overall scale (DIMSCALE)")));
+                ui.add_enabled(!st.annotative, DragValue::new(&mut st.scale).speed(0.05).range(0.0..=1e6).max_decimals(4));
+                ui.end_row();
                 ui.label(t!("Precision"));
                 ui.add(DragValue::new(&mut st.decimals).range(0..=8));
                 ui.end_row();

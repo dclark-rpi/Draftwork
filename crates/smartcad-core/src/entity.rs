@@ -519,6 +519,25 @@ pub struct Dimension {
     pub rotation: f64,
     /// Transform applied after import (MOVE/ROTATE...) to the block geometry.
     pub block_transform: Affine2,
+    /// Dimension style overrides of this dimension only (as AutoCAD DIMOVERRIDE).
+    pub overrides: DimOverrides,
+}
+
+/// Per-dimension overrides of the dimension style; `None` uses the style value.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DimOverrides {
+    /// DIMTXT
+    pub text_height: Option<f64>,
+    /// DIMASZ
+    pub arrow_size: Option<f64>,
+    /// DIMSCALE
+    pub scale: Option<f64>,
+}
+
+impl DimOverrides {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// Infinite construction line (XLINE) or ray (RAY).

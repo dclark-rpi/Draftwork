@@ -534,6 +534,25 @@ fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui) {
                     ui.selectable_value(&mut app.doc.header.current_dim_style, n.clone(), n);
                 }
             });
+            // Sizes of the current style (DIMTXT / DIMASZ): existing dimensions follow.
+            let mut st = app.doc.current_dim_style();
+            let before = st.clone();
+            for (label, v, tip) in [
+                ("Text", &mut st.text_height, "DIMTXT: dimension text height"),
+                ("Arrows", &mut st.arrow_size, "DIMASZ: arrow size"),
+            ] {
+                ui.horizontal(|ui| {
+                    ui.add_sized([44.0, 18.0], egui::Label::new(egui::RichText::new(t!(label)).size(11.5)));
+                    ui.add(egui::DragValue::new(v).speed(0.05).range(0.01..=1e6).max_decimals(3)).on_hover_text(t!(tip));
+                });
+            }
+            if st != before {
+                let name = st.name.clone();
+                app.doc.dim_styles.insert(st);
+                app.doc.begin("DIMSTYLE");
+                app.doc.regenerate_dimensions(|d| d.style == name);
+                app.doc.commit();
+            }
         });
     });
 }

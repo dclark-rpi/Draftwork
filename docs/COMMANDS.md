@@ -46,6 +46,8 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | DIMANGULAR | DAN | two lines or an arc |
 | DIMCONTINUE / DIMBASELINE | DCO / DBA | from the last linear dimension |
 | DIMSTYLE | D | dimension style manager |
+| DIMSCALE / DIMTXT / DIMASZ | | overall scale, text height, arrow size of the current dimension style |
+| CANNOSCALE | ANNOSCALE | annotation scale (e.g. `1:50`), also in the status bar |
 | BLOCK | B | turns the selection into a block |
 | INSERT | I | dialog with thumbnails; INSERTCMD from the command line |
 | WBLOCK | W | writes objects to a new DXF |
@@ -93,6 +95,14 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 - "Space = Enter / repeat last command" and "right click = Enter" are set in
   **Options → Selection and input**.
 - **Options → Display → Language**: System, English or Italian.
+
+## Dimension sizes
+- **Dimension style** (DIMSTYLE): text height, arrow size and overall scale; changing them updates the dimensions using the style.
+- **Annotative** styles: sizes are paper sizes, multiplied by the **annotation scale** chosen in the status bar (or with CANNOSCALE): at 1:50 a 2.5 text is 125 drawing units.
+- **Overrides** of a single dimension: Properties palette → Dimension (overall scale, text height, arrow size; ↺ goes back to the style value). Saved in DXF as AutoCAD does (DSTYLE xdata).
+
+## ORTHO and snaps
+With ORTHO on, an object snap or a tracking alignment gives the coordinate along the ortho direction: the segment stays horizontal or vertical and a dotted line shows the alignment. A snap chosen with Shift + right click uses the exact point.
 
 ## Mouse
 - wheel: zoom at the cursor · dragged middle button: pan · middle double click: zoom extents

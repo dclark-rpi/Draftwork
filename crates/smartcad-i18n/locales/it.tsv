@@ -950,3 +950,24 @@ str	Close Preview	Chiudi anteprima
 str	Esc or Enter closes the preview	Esc o Invio chiude l'anteprima
 str	Browse for Plot File	Cerca file di stampa
 str	Plot and Publish job complete: {} (scale {})	Stampa e pubblicazione completate: {} (scala {})
+str	Overall scale of the current dimension style	Scala globale dello stile di quota corrente
+str	Text height of the current dimension style	Altezza del testo dello stile di quota corrente
+str	Arrow size of the current dimension style	Dimensione delle frecce dello stile di quota corrente
+str	Annotation scale of the drawing	Scala di annotazione del disegno
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	Lo stile di quota "{}" è annotativo: usare CANNOSCALE per cambiarne la scala.
+str	Enter new value for {}	Immettere nuovo valore per {}
+str	{} dimensions updated.	{} quote aggiornate.
+str	Enter the annotation scale (e.g. 1:50)	Immettere la scala di annotazione (es. 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	Scala di annotazione {}: {} quote annotative aggiornate.
+str	Invalid scale.	Scala non valida.
+str	Dim style	Stile quota
+str	Annotative	Annotativo
+str	● = override of the dimension style	● = modifica rispetto allo stile di quota
+str	Use the style value	Usa il valore dello stile
+str	Overall scale	Scala globale
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	Le dimensioni sono sulla carta: la scala di annotazione del disegno (CANNOSCALE) imposta la scala globale
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	Scala di annotazione: imposta la dimensione delle quote annotative (CANNOSCALE)
+str	Arrows	Frecce
+str	DIMTXT: dimension text height	DIMTXT: altezza del testo di quota
+str	DIMASZ: arrow size	DIMASZ: dimensione delle frecce
+str	Continuous	Continua

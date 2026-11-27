@@ -106,6 +106,8 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                         app.show_options = true;
                     }
                     ui.separator();
+                    annotation_scale(app, ui);
+                    ui.separator();
                     if app.job.is_some() {
                         ui.spinner();
                         ui.label(t!("Processing..."));
@@ -118,4 +120,29 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                 });
             });
         });
+}
+
+/// Annotation scale list of the status bar (annotative dimensions follow it).
+fn annotation_scale(app: &mut SmartCadApp, ui: &mut Ui) {
+    use smartcad_commands::utility::annotation_scale_label;
+    let current = app.doc.header.annotation_scale;
+    let mut chosen = None;
+    let resp = egui::ComboBox::from_id_salt("annotation_scale")
+        .selected_text(RichText::new(format!("▲ {}", annotation_scale_label(current))).size(11.5))
+        .width(78.0)
+        .height(360.0)
+        .show_ui(ui, |ui| {
+            for s in [1.0, 2.0, 4.0, 5.0, 8.0, 10.0, 16.0, 20.0, 25.0, 30.0, 40.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 0.5, 0.25, 0.125, 0.1] {
+                if ui.selectable_label((s - current).abs() < 1e-9, annotation_scale_label(s)).clicked() {
+                    chosen = Some(s);
+                }
+            }
+        });
+    resp.response.on_hover_text(t!("Annotation scale: sets the size of annotative dimensions (CANNOSCALE)"));
+    if let Some(s) = chosen {
+        app.doc.begin("CANNOSCALE");
+        let n = app.doc.set_annotation_scale(s);
+        app.doc.commit();
+        app.engine.print(tf!("Annotation scale {}: {} annotative dimensions updated.", annotation_scale_label(s), n));
+    }
 }

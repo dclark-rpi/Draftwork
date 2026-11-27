@@ -62,6 +62,8 @@ pub struct DimStyle {
     pub text_color: Color,
     /// Suffix appended to the measurement (e.g. " mm").
     pub suffix: String,
+    /// Annotative style: the overall scale follows the drawing annotation scale.
+    pub annotative: bool,
 }
 
 impl DimStyle {
@@ -82,6 +84,7 @@ impl DimStyle {
             line_color: Color::ByBlock,
             text_color: Color::ByBlock,
             suffix: String::new(),
+            annotative: false,
         }
     }
 
@@ -311,12 +314,49 @@ pub fn geom_of(d: &Dimension) -> Option<DimGeom> {
 }
 
 impl Document {
+    /// Style used to draw a dimension: its style, the annotation scale for annotative
+    /// styles and the per-dimension overrides.
+    pub fn effective_dim_style(&self, d: &Dimension) -> DimStyle {
+        let mut st = self.dim_styles.get(&d.style).cloned().unwrap_or_else(|| self.current_dim_style());
+        if st.annotative {
+            st.scale = self.header.annotation_scale.max(1e-9);
+        }
+        let o = d.overrides;
+        if let Some(v) = o.text_height {
+            st.text_height = v;
+        }
+        if let Some(v) = o.arrow_size {
+            st.arrow_size = v;
+        }
+        if let Some(v) = o.scale {
+            st.scale = v;
+        }
+        st
+    }
+
+    /// Regenerates every dimension accepted by `filter`; returns how many changed.
+    pub fn regenerate_dimensions(&mut self, filter: impl Fn(&Dimension) -> bool) -> usize {
+        let ids: Vec<EntityId> = self
+            .entities()
+            .filter(|e| matches!(&e.kind, EntityKind::Dimension(d) if filter(d)))
+            .map(|e| e.id)
+            .collect();
+        ids.into_iter().filter(|id| self.regenerate_dimension(*id)).count()
+    }
+
+    /// Sets the annotation scale and redraws the dimensions of annotative styles.
+    pub fn set_annotation_scale(&mut self, scale: f64) -> usize {
+        self.header.annotation_scale = scale.max(1e-9);
+        let annotative: Vec<String> = self.dim_styles.iter().filter(|s| s.annotative).map(|s| s.name.clone()).collect();
+        self.regenerate_dimensions(|d| annotative.contains(&d.style))
+    }
+
     /// Regenerates the block geometry of a dimension from its definition points
     /// (after grip editing or a dimension style change). Returns false if unsupported.
     pub fn regenerate_dimension(&mut self, id: EntityId) -> bool {
         let Some(EntityKind::Dimension(d)) = self.entity(id).map(|e| e.kind.clone()) else { return false };
         let Some(g) = geom_of(&d) else { return false };
-        let st = self.dim_styles.get(&d.style).cloned().unwrap_or_else(|| self.current_dim_style());
+        let st = self.effective_dim_style(&d);
         let mut built = build(&st, &g, None);
         if !d.text.is_empty() && d.text != "<>" {
             let txt = d.text.replace("<>", &built.text);
@@ -361,7 +401,10 @@ impl Document {
 
     /// Creates a dimension entity (and its geometry block) with the current style.
     pub fn create_dimension(&mut self, geom: DimGeom) -> EntityId {
-        let st = self.current_dim_style();
+        let mut st = self.current_dim_style();
+        if st.annotative {
+            st.scale = self.header.annotation_scale.max(1e-9);
+        }
         let built = build(&st, &geom, None);
         let name = self.next_dim_block_name();
         let mut block = Block::new(&name, Point2::ZERO);
@@ -399,6 +442,7 @@ impl Document {
             measurement: built.measurement,
             rotation,
             block_transform: smartcad_geom::Affine2::IDENTITY,
+            overrides: Default::default(),
         };
         let mut e = self.new_entity(dim);
         e.color = self.header.current_color;
@@ -437,6 +481,44 @@ mod tests {
             _ => panic!(),
         }
         assert!(d.bbox_of(id).min.y < -14.0);
+    }
+
+    /// Height of the dimension text in the generated block.
+    fn text_height_of(doc: &Document, id: EntityId) -> f64 {
+        let Some(EntityKind::Dimension(d)) = doc.entity(id).map(|e| &e.kind) else { panic!() };
+        doc.block(&d.block)
+            .unwrap()
+            .entities
+            .iter()
+            .find_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some(t.height),
+                EntityKind::MText(t) => Some(t.height),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn annotation_scale_and_overrides() {
+        let mut doc = Document::new();
+        let mut st = DimStyle::iso25("Anno");
+        st.annotative = true;
+        doc.dim_styles.insert(st);
+        doc.header.current_dim_style = "Anno".into();
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let id = doc.create_dimension(g);
+        assert!((text_height_of(&doc, id) - 2.5).abs() < 1e-9);
+        // 1:20: text 2.5 mm on paper = 50 drawing units.
+        assert_eq!(doc.set_annotation_scale(20.0), 1);
+        assert!((text_height_of(&doc, id) - 50.0).abs() < 1e-9);
+        // Override of the text height only for this dimension.
+        doc.modify(id, |e| {
+            if let EntityKind::Dimension(d) = &mut e.kind {
+                d.overrides.text_height = Some(3.5);
+            }
+        });
+        doc.regenerate_dimension(id);
+        assert!((text_height_of(&doc, id) - 70.0).abs() < 1e-9);
     }
 
     #[test]

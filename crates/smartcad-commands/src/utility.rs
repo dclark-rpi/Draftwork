@@ -328,3 +328,106 @@ impl Command for PlotCmd {
         self.corner.map(|a| vec![ghost(rectangle(a, cursor))]).unwrap_or_default()
     }
 }
+
+// ------------------------------------------------------------------ DIMENSION SIZES
+
+/// Dimension size variable changed by DIMSCALE, DIMTXT and DIMASZ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DimVar {
+    Scale,
+    TextHeight,
+    ArrowSize,
+}
+
+/// DIMSCALE / DIMTXT / DIMASZ: changes the value in the current dimension style and
+/// updates the dimensions that use it.
+pub struct DimVarCmd(pub DimVar);
+
+impl DimVarCmd {
+    fn get(&self, st: &smartcad_core::DimStyle) -> f64 {
+        match self.0 {
+            DimVar::Scale => st.scale,
+            DimVar::TextHeight => st.text_height,
+            DimVar::ArrowSize => st.arrow_size,
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self.0 {
+            DimVar::Scale => "DIMSCALE",
+            DimVar::TextHeight => "DIMTXT",
+            DimVar::ArrowSize => "DIMASZ",
+        }
+    }
+}
+
+impl Command for DimVarCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let st = ctx.doc.current_dim_style();
+        if self.0 == DimVar::Scale && st.annotative {
+            ctx.print(smartcad_i18n::tf!("The dimension style \"{}\" is annotative: use CANNOSCALE to change its scale.", st.name));
+        }
+        Step::Prompt(Prompt::value(&smartcad_i18n::tf!("Enter new value for {}", self.name())).with_default(n(self.get(&st))))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let Input::Value(v) = input else { return Step::Done };
+        if v <= 0.0 {
+            ctx.print("Value must be positive and nonzero.");
+            return Step::Done;
+        }
+        let mut st = ctx.doc.current_dim_style();
+        match self.0 {
+            DimVar::Scale => st.scale = v,
+            DimVar::TextHeight => st.text_height = v,
+            DimVar::ArrowSize => st.arrow_size = v,
+        }
+        let name = st.name.clone();
+        ctx.doc.dim_styles.insert(st);
+        let n = ctx.doc.regenerate_dimensions(|d| d.style == name);
+        ctx.print(smartcad_i18n::tf!("{} dimensions updated.", n));
+        Step::Done
+    }
+}
+
+/// Parses an annotation scale: "1:50", "2:1" or a plain number of drawing units.
+pub fn parse_annotation_scale(text: &str) -> Option<f64> {
+    let t = text.trim();
+    let v = match t.split_once(':') {
+        Some((a, b)) => b.trim().replace(',', ".").parse::<f64>().ok()? / a.trim().replace(',', ".").parse::<f64>().ok()?,
+        None => t.replace(',', ".").parse::<f64>().ok()?,
+    };
+    (v.is_finite() && v > 0.0).then_some(v)
+}
+
+/// Label of an annotation scale: 50 -> "1:50", 0.5 -> "2:1".
+pub fn annotation_scale_label(s: f64) -> String {
+    let fmt = |v: f64| {
+        let t = format!("{v:.3}");
+        t.trim_end_matches('0').trim_end_matches('.').to_string()
+    };
+    if s >= 1.0 { format!("1:{}", fmt(s)) } else { format!("{}:1", fmt(1.0 / s)) }
+}
+
+/// CANNOSCALE: annotation scale of the drawing (annotative dimension styles follow it).
+pub struct AnnoScaleCmd;
+
+impl Command for AnnoScaleCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        Step::Prompt(
+            Prompt::text("Enter the annotation scale (e.g. 1:50)").with_default(annotation_scale_label(ctx.doc.header.annotation_scale)),
+        )
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let Input::Text(t) = input else { return Step::Done };
+        match parse_annotation_scale(&t) {
+            Some(s) => {
+                let n = ctx.doc.set_annotation_scale(s);
+                ctx.print(smartcad_i18n::tf!("Annotation scale {}: {} annotative dimensions updated.", annotation_scale_label(s), n));
+            }
+            None => ctx.print("Invalid scale."),
+        }
+        Step::Done
+    }
+}

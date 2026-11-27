@@ -29,6 +29,9 @@ pub struct Header {
     /// 0 = imperial, 1 = metric.
     pub measurement: i16,
     pub dimscale: f64,
+    /// Annotation scale as drawing units per paper unit (CANNOSCALE; 50 = 1:50).
+    /// Annotative dimension styles are drawn at this scale.
+    pub annotation_scale: f64,
     pub fillet_radius: f64,
     pub insbase: Point2,
 }
@@ -50,6 +53,7 @@ impl Default for Header {
             insunits: 4,
             measurement: 1,
             dimscale: 1.0,
+            annotation_scale: 1.0,
             fillet_radius: 0.0,
             insbase: Point2::ZERO,
         }
