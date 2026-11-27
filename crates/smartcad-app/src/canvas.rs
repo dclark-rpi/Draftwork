@@ -63,17 +63,43 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
         None if app.settings.osnap => Some(app.settings.osnap_modes),
         None => None,
     };
+    // With ORTHO on, snaps and tracking give the coordinate along the ortho direction
+    // while the segment stays horizontal/vertical. An explicit snap override (Shift +
+    // right click) uses the exact snap point, as in AutoCAD.
+    let ortho_base = base.filter(|_| app.settings.ortho && app.osnap_override.is_none());
     if let Some(modes) = modes {
         let ap = app.view.px(app.settings.aperture as f64);
         if let Some(hit) = app.doc.find_snap(raw, ap, modes, base) {
             app.snap_hit = Some(hit);
             acquire_tracking_point(app, hit.point);
+            app.track_lines.clear();
+            if let Some(b) = ortho_base {
+                let q = ortho_through(b, raw, hit.point);
+                if !q.approx_eq(hit.point, app.view.px(0.5)) {
+                    app.track_lines = vec![(hit.point, (q - hit.point).angle())];
+                }
+                return q;
+            }
             return hit.point;
         }
     }
     app.track_hover = None;
     if let Some(p) = tracking_point(app, raw) {
-        return p;
+        match ortho_base {
+            None => return p,
+            Some(b) => {
+                // Intersection of the ortho line with the first alignment not parallel to it.
+                let axis = ortho_axis(b, raw);
+                let lines = app.track_lines.clone();
+                if let Some((t, a)) = lines.into_iter().find(|(_, a)| Vec2::from_angle(*a).cross(axis).abs() > 1e-6) {
+                    if let Some((q, _, _)) = smartcad_geom::intersect::line_line(b, b + axis, t, t + Vec2::from_angle(a)) {
+                        app.track_lines = vec![(t, a)];
+                        return q;
+                    }
+                }
+                app.track_lines.clear();
+            }
+        }
     }
     let mut p = raw;
     if app.settings.snap {
@@ -98,6 +124,17 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
         }
     }
     p
+}
+
+/// ORTHO direction (horizontal or vertical) chosen by the cursor position from the base.
+fn ortho_axis(base: Point2, cursor: Point2) -> Vec2 {
+    let d = cursor - base;
+    if d.x.abs() >= d.y.abs() { Vec2::X } else { Vec2::Y }
+}
+
+/// Point on the ORTHO line from `base` at the coordinate of `target`.
+fn ortho_through(base: Point2, cursor: Point2, target: Point2) -> Point2 {
+    if ortho_axis(base, cursor) == Vec2::X { Point2::new(target.x, base.y) } else { Point2::new(base.x, target.y) }
 }
 
 /// Object snap tracking: hovering a snap point for a moment acquires it (again = release).
