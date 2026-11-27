@@ -72,7 +72,7 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                                     }
                                     let (rr, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                                     icons::paint(ui.painter(), rr, osnap_icon(flag), dark);
-                                    ui.label(label);
+                                    ui.label(t!(label));
                                 });
                             }
                             ui.separator();

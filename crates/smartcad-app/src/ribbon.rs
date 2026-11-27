@@ -107,7 +107,7 @@ fn title_bar(app: &mut SmartCadApp, ui: &mut Ui) {
             ("undo", "U", "Undo (Ctrl+Z)"),
             ("redo", "REDO", "Redo (Ctrl+Y)"),
         ] {
-            if tool_icon(ui, icon, 22.0, dark).on_hover_text(tip).clicked() {
+            if tool_icon(ui, icon, 22.0, dark).on_hover_text(t!(tip)).clicked() {
                 match cmd {
                     "QSAVE" => files::save(app, false),
                     "SAVEAS" => files::save(app, true),
@@ -477,7 +477,7 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
                     ("layon", "LAYON", "Turn all layers on (LAYON)"),
                     ("laythw", "LAYTHW", "Thaw all layers (LAYTHW)"),
                 ] {
-                    if tool_icon(ui, icon, 22.0, dark).on_hover_text(tip).clicked() {
+                    if tool_icon(ui, icon, 22.0, dark).on_hover_text(t!(tip)).clicked() {
                         app.run_command(cmd);
                     }
                 }

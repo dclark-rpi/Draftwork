@@ -221,6 +221,58 @@ mod tests {
         set_lang(Lang::En);
     }
 
+    /// Every `t!("...")` / `tf!("...")` literal of the other crates has an Italian row
+    /// (words that are the same in both languages are listed here).
+    #[test]
+    fn every_marked_string_is_translated() {
+        const SAME: [&str; 7] = ["Alias", "Input", "Layer", "No", "Pan", "SmartCAD", "Pattern:"];
+        let table = italian();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let mut missing = vec![];
+        let mut stack = vec![crates.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for e in std::fs::read_dir(&dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if !p.ends_with("smartcad-i18n") && !p.ends_with("target") {
+                        stack.push(p);
+                    }
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let src = std::fs::read_to_string(&p).unwrap();
+                let src = src.split("#[cfg(test)]").next().unwrap_or_default();
+                for marker in ["t!(\"", "tf!(\""] {
+                    for (i, _) in src.match_indices(marker) {
+                        if i > 0 && src.as_bytes()[i - 1].is_ascii_alphanumeric() {
+                            continue;
+                        }
+                        let rest = &src[i + marker.len()..];
+                        let mut lit = String::new();
+                        let mut chars = rest.chars();
+                        while let Some(c) = chars.next() {
+                            match c {
+                                '"' => break,
+                                '\\' => match chars.next() {
+                                    Some('n') => lit.push('\n'),
+                                    Some(o) => lit.push(o),
+                                    None => break,
+                                },
+                                c => lit.push(c),
+                            }
+                        }
+                        if lit.chars().any(|c| c.is_ascii_lowercase()) && !SAME.contains(&lit.as_str()) && !table.strings.contains_key(lit.as_str()) {
+                            missing.push(format!("{}: {lit:?}", p.file_name().unwrap().to_string_lossy()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "strings without Italian translation:\n{}", missing.join("\n"));
+    }
+
     #[test]
     fn no_duplicate_strings() {
         let src = include_str!("../locales/it.tsv");

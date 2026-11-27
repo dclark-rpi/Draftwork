@@ -700,7 +700,7 @@ fn osnap_settings(s: &mut DraftSettings, ui: &mut Ui) {
     egui::Grid::new("osnap_grid").num_columns(2).spacing(vec2(24.0, 6.0)).show(ui, |ui| {
         for (i, (flag, name)) in OsnapModes::ALL.iter().enumerate() {
             let mut on = s.osnap_modes.has(*flag);
-            if ui.checkbox(&mut on, *name).changed() {
+            if ui.checkbox(&mut on, t!(*name)).changed() {
                 s.osnap_modes.toggle(*flag);
             }
             if i % 2 == 1 {
