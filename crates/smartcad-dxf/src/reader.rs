@@ -1062,12 +1062,12 @@ fn read_layouts(pairs: &[Pair]) -> Vec<(Layout, String)> {
         if w <= 0.0 || h <= 0.0 {
             (w, h) = (420.0, 297.0);
         }
-        // AutoCAD stores the plot rotation separately: show the layout landscape when wider.
+        // Paper as defined by the device, rotated by the plot rotation (code 73).
         let layout = Layout {
             name,
             block: String::new(),
-            paper_width: w.max(h),
-            paper_height: w.min(h),
+            paper_width: w,
+            paper_height: h,
             tab_order: rec.i(71).unwrap_or(1) as i32,
         };
         out.push((layout, record));

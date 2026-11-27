@@ -69,6 +69,139 @@ mod hd {
     pub const PAPER_RECORD: u64 = 0x1B;
     pub const PLOTSTYLE_DICT: u64 = 0xE;
     pub const PLOTSTYLE_NORMAL: u64 = 0xF;
+    pub const LAYOUT_DICT: u64 = 0x10;
+}
+
+/// A paper space layout as written to the file.
+struct PaperOut {
+    layout: Layout,
+    /// Block name in the file: "*Paper_Space" for the active layout, "*Paper_SpaceN" otherwise.
+    block: String,
+    record: u64,
+    handle: u64,
+    active: bool,
+    entities: Vec<Entity>,
+}
+
+struct LayoutsOut {
+    model_handle: u64,
+    paper: Vec<PaperOut>,
+}
+
+/// Assigns block names and handles to the layouts. A drawing without layouts gets
+/// an empty "Layout1", as AutoCAD expects at least one paper space layout.
+fn plan_layouts(w: &mut W, doc: &Document) -> LayoutsOut {
+    let mut list: Vec<Layout> = doc.layouts.clone();
+    if list.is_empty() {
+        list.push(Layout { name: "Layout1".into(), block: "*Paper_Space".into(), paper_width: 420.0, paper_height: 297.0, tab_order: 1 });
+    }
+    list.sort_by_key(|l| l.tab_order);
+    let active = list.iter().position(|l| l.block.eq_ignore_ascii_case("*Paper_Space")).unwrap_or(0);
+    let model_handle = w.next_handle();
+    let mut n = 0;
+    let paper = list
+        .into_iter()
+        .enumerate()
+        .map(|(i, layout)| {
+            let is_active = i == active;
+            let block = if is_active {
+                "*Paper_Space".to_string()
+            } else {
+                n += 1;
+                format!("*Paper_Space{}", n - 1)
+            };
+            let record = if is_active { hd::PAPER_RECORD } else { w.next_handle() };
+            let mut entities = doc.block(&layout.block).map(|b| b.entities.clone()).unwrap_or_default();
+            // Every layout has its overall paper space viewport (id 1), as written by AutoCAD.
+            if !entities.iter().any(|e| matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)) {
+                let (pw, ph) = (layout.paper_width, layout.paper_height);
+                let c = Point2::new(pw / 2.0, ph / 2.0);
+                let overall = Viewport { center: c, width: pw, height: ph, view_center: c, view_height: ph, id: 1 };
+                entities.insert(0, Entity::new(overall));
+            }
+            PaperOut { layout, block, record, handle: w.next_handle(), active: is_active, entities }
+        })
+        .collect();
+    LayoutsOut { model_handle, paper }
+}
+
+/// ACAD_LAYOUT dictionary and the LAYOUT objects (plot settings and layout data).
+fn write_layout_objects(w: &mut W, doc: &Document, layouts: &LayoutsOut) {
+    w.pair(0, "DICTIONARY");
+    w.h(5, hd::LAYOUT_DICT);
+    reactors(w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    w.pair(3, "Model");
+    w.h(350, layouts.model_handle);
+    for l in &layouts.paper {
+        w.s(3, &l.layout.name);
+        w.h(350, l.handle);
+    }
+    let ext = doc.extents();
+    let model = Layout { name: "Model".into(), block: "*Model_Space".into(), paper_width: 279.4, paper_height: 215.9, tab_order: 0 };
+    write_layout(w, &model, layouts.model_handle, hd::MODEL_RECORD, true, ext);
+    for l in &layouts.paper {
+        let mut bb = smartcad_geom::BBox::EMPTY;
+        for e in &l.entities {
+            bb = bb.union(&doc.compute_bbox(e));
+        }
+        write_layout(w, &l.layout, l.handle, l.record, false, bb);
+    }
+}
+
+fn write_layout(w: &mut W, l: &Layout, handle: u64, record: u64, model: bool, ext: smartcad_geom::BBox) {
+    let (pw, ph) = (l.paper_width.max(1.0), l.paper_height.max(1.0));
+    w.pair(0, "LAYOUT");
+    w.h(5, handle);
+    reactors(w, hd::LAYOUT_DICT);
+    w.h(330, hd::LAYOUT_DICT);
+    // Plot settings: SmartCAD stores the sheet as seen on screen (no plot rotation).
+    w.pair(100, "AcDbPlotSettings");
+    w.pair(1, "");
+    w.pair(2, "none_device");
+    w.s(4, &format!("Custom_({pw:.2}_x_{ph:.2}_MM)"));
+    w.pair(6, "");
+    for code in [40, 41, 42, 43] {
+        w.f(code, 0.0);
+    }
+    w.f(44, pw);
+    w.f(45, ph);
+    for code in [46, 47, 48, 49, 140, 141] {
+        w.f(code, 0.0);
+    }
+    w.f(142, 1.0);
+    w.f(143, 1.0);
+    // Flags: plot viewport borders off, use standard scale, print lineweights, draw paper.
+    w.pair(70, if model { 1712 } else { 688 });
+    w.pair(72, 1);
+    w.pair(73, 0);
+    w.pair(74, if model { 0 } else { 5 });
+    w.pair(7, "");
+    w.pair(75, if model { 0 } else { 16 });
+    w.f(147, 1.0);
+    w.f(148, 0.0);
+    w.f(149, 0.0);
+    w.pair(100, "AcDbLayout");
+    w.s(1, &l.name);
+    w.pair(70, 1);
+    w.pair(71, if model { 0 } else { l.tab_order.max(1) });
+    // Limits are 2D; the other points are 3D (pt writes the Z code).
+    w.f(10, 0.0);
+    w.f(20, 0.0);
+    w.f(11, pw);
+    w.f(21, ph);
+    w.pt(12, Point2::ZERO);
+    let (emin, emax) = if ext.is_empty() { (Point2::ZERO, Point2::ZERO) } else { (ext.min, ext.max) };
+    w.pt(14, emin);
+    w.pt(15, emax);
+    w.f(146, 0.0);
+    w.pt(13, Point2::ZERO);
+    w.pt(16, Point2::new(1.0, 0.0));
+    w.pt(17, Point2::new(0.0, 1.0));
+    w.pair(76, 0);
+    w.h(330, record);
 }
 
 fn reactors(w: &mut W, owner: u64) {
@@ -104,18 +237,35 @@ pub fn write_string(doc: &Document) -> String {
         .filter(|b| !is_layout_block(&b.name))
         .map(|b| (b.name.clone(), w.next_handle()))
         .collect();
+    let layouts = plan_layouts(&mut w, doc);
 
     write_header(&mut w, doc);
     w.pair(0, "SECTION");
     w.pair(2, "CLASSES");
+    // R2000 needs class entries for these objects (AutoCAD rejects the LAYOUT objects otherwise).
+    for (name, cpp) in [("ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault"), ("ACDBPLACEHOLDER", "AcDbPlaceHolder"), ("LAYOUT", "AcDbLayout")] {
+        w.pair(0, "CLASS");
+        w.pair(1, name);
+        w.pair(2, cpp);
+        w.pair(3, "ObjectDBX Classes");
+        w.pair(90, 0);
+        w.pair(280, 0);
+        w.pair(281, 0);
+    }
     w.pair(0, "ENDSEC");
-    write_tables(&mut w, doc, &block_records);
+    write_tables(&mut w, doc, &block_records, &layouts);
 
-    // BLOCKS
+    // BLOCKS: model space, every paper space (only the active one is empty here:
+    // its entities go to the ENTITIES section), then the user blocks.
     w.pair(0, "SECTION");
     w.pair(2, "BLOCKS");
     write_block_def(&mut w, "*Model_Space", Point2::ZERO, hd::MODEL_RECORD, &[], doc, &dim_blocks);
-    write_block_def(&mut w, "*Paper_Space", Point2::ZERO, hd::PAPER_RECORD, &[], doc, &dim_blocks);
+    for l in &layouts.paper {
+        w.paper = true;
+        let ents: &[Entity] = if l.active { &[] } else { &l.entities };
+        write_block_def(&mut w, &l.block, Point2::ZERO, l.record, ents, doc, &dim_blocks);
+        w.paper = false;
+    }
     for (name, rec_h) in &block_records {
         let b = blocks.iter().find(|b| &b.name == name).unwrap();
         write_block_def(&mut w, &b.name, b.base, *rec_h, &b.entities, doc, &dim_blocks);
@@ -128,10 +278,10 @@ pub fn write_string(doc: &Document) -> String {
     for e in doc.entities() {
         write_entity(&mut w, e, hd::MODEL_RECORD, &dim_blocks);
     }
-    // Paper space of the active layout (other layouts are not written yet).
-    if let Some(b) = doc.block("*Paper_Space") {
+    // Paper space of the active layout.
+    if let Some(l) = layouts.paper.iter().find(|l| l.active) {
         w.paper = true;
-        for e in &b.entities {
+        for e in &l.entities {
             write_entity(&mut w, e, hd::PAPER_RECORD, &dim_blocks);
         }
         w.paper = false;
@@ -148,8 +298,11 @@ pub fn write_string(doc: &Document) -> String {
     w.pair(281, 1);
     w.pair(3, "ACAD_GROUP");
     w.h(350, hd::GROUP_DICT);
+    w.pair(3, "ACAD_LAYOUT");
+    w.h(350, hd::LAYOUT_DICT);
     w.pair(3, "ACAD_PLOTSTYLENAME");
     w.h(350, hd::PLOTSTYLE_DICT);
+    write_layout_objects(&mut w, doc, &layouts);
     w.pair(0, "DICTIONARY");
     w.h(5, hd::GROUP_DICT);
     reactors(&mut w, hd::ROOT_DICT);
@@ -244,7 +397,7 @@ fn record_start(w: &mut W, kind: &str, table: u64, subclass: &str) -> u64 {
     h
 }
 
-fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)]) {
+fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layouts: &LayoutsOut) {
     w.pair(0, "SECTION");
     w.pair(2, "TABLES");
 
@@ -408,18 +561,22 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)]) {
     w.pair(0, "ENDTAB");
 
     // BLOCK_RECORD
-    table_start(w, "BLOCK_RECORD", hd::BLOCK_RECORD_TABLE, block_records.len() + 2);
-    for (name, h) in [("*Model_Space", hd::MODEL_RECORD), ("*Paper_Space", hd::PAPER_RECORD)]
-        .into_iter()
-        .map(|(n, h)| (n.to_string(), h))
-        .chain(block_records.iter().cloned())
-    {
+    // Layout block records point to their LAYOUT object (code 340).
+    let layout_records = std::iter::once(("*Model_Space".to_string(), hd::MODEL_RECORD, Some(layouts.model_handle)))
+        .chain(layouts.paper.iter().map(|l| (l.block.clone(), l.record, Some(l.handle))));
+    let all: Vec<(String, u64, Option<u64>)> =
+        layout_records.chain(block_records.iter().map(|(n, h)| (n.clone(), *h, None))).collect();
+    table_start(w, "BLOCK_RECORD", hd::BLOCK_RECORD_TABLE, all.len());
+    for (name, h, layout) in all {
         w.pair(0, "BLOCK_RECORD");
         w.h(5, h);
         w.h(330, hd::BLOCK_RECORD_TABLE);
         w.pair(100, "AcDbSymbolTableRecord");
         w.pair(100, "AcDbBlockTableRecord");
         w.s(2, &name);
+        if let Some(lh) = layout {
+            w.h(340, lh);
+        }
     }
     w.pair(0, "ENDTAB");
 
@@ -941,6 +1098,36 @@ mod tests {
         assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
         assert!(d2.block("SCREW").is_some());
         assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn roundtrip_preserves_all_layouts() {
+        let mut d = sample();
+        let mut paper = |block: &str, text: &str| {
+            let mut b = Block::new(block, Point2::ZERO);
+            b.entities.push(Entity::new(Viewport { center: Point2::new(100.0, 80.0), width: 150.0, height: 100.0, view_center: Point2::new(5.0, 5.0), view_height: 50.0, id: 2 }));
+            b.entities.push(Entity::new(Text::new(Point2::new(10.0, 10.0), 3.5, text)));
+            d.insert_block(b);
+        };
+        paper("*Paper_Space", "First");
+        paper("*Paper_Space7", "Second");
+        d.layouts = vec![
+            Layout { name: "Sheet A".into(), block: "*Paper_Space".into(), paper_width: 420.0, paper_height: 297.0, tab_order: 1 },
+            Layout { name: "Sheet B".into(), block: "*Paper_Space7".into(), paper_width: 210.0, paper_height: 297.0, tab_order: 2 },
+        ];
+        let (d2, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        assert_eq!(d2.layouts.len(), 2);
+        assert_eq!(d2.entity_count(), d.entity_count());
+        for (l, text, size) in [(&d2.layouts[0], "First", (420.0, 297.0)), (&d2.layouts[1], "Second", (210.0, 297.0))] {
+            assert_eq!((l.paper_width, l.paper_height), size, "{}", l.name);
+            let b = d2.block(&l.block).unwrap();
+            // Viewport, text and the overall paper space viewport added on writing.
+            assert_eq!(b.entities.len(), 3, "{}", l.name);
+            assert!(b.entities.iter().any(|e| matches!(&e.kind, EntityKind::Text(t) if t.value == text)));
+            assert!(b.entities.iter().any(|e| matches!(&e.kind, EntityKind::Viewport(v) if (v.view_height - 50.0).abs() < 1e-9)));
+        }
+        assert_eq!(d2.layouts[0].name, "Sheet A");
+        assert_eq!(d2.layouts[1].name, "Sheet B");
     }
 
     #[test]

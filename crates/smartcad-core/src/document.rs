@@ -364,7 +364,8 @@ impl Document {
 
     // ---------------------------------------------------------------- geometry
 
-    fn compute_bbox(&self, e: &Entity) -> BBox {
+    /// Bounding box of an entity that may not belong to the model space (e.g. paper space).
+    pub fn compute_bbox(&self, e: &Entity) -> BBox {
         let mut bb = BBox::EMPTY;
         self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&k.local_bbox()));
         bb

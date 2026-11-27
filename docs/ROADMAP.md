@@ -27,8 +27,9 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - Reading ASCII/binary R12→R2018, code pages, mirrored OCS, complete HATCH,
   DIMSTYLE, LAYOUT/VIEWPORT/paper space, **MULTILEADER** (as a block), **WIPEOUT** (mask).
 - R2000 writing validated with AutoCAD 2022 (dimensions and paper space included).
-- 🚧 Not written yet: LAYOUT objects (sheet size), layouts after the first one,
-  WIPEOUT, MULTILEADER as a native entity.
+- Every layout is written (LAYOUT objects with sheet size, one paper space block each),
+  validated with AutoCAD AUDIT.
+- 🚧 Not written yet: WIPEOUT, MULTILEADER as a native entity.
 
 ## DWG (`smartcad-dwg`) ✅ through a converter
 ODA File Converter, LibreDWG or AutoCAD Core Console. ⏳ Native DWG reader in Rust.
@@ -73,7 +74,7 @@ with their viewports.
 
 ## Next steps ⏳
 1. Layout editing: creating/moving viewports, objects in paper space.
-2. Complete layout writing (LAYOUT and PLOTSETTINGS objects) and WIPEOUT.
+2. WIPEOUT writing.
 3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
