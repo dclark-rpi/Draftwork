@@ -24,6 +24,7 @@ pub struct DocSlot {
 
 impl SmartCadApp {
     fn stash(&mut self) -> DocSlot {
+        self.leave_layout();
         DocSlot {
             doc: std::mem::take(&mut self.doc),
             view: self.view,
@@ -128,7 +129,7 @@ impl SmartCadApp {
         }
         self.last_autosave = self.now;
         if self.doc.modified && self.doc.revision() != self.autosaved_rev && self.doc.entity_count() > 0 {
-            if write_autosave(&self.doc) {
+            if write_autosave(&self.full_document()) {
                 self.autosaved_rev = self.doc.revision();
             }
         }

@@ -71,6 +71,17 @@ pub struct Vars {
     pub lengthen_value: f64,
     /// Clipboard shared by all open drawings.
     pub clipboard: Option<crate::clipboard::Clip>,
+    /// Paper space being edited: sheet size and model extents (set by the application;
+    /// `None` in the model space).
+    pub paper: Option<PaperInfo>,
+}
+
+/// Data of the active layout used by MVIEW.
+#[derive(Clone, Copy, Debug)]
+pub struct PaperInfo {
+    pub width: f64,
+    pub height: f64,
+    pub model_extents: BBox,
 }
 
 impl Default for Vars {
@@ -98,6 +109,7 @@ impl Default for Vars {
             insert_rotation: 0.0,
             lengthen_value: 10.0,
             clipboard: None,
+            paper: None,
         }
     }
 }

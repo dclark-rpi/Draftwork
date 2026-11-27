@@ -94,7 +94,8 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
         }
     };
     if is_dwg(&path) {
-        let doc = app.doc.clone();
+        // The whole drawing, with the paper space being edited stored back.
+        let doc = app.full_document().into_owned();
         let version = DwgVersion::ALL[app.settings.dwg_version.min(DwgVersion::ALL.len() - 1)];
         app.engine.print(tf!("Saving DWG ({})...", version.label()));
         app.job = Some(spawn(move || match smartcad_dwg::write_file(&doc, &path, version) {
@@ -102,7 +103,8 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
             Err(e) => JobResult::Error(e.to_string()),
         }));
     } else {
-        match smartcad_dxf::write_file(&app.doc, &path) {
+        let written = smartcad_dxf::write_file(&app.full_document(), &path);
+        match written {
             Ok(()) => {
                 app.engine.print(tf!("Saved {}", path.display()));
                 app.doc.file_path = Some(path);

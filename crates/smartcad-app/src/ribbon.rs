@@ -570,6 +570,12 @@ fn view_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             }
         });
     });
+    panel(th, ui, "Layouts", |ui| {
+        if big(app, ui, "layers", "New\nLayout", "New layout (A3): draw in paper space, add viewports with MVIEW") {
+            app.new_layout();
+        }
+        cmd_btn!(app, ui, big, "zoom_win", "Viewport", "MVIEW", "MVIEW (MV): creates a viewport in the active layout");
+    });
     panel(th, ui, "Interface", |ui| {
         ui.vertical(|ui| {
             ui.checkbox(&mut app.settings.show_properties, t!("Properties (Ctrl+1)"));

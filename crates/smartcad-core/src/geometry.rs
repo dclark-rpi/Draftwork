@@ -361,6 +361,7 @@ impl EntityKind {
                 let a = if x.ray { x.base } else { x.base - x.direction * l };
                 vec![Curve::Segment { a, b: x.base + x.direction * l }]
             }
+            EntityKind::Viewport(v) if v.id <= 1 => vec![],
             EntityKind::Viewport(v) => {
                 let c = v.corners();
                 points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
@@ -478,6 +479,7 @@ impl EntityKind {
                 out.push((SnapKind::Node, d.def_point3));
             }
             EntityKind::XLine(x) => out.push((SnapKind::Endpoint, x.base)),
+            EntityKind::Viewport(v) if v.id <= 1 => {}
             EntityKind::Viewport(v) => {
                 for c in v.corners() {
                     out.push((SnapKind::Endpoint, c));

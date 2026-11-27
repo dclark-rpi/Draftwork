@@ -62,6 +62,12 @@ pub struct SmartCadApp {
     /// Active paper space layout (None = model space) and its view.
     pub active_layout: Option<usize>,
     pub paper_view: View,
+    /// While a layout is active `doc` holds its paper space and the drawing with the
+    /// model space is kept here (see `enter_layout`).
+    pub model_doc: Option<Document>,
+    /// Model view and render cache while a layout is active.
+    pub model_view: View,
+    pub model_cache: RenderCache,
     pub active_tab: usize,
     pub untitled_counter: usize,
     pub autosaved_rev: u64,
@@ -144,6 +150,9 @@ impl SmartCadApp {
             tabs: vec![crate::tabs::DocSlot::default()],
             active_layout: None,
             paper_view: View::default(),
+            model_doc: None,
+            model_view: View::default(),
+            model_cache: RenderCache::default(),
             active_tab: 0,
             untitled_counter: 1,
             autosaved_rev: 0,
@@ -292,6 +301,7 @@ impl SmartCadApp {
 
     /// Sets a new document (after opening or creating one).
     pub fn set_document(&mut self, doc: Document) {
+        self.model_doc = None;
         self.doc = doc;
         self.active_layout = None;
         self.selection.clear();

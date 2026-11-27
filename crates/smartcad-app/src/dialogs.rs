@@ -509,6 +509,35 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
         EntityKind::Point(p) => {
             ch |= xy(ui, "Position", &mut p.pos);
         }
+        EntityKind::Viewport(v) if v.id > 1 => {
+            ch |= xy(ui, "Center", &mut v.center);
+            ch |= num(ui, "Width", &mut v.width, 1e-6);
+            ch |= num(ui, "Height", &mut v.height, 1e-6);
+            // Scale: paper units per model unit (1:50 = 0.02), as the AutoCAD viewport scale.
+            let k = v.scale();
+            let label = smartcad_commands::utility::annotation_scale_label(1.0 / k.max(1e-12));
+            ui.label(t!("Standard scale"));
+            let mut chosen = None;
+            ComboBox::from_id_salt("vp_scale").selected_text(label).width(110.0).height(360.0).show_ui(ui, |ui| {
+                for (p, u, l) in smartcad_plot::STANDARD_SCALES {
+                    if ui.selectable_label(((p / u) - k).abs() < 1e-9, l).clicked() {
+                        chosen = Some(p / u);
+                    }
+                }
+            });
+            ui.end_row();
+            let mut custom = k;
+            ui.label(t!("Custom scale"));
+            if ui.add(DragValue::new(&mut custom).speed(0.001).range(1e-9..=1e6).max_decimals(6)).changed() {
+                chosen = Some(custom);
+            }
+            ui.end_row();
+            if let Some(s) = chosen {
+                v.view_height = v.height / s;
+                ch = true;
+            }
+            ch |= xy(ui, "View center", &mut v.view_center);
+        }
         EntityKind::Dimension(d) => {
             ui.label(t!("Type"));
             ui.label(format!("{:?}", d.dim_type));

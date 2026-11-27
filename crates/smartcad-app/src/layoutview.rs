@@ -1,99 +1,273 @@
-//! Paper space layouts: tabs, paper view with viewports, layout plotting.
+//! Paper space layouts: tabs, layout management, editing of the paper space and
+//! drawing of the sheet with the model seen through the viewports.
+//!
+//! While a layout is active, `app.doc` holds its paper space as a document of its
+//! own (see `Document::extract_space`), so every command, selection, snap and undo
+//! works on the paper as in the model; the drawing with the model space is kept in
+//! `app.model_doc` and the paper space is stored back when leaving the layout.
 
 use crate::app::SmartCadApp;
-use crate::raster::{Raster, Style};
+use crate::raster::{Raster, RenderCache, Style};
 use crate::view::View;
-use egui::{Color32, CursorIcon, Event, Painter, PointerButton, Rect, RichText, Sense, Stroke, Ui, vec2};
+use egui::{Color32, Painter, Rect, RichText, Stroke, Ui, vec2};
 use smartcad_core::entity::Layout;
-use smartcad_core::{Entity, EntityKind};
+use smartcad_core::{Document, Entity, EntityKind};
 use smartcad_geom::{BBox, Point2};
+use std::borrow::Cow;
 
-/// Model/Layout tabs (shown in the status bar, as in AutoCAD).
+/// Paper sizes offered for the layouts (name, width, height in mm, landscape).
+const SHEETS: [(&str, f64, f64); 5] = [("A4", 297.0, 210.0), ("A3", 420.0, 297.0), ("A2", 594.0, 420.0), ("A1", 841.0, 594.0), ("A0", 1189.0, 841.0)];
+
+impl SmartCadApp {
+    /// True while a paper space layout is being edited.
+    pub fn in_layout(&self) -> bool {
+        self.model_doc.is_some()
+    }
+
+    /// The document with the model space.
+    pub fn model(&self) -> &Document {
+        self.model_doc.as_ref().unwrap_or(&self.doc)
+    }
+
+    fn layout_block(&self) -> Option<String> {
+        self.active_layout.and_then(|i| self.doc.layouts.get(i)).map(|l| l.block.clone())
+    }
+
+    /// The whole drawing: the model with the paper space being edited stored back.
+    pub fn full_document(&self) -> Cow<'_, Document> {
+        match (&self.model_doc, self.layout_block()) {
+            (Some(m), Some(b)) => {
+                let mut d = m.clone();
+                d.merge_space(&b, &self.doc);
+                d.file_path = self.doc.file_path.clone();
+                d.display_name = self.doc.display_name.clone();
+                d.modified = self.doc.modified;
+                Cow::Owned(d)
+            }
+            _ => Cow::Borrowed(&self.doc),
+        }
+    }
+
+    /// Makes layout `i` active for editing (its paper space becomes the document).
+    pub fn enter_layout(&mut self, i: usize) {
+        self.leave_layout();
+        let Some(l) = self.doc.layouts.get(i).cloned() else { return };
+        let tol = self.pick_tol();
+        self.engine.cancel(&mut self.doc, &mut self.selection, tol);
+        if self.doc.block(&l.block).is_none() {
+            self.doc.insert_block(smartcad_core::Block::new(&l.block, Point2::ZERO));
+        }
+        let mut paper = self.doc.extract_space(&l.block);
+        paper.modified = self.doc.modified;
+        let model = std::mem::replace(&mut self.doc, paper);
+        self.model_doc = Some(model);
+        self.model_view = self.view;
+        self.active_layout = Some(i);
+        self.update_paper_info();
+        self.selection.clear();
+        self.grip = None;
+        fit_paper(self);
+        self.cache.invalidate();
+        self.model_cache.invalidate();
+    }
+
+    /// Goes back to the model space storing the edited paper space. Returns the layout left.
+    pub fn leave_layout(&mut self) -> Option<usize> {
+        let block = self.layout_block();
+        let model = self.model_doc.take()?;
+        let tol = self.pick_tol();
+        self.engine.cancel(&mut self.doc, &mut self.selection, tol);
+        let i = self.active_layout.take();
+        let paper = std::mem::replace(&mut self.doc, model);
+        self.engine.vars.paper = None;
+        if let Some(b) = block {
+            self.doc.merge_space(&b, &paper);
+        }
+        self.doc.file_path = paper.file_path;
+        self.doc.display_name = paper.display_name;
+        self.doc.modified = paper.modified;
+        let rect = self.view.rect;
+        self.paper_view = self.view;
+        self.view = self.model_view;
+        self.view.rect = rect;
+        self.selection.clear();
+        self.grip = None;
+        self.cache.invalidate();
+        i
+    }
+
+    /// Sheet size and model extents for the paper space commands (MVIEW).
+    pub fn update_paper_info(&mut self) {
+        let sheet = self.active_layout.and_then(|i| self.doc.layouts.get(i)).map(|l| (l.paper_width, l.paper_height));
+        self.engine.vars.paper = match (sheet, &self.model_doc) {
+            (Some((width, height)), Some(m)) => Some(smartcad_commands::PaperInfo { width, height, model_extents: m.extents() }),
+            _ => None,
+        };
+    }
+
+    /// Adds a new A3 landscape layout and makes it active.
+    pub fn new_layout(&mut self) {
+        let back = self.leave_layout();
+        let _ = back;
+        let mut n = self.doc.layouts.len() + 1;
+        while self.doc.layouts.iter().any(|l| l.name.eq_ignore_ascii_case(&format!("Layout{n}"))) {
+            n += 1;
+        }
+        let mut k = 0;
+        while self.doc.block(&format!("*Paper_Space{k}")).is_some() || self.doc.layouts.iter().any(|l| l.block.eq_ignore_ascii_case(&format!("*Paper_Space{k}"))) {
+            k += 1;
+        }
+        let block = if self.doc.layouts.iter().any(|l| l.block.eq_ignore_ascii_case("*Paper_Space")) { format!("*Paper_Space{k}") } else { "*Paper_Space".to_string() };
+        self.doc.insert_block(smartcad_core::Block::new(&block, Point2::ZERO));
+        let tab_order = self.doc.layouts.iter().map(|l| l.tab_order).max().unwrap_or(0) + 1;
+        self.doc.layouts.push(Layout { name: format!("Layout{n}"), block, paper_width: 420.0, paper_height: 297.0, tab_order });
+        self.doc.modified = true;
+        let i = self.doc.layouts.len() - 1;
+        self.engine.print(tf!("Layout \"{}\" created.", self.doc.layouts[i].name));
+        self.enter_layout(i);
+    }
+
+    /// Deletes layout `i` and its paper space.
+    pub fn delete_layout(&mut self, i: usize) {
+        self.leave_layout();
+        if i >= self.doc.layouts.len() {
+            return;
+        }
+        let l = self.doc.layouts.remove(i);
+        self.doc.remove_block(&l.block);
+        self.doc.modified = true;
+        self.engine.print(tf!("Layout \"{}\" deleted.", l.name));
+    }
+
+    /// Renames layout `i` (names are unique, case insensitive).
+    pub fn rename_layout(&mut self, i: usize, name: &str) {
+        let name = name.trim();
+        let taken = self.doc.layouts.iter().enumerate().any(|(j, l)| j != i && l.name.eq_ignore_ascii_case(name));
+        if name.is_empty() || name.eq_ignore_ascii_case("Model") || taken {
+            self.engine.print("Invalid or already existing layout name.");
+            return;
+        }
+        if let Some(l) = self.doc.layouts.get_mut(i) {
+            l.name = name.to_string();
+            self.doc.modified = true;
+        }
+    }
+
+    /// Changes the sheet of layout `i`.
+    pub fn set_layout_paper(&mut self, i: usize, w: f64, h: f64) {
+        if let Some(l) = self.doc.layouts.get_mut(i) {
+            l.paper_width = w;
+            l.paper_height = h;
+            self.doc.modified = true;
+        }
+        if self.active_layout == Some(i) {
+            fit_paper(self);
+            self.update_paper_info();
+        }
+    }
+}
+
+/// Model/Layout tabs (shown in the status bar, as in AutoCAD), with the layout menu.
 pub fn tabs(app: &mut SmartCadApp, ui: &mut Ui) {
-    let mut select: Option<Option<usize>> = None;
+    enum Action {
+        Select(Option<usize>),
+        New,
+        Delete(usize),
+        Rename(usize),
+        Paper(usize, f64, f64),
+    }
+    let mut action = None;
     if ui.selectable_label(app.active_layout.is_none(), RichText::new(t!("Model")).size(11.5).strong()).clicked() {
-        select = Some(None);
+        action = Some(Action::Select(None));
     }
     for (i, l) in app.doc.layouts.iter().enumerate() {
-        if ui.selectable_label(app.active_layout == Some(i), RichText::new(&l.name).size(11.5)).on_hover_text(format!("{} × {} mm", l.paper_width, l.paper_height)).clicked() {
-            select = Some(Some(i));
+        let resp = ui.selectable_label(app.active_layout == Some(i), RichText::new(&l.name).size(11.5)).on_hover_text(format!("{} × {} mm", l.paper_width, l.paper_height));
+        if resp.clicked() {
+            action = Some(Action::Select(Some(i)));
         }
-    }
-    if let Some(s) = select {
-        if s != app.active_layout {
-            app.active_layout = s;
-            if let Some(i) = s {
-                fit_paper(app, i);
-                app.engine.print(tf!("Layout \"{}\": view and plot only (edit in the Model).", app.doc.layouts[i].name));
+        resp.context_menu(|ui| {
+            if crate::icons::menu_item(ui, "layers", "New layout", "").clicked() {
+                action = Some(Action::New);
+                ui.close();
             }
-            app.cache.invalidate();
-        }
-    }
-}
-
-fn paper_box(l: &Layout) -> BBox {
-    BBox::new(Point2::ZERO, Point2::new(l.paper_width, l.paper_height))
-}
-
-/// Fits the paper view to the sheet.
-pub fn fit_paper(app: &mut SmartCadApp, i: usize) {
-    let Some(l) = app.doc.layouts.get(i) else { return };
-    let mut bb = paper_box(l);
-    if let Some(b) = app.doc.block(&l.block) {
-        for e in &b.entities {
-            if let EntityKind::Viewport(v) = &e.kind {
-                if v.id > 1 {
-                    for c in v.corners() {
-                        bb.add_point(c);
-                    }
+            if crate::icons::menu_item(ui, "text", "Rename", "").clicked() {
+                action = Some(Action::Rename(i));
+                ui.close();
+            }
+            if crate::icons::menu_item(ui, "erase", "Delete", "").clicked() {
+                action = Some(Action::Delete(i));
+                ui.close();
+            }
+            ui.separator();
+            ui.label(RichText::new(t!("Paper size")).strong());
+            for (name, w, h) in SHEETS {
+                if ui.button(format!("{name} {}  ({w} × {h})", t!("landscape"))).clicked() {
+                    action = Some(Action::Paper(i, w, h));
+                    ui.close();
+                }
+                if ui.button(format!("{name} {}  ({h} × {w})", t!("portrait"))).clicked() {
+                    action = Some(Action::Paper(i, h, w));
+                    ui.close();
                 }
             }
+        });
+    }
+    if ui.small_button("+").on_hover_text(t!("New layout")).clicked() {
+        action = Some(Action::New);
+    }
+    // Rename: small inline editor kept in egui memory.
+    let rename_id = egui::Id::NULL.with("layout_rename");
+    if let Some((i, mut text)) = ui.data_mut(|d| d.get_temp::<(usize, String)>(rename_id)) {
+        let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(90.0));
+        r.request_focus();
+        if r.lost_focus() || ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
+            ui.data_mut(|d| d.remove::<(usize, String)>(rename_id));
+            if !ui.input(|inp| inp.key_pressed(egui::Key::Escape)) {
+                app.rename_layout(i, &text);
+            }
+        } else {
+            ui.data_mut(|d| d.insert_temp(rename_id, (i, text)));
         }
+    }
+    match action {
+        Some(Action::Select(s)) if s != app.active_layout => match s {
+            Some(i) => app.enter_layout(i),
+            None => {
+                app.leave_layout();
+            }
+        },
+        Some(Action::New) => app.new_layout(),
+        Some(Action::Delete(i)) => app.delete_layout(i),
+        Some(Action::Rename(i)) => {
+            let name = app.doc.layouts.get(i).map(|l| l.name.clone()).unwrap_or_default();
+            ui.data_mut(|d| d.insert_temp(rename_id, (i, name)));
+        }
+        Some(Action::Paper(i, w, h)) => app.set_layout_paper(i, w, h),
+        _ => {}
+    }
+}
+
+/// Fits the view of the active layout to its sheet and viewports.
+pub fn fit_paper(app: &mut SmartCadApp) {
+    let Some(l) = app.active_layout.and_then(|i| app.doc.layouts.get(i)) else { return };
+    let mut bb = BBox::new(Point2::ZERO, Point2::new(l.paper_width, l.paper_height));
+    if app.in_layout() {
+        bb = bb.union(&app.doc.extents());
     }
     app.paper_view.rect = app.view.rect;
     app.paper_view.fit(&bb.inflate(bb.width().max(bb.height()) * 0.03));
+    if app.in_layout() {
+        app.view = app.paper_view;
+    }
 }
 
-/// Draws the active layout; returns false when the model space is active.
-pub fn show(app: &mut SmartCadApp, ui: &Ui, painter: &Painter, rect: Rect, resp: &egui::Response) -> bool {
-    let Some(i) = app.active_layout else { return false };
-    let Some(layout) = app.doc.layouts.get(i).cloned() else {
-        app.active_layout = None;
-        return false;
-    };
-    app.paper_view.rect = rect;
-    // Navigation: wheel zoom, middle pan, middle double click fits the sheet.
-    if let Some(hp) = resp.hover_pos() {
-        let wheel: f32 = ui.ctx().input(|inp| {
-            inp.events
-                .iter()
-                .map(|e| match e {
-                    Event::MouseWheel { delta, unit, .. } => match unit {
-                        egui::MouseWheelUnit::Point => delta.y / 50.0,
-                        _ => delta.y,
-                    },
-                    _ => 0.0,
-                })
-                .sum()
-        });
-        if wheel != 0.0 {
-            app.paper_view.zoom_at(hp, 1.25f64.powf(wheel as f64));
-        }
-        app.raw_cursor = Some(app.paper_view.s2w(hp));
-        app.cursor = app.raw_cursor;
-    }
-    if resp.dragged_by(PointerButton::Middle) {
-        let d = resp.drag_delta();
-        app.paper_view.pan_pixels(d.x, d.y);
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-    }
-    if resp.double_clicked_by(PointerButton::Middle) {
-        fit_paper(app, i);
-    }
-
-    // Background, sheet with shadow and printable area.
+/// Background of the paper space: sheet, printable area and the model seen through
+/// the viewports. Called by the canvas before the paper space entities.
+pub fn draw_sheet(app: &mut SmartCadApp, painter: &Painter) {
+    let Some(layout) = app.active_layout.and_then(|i| app.doc.layouts.get(i)).cloned() else { return };
+    let rect = app.view.rect;
     painter.rect_filled(rect, 0.0, Color32::from_rgb(70, 76, 86));
-    let pv = app.paper_view;
+    let pv = app.view;
     let sheet = Rect::from_two_pos(pv.w2s(Point2::ZERO), pv.w2s(Point2::new(layout.paper_width, layout.paper_height)));
     painter.rect_filled(sheet.translate(vec2(5.0, 5.0)), 0.0, Color32::from_black_alpha(90));
     painter.rect_filled(sheet, 0.0, Color32::WHITE);
@@ -101,25 +275,15 @@ pub fn show(app: &mut SmartCadApp, ui: &Ui, painter: &Painter, rect: Rect, resp:
     let printable = sheet.shrink(m);
     let pts = [printable.left_top(), printable.right_top(), printable.right_bottom(), printable.left_bottom(), printable.left_top()];
     painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_rgb(180, 180, 190)), 4.0, 3.0));
-
-    let lineweight = app.settings.lineweight;
-    if !draw_layout_content(app, painter, &pv, &layout, rect, lineweight) {
-        return true;
-    }
-
-    // Layout name badge.
-    painter.text(rect.left_top() + vec2(12.0, 10.0), egui::Align2::LEFT_TOP, format!("Layout: {}  ({} × {} mm)", layout.name, layout.paper_width, layout.paper_height), egui::FontId::proportional(13.0), Color32::from_rgb(230, 233, 238));
-    let _ = Sense::hover();
-    true
+    let viewports: Vec<Entity> = app.doc.entities().filter(|e| matches!(&e.kind, EntityKind::Viewport(v) if v.id > 1)).cloned().collect();
+    let Some(model) = app.model_doc.as_ref() else { return };
+    let style = Style { lineweight: app.settings.lineweight, pdmode: model.header.pdmode, pdsize: model.header.pdsize, light_bg: true, mask: Color32::WHITE };
+    draw_viewports(painter, &pv, &viewports, model, &mut app.model_cache, rect, style);
 }
 
-/// Draws the content of a layout (model through the viewports, then the paper space
-/// entities) with the paper view `pv`. Returns false if the layout block is missing.
-pub fn draw_layout_content(app: &mut SmartCadApp, painter: &Painter, pv: &View, layout: &Layout, clip: Rect, lineweight: bool) -> bool {
-    let style = || Style { lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: true, mask: Color32::WHITE };
-    let Some(block) = app.doc.block(&layout.block).cloned() else { return false };
-    // Model space through each viewport.
-    for e in &block.entities {
+/// Draws the model seen through the viewports among `entities`.
+pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: &Document, cache: &mut RenderCache, clip: Rect, style: Style) {
+    for e in entities {
         let EntityKind::Viewport(vp) = &e.kind else { continue };
         if vp.id <= 1 || vp.width <= 0.0 || vp.height <= 0.0 {
             continue;
@@ -128,11 +292,26 @@ pub fn draw_layout_content(app: &mut SmartCadApp, painter: &Painter, pv: &View, 
         let vr = Rect::from_two_pos(pv.w2s(c[0]), pv.w2s(c[2]));
         let mv = View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr };
         let clipped = painter.with_clip_rect(vr.intersect(clip));
-        app.cache.update(&app.doc, &mv);
-        Raster::new(&clipped, &mv, style()).draw_cache(&app.cache, &[]);
+        cache.update(model, &mv);
+        Raster::new(&clipped, &mv, style).draw_cache(cache, &[]);
+        cache.invalidate();
     }
-    // Paper space entities (viewport frames included).
-    let paper: Vec<Entity> = block.entities.iter().filter(|e| !matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)).cloned().collect();
-    Raster::new(&painter.with_clip_rect(clip), pv, style()).draw_entities(&app.doc, &paper, None);
-    true
+}
+
+/// Draws a whole layout (model through the viewports, then the paper space entities)
+/// with the paper view `pv`; used by the plot preview.
+pub fn draw_layout_content(app: &mut SmartCadApp, painter: &Painter, pv: &View, layout: &Layout, clip: Rect, lineweight: bool) {
+    // Paper entities: the live paper space when this layout is being edited.
+    let paper: Vec<Entity> = if app.in_layout() && app.layout_block().is_some_and(|b| b.eq_ignore_ascii_case(&layout.block)) {
+        app.doc.entities().cloned().collect()
+    } else {
+        app.model().block(&layout.block).map(|b| b.entities.clone()).unwrap_or_default()
+    };
+    let model = app.model_doc.take();
+    let mdoc = model.as_ref().unwrap_or(&app.doc);
+    let style = Style { lineweight, pdmode: mdoc.header.pdmode, pdsize: mdoc.header.pdsize, light_bg: true, mask: Color32::WHITE };
+    draw_viewports(painter, pv, &paper, mdoc, &mut app.model_cache, clip, style);
+    let visible: Vec<Entity> = paper.into_iter().filter(|e| !matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)).collect();
+    Raster::new(&painter.with_clip_rect(clip), pv, style).draw_entities(mdoc, &visible, None);
+    app.model_doc = model;
 }

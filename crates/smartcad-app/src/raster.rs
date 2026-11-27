@@ -70,6 +70,7 @@ impl RenderCache {
 }
 
 /// Drawing parameters.
+#[derive(Clone, Copy)]
 pub struct Style {
     pub lineweight: bool,
     pub pdmode: i32,

@@ -179,6 +179,8 @@ impl Document {
                 let p = s.points;
                 push(Prim::Fill { loops: vec![vec![p[0], p[1], p[3], p[2]]] }, None)
             }
+            // The overall paper space viewport (id 1) is the sheet itself: not drawn.
+            EntityKind::Viewport(v) if v.id <= 1 => {}
             EntityKind::Viewport(v) => {
                 let c = v.corners();
                 push(Prim::Path { pts: c.to_vec(), closed: true, width: 0.0 }, None)

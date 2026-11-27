@@ -7,7 +7,7 @@ use crate::prompt::{Input, InputMode, Prompt, Step};
 use smartcad_core::entity::*;
 use smartcad_core::geometry::polyline_curves;
 use smartcad_core::{Document, Entity, EntityId};
-use smartcad_geom::{Affine2, Curve, Point2, ccw_sweep, normalize_angle};
+use smartcad_geom::{Affine2, BBox, Curve, Point2, ccw_sweep, normalize_angle};
 use std::f64::consts::PI;
 
 const TOL: f64 = 1e-6;
@@ -558,5 +558,73 @@ mod tests {
             EntityKind::Line(l) => assert!(l.end.approx_eq(Point2::new(15.0, 0.0), 1e-9)),
             _ => panic!(),
         }
+    }
+}
+
+// ------------------------------------------------------------------ MVIEW
+
+/// MVIEW: creates a layout viewport showing the model extents (paper space only).
+#[derive(Default)]
+pub struct MviewCmd {
+    first: Option<Point2>,
+}
+
+impl MviewCmd {
+    fn create(ctx: &mut Ctx, a: Point2, b: Point2) -> Step {
+        let Some(info) = ctx.vars.paper else { return Step::Done };
+        let r = BBox::new(a, b);
+        if r.width() <= 1e-6 || r.height() <= 1e-6 {
+            ctx.print("Invalid viewport size.");
+            return Step::Done;
+        }
+        let ext = if info.model_extents.is_empty() { BBox::new(Point2::ZERO, Point2::new(100.0, 100.0)) } else { info.model_extents };
+        // Fit the model extents with a small margin.
+        let scale = (r.width() / ext.width().max(1e-9)).min(r.height() / ext.height().max(1e-9)) * 0.95;
+        let id = ctx
+            .doc
+            .entities()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Viewport(v) => Some(v.id),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(1)
+            .max(1)
+            + 1;
+        let vp = Viewport { center: r.center(), width: r.width(), height: r.height(), view_center: ext.center(), view_height: r.height() / scale, id };
+        ctx.doc.add(ctx.doc.new_entity(vp));
+        ctx.print(smartcad_i18n::tf!("Viewport created (scale 1:{}).", format!("{:.4}", 1.0 / scale).trim_end_matches('0').trim_end_matches('.')));
+        Step::Done
+    }
+}
+
+impl Command for MviewCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.vars.paper.is_none() {
+            ctx.print("MVIEW works in a layout: select a layout tab first.");
+            return Step::Done;
+        }
+        Step::Prompt(Prompt::point("Specify corner of viewport").keywords(&[("Fit", "F")]))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (self.first, input) {
+            (_, Input::Keyword(_)) => {
+                let Some(info) = ctx.vars.paper else { return Step::Done };
+                // Fit: the printable area of the sheet (10 mm margins).
+                let m = 10.0;
+                Self::create(ctx, Point2::new(m, m), Point2::new(info.width - m, info.height - m))
+            }
+            (None, Input::Point(p)) => {
+                self.first = Some(p);
+                Step::Prompt(Prompt::point("Specify opposite corner").with_base(p))
+            }
+            (Some(a), Input::Point(b)) => Self::create(ctx, a, b),
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.first.map(|a| vec![crate::draw::ghost(crate::draw::rectangle(a, cursor))]).unwrap_or_default()
     }
 }

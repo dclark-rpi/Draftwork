@@ -41,7 +41,8 @@ in Options; commands and options accepted in both languages.
 ## Interface (`smartcad-app`) ✅
 - Integrated title bar, application menu, quick access toolbar, ribbon with the
   Home/Insert/Annotate/View/Manage/Output tabs, split buttons, rich tooltips.
-- **Drawing tabs** (several open files), **Model/Layout** tabs.
+- **Drawing tabs** (several open files), **Model/Layout** tabs with paper space editing,
+  MVIEW viewports with scale, new/rename/delete layouts and sheet size.
 - Command line with clickable options and completion, status bar with icons.
 - Context menus (right click, Shift+right click for temporary snaps).
 - Properties palette, Layer manager, Dimension style manager, Options (light/dark theme,
@@ -73,7 +74,7 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-1. Layout editing: creating/moving viewports, objects in paper space.
+1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
 2. WIPEOUT writing.
 3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.

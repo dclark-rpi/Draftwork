@@ -21,7 +21,7 @@ pub mod more2;
 pub mod prompt;
 pub mod utility;
 
-pub use engine::{Command, CommandInfo, Ctx, Engine, PlotArea, Registry, Request};
+pub use engine::{Command, CommandInfo, Ctx, Engine, PaperInfo, PlotArea, Registry, Request};
 pub use prompt::{Input, InputMode, Keyword, Prompt, Step};
 
 use engine::CommandInfo as I;
@@ -65,6 +65,7 @@ pub fn default_registry() -> Registry {
         cmd!("DIMANGULAR", ["DAN", "DIMANG"], "Angular dimension", DimAngularCmd::default()),
         cmd!("DIMCONTINUE", ["DCO", "DIMCONT"], "Continued dimension from the previous one", DimContinueCmd::default()),
         cmd!("DIMBASELINE", ["DBA", "DIMBASE"], "Baseline dimensions", DimContinueCmd::baseline()),
+        cmd!("MVIEW", ["MV"], "Creates a layout viewport", MviewCmd::default()),
         cmd!("DIMSCALE", ["DIMSCA"], "Overall scale of the current dimension style", DimVarCmd(DimVar::Scale)),
         cmd!("DIMTXT", [], "Text height of the current dimension style", DimVarCmd(DimVar::TextHeight)),
         cmd!("DIMASZ", [], "Arrow size of the current dimension style", DimVarCmd(DimVar::ArrowSize)),
@@ -333,6 +334,27 @@ mod tests {
             _ => None,
         }).sum();
         assert!((ext - 60.0).abs() < 1e-9, "{ext}");
+    }
+
+    #[test]
+    fn mview_fits_the_model_extents() {
+        let mut h = H::new();
+        h.type_("MVIEW");
+        assert!(!h.e.is_active(), "MVIEW needs a layout");
+        h.e.vars.paper = Some(crate::PaperInfo { width: 420.0, height: 297.0, model_extents: smartcad_geom::BBox::new(Point2::ZERO, Point2::new(1000.0, 500.0)) });
+        h.type_("MVIEW");
+        h.type_("10,10");
+        h.type_("210,110");
+        let vp = h.d.entities().find_map(|e| match &e.kind {
+            EntityKind::Viewport(v) => Some(*v),
+            _ => None,
+        });
+        let vp = vp.expect("viewport created");
+        assert_eq!(vp.id, 2);
+        assert!(vp.center.approx_eq(Point2::new(110.0, 60.0), 1e-9));
+        assert!(vp.view_center.approx_eq(Point2::new(500.0, 250.0), 1e-9));
+        // 200 mm wide for 1000 units: 1:5 with the 5% margin.
+        assert!((vp.scale() - 0.2 * 0.95).abs() < 1e-9);
     }
 
     #[test]

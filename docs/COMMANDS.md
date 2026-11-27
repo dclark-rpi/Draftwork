@@ -52,6 +52,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | INSERT | I | dialog with thumbnails; INSERTCMD from the command line |
 | WBLOCK | W | writes objects to a new DXF |
 | PURGE | PU | unused blocks and layers |
+| MVIEW | MV | viewport in the active layout: two corners or Fit; scale in the Properties palette |
 | PLOT | Ctrl+P | plot dialog (see below) |
 | -PLOT | | plot area on the command line: Extents, Display, Window |
 | COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |
@@ -103,6 +104,12 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 
 ## ORTHO and snaps
 With ORTHO on, an object snap or a tracking alignment gives the coordinate along the ortho direction: the segment stays horizontal or vertical and a dotted line shows the alignment. A snap chosen with Shift + right click uses the exact point.
+
+## Layouts
+- Click a layout tab to edit its paper space: every command works on the sheet (title blocks, notes, dimensions).
+- **MVIEW** creates a viewport showing the model; select it to set its standard or custom scale and view center in the Properties palette.
+- Right click on a layout tab: New layout, Rename, Delete, Paper size (A4–A0, landscape or portrait); the **+** button adds a layout.
+- Layouts are saved in DXF/DWG with their viewports and sheet size, and plotted 1:1 from the plot dialog.
 
 ## Mouse
 - wheel: zoom at the cursor · dragged middle button: pan · middle double click: zoom extents

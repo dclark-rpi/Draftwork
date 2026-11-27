@@ -241,7 +241,63 @@ impl Document {
         for e in self.entities.values() {
             visit(self, e, &mut used);
         }
+        // Blocks referenced by the paper space of the layouts are in use too.
+        for l in &self.layouts {
+            if let Some(b) = self.block(&l.block) {
+                for e in &b.entities {
+                    visit(self, e, &mut used);
+                }
+            }
+        }
         used
+    }
+
+    /// The paper space of a layout as a document of its own: the entities of the
+    /// layout block with all the tables, blocks and layouts of this drawing. Used to
+    /// edit a layout with the normal commands; see [`Document::merge_space`].
+    pub fn extract_space(&self, block: &str) -> Document {
+        let mut d = Document::new();
+        d.header = self.header.clone();
+        d.layers = self.layers.clone();
+        d.linetypes = self.linetypes.clone();
+        d.text_styles = self.text_styles.clone();
+        d.dim_styles = self.dim_styles.clone();
+        d.layouts = self.layouts.clone();
+        d.blocks = self.blocks.iter().filter(|(k, _)| **k != block.to_uppercase()).map(|(k, b)| (k.clone(), b.clone())).collect();
+        d.file_path = self.file_path.clone();
+        d.display_name = self.display_name.clone();
+        if let Some(b) = self.block(block) {
+            for e in &b.entities {
+                d.add(e.clone());
+            }
+        }
+        d.recompute_bboxes();
+        d.clear_history();
+        d
+    }
+
+    /// Stores an edited paper space (see [`Document::extract_space`]) back into the
+    /// layout block, with the tables and blocks it may have created or changed.
+    pub fn merge_space(&mut self, block: &str, paper: &Document) {
+        self.header = paper.header.clone();
+        self.layers = paper.layers.clone();
+        self.linetypes = paper.linetypes.clone();
+        self.text_styles = paper.text_styles.clone();
+        self.dim_styles = paper.dim_styles.clone();
+        self.layouts = paper.layouts.clone();
+        for (k, b) in &paper.blocks {
+            if *k != block.to_uppercase() {
+                self.blocks.insert(k.clone(), b.clone());
+            }
+        }
+        let mut b = self.block(block).cloned().unwrap_or_else(|| Block::new(block, Point2::ZERO));
+        b.entities = paper.entities.values().cloned().collect();
+        self.blocks.insert(block.to_uppercase(), b);
+        self.recompute_bboxes();
+        self.revision += 1;
+        if paper.modified {
+            self.modified = true;
+        }
     }
 
     /// Removes unused blocks and layers (PURGE). Returns (blocks, layers) removed.
@@ -749,6 +805,28 @@ mod tests {
         let a = d.add(line((0.0, 0.0), (10.0, 0.0)));
         assert_eq!(d.pick(Point2::new(5.0, 0.05), 0.1), Some(a));
         assert_eq!(d.pick(Point2::new(5.0, 1.0), 0.1), None);
+    }
+
+    #[test]
+    fn paper_space_extract_and_merge() {
+        let mut d = Document::new();
+        d.add(line((0.0, 0.0), (10.0, 0.0)));
+        let mut b = Block::new("*Paper_Space", Point2::ZERO);
+        b.entities.push(line((0.0, 0.0), (5.0, 5.0)));
+        d.insert_block(b);
+        d.layouts.push(crate::entity::Layout { name: "Layout1".into(), block: "*Paper_Space".into(), paper_width: 420.0, paper_height: 297.0, tab_order: 1 });
+        let mut p = d.extract_space("*Paper_Space");
+        assert_eq!(p.entity_count(), 1);
+        assert!(p.block("*Paper_Space").is_none());
+        p.begin("LINE");
+        p.add(line((1.0, 1.0), (2.0, 2.0)));
+        p.set_layer(crate::style::Layer::new("SHEET"));
+        p.commit();
+        d.merge_space("*Paper_Space", &p);
+        assert_eq!(d.entity_count(), 1, "the model space is unchanged");
+        assert_eq!(d.block("*Paper_Space").unwrap().entities.len(), 2);
+        assert!(d.layers.get("SHEET").is_some());
+        assert!(d.modified);
     }
 
     #[test]

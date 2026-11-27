@@ -614,7 +614,7 @@ fn plot_to_file(app: &mut SmartCadApp, dlg: &PlotDialog) -> bool {
         return false;
     };
     let pdf = match dlg.layout(app) {
-        Some(l) => smartcad_plot::plot_layout_pdf(&app.doc, l, &dlg.settings),
+        Some(l) => smartcad_plot::plot_layout_pdf(&app.full_document(), l, &dlg.settings),
         None => smartcad_plot::plot_pdf(&app.doc, &dlg.settings),
     };
     match std::fs::write(&path, pdf) {

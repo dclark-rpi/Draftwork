@@ -898,7 +898,6 @@ str	Rotation:	Rotazione:
 str	Write Block to File	Scrivi blocco su file
 str	{} objects written to {}	{} oggetti scritti in {}
 str	Model	Modello
-str	Layout "{}": view and plot only (edit in the Model).	Layout "{}": visualizzazione e stampa (le modifiche si fanno nel Modello).
 str	Plot Layout to PDF	Stampa layout su PDF
 str	Layout "{}" plotted to {} (scale 1:1)	Layout "{}" stampato in {} (scala 1:1)
 str	Plot error: {}	Errore di stampa: {}
@@ -971,3 +970,25 @@ str	Arrows	Frecce
 str	DIMTXT: dimension text height	DIMTXT: altezza del testo di quota
 str	DIMASZ: arrow size	DIMASZ: dimensione delle frecce
 str	Continuous	Continua
+cmd	MVIEW	MVISTA	
+str	Creates a layout viewport	Crea una finestra nel layout
+str	Specify corner of viewport	Specificare angolo della finestra
+kw	Fit	Adatta	A
+str	Invalid viewport size.	Dimensione della finestra non valida.
+str	Viewport created (scale 1:{}).	Finestra creata (scala 1:{}).
+str	MVIEW works in a layout: select a layout tab first.	MVISTA funziona in un layout: selezionare prima una scheda di layout.
+str	Layout "{}" created.	Layout "{}" creato.
+str	Layout "{}" deleted.	Layout "{}" eliminato.
+str	Invalid or already existing layout name.	Nome di layout non valido o già esistente.
+str	New layout	Nuovo layout
+str	Rename	Rinomina
+str	landscape	orizzontale
+str	portrait	verticale
+str	Standard scale	Scala standard
+str	Custom scale	Scala personalizzata
+str	View center	Centro vista
+str	Layouts	Layout
+str	New\nLayout	Nuovo\nlayout
+str	New layout (A3): draw in paper space, add viewports with MVIEW	Nuovo layout (A3): disegnare nello spazio carta, aggiungere finestre con MVISTA
+str	MVIEW (MV): creates a viewport in the active layout	MVISTA (MV): crea una finestra nel layout attivo
+str	Viewport	Finestra

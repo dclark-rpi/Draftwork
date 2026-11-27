@@ -15,10 +15,6 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
     egui::CentralPanel::no_frame().show(ui, |ui| {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         app.view.rect = rect;
-        let painter_l = ui.painter_at(rect);
-        if crate::layoutview::show(app, ui, &painter_l, rect, &resp) {
-            return;
-        }
         if app.zoom_extents_pending && rect.width() > 10.0 {
             app.zoom_extents_pending = false;
             app.zoom_extents();
@@ -358,11 +354,17 @@ fn grip_at(app: &SmartCadApp, p: Pos2) -> Option<(smartcad_core::EntityId, usize
 
 fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     let rect = app.view.rect;
-    let bg = Color32::from_rgb(app.settings.canvas_bg[0], app.settings.canvas_bg[1], app.settings.canvas_bg[2]);
-    let light = app.settings.light_canvas();
-    painter.rect_filled(rect, 0.0, bg);
-    if app.settings.grid {
-        draw_grid(app, painter);
+    // Paper space: white sheet with the model seen through the viewports.
+    let paper = app.in_layout();
+    let bg = if paper { Color32::WHITE } else { Color32::from_rgb(app.settings.canvas_bg[0], app.settings.canvas_bg[1], app.settings.canvas_bg[2]) };
+    let light = paper || app.settings.light_canvas();
+    if paper {
+        crate::layoutview::draw_sheet(app, painter);
+    } else {
+        painter.rect_filled(rect, 0.0, bg);
+        if app.settings.grid {
+            draw_grid(app, painter);
+        }
     }
     app.cache.update(&app.doc, &app.view);
     let raster = Raster::new(
