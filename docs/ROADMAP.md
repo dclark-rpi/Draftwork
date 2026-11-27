@@ -1,8 +1,8 @@
 # SmartCAD — Development plan
 
 Goal: a lightweight **2D** CAD written in Rust, with an interface, commands, aliases
-and workflow as close as possible to AutoCAD, reading and writing **DXF** natively
-and **DWG** through a converter.
+and workflow as close as possible to AutoCAD, reading and writing **DXF** natively,
+reading **DWG** natively and writing it through a converter.
 
 Legend: ✅ done · 🚧 partial · ⏳ planned
 
@@ -35,8 +35,19 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - Leaders (MLEADER command) read and written as LEADER + MTEXT; MULTILEADER objects of
   newer files are imported as blocks.
 
-## DWG (`smartcad-dwg`) ✅ through a converter
-ODA File Converter, LibreDWG or AutoCAD Core Console. ⏳ Native DWG reader in Rust.
+## DWG (`smartcad-dwg`) 🚧
+- ✅ Native reader for AutoCAD 2004, 2007, 2010, 2013 and 2018 files (AC1018–AC1032),
+  written from the Open Design Alliance specification: file containers (R2004 and
+  R2007 with Reed-Solomon pages), both LZ77 variants, object map, classes, string
+  streams and the objects of 2D drawings (lines, arcs, circles, polylines, splines,
+  ellipses, texts, MTEXT, inserts with attributes, dimensions, hatches, leaders,
+  viewports, layers, linetypes, text styles, blocks and layouts).
+- ✅ Validated against AutoCAD's own DXF export of the same files: same entities and
+  coordinates.
+- ✅ Saving, and opening of R2000 files, through ODA File Converter, LibreDWG or
+  AutoCAD Core Console.
+- ⏳ Header variables (current layer, LTSCALE, units), MULTILEADER, ACAD_TABLE,
+  WIPEOUT/IMAGE and dimension style values; R2000 (AC1015) container; native writer.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -88,7 +99,7 @@ with their viewports.
 3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
-6. Native DWG reader (R2000–R2018) to remove the dependency on external converters.
+6. DWG: header variables, MULTILEADER and tables in the native reader; native writer.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.
 

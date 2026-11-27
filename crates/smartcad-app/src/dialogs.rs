@@ -1032,7 +1032,7 @@ fn options(app: &mut SmartCadApp, ui: &mut Ui) -> bool {
             section(ui, "open", "Detected DWG converters");
             let b = smartcad_dwg::available_backends();
             if b.is_empty() {
-                ui.colored_label(Color32::from_rgb(230, 120, 80), t!("None. Install ODA File Converter (free) to open and save DWG files."));
+                ui.colored_label(Color32::from_rgb(230, 120, 80), t!("None. DWG files are opened natively; install ODA File Converter (free) to save them."));
             }
             for x in b {
                 ui.label(format!("✔ {}", x.name()));

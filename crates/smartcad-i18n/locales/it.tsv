@@ -755,7 +755,7 @@ str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every versi
 str	Automatic save every	Salvataggio automatico ogni
 str	(0 = off)	(0 = disattivato)
 str	Detected DWG converters	Convertitori DWG rilevati
-str	None. Install ODA File Converter (free) to open and save DWG files.	Nessuno. Installare ODA File Converter (gratuito) per aprire e salvare i DWG.
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	Nessuno. I DWG vengono aperti in modo nativo; installare ODA File Converter (gratuito) per salvarli.
 str	Apply	Applica
 str	Restore defaults	Ripristina predefiniti
 str	Appearance	Aspetto
@@ -829,8 +829,8 @@ str	Suffix	Suffisso
 str	Example: {}	Esempio: {}
 str	Existing dimensions with this style are updated automatically.	Le quote esistenti con questo stile vengono aggiornate automaticamente.
 str	SmartCAD {} — 2D CAD compatible with DXF/DWG	SmartCAD {} — CAD 2D compatibile DXF/DWG
-str	DWG: no converter found (install ODA File Converter to open DWG files).	DWG: nessun convertitore trovato (installare ODA File Converter per aprire i DWG).
-str	DWG through: {}	DWG tramite: {}
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: lettura nativa; installare ODA File Converter per salvare i DWG.
+str	DWG: native reading, saving through {}	DWG: lettura nativa, salvataggio tramite {}
 str	Type a command (e.g. L, C, PL, TR) or F1 for the command list.	Digitare un comando (es. L, C, PL, TR) oppure F1 per l'elenco dei comandi.
 str	Command: *Cancel*	Comando: *Annulla*
 str	Nothing to plot.	Niente da stampare.
@@ -1104,3 +1104,4 @@ str	Table	Tabella
 str	TABLE (TB): table with editable cells	TABELLA (TB): tabella con celle modificabili
 str	Column width	Larghezza colonna
 str	Row height	Altezza riga
+str	undecodable objects	oggetti non decodificabili

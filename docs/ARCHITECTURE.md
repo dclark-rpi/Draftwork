@@ -7,7 +7,7 @@ smartcad-app  (egui/eframe GUI)
 smartcad-commands  (command engine, prompts, coordinates, commands)
    │
    ├──► smartcad-plot (vector PDF output)
-   ├──► smartcad-dwg  (DWG ⇄ DXF through external converters)
+   ├──► smartcad-dwg  (native DWG reader; DWG writing through external converters)
    │        │
    ├──► smartcad-dxf  (native DXF reader/writer)
    │        │
@@ -64,8 +64,19 @@ handles, tables and the minimal dictionaries; the written files are validated by
 opening them with AutoCAD 2022 (`accoreconsole`).
 
 ## smartcad-dwg
-`DwgBackend` trait with three implementations (ODA File Converter, LibreDWG,
-AutoCAD Core Console). A future native DWG reader will simply be another backend.
+Native reader (`native` module), layered like the format:
+- `bits`: bit-level reader for the DWG data types (BS, BL, BD, DD, MC, handles, CMC...);
+- `container` / `container2007`: file containers (decryption of the R2004 header,
+  page and section maps, Reed-Solomon de-interleaving, the two LZ77 variants) that
+  produce the named sections;
+- `objects`: object map, classes and object decoding (data, string and handle
+  streams); each object becomes a list of DXF group codes;
+- `emit`: writes those objects as an in-memory DXF, read by `smartcad-dxf`, so all
+  entity conversion logic is shared with DXF import.
+
+`read_file` uses the native reader first and falls back to the `DwgBackend`
+implementations (ODA File Converter, LibreDWG, AutoCAD Core Console), which are also
+used to save DWG files. The `dwgdump` and `dwgtypes` examples help diagnose files.
 
 ## smartcad-plot
 Converts the display list into PDF path operators: strokes with native dash patterns,

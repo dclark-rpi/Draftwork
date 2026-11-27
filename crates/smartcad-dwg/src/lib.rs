@@ -1,17 +1,21 @@
 //! # smartcad-dwg
 //!
-//! DWG support through external converters. DWG is a proprietary, officially
-//! undocumented format: instead of re-implementing it (huge and fragile work), the
-//! file is converted to DXF with one of the available engines and then read with
-//! `smartcad-dxf`. Saving follows the reverse path.
+//! DWG support.
 //!
-//! Supported engines, in order of preference:
+//! **Reading** uses the [`native`] reader first (AutoCAD 2004 to 2018+ files,
+//! no external tools). When it cannot read a file, the file is converted to DXF
+//! with an external engine and read with `smartcad-dxf`.
+//!
+//! **Writing** converts a DXF written by `smartcad-dxf` with an external engine.
+//!
+//! External engines, in order of preference:
 //! 1. **ODA File Converter** (free, Open Design Alliance);
 //! 2. **LibreDWG** (`dwg2dxf` / `dxf2dwg` in PATH);
 //! 3. **AutoCAD Core Console** (`accoreconsole.exe`, when AutoCAD is installed).
 //!
-//! New engines (e.g. a native Rust DWG reader) are added by implementing
-//! [`DwgBackend`].
+//! New engines are added by implementing [`DwgBackend`].
+
+pub mod native;
 
 use smartcad_core::Document;
 use smartcad_dxf::ImportReport;
@@ -306,12 +310,27 @@ pub fn available_backends() -> Vec<Box<dyn DwgBackend>> {
     v
 }
 
-/// Opens a DWG by converting it to DXF. Also returns the name of the engine used.
+/// Name of the native reader, as returned by [`read_file`].
+pub const NATIVE_READER: &str = "SmartCAD";
+
+/// Opens a DWG: native reader first, then the external converters. Also returns the
+/// name of the engine used.
 pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, String)> {
     let path = path.as_ref();
+    let data = std::fs::read(path)?;
+    let native_err = match native::read_document(&data) {
+        Ok((mut doc, report)) => {
+            doc.file_path = Some(path.to_path_buf());
+            return Ok((doc, report, NATIVE_READER.to_string()));
+        }
+        Err(e) => {
+            log::warn!("native DWG reader: {e}");
+            e
+        }
+    };
     let backends = available_backends();
     if backends.is_empty() {
-        return Err(DwgError::NoBackend);
+        return Err(DwgError::Conversion { backend: NATIVE_READER.into(), msg: native_err });
     }
     let mut last_err = None;
     for b in backends {

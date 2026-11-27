@@ -1,6 +1,6 @@
 [package]
 name = "smartcad-dwg"
-description = "DWG support through external converters (ODA File Converter, LibreDWG)"
+description = "DWG support: native reader (R2004-R2018+) and external converters"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

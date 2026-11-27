@@ -1,13 +1,15 @@
 # SmartCAD
 
 Lightweight 2D CAD written in Rust, with an AutoCAD-style interface and commands.
-Reads and writes **DXF** natively and **DWG** through an external converter.
+Reads and writes **DXF** natively, reads **DWG** natively (AutoCAD 2004 to 2018+)
+and writes DWG through an external converter.
 The user interface is available in English and Italian.
 
 ## Requirements
 - Stable Rust (installed with `rustup`).
-- For DWG files (optional): [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter),
+- To save DWG files (optional): [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter),
   LibreDWG (`dwg2dxf` / `dxf2dwg` on the `PATH`) or an AutoCAD installation (Core Console).
+  They are also used to open DWG files the native reader does not support (R2000 and older).
 
 ## Running
 ```sh
@@ -23,7 +25,7 @@ cargo test --workspace           # runs all the tests
 | `smartcad-i18n` | Localization: English source strings, translation tables (`locales/*.tsv`) |
 | `smartcad-core` | Document model: entities, layers, blocks, layouts, undo/redo, snaps |
 | `smartcad-dxf` | DXF import/export |
-| `smartcad-dwg` | DWG through external converters |
+| `smartcad-dwg` | Native DWG reader; DWG writing through external converters |
 | `smartcad-commands` | Command engine, coordinate parser, drawing, editing, dimension and block commands |
 | `smartcad-plot` | Vector PDF plotting (model and layouts) |
 | `smartcad-app` | Graphical interface (egui): ribbon, drawing area, command line, dialogs |

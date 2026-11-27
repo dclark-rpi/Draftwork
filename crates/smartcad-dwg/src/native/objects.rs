@@ -1,0 +1,1474 @@
+//! Object decoding (ODA specification, chapters 20 and 23): object map, classes,
+//! common object/entity data and the prescriptions of the supported types.
+//! Every object becomes an [`Obj`] holding DXF group codes, so the DXF reader can
+//! convert it.
+
+use super::Ver;
+use super::bits::{Bits, DwgColor, Eof, Href, R};
+use std::collections::HashMap;
+
+/// DXF value of a decoded object.
+#[derive(Debug, Clone, PartialEq)]
+pub enum V {
+    S(String),
+    F(f64),
+    I(i64),
+    /// A handle written as hexadecimal (code 5, 330, 340...).
+    H(u64),
+    /// A handle resolved to the name of the referenced table record or block.
+    Name(u64),
+}
+
+/// A decoded object.
+#[derive(Debug, Clone, Default)]
+pub struct Obj {
+    pub handle: u64,
+    /// DXF type name ("LINE", "LAYER", "BLOCK_HEADER"...).
+    pub kind: String,
+    pub is_entity: bool,
+    /// Entity mode: 0 = owner handle present, 1 = paper space, 2 = model space.
+    pub entmode: u8,
+    pub owner: u64,
+    /// Table record or block name.
+    pub name: String,
+    pub codes: Vec<(i32, V)>,
+    /// Owned objects (block entities, polyline vertices, insert attributes).
+    pub owned: Vec<u64>,
+    /// Extra handle: layout of a block header, block record of a layout.
+    pub link: u64,
+}
+
+impl Obj {
+    fn push(&mut self, code: i32, v: V) {
+        self.codes.push((code, v));
+    }
+    fn f(&mut self, code: i32, v: f64) {
+        self.codes.push((code, V::F(v)));
+    }
+    fn i(&mut self, code: i32, v: i64) {
+        self.codes.push((code, V::I(v)));
+    }
+    fn s(&mut self, code: i32, v: String) {
+        self.codes.push((code, V::S(v)));
+    }
+    fn pt(&mut self, code: i32, p: [f64; 3]) {
+        self.f(code, p[0]);
+        self.f(code + 10, p[1]);
+        self.f(code + 20, p[2]);
+    }
+    fn pt2(&mut self, code: i32, p: [f64; 2]) {
+        self.f(code, p[0]);
+        self.f(code + 10, p[1]);
+    }
+    fn extrusion(&mut self, e: [f64; 3]) {
+        if e != [0.0, 0.0, 1.0] {
+            self.pt(210, e);
+        }
+    }
+}
+
+/// Reads the object map (AcDb:Handles): handle → offset in AcDb:AcDbObjects.
+pub fn object_map(data: &[u8], ver: Ver) -> Vec<(u64, usize)> {
+    let mut out = vec![];
+    let mut pos = 0usize;
+    while pos + 2 <= data.len() {
+        let size = u16::from_be_bytes([data[pos], data[pos + 1]]) as usize;
+        if size <= 2 {
+            break;
+        }
+        // Handles and offsets are deltas from the previous entry of the same section.
+        let mut last_h: u64 = 0;
+        let mut last_loc: i64 = 0;
+        let end = (pos + size).min(data.len());
+        let mut r = Bits::new(&data[..end], ver);
+        r.pos = (pos + 2) * 8;
+        while r.pos < end * 8 {
+            let (Ok(dh), Ok(dl)) = (r.umc(), r.mc()) else {
+                break;
+            };
+            last_h = last_h.wrapping_add(dh);
+            last_loc += dl;
+            if last_loc >= 0 {
+                out.push((last_h, last_loc as usize));
+            }
+        }
+        pos = end + 2; // CRC
+    }
+    out
+}
+
+/// A custom class: DXF name and whether its objects are entities.
+#[derive(Debug, Clone)]
+pub struct Class {
+    pub dxf_name: String,
+    pub is_entity: bool,
+}
+
+/// Reads the class definitions (AcDb:Classes), keyed by class number (500...).
+pub fn classes(data: &[u8], ver: Ver, maint: u8) -> HashMap<u16, Class> {
+    let mut out = HashMap::new();
+    let _ = read_classes(data, ver, maint, &mut out);
+    out
+}
+
+fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>) -> R<()> {
+    let mut r = Bits::new(data, ver);
+    r.pos = 16 * 8;
+    let size = r.rl()? as usize;
+    let _ = maint;
+    if ver >= Ver::R2010 {
+        r.rl()?; // high 32 bits of the size
+    }
+    let mut strings = None;
+    if ver >= Ver::R2007 {
+        // The bit size counts from the position of the bit size field itself.
+        let base = r.pos;
+        let bitsize = r.rl()? as usize;
+        let endbit = base + bitsize;
+        let st = string_stream(data, ver, endbit);
+        // Class data ends where the string stream begins.
+        r.end = if st.end > 0 { st.pos } else { endbit };
+        strings = Some(st);
+    } else {
+        r.end = (20 + size) * 8;
+    }
+    let _max = r.bs()?;
+    r.rc()?;
+    r.rc()?;
+    r.b()?;
+    loop {
+        let num = r.bs()? as u16;
+        let _flags = r.bs()?;
+        let (_app, _cpp, dxf) = match strings.as_mut() {
+            Some(s) => (s.tu()?, s.tu()?, s.tu()?),
+            None => (r.t8()?, r.t8()?, r.t8()?),
+        };
+        let _zombie = r.b()?;
+        let id = r.bs()?;
+        if ver >= Ver::R2004 {
+            r.bl()?;
+            r.bs()?;
+            r.bs()?;
+            r.bl()?;
+            r.bl()?;
+        }
+        out.insert(
+            num,
+            Class {
+                dxf_name: dxf,
+                is_entity: id == 0x1F2,
+            },
+        );
+        if r.end.saturating_sub(r.pos) < 16 {
+            return Ok(());
+        }
+    }
+}
+
+/// Locates the string stream of an R2007+ object whose data ends at `endbit`.
+fn string_stream(data: &[u8], ver: Ver, endbit: usize) -> Bits<'_> {
+    let empty = Bits::at(data, ver, 0, 0);
+    if endbit == 0 || endbit > data.len() * 8 {
+        return empty;
+    }
+    let mut r = Bits::at(data, ver, endbit - 1, endbit);
+    if r.b() != Ok(true) {
+        return empty;
+    }
+    let mut start = endbit - 1;
+    let Some(s) = start.checked_sub(16) else {
+        return empty;
+    };
+    start = s;
+    let mut r = Bits::at(data, ver, start, endbit);
+    let Ok(mut size) = r.rs().map(|v| v as usize) else {
+        return empty;
+    };
+    if size & 0x8000 != 0 {
+        let Some(s) = start.checked_sub(16) else {
+            return empty;
+        };
+        start = s;
+        let mut r = Bits::at(data, ver, start, endbit);
+        let Ok(hi) = r.rs() else { return empty };
+        size = (size & 0x7FFF) | ((hi as usize) << 15);
+    }
+    match start.checked_sub(size) {
+        Some(s) => Bits::at(data, ver, s, start),
+        None => empty,
+    }
+}
+
+/// Readers of one object: data stream, string stream (R2007+) and handle stream.
+struct O<'a> {
+    d: Bits<'a>,
+    s: Bits<'a>,
+    h: Bits<'a>,
+    ver: Ver,
+    handle: u64,
+}
+
+impl O<'_> {
+    fn tv(&mut self) -> R<String> {
+        if self.ver >= Ver::R2007 {
+            self.s.tu()
+        } else {
+            self.d.t8()
+        }
+    }
+
+    fn cmc(&mut self) -> R<DwgColor> {
+        if self.ver < Ver::R2004 {
+            return Ok(DwgColor {
+                index: self.d.bs()?,
+                ..Default::default()
+            });
+        }
+        let idx = self.d.bs()?;
+        let rgb = self.d.bl()? as u32;
+        let flags = self.d.rc()?;
+        if flags & 1 != 0 {
+            self.tv()?;
+        }
+        if flags & 2 != 0 {
+            self.tv()?;
+        }
+        Ok(match rgb >> 24 {
+            0xC0 => DwgColor {
+                index: 256,
+                ..Default::default()
+            },
+            0xC1 => DwgColor {
+                index: 0,
+                ..Default::default()
+            },
+            0xC2 => DwgColor {
+                index: idx,
+                rgb: Some(rgb & 0xFF_FFFF),
+                has_book: false,
+            },
+            0xC3 => DwgColor {
+                index: (rgb & 0xFF) as i16,
+                ..Default::default()
+            },
+            _ => DwgColor {
+                index: idx,
+                ..Default::default()
+            },
+        })
+    }
+
+    /// Next handle of the handle stream, as an absolute handle.
+    fn href(&mut self) -> R<u64> {
+        let h: Href = self.h.h()?;
+        Ok(h.absolute(self.handle))
+    }
+
+    /// Text entity data (TEXT, ATTRIB, ATTDEF) as DXF codes; `vcode` is the vertical
+    /// alignment code (73 for TEXT, 74 for attributes).
+    fn text_data(&mut self, o: &mut Obj, vcode: i32) -> R<()> {
+        let df = self.d.rc()?;
+        let elev = if df & 1 == 0 { self.d.rd()? } else { 0.0 };
+        let ins = self.d.rd2()?;
+        let align = if df & 2 == 0 {
+            Some([self.d.dd(ins[0])?, self.d.dd(ins[1])?])
+        } else {
+            None
+        };
+        let ext = self.d.be()?;
+        let _th = self.d.bt()?;
+        let oblique = if df & 4 == 0 { self.d.rd()? } else { 0.0 };
+        let rot = if df & 8 == 0 { self.d.rd()? } else { 0.0 };
+        let height = self.d.rd()?;
+        let width = if df & 0x10 == 0 { self.d.rd()? } else { 1.0 };
+        let value = self.tv()?;
+        let _gen = if df & 0x20 == 0 { self.d.bs()? } else { 0 };
+        let ha = if df & 0x40 == 0 { self.d.bs()? } else { 0 };
+        let va = if df & 0x80 == 0 { self.d.bs()? } else { 0 };
+        o.pt(10, [ins[0], ins[1], elev]);
+        if let Some(a) = align {
+            o.pt(11, [a[0], a[1], elev]);
+        }
+        o.f(40, height);
+        o.s(1, value);
+        o.f(50, rot.to_degrees());
+        o.f(41, width);
+        o.f(51, oblique.to_degrees());
+        o.i(72, ha as i64);
+        o.i(vcode, va as i64);
+        o.extrusion(ext);
+        Ok(())
+    }
+}
+
+/// Lineweight index (DWG) → DXF lineweight (1/100 mm, -1 by layer, -2 by block, -3 default).
+pub fn lineweight(idx: u8) -> i64 {
+    const LW: [i64; 24] = [
+        0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158,
+        200, 211,
+    ];
+    match idx {
+        0..=23 => LW[idx as usize],
+        29 => -1,
+        30 => -2,
+        _ => -3,
+    }
+}
+
+/// Decoding context shared by all objects.
+pub struct Decoder<'a> {
+    pub ver: Ver,
+    pub data: &'a [u8],
+    pub classes: HashMap<u16, Class>,
+}
+
+/// Name of an entity type the decoder skips (for the import report), `None` for
+/// non-entity objects.
+pub fn skipped_entity_name(typ: u16, classes: &HashMap<u16, Class>) -> Option<String> {
+    Some(
+        match typ {
+            4..=6 => return None, // BLOCK, ENDBLK, SEQEND: rebuilt from the block headers
+            12..=14 => "VERTEX",
+            29 => "POLYFACE MESH",
+            30 => "POLYGON MESH",
+            33 => "SHAPE",
+            37 => "REGION",
+            38 => "3DSOLID",
+            39 => "BODY",
+            43 => "OLEFRAME",
+            46 => "TOLERANCE",
+            47 => "MLINE",
+            74 => "OLE2FRAME",
+            t if t >= 500 => {
+                let c = classes.get(&t)?;
+                if !c.is_entity {
+                    return None;
+                }
+                return Some(c.dxf_name.clone());
+            }
+            _ => return None,
+        }
+        .to_string(),
+    )
+}
+
+/// Entity common data needed later in the handle stream.
+struct EntCommon {
+    entmode: u8,
+    reactors: i32,
+    xdic: bool,
+    color: DwgColor,
+    ltflags: u8,
+    psflags: u8,
+    matflags: u8,
+    vs: [bool; 3],
+    ltscale: f64,
+    lw: u8,
+    invisible: bool,
+}
+
+impl<'a> Decoder<'a> {
+    /// Object type and size at `offset` (diagnostics).
+    pub fn type_at(&self, offset: usize) -> R<(u16, usize)> {
+        let mut r = Bits::new(self.data.get(offset..).ok_or(Eof)?, self.ver);
+        let size = r.ms()? as usize;
+        if self.ver >= Ver::R2010 {
+            r.umc()?;
+        }
+        Ok((r.ot()?, size))
+    }
+
+    /// Decodes the object at `offset`; `Ok(None)` for unsupported types.
+    pub fn decode(&self, offset: usize) -> R<Option<Obj>> {
+        let ver = self.ver;
+        let mut r = Bits::new(self.data.get(offset..).ok_or(Eof)?, ver);
+        let size = r.ms()? as usize;
+        let hsize = if ver >= Ver::R2010 {
+            r.umc()? as usize
+        } else {
+            0
+        };
+        let start = offset + r.pos / 8;
+        let body = self.data.get(start..start + size).ok_or(Eof)?;
+        let mut d = Bits::new(body, ver);
+        let typ = d.ot()?;
+        let endbit = if ver >= Ver::R2010 {
+            (size * 8).checked_sub(hsize).ok_or(Eof)?
+        } else {
+            d.rl()? as usize
+        };
+        let handle = d.h()?.value;
+        let s = if ver >= Ver::R2007 {
+            string_stream(body, ver, endbit)
+        } else {
+            Bits::at(body, ver, 0, 0)
+        };
+        let h = Bits::at(body, ver, endbit, size * 8);
+        d.end = endbit;
+        let mut o = O {
+            d,
+            s,
+            h,
+            ver,
+            handle,
+        };
+        // Extended entity data (skipped).
+        loop {
+            let n = o.d.bs()?;
+            if n <= 0 {
+                break;
+            }
+            o.d.h()?;
+            o.d.pos += n as usize * 8;
+        }
+        let kind: &str = match typ {
+            1 => "TEXT",
+            2 => "ATTRIB",
+            3 => "ATTDEF",
+            7 => "INSERT",
+            8 => "MINSERT",
+            10 => "VERTEX_2D",
+            11 => "VERTEX_3D",
+            15 => "POLYLINE_2D",
+            16 => "POLYLINE_3D",
+            17 => "ARC",
+            18 => "CIRCLE",
+            19 => "LINE",
+            20..=26 => "DIMENSION",
+            27 => "POINT",
+            28 => "3DFACE",
+            31 => "SOLID",
+            32 => "TRACE",
+            34 => "VIEWPORT",
+            35 => "ELLIPSE",
+            36 => "SPLINE",
+            40 => "RAY",
+            41 => "XLINE",
+            44 => "MTEXT",
+            45 => "LEADER",
+            48 => "BLOCK_CONTROL",
+            49 => "BLOCK_HEADER",
+            51 => "LAYER",
+            53 => "STYLE",
+            57 => "LTYPE",
+            69 => "DIMSTYLE",
+            77 => "LWPOLYLINE",
+            78 => "HATCH",
+            82 => "LAYOUT",
+            t if t >= 500 => match self.classes.get(&t).map(|c| c.dxf_name.as_str()) {
+                Some("LWPOLYLINE") => "LWPOLYLINE",
+                Some("HATCH") => "HATCH",
+                Some("LAYOUT") => "LAYOUT",
+                Some("ARC_DIMENSION") => "ARC_DIMENSION",
+                Some("LARGE_RADIAL_DIMENSION") => "LARGE_RADIAL_DIMENSION",
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+        let is_entity = !matches!(
+            kind,
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT"
+        );
+        let mut obj = Obj {
+            handle,
+            kind: kind.to_string(),
+            is_entity,
+            ..Default::default()
+        };
+        if is_entity {
+            let c = self.entity_common(&mut o)?;
+            obj.entmode = c.entmode;
+            obj.push(5, V::H(handle));
+            self.entity(&mut o, &mut obj, typ, &c)?;
+        } else {
+            let reactors = o.d.bl()?;
+            let xdic = if ver >= Ver::R2004 { !o.d.b()? } else { true };
+            if ver >= Ver::R2013 {
+                o.d.b()?;
+            }
+            obj.owner = o.href()?;
+            for _ in 0..reactors.max(0) {
+                o.href()?;
+            }
+            if xdic {
+                o.href()?;
+            }
+            obj.push(5, V::H(handle));
+            self.object(&mut o, &mut obj)?;
+        }
+        Ok(Some(obj))
+    }
+
+    fn entity_common(&self, o: &mut O) -> R<EntCommon> {
+        let ver = self.ver;
+        if o.d.b()? {
+            let n = if ver >= Ver::R2010 {
+                o.d.bll()? as usize
+            } else {
+                o.d.rl()? as usize
+            };
+            o.d.pos += n * 8;
+        }
+        let entmode = o.d.bb()?;
+        let reactors = o.d.bl()?;
+        let xdic = if ver >= Ver::R2004 { !o.d.b()? } else { true };
+        if ver >= Ver::R2013 {
+            o.d.b()?;
+        }
+        // The "no links" bit only exists before R2004 (links are not used since).
+        if ver < Ver::R2004 {
+            o.d.b()?;
+        }
+        let color = o.d.enc()?;
+        let ltscale = o.d.bd()?;
+        let ltflags = o.d.bb()?;
+        let psflags = o.d.bb()?;
+        let mut matflags = 0;
+        if ver >= Ver::R2007 {
+            matflags = o.d.bb()?;
+            o.d.rc()?;
+        }
+        let mut vs = [false; 3];
+        if ver >= Ver::R2010 {
+            vs = [o.d.b()?, o.d.b()?, o.d.b()?];
+        }
+        let invisible = o.d.bs()? & 1 != 0;
+        let lw = o.d.rc()?;
+        Ok(EntCommon {
+            entmode,
+            reactors,
+            xdic,
+            color,
+            ltflags,
+            psflags,
+            matflags,
+            vs,
+            ltscale,
+            lw,
+            invisible,
+        })
+    }
+
+    /// Common entity handles, then the layer/linetype/color DXF codes.
+    fn entity_handles(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
+        if c.entmode == 0 {
+            obj.owner = o.href()?;
+        }
+        for _ in 0..c.reactors.max(0) {
+            o.href()?;
+        }
+        if c.xdic {
+            o.href()?;
+        }
+        if self.ver >= Ver::R2004 && c.color.has_book {
+            o.href()?;
+        }
+        let layer = o.href()?;
+        obj.push(8, V::Name(layer));
+        match c.ltflags {
+            1 => obj.s(6, "ByBlock".into()),
+            2 => obj.s(6, "Continuous".into()),
+            3 => {
+                let lt = o.href()?;
+                obj.push(6, V::Name(lt));
+            }
+            _ => {}
+        }
+        if self.ver >= Ver::R2007 && c.matflags == 3 {
+            o.href()?;
+        }
+        if c.psflags == 3 {
+            o.href()?;
+        }
+        if self.ver >= Ver::R2010 {
+            for on in c.vs {
+                if on {
+                    o.href()?;
+                }
+            }
+        }
+        if c.color.index != 256 {
+            obj.i(62, c.color.index as i64);
+        }
+        if let Some(rgb) = c.color.rgb {
+            obj.i(420, rgb as i64);
+        }
+        let lw = lineweight(c.lw);
+        if lw != -1 {
+            obj.i(370, lw);
+        }
+        if c.ltscale != 1.0 {
+            obj.f(48, c.ltscale);
+        }
+        if c.invisible {
+            obj.i(60, 1);
+        }
+        Ok(())
+    }
+
+    fn entity(&self, o: &mut O, obj: &mut Obj, typ: u16, c: &EntCommon) -> R<()> {
+        let ver = self.ver;
+        match obj.kind.as_str() {
+            "TEXT" => {
+                o.text_data(obj, 73)?;
+                self.entity_handles(o, obj, c)?;
+                let st = o.href()?;
+                obj.push(7, V::Name(st));
+            }
+            "ATTRIB" | "ATTDEF" => {
+                o.text_data(obj, 74)?;
+                if ver >= Ver::R2010 {
+                    o.d.rc()?;
+                }
+                let mut single = true;
+                if ver >= Ver::R2018 {
+                    single = o.d.rc()? <= 1;
+                }
+                if single {
+                    let tag = o.tv()?;
+                    o.d.bs()?;
+                    let flags = o.d.rc()?;
+                    if ver >= Ver::R2007 {
+                        o.d.b()?;
+                    }
+                    obj.s(2, tag);
+                    obj.i(70, flags as i64);
+                    if obj.kind == "ATTDEF" {
+                        if ver >= Ver::R2010 {
+                            o.d.rc()?;
+                        }
+                        let prompt = o.tv()?;
+                        obj.s(3, prompt);
+                    }
+                }
+                self.entity_handles(o, obj, c)?;
+                let st = o.href()?;
+                obj.push(7, V::Name(st));
+            }
+            "INSERT" | "MINSERT" => {
+                let ins = o.d.bd3()?;
+                let (sx, sy, sz) = match o.d.bb()? {
+                    3 => (1.0, 1.0, 1.0),
+                    1 => (1.0, o.d.dd(1.0)?, o.d.dd(1.0)?),
+                    2 => {
+                        let x = o.d.rd()?;
+                        (x, x, x)
+                    }
+                    _ => {
+                        let x = o.d.rd()?;
+                        (x, o.d.dd(x)?, o.d.dd(x)?)
+                    }
+                };
+                let rot = o.d.bd()?;
+                let ext = o.d.bd3()?;
+                let has_attribs = o.d.b()?;
+                let mut owned = 0;
+                if ver >= Ver::R2004 && has_attribs {
+                    owned = o.d.bl()?;
+                }
+                obj.pt(10, ins);
+                obj.f(41, sx);
+                obj.f(42, sy);
+                obj.f(43, sz);
+                obj.f(50, rot.to_degrees());
+                if obj.kind == "MINSERT" {
+                    obj.i(70, o.d.bs()? as i64);
+                    obj.i(71, o.d.bs()? as i64);
+                    obj.f(44, o.d.bd()?);
+                    obj.f(45, o.d.bd()?);
+                }
+                obj.extrusion(ext);
+                obj.kind = "INSERT".into();
+                self.entity_handles(o, obj, c)?;
+                let block = o.href()?;
+                obj.push(2, V::Name(block));
+                if has_attribs {
+                    if ver >= Ver::R2004 {
+                        for _ in 0..owned.max(0) {
+                            obj.owned.push(o.href()?);
+                        }
+                    } else {
+                        o.href()?;
+                        o.href()?;
+                    }
+                    obj.i(66, 1);
+                }
+            }
+            "VERTEX_2D" => {
+                let flags = o.d.rc()?;
+                let p = o.d.bd3()?;
+                let mut sw = o.d.bd()?;
+                let ew = if sw < 0.0 {
+                    sw = -sw;
+                    sw
+                } else {
+                    o.d.bd()?
+                };
+                let bulge = o.d.bd()?;
+                obj.kind = "VERTEX".into();
+                obj.pt(10, p);
+                obj.f(40, sw);
+                obj.f(41, ew);
+                obj.f(42, bulge);
+                obj.i(70, flags as i64);
+                self.entity_handles(o, obj, c)?;
+            }
+            "VERTEX_3D" => {
+                let flags = o.d.rc()?;
+                let p = o.d.bd3()?;
+                obj.kind = "VERTEX".into();
+                obj.pt(10, p);
+                obj.i(70, (flags | 32) as i64);
+                self.entity_handles(o, obj, c)?;
+            }
+            "POLYLINE_2D" | "POLYLINE_3D" => {
+                let mut owned = 0;
+                if obj.kind == "POLYLINE_2D" {
+                    let flags = o.d.bs()?;
+                    let _curve = o.d.bs()?;
+                    let sw = o.d.bd()?;
+                    let ew = o.d.bd()?;
+                    let _th = o.d.bt()?;
+                    let elev = o.d.bd()?;
+                    let ext = o.d.be()?;
+                    obj.i(70, flags as i64);
+                    obj.f(40, sw);
+                    obj.f(41, ew);
+                    obj.pt(10, [0.0, 0.0, elev]);
+                    obj.extrusion(ext);
+                } else {
+                    let _f1 = o.d.rc()?;
+                    let f2 = o.d.rc()?;
+                    obj.i(70, 8 | (f2 & 1) as i64);
+                }
+                if ver >= Ver::R2004 {
+                    owned = o.d.bl()?;
+                }
+                obj.kind = "POLYLINE".into();
+                obj.i(66, 1);
+                self.entity_handles(o, obj, c)?;
+                if ver >= Ver::R2004 {
+                    for _ in 0..owned.max(0) {
+                        obj.owned.push(o.href()?);
+                    }
+                }
+            }
+            "ARC" | "CIRCLE" => {
+                let center = o.d.bd3()?;
+                let r = o.d.bd()?;
+                let _th = o.d.bt()?;
+                let ext = o.d.be()?;
+                obj.pt(10, center);
+                obj.f(40, r);
+                if obj.kind == "ARC" {
+                    obj.f(50, o.d.bd()?.to_degrees());
+                    obj.f(51, o.d.bd()?.to_degrees());
+                }
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+            }
+            "LINE" => {
+                let zz = o.d.b()?;
+                let x0 = o.d.rd()?;
+                let x1 = o.d.dd(x0)?;
+                let y0 = o.d.rd()?;
+                let y1 = o.d.dd(y0)?;
+                let (z0, z1) = if zz {
+                    (0.0, 0.0)
+                } else {
+                    let z0 = o.d.rd()?;
+                    (z0, o.d.dd(z0)?)
+                };
+                let _th = o.d.bt()?;
+                let ext = o.d.be()?;
+                obj.pt(10, [x0, y0, z0]);
+                obj.pt(11, [x1, y1, z1]);
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+            }
+            "POINT" => {
+                let p = o.d.bd3()?;
+                obj.pt(10, p);
+                self.entity_handles(o, obj, c)?;
+            }
+            "3DFACE" => {
+                let _no_flags = o.d.b()?;
+                let zz = o.d.b()?;
+                let x = o.d.rd()?;
+                let y = o.d.rd()?;
+                let z = if zz { 0.0 } else { o.d.rd()? };
+                let mut p = [x, y, z];
+                obj.pt(10, p);
+                for code in [11, 12, 13] {
+                    p = [o.d.dd(p[0])?, o.d.dd(p[1])?, o.d.dd(p[2])?];
+                    obj.pt(code, p);
+                }
+                self.entity_handles(o, obj, c)?;
+            }
+            "SOLID" | "TRACE" => {
+                let _th = o.d.bt()?;
+                let elev = o.d.bd()?;
+                for code in [10, 11, 12, 13] {
+                    let p = o.d.rd2()?;
+                    obj.pt(code, [p[0], p[1], elev]);
+                }
+                let ext = o.d.be()?;
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+            }
+            "VIEWPORT" => {
+                let center = o.d.bd3()?;
+                let w = o.d.bd()?;
+                let h = o.d.bd()?;
+                let _target = o.d.bd3()?;
+                let _dir = o.d.bd3()?;
+                let _twist = o.d.bd()?;
+                let vh = o.d.bd()?;
+                for _ in 0..4 {
+                    o.d.bd()?;
+                }
+                let vc = o.d.rd2()?;
+                obj.pt(10, center);
+                obj.f(40, w);
+                obj.f(41, h);
+                obj.pt2(12, vc);
+                obj.f(45, vh);
+                self.entity_handles(o, obj, c)?;
+            }
+            "ELLIPSE" => {
+                obj.pt(10, o.d.bd3()?);
+                obj.pt(11, o.d.bd3()?);
+                let ext = o.d.bd3()?;
+                obj.f(40, o.d.bd()?);
+                obj.f(41, o.d.bd()?);
+                obj.f(42, o.d.bd()?);
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+            }
+            "SPLINE" => {
+                let scenario = o.d.bl()?;
+                if ver >= Ver::R2013 {
+                    o.d.bl()?;
+                    o.d.bl()?;
+                }
+                let degree = o.d.bl()?;
+                let (mut nk, mut nc, mut nf, mut weighted) = (0, 0, 0, false);
+                let mut flags = 0;
+                if scenario == 2 {
+                    o.d.bd()?;
+                    o.d.bd3()?;
+                    o.d.bd3()?;
+                    nf = o.d.bl()?;
+                } else {
+                    let rational = o.d.b()?;
+                    let closed = o.d.b()?;
+                    let periodic = o.d.b()?;
+                    o.d.bd()?;
+                    o.d.bd()?;
+                    nk = o.d.bl()?;
+                    nc = o.d.bl()?;
+                    weighted = o.d.b()?;
+                    flags = closed as i64 | (periodic as i64) << 1 | (rational as i64) << 2;
+                }
+                obj.i(70, flags);
+                obj.i(71, degree as i64);
+                for _ in 0..nk.clamp(0, 1 << 20) {
+                    obj.f(40, o.d.bd()?);
+                }
+                for _ in 0..nc.clamp(0, 1 << 20) {
+                    obj.pt(10, o.d.bd3()?);
+                    if weighted {
+                        obj.f(41, o.d.bd()?);
+                    }
+                }
+                for _ in 0..nf.clamp(0, 1 << 20) {
+                    obj.pt(11, o.d.bd3()?);
+                }
+                self.entity_handles(o, obj, c)?;
+            }
+            "RAY" | "XLINE" => {
+                obj.pt(10, o.d.bd3()?);
+                obj.pt(11, o.d.bd3()?);
+                self.entity_handles(o, obj, c)?;
+            }
+            "MTEXT" => {
+                let ins = o.d.bd3()?;
+                let ext = o.d.bd3()?;
+                let xdir = o.d.bd3()?;
+                let w = o.d.bd()?;
+                if ver >= Ver::R2007 {
+                    o.d.bd()?;
+                }
+                let th = o.d.bd()?;
+                let att = o.d.bs()?;
+                let _dir = o.d.bs()?;
+                o.d.bd()?;
+                o.d.bd()?;
+                let text = o.tv()?;
+                let _ls_style = o.d.bs()?;
+                let ls = o.d.bd()?;
+                obj.pt(10, ins);
+                obj.f(40, th);
+                obj.f(41, w);
+                obj.i(71, att as i64);
+                obj.f(44, ls);
+                obj.pt(11, xdir);
+                obj.extrusion(ext);
+                // Long texts are split in 250-character chunks (codes 3, then 1).
+                let chars: Vec<char> = text.chars().collect();
+                let mut chunks: Vec<String> =
+                    chars.chunks(250).map(|c| c.iter().collect()).collect();
+                let last = chunks.pop().unwrap_or_default();
+                for ch in chunks {
+                    obj.s(3, ch);
+                }
+                obj.s(1, last);
+                self.entity_handles(o, obj, c)?;
+                let st = o.href()?;
+                obj.push(7, V::Name(st));
+            }
+            "LEADER" => {
+                o.d.b()?;
+                let _annot = o.d.bs()?;
+                let _path = o.d.bs()?;
+                let n = o.d.bl()?;
+                let mut pts = vec![];
+                for _ in 0..n.clamp(0, 1 << 16) {
+                    pts.push(o.d.bd3()?);
+                }
+                o.d.bd3()?;
+                let ext = o.d.bd3()?;
+                o.d.bd3()?;
+                o.d.bd3()?;
+                o.d.bd3()?;
+                o.d.bd()?;
+                o.d.bd()?;
+                let _hook = o.d.b()?;
+                let arrow = o.d.b()?;
+                obj.i(71, arrow as i64);
+                obj.i(76, pts.len() as i64);
+                for p in pts {
+                    obj.pt(10, p);
+                }
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+                let annot = o.href()?;
+                if annot != 0 {
+                    obj.push(340, V::H(annot));
+                }
+            }
+            "LWPOLYLINE" => {
+                let flag = o.d.bs()?;
+                let cw = if flag & 4 != 0 { o.d.bd()? } else { 0.0 };
+                let elev = if flag & 8 != 0 { o.d.bd()? } else { 0.0 };
+                if flag & 2 != 0 {
+                    o.d.bd()?;
+                }
+                let ext = if flag & 1 != 0 {
+                    o.d.bd3()?
+                } else {
+                    [0.0, 0.0, 1.0]
+                };
+                let np = o.d.bl()?.clamp(0, 1 << 22) as usize;
+                let nb = if flag & 16 != 0 {
+                    o.d.bl()?.clamp(0, 1 << 22) as usize
+                } else {
+                    0
+                };
+                let nid = if ver >= Ver::R2010 && flag & 1024 != 0 {
+                    o.d.bl()?.clamp(0, 1 << 22) as usize
+                } else {
+                    0
+                };
+                let nw = if flag & 32 != 0 {
+                    o.d.bl()?.clamp(0, 1 << 22) as usize
+                } else {
+                    0
+                };
+                let mut pts = Vec::with_capacity(np);
+                if np > 0 {
+                    let mut p = o.d.rd2()?;
+                    pts.push(p);
+                    for _ in 1..np {
+                        p = [o.d.dd(p[0])?, o.d.dd(p[1])?];
+                        pts.push(p);
+                    }
+                }
+                let mut bulges = vec![0.0; np];
+                for k in 0..nb {
+                    let b = o.d.bd()?;
+                    if let Some(x) = bulges.get_mut(k) {
+                        *x = b;
+                    }
+                }
+                for _ in 0..nid {
+                    o.d.bl()?;
+                }
+                let mut widths = vec![(cw, cw); np];
+                for k in 0..nw {
+                    let w = (o.d.bd()?, o.d.bd()?);
+                    if let Some(x) = widths.get_mut(k) {
+                        *x = w;
+                    }
+                }
+                obj.i(90, np as i64);
+                obj.i(70, if flag & 512 != 0 { 1 } else { 0 });
+                if cw != 0.0 {
+                    obj.f(43, cw);
+                }
+                obj.f(38, elev);
+                for k in 0..np {
+                    obj.pt2(10, pts[k]);
+                    if nw > 0 {
+                        obj.f(40, widths[k].0);
+                        obj.f(41, widths[k].1);
+                    }
+                    if bulges[k] != 0.0 {
+                        obj.f(42, bulges[k]);
+                    }
+                }
+                obj.extrusion(ext);
+                self.entity_handles(o, obj, c)?;
+            }
+            "HATCH" => self.hatch(o, obj, c)?,
+            "DIMENSION" => self.dimension(o, obj, typ, c)?,
+            // Arc length and jogged radius dimensions: shown through their block, which is
+            // the last handle (the type-specific data is not needed).
+            "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
+                self.entity_handles(o, obj, c)?;
+                let style = o.href()?;
+                let block = o.href()?;
+                obj.push(3, V::Name(style));
+                obj.push(2, V::Name(block));
+                obj.kind = "ARC_DIMENSION".into();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn dimension(&self, o: &mut O, obj: &mut Obj, typ: u16, c: &EntCommon) -> R<()> {
+        let ver = self.ver;
+        if ver >= Ver::R2010 {
+            o.d.rc()?;
+        }
+        let ext = o.d.bd3()?;
+        let mid = o.d.rd2()?;
+        let elev = o.d.bd()?;
+        let flags1 = o.d.rc()?;
+        let text = o.tv()?;
+        let _text_rot = o.d.bd()?;
+        let _hdir = o.d.bd()?;
+        o.d.bd3()?;
+        o.d.bd()?;
+        let mut measurement = 0.0;
+        if ver >= Ver::R2000 {
+            o.d.bs()?;
+            o.d.bs()?;
+            o.d.bd()?;
+            measurement = o.d.bd()?;
+        }
+        if ver >= Ver::R2007 {
+            o.d.b()?;
+            o.d.b()?;
+            o.d.b()?;
+        }
+        let _p12 = o.d.rd2()?;
+        let mut dxf_type: i64 = match typ {
+            20 => 6,
+            21 => 0,
+            22 => 1,
+            23 => 5,
+            24 => 2,
+            25 => 4,
+            _ => 3,
+        };
+        obj.pt(11, [mid[0], mid[1], elev]);
+        obj.s(1, text);
+        obj.f(42, measurement);
+        match typ {
+            20 => {
+                obj.pt(10, o.d.bd3()?);
+                obj.pt(13, o.d.bd3()?);
+                obj.pt(14, o.d.bd3()?);
+                if o.d.rc()? & 1 != 0 {
+                    dxf_type |= 64;
+                }
+            }
+            21 | 22 => {
+                obj.pt(13, o.d.bd3()?);
+                obj.pt(14, o.d.bd3()?);
+                obj.pt(10, o.d.bd3()?);
+                obj.f(52, o.d.bd()?.to_degrees());
+                if typ == 21 {
+                    obj.f(50, o.d.bd()?.to_degrees());
+                }
+            }
+            23 => {
+                obj.pt(10, o.d.bd3()?);
+                obj.pt(13, o.d.bd3()?);
+                obj.pt(14, o.d.bd3()?);
+                obj.pt(15, o.d.bd3()?);
+            }
+            24 => {
+                let p16 = o.d.rd2()?;
+                obj.pt(16, [p16[0], p16[1], elev]);
+                obj.pt(13, o.d.bd3()?);
+                obj.pt(14, o.d.bd3()?);
+                obj.pt(15, o.d.bd3()?);
+                obj.pt(10, o.d.bd3()?);
+            }
+            25 => {
+                obj.pt(10, o.d.bd3()?);
+                obj.pt(15, o.d.bd3()?);
+                obj.f(40, o.d.bd()?);
+            }
+            _ => {
+                obj.pt(15, o.d.bd3()?);
+                obj.pt(10, o.d.bd3()?);
+                obj.f(40, o.d.bd()?);
+            }
+        }
+        if flags1 & 1 == 0 {
+            dxf_type |= 128;
+        }
+        if flags1 & 2 != 0 {
+            dxf_type |= 32;
+        }
+        obj.i(70, dxf_type);
+        obj.extrusion(ext);
+        self.entity_handles(o, obj, c)?;
+        let style = o.href()?;
+        let block = o.href()?;
+        obj.push(3, V::Name(style));
+        obj.push(2, V::Name(block));
+        Ok(())
+    }
+
+    fn hatch(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
+        let ver = self.ver;
+        if ver >= Ver::R2004 {
+            let _gradient = o.d.bl()?;
+            o.d.bl()?;
+            o.d.bd()?;
+            o.d.bd()?;
+            o.d.bl()?;
+            o.d.bd()?;
+            let n = o.d.bl()?;
+            for _ in 0..n.clamp(0, 1 << 16) {
+                o.d.bd()?;
+                o.d.bs()?;
+                o.d.bl()?;
+                o.d.rc()?;
+            }
+            o.tv()?;
+        }
+        let _z = o.d.bd()?;
+        let ext = o.d.bd3()?;
+        let name = o.tv()?;
+        let solid = o.d.b()?;
+        let _assoc = o.d.b()?;
+        let npaths = o.d.bl()?.clamp(0, 1 << 16);
+        obj.s(2, name);
+        obj.i(70, solid as i64);
+        obj.i(91, npaths as i64);
+        let mut pixel = false;
+        let mut nbound = 0i64;
+        for _ in 0..npaths {
+            let flag = o.d.bl()?;
+            obj.i(92, flag as i64);
+            if flag & 4 != 0 {
+                pixel = true;
+            }
+            if flag & 2 == 0 {
+                let nseg = o.d.bl()?.clamp(0, 1 << 20);
+                obj.i(93, nseg as i64);
+                for _ in 0..nseg {
+                    let t = o.d.rc()?;
+                    obj.i(72, t as i64);
+                    match t {
+                        1 => {
+                            obj.pt2(10, o.d.rd2()?);
+                            obj.pt2(11, o.d.rd2()?);
+                        }
+                        2 => {
+                            obj.pt2(10, o.d.rd2()?);
+                            obj.f(40, o.d.bd()?);
+                            obj.f(50, o.d.bd()?.to_degrees());
+                            obj.f(51, o.d.bd()?.to_degrees());
+                            obj.i(73, o.d.b()? as i64);
+                        }
+                        3 => {
+                            obj.pt2(10, o.d.rd2()?);
+                            obj.pt2(11, o.d.rd2()?);
+                            obj.f(40, o.d.bd()?);
+                            obj.f(50, o.d.bd()?.to_degrees());
+                            obj.f(51, o.d.bd()?.to_degrees());
+                            obj.i(73, o.d.b()? as i64);
+                        }
+                        4 => {
+                            let degree = o.d.bl()?;
+                            let rational = o.d.b()?;
+                            let periodic = o.d.b()?;
+                            let nk = o.d.bl()?.clamp(0, 1 << 20);
+                            let nc = o.d.bl()?.clamp(0, 1 << 20);
+                            obj.i(94, degree as i64);
+                            obj.i(73, rational as i64);
+                            obj.i(74, periodic as i64);
+                            obj.i(95, nk as i64);
+                            obj.i(96, nc as i64);
+                            for _ in 0..nk {
+                                obj.f(40, o.d.bd()?);
+                            }
+                            for _ in 0..nc {
+                                obj.pt2(10, o.d.rd2()?);
+                                if rational {
+                                    obj.f(42, o.d.bd()?);
+                                }
+                            }
+                            if ver >= Ver::R2010 {
+                                let nf = o.d.bl()?.clamp(0, 1 << 20);
+                                obj.i(97, nf as i64);
+                                if nf > 0 {
+                                    for _ in 0..nf {
+                                        obj.pt2(11, o.d.rd2()?);
+                                    }
+                                    obj.pt2(12, o.d.rd2()?);
+                                    obj.pt2(13, o.d.rd2()?);
+                                }
+                            }
+                        }
+                        _ => return Err(Eof),
+                    }
+                }
+            } else {
+                let bulges = o.d.b()?;
+                let closed = o.d.b()?;
+                let n = o.d.bl()?.clamp(0, 1 << 20);
+                obj.i(72, bulges as i64);
+                obj.i(73, closed as i64);
+                obj.i(93, n as i64);
+                for _ in 0..n {
+                    obj.pt2(10, o.d.rd2()?);
+                    if bulges {
+                        obj.f(42, o.d.bd()?);
+                    }
+                }
+            }
+            let nb = o.d.bl()?;
+            nbound += nb.max(0) as i64;
+            obj.i(97, 0);
+        }
+        let _ = nbound;
+        obj.i(75, o.d.bs()? as i64);
+        obj.i(76, o.d.bs()? as i64);
+        if !solid {
+            obj.f(52, o.d.bd()?.to_degrees());
+            obj.f(41, o.d.bd()?);
+            obj.i(77, o.d.b()? as i64);
+            let nl = o.d.bs()?.max(0);
+            obj.i(78, nl as i64);
+            for _ in 0..nl {
+                obj.f(53, o.d.bd()?.to_degrees());
+                obj.pt2(43, o.d.bd2()?);
+                let off = o.d.bd2()?;
+                obj.f(45, off[0]);
+                obj.f(46, off[1]);
+                let nd = o.d.bs()?.max(0);
+                obj.i(79, nd as i64);
+                for _ in 0..nd {
+                    obj.f(49, o.d.bd()?);
+                }
+            }
+        }
+        if pixel {
+            o.d.bd()?;
+        }
+        obj.extrusion(ext);
+        self.entity_handles(o, obj, c)?;
+        Ok(())
+    }
+
+    /// Table records and other non-entity objects.
+    fn object(&self, o: &mut O, obj: &mut Obj) -> R<()> {
+        let ver = self.ver;
+        match obj.kind.as_str() {
+            "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" => {
+                obj.name = o.tv()?;
+                // R2007+ keeps only the "xref resolved" short of the table flags.
+                if ver >= Ver::R2007 {
+                    o.d.bs()?;
+                } else {
+                    o.d.b()?;
+                    o.d.bs()?;
+                    o.d.b()?;
+                }
+                o.href()?; // external reference block
+            }
+            _ => {}
+        }
+        match obj.kind.as_str() {
+            "BLOCK_CONTROL" => {
+                let n = o.d.bl()?;
+                // Handle stream: entries, then *Model_Space and *Paper_Space.
+                for _ in 0..n.clamp(0, 1 << 20) {
+                    o.href()?;
+                }
+                o.href()?;
+                obj.link = o.href()?;
+            }
+            "BLOCK_HEADER" => {
+                let anonymous = o.d.b()?;
+                let hasatts = o.d.b()?;
+                let isxref = o.d.b()?;
+                let overlaid = o.d.b()?;
+                o.d.b()?;
+                let mut owned = 0;
+                if ver >= Ver::R2004 && !isxref && !overlaid {
+                    owned = o.d.bl()?;
+                }
+                let base = o.d.bd3()?;
+                obj.i(
+                    70,
+                    anonymous as i64
+                        | (hasatts as i64) << 1
+                        | (isxref as i64) << 2
+                        | (overlaid as i64) << 3,
+                );
+                obj.pt(10, base);
+                let _path = o.tv()?;
+                let mut inserts = 0;
+                while o.d.rc()? != 0 {
+                    inserts += 1;
+                }
+                let _desc = o.tv()?;
+                let preview = o.d.bl()?;
+                let _ = preview;
+                o.href()?; // BLOCK entity
+                for _ in 0..owned.max(0) {
+                    obj.owned.push(o.href()?);
+                }
+                o.href()?; // ENDBLK
+                for _ in 0..inserts {
+                    o.href()?;
+                }
+                obj.link = o.href().unwrap_or(0);
+            }
+            "LAYER" => {
+                let flags = o.d.bs()? as u16;
+                let color = o.cmc()?;
+                let on = flags & 2 == 0;
+                let mut aci = if color.index == 0 || color.index > 255 {
+                    7
+                } else {
+                    color.index as i64
+                };
+                if !on {
+                    aci = -aci;
+                }
+                obj.i(70, ((flags & 1) | (flags & 8) >> 1) as i64);
+                obj.i(62, aci);
+                if let Some(rgb) = color.rgb {
+                    obj.i(420, rgb as i64);
+                }
+                obj.i(370, lineweight(((flags & 0x3E0) >> 5) as u8));
+                obj.i(290, (flags & 16 != 0) as i64);
+                o.href()?; // plot style
+                if ver >= Ver::R2007 {
+                    o.href()?; // material
+                }
+                let lt = o.href()?;
+                obj.push(6, V::Name(lt));
+            }
+            "STYLE" => {
+                let _vertical = o.d.b()?;
+                let shape = o.d.b()?;
+                let h = o.d.bd()?;
+                let w = o.d.bd()?;
+                let obl = o.d.bd()?;
+                o.d.rc()?;
+                o.d.bd()?;
+                let font = o.tv()?;
+                let big = o.tv()?;
+                if shape {
+                    obj.name.clear();
+                }
+                obj.f(40, h);
+                obj.f(41, w);
+                obj.f(50, obl.to_degrees());
+                obj.s(3, font);
+                obj.s(4, big);
+            }
+            "LTYPE" => {
+                let desc = o.tv()?;
+                let len = o.d.bd()?;
+                o.d.rc()?;
+                let n = o.d.rc()?;
+                obj.s(3, desc);
+                obj.i(72, 65);
+                obj.i(73, n as i64);
+                obj.f(40, len);
+                for _ in 0..n {
+                    let dash = o.d.bd()?;
+                    o.d.bs()?;
+                    o.d.rd()?;
+                    o.d.rd()?;
+                    o.d.bd()?;
+                    o.d.bd()?;
+                    o.d.bs()?;
+                    obj.f(49, dash);
+                }
+            }
+            "LAYOUT" => {
+                o.tv()?;
+                o.tv()?;
+                o.d.bs()?;
+                for _ in 0..4 {
+                    o.d.bd()?;
+                }
+                let pw = o.d.bd()?;
+                let ph = o.d.bd()?;
+                o.tv()?;
+                o.d.bd2()?;
+                let units = o.d.bs()?;
+                let rotation = o.d.bs()?;
+                o.d.bs()?;
+                o.d.bd2()?;
+                o.d.bd2()?;
+                if ver < Ver::R2004 {
+                    o.tv()?;
+                }
+                o.d.bd()?;
+                o.d.bd()?;
+                o.tv()?;
+                o.d.bs()?;
+                o.d.bd()?;
+                o.d.bd2()?;
+                if ver >= Ver::R2004 {
+                    o.d.bs()?;
+                    o.d.bs()?;
+                    o.d.bs()?;
+                }
+                let name = o.tv()?;
+                let tab = o.d.bl()?;
+                obj.f(44, pw);
+                obj.f(45, ph);
+                obj.i(72, units as i64);
+                obj.i(73, rotation as i64);
+                obj.s(100, "AcDbLayout".into());
+                obj.s(1, name.clone());
+                obj.i(71, tab as i64);
+                obj.name = name;
+                if ver >= Ver::R2004 {
+                    o.href()?; // plot view
+                }
+                if ver >= Ver::R2007 {
+                    o.href()?; // visual style
+                }
+                obj.link = o.href()?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
