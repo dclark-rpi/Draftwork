@@ -78,7 +78,7 @@ with their viewports.
 
 ## Next steps ⏳
 1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
-2. Dimension text placement, tolerances and unit formats.
+2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.

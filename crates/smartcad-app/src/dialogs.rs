@@ -770,7 +770,7 @@ pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     }
     if app.show_dimstyle {
         let mut open = true;
-        centered(egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 540.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true), ctx, "dimstyle").show(ctx, |ui| dimstyle_manager(app, ui));
+        centered(egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 430.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true), ctx, "dimstyle").show(ctx, |ui| dimstyle_manager(app, ui));
         app.show_dimstyle = open;
     }
     if let Some(p) = app.pending.clone() {
@@ -1467,54 +1467,112 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
         ui.add_space(14.0);
         ui.vertical(|ui| {
             let Some(mut st) = app.doc.dim_styles.get(&sel).cloned() else { return };
+            let text_styles: Vec<String> = app.doc.text_styles.iter().map(|t| t.name.clone()).collect();
             let before = st.clone();
             ui.label(RichText::new(tf!("Properties of \"{}\"", st.name)).strong());
             ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-            egui::Grid::new("dimstyle_grid").num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
+            // Fixed width: separators and grids would otherwise grow the window.
+            ui.set_width(430.0);
+            // Tabs as in the AutoCAD "Modify Dimension Style" dialog.
+            let tab_id = Id::NULL.with("dimstyle_tab");
+            let mut tab: usize = ui.data_mut(|d| d.get_temp(tab_id)).unwrap_or(0);
+            ui.horizontal(|ui| {
+                for (i, name) in ["Lines and arrows", "Text", "Fit", "Units", "Tolerances"].iter().enumerate() {
+                    if ui.selectable_label(tab == i, t!(name)).clicked() {
+                        tab = i;
+                    }
+                }
+            });
+            ui.data_mut(|d| d.insert_temp(tab_id, tab));
+            ui.separator();
+            egui::Grid::new(("dimstyle_grid", tab)).num_columns(2).spacing(vec2(12.0, 7.0)).min_col_width(200.0).show(ui, |ui| {
                 let num = |ui: &mut Ui, label: &str, v: &mut f64| {
                     ui.label(t!(label));
                     ui.add(DragValue::new(v).speed(0.05).range(0.0..=1e6).max_decimals(4));
                     ui.end_row();
                 };
-                num(ui, "Text height", &mut st.text_height);
-                num(ui, "Arrow size", &mut st.arrow_size);
-                num(ui, "Offset from origin (extension)", &mut st.ext_offset);
-                num(ui, "Extend beyond dimension line", &mut st.ext_extend);
-                num(ui, "Text offset from dimension line", &mut st.text_gap);
-                num(ui, "Baseline spacing", &mut st.baseline_spacing);
-                // Fit: annotative (follows the annotation scale) or a fixed overall scale.
-                ui.label(t!("Annotative"));
-                ui.checkbox(&mut st.annotative, "").on_hover_text(t!("Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale"));
-                ui.end_row();
-                ui.add_enabled_ui(!st.annotative, |ui| ui.label(t!("Overall scale (DIMSCALE)")));
-                ui.add_enabled(!st.annotative, DragValue::new(&mut st.scale).speed(0.05).range(0.0..=1e6).max_decimals(4));
-                ui.end_row();
-                ui.label(t!("Precision"));
-                ui.add(DragValue::new(&mut st.decimals).range(0..=8));
-                ui.end_row();
-                ui.label(t!("Decimal separator"));
-                ui.horizontal(|ui| {
-                    ui.radio_value(&mut st.decimal_separator, ',', t!("Comma"));
-                    ui.radio_value(&mut st.decimal_separator, '.', t!("Period"));
-                });
-                ui.end_row();
-                ui.label(t!("Arrowheads"));
-                ComboBox::from_id_salt("dim_arrow").selected_text(st.arrow.label()).show_ui(ui, |ui| {
-                    for a in smartcad_core::ArrowKind::ALL {
-                        ui.selectable_value(&mut st.arrow, a, a.label());
+                match tab {
+                    0 => {
+                        ui.label(t!("Line color"));
+                        color_picker(ui, &mut st.line_color, true);
+                        ui.end_row();
+                        num(ui, "Baseline spacing", &mut st.baseline_spacing);
+                        num(ui, "Extend beyond dimension line", &mut st.ext_extend);
+                        num(ui, "Offset from origin (extension)", &mut st.ext_offset);
+                        // Extension lines (DIMSE1, DIMSE2).
+                        ui.label(t!("Suppress extension lines"));
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut st.suppress_ext1, t!("1st"));
+                            ui.checkbox(&mut st.suppress_ext2, t!("2nd"));
+                        });
+                        ui.end_row();
+                        ui.label(t!("Arrowheads"));
+                        ComboBox::from_id_salt("dim_arrow").selected_text(st.arrow.label()).show_ui(ui, |ui| {
+                            for a in smartcad_core::ArrowKind::ALL {
+                                ui.selectable_value(&mut st.arrow, a, a.label());
+                            }
+                        });
+                        ui.end_row();
+                        num(ui, "Arrow size", &mut st.arrow_size);
                     }
-                });
-                ui.end_row();
-                ui.label(t!("Line color"));
-                color_picker(ui, &mut st.line_color, true);
-                ui.end_row();
-                ui.label(t!("Text color"));
-                ui.push_id("dimtxtcol", |ui| color_picker(ui, &mut st.text_color, true));
-                ui.end_row();
-                ui.label(t!("Suffix"));
-                ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(80.0));
-                ui.end_row();
+                    1 => {
+                        // Text: style, color, height and placement (DIMTXSTY, DIMTAD).
+                        ui.label(t!("Text style"));
+                        ComboBox::from_id_salt("dim_txsty").selected_text(st.text_style.clone()).show_ui(ui, |ui| {
+                            for n in &text_styles {
+                                ui.selectable_value(&mut st.text_style, n.clone(), n);
+                            }
+                        });
+                        ui.end_row();
+                        ui.label(t!("Text color"));
+                        ui.push_id("dimtxtcol", |ui| color_picker(ui, &mut st.text_color, true));
+                        ui.end_row();
+                        num(ui, "Text height", &mut st.text_height);
+                        ui.label(t!("Text placement"));
+                        ui.horizontal(|ui| {
+                            ui.radio_value(&mut st.text_above, true, t!("Above the line"));
+                            ui.radio_value(&mut st.text_above, false, t!("Centered"));
+                        });
+                        ui.end_row();
+                        num(ui, "Text offset from dimension line", &mut st.text_gap);
+                    }
+                    2 => {
+                        // Fit: annotative (follows the annotation scale) or a fixed overall scale.
+                        ui.label(t!("Annotative"));
+                        ui.checkbox(&mut st.annotative, "").on_hover_text(t!("Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale"));
+                        ui.end_row();
+                        ui.add_enabled_ui(!st.annotative, |ui| ui.label(t!("Overall scale (DIMSCALE)")));
+                        ui.add_enabled(!st.annotative, DragValue::new(&mut st.scale).speed(0.05).range(0.0..=1e6).max_decimals(4));
+                        ui.end_row();
+                    }
+                    3 => {
+                        ui.label(t!("Precision"));
+                        ui.add(DragValue::new(&mut st.decimals).range(0..=8));
+                        ui.end_row();
+                        ui.label(t!("Decimal separator"));
+                        ui.horizontal(|ui| {
+                            ui.radio_value(&mut st.decimal_separator, ',', t!("Comma"));
+                            ui.radio_value(&mut st.decimal_separator, '.', t!("Period"));
+                        });
+                        ui.end_row();
+                        ui.label(t!("Suffix"));
+                        ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(80.0));
+                        ui.end_row();
+                    }
+                    _ => {
+                        // Tolerances (DIMTOL, DIMTP, DIMTM).
+                        ui.label(t!("Tolerances"));
+                        ui.checkbox(&mut st.tolerance, t!("Show (equal values = ±)"));
+                        ui.end_row();
+                        ui.add_enabled_ui(st.tolerance, |ui| ui.label(t!("Upper value")));
+                        ui.add_enabled(st.tolerance, DragValue::new(&mut st.tol_plus).speed(0.01).range(0.0..=1e6).max_decimals(4));
+                        ui.end_row();
+                        ui.add_enabled_ui(st.tolerance, |ui| ui.label(t!("Lower value")));
+                        ui.add_enabled(st.tolerance, DragValue::new(&mut st.tol_minus).speed(0.01).range(0.0..=1e6).max_decimals(4));
+                        ui.end_row();
+                    }
+                }
             });
             });
             ui.add_space(14.0);

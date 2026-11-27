@@ -64,6 +64,18 @@ pub struct DimStyle {
     pub suffix: String,
     /// Annotative style: the overall scale follows the drawing annotation scale.
     pub annotative: bool,
+    /// DIMTXSTY: text style of the dimension text.
+    pub text_style: String,
+    /// DIMTAD: text above the dimension line (true) or centered in a gap of the line.
+    pub text_above: bool,
+    /// DIMSE1 / DIMSE2: first / second extension line suppressed.
+    pub suppress_ext1: bool,
+    pub suppress_ext2: bool,
+    /// DIMTOL: tolerances appended to the measurement.
+    pub tolerance: bool,
+    /// DIMTP / DIMTM: upper and lower tolerance (equal values = symmetric ±).
+    pub tol_plus: f64,
+    pub tol_minus: f64,
 }
 
 impl DimStyle {
@@ -85,7 +97,21 @@ impl DimStyle {
             text_color: Color::ByBlock,
             suffix: String::new(),
             annotative: false,
+            text_style: "Standard".into(),
+            text_above: true,
+            suppress_ext1: false,
+            suppress_ext2: false,
+            tolerance: false,
+            tol_plus: 0.1,
+            tol_minus: 0.1,
         }
+    }
+
+    /// Number with the style precision and separator, without suffix.
+    pub fn format_plain(&self, v: f64) -> String {
+        let s = format!("{:.*}", self.decimals, v);
+        let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
+        s.replace('.', &self.decimal_separator.to_string())
     }
 
     /// Formats a measurement with the style precision (trailing zeros suppressed).
@@ -187,18 +213,50 @@ impl Builder<'_> {
         }
     }
 
-    /// Text centered on `at`, rotated by `angle`, sitting above the point by the text gap.
-    fn text(&mut self, at: Point2, angle: f64, value: &str) {
+    /// Estimated width of a dimension text (the exact width depends on the font).
+    fn text_width(&self, value: &str) -> f64 {
+        value.chars().count() as f64 * self.st.text_height * self.s() * 0.72
+    }
+
+    /// Text centered on `at`, rotated by `angle`: above the point by the text gap, or
+    /// centered on it when the style puts the text inside the dimension line.
+    /// Tolerances are added after the measurement.
+    fn text(&mut self, at: Point2, angle: f64, value: &str, centered_ok: bool) {
         let h = self.st.text_height * self.s();
         let a = readable(angle);
-        let up = Vec2::from_angle(a).perp();
-        let base = at + up * (self.st.text_gap * self.s());
+        let dir = Vec2::from_angle(a);
+        let up = dir.perp();
+        let centered = centered_ok && !self.st.text_above;
+        let (base, v_align) = if centered { (at, VAlign::Middle) } else { (at + up * (self.st.text_gap * self.s()), VAlign::Bottom) };
         let mut t = Text::new(base, h, value);
         t.rotation = a;
         t.h_align = HAlign::Center;
-        t.v_align = VAlign::Bottom;
+        t.v_align = v_align;
         t.align_point = Some(base);
+        t.style = self.st.text_style.clone();
         self.out.push(Entity::new(t).with_color(self.st.text_color));
+        if self.st.tolerance && !(self.st.tol_plus == 0.0 && self.st.tol_minus == 0.0) {
+            // Tolerances: "±t" when symmetric, otherwise stacked "+tp" / "-tm".
+            let half = self.text_width(value) / 2.0 + h * 0.15;
+            let mid_y = if centered { 0.0 } else { h / 2.0 };
+            let origin = base + dir * half + up * mid_y;
+            let push = |out: &mut Vec<Entity>, at: Point2, th: f64, s: String, color: Color| {
+                let mut t = Text::new(at, th, &s);
+                t.rotation = a;
+                t.h_align = HAlign::Left;
+                t.v_align = VAlign::Middle;
+                t.align_point = Some(at);
+                t.style = self.st.text_style.clone();
+                out.push(Entity::new(t).with_color(color));
+            };
+            if (self.st.tol_plus - self.st.tol_minus).abs() < 1e-12 {
+                push(&mut self.out, origin, h, format!("±{}", self.st.format_plain(self.st.tol_plus)), self.st.text_color);
+            } else {
+                let th = h * 0.7;
+                push(&mut self.out, origin + up * (th * 0.65), th, format!("+{}", self.st.format_plain(self.st.tol_plus)), self.st.text_color);
+                push(&mut self.out, origin - up * (th * 0.65), th, format!("-{}", self.st.format_plain(self.st.tol_minus)), self.st.text_color);
+            }
+        }
     }
 }
 
@@ -212,7 +270,10 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
             let n = d.perp();
             let q1 = p1 + n * (line_point - p1).dot(n);
             let q2 = p2 + n * (line_point - p2).dot(n);
-            for (p, q) in [(p1, q1), (p2, q2)] {
+            for (p, q, suppressed) in [(p1, q1, st.suppress_ext1), (p2, q2, st.suppress_ext2)] {
+                if suppressed {
+                    continue;
+                }
                 let v = q - p;
                 let len = v.length();
                 if len > 1e-12 {
@@ -220,17 +281,25 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
                     b.line(p + u * (st.ext_offset * s).min(len), q + u * (st.ext_extend * s));
                 }
             }
-            b.line(q1, q2);
             let dir = q2 - q1;
             let m = dir.length();
+            let mid = q1.midpoint(q2);
+            let value = (p2 - p1).dot(d).abs();
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            // Centered text: the dimension line is interrupted around it (when it fits).
+            let gap = b.text_width(&txt) / 2.0 + st.text_gap * s;
+            if !st.text_above && m > 2.0 * gap + 1e-9 {
+                let u = dir / m;
+                b.line(q1, mid - u * gap);
+                b.line(mid + u * gap, q2);
+            } else {
+                b.line(q1, q2);
+            }
             if m > 1e-12 {
                 b.arrow(q1, -dir);
                 b.arrow(q2, dir);
             }
-            let mid = q1.midpoint(q2);
-            let value = (p2 - p1).dot(d).abs();
-            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
-            b.text(mid, angle, &txt);
+            b.text(mid, angle, &txt, m > 2.0 * gap);
             (value, txt, mid)
         }
         DimGeom::Radius { center, radius, text_point } | DimGeom::Diameter { center, radius, text_point } => {
@@ -257,7 +326,7 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
                     b.arrow(far, -dir);
                 }
             }
-            b.text(text_point, dir.angle(), &txt);
+            b.text(text_point, dir.angle(), &txt, false);
             (value, txt, text_point)
         }
         DimGeom::Angular { vertex, a1, a2, arc_point } => {
@@ -275,7 +344,7 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
             let txt = text_override.map(str::to_string).unwrap_or_else(|| format!("{}°", st.format(deg).trim_end_matches(&st.suffix)));
             let mid_a = a1 + sweep / 2.0;
             let tp = vertex.polar(mid_a, r);
-            b.text(tp, mid_a - FRAC_PI_2, &txt);
+            b.text(tp, mid_a - FRAC_PI_2, &txt, false);
             (sweep, txt, tp)
         }
     };
@@ -496,6 +565,38 @@ mod tests {
                 _ => None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn text_placement_suppression_and_tolerances() {
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let lines = |b: &DimBuild| b.entities.iter().filter(|e| matches!(e.kind, EntityKind::Line(_))).count();
+        let texts = |b: &DimBuild| -> Vec<String> {
+            b.entities.iter().filter_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some(t.value.clone()),
+                _ => None,
+            }).collect()
+        };
+        let mut st = DimStyle::iso25("T");
+        // Above: 2 extension lines + 1 dimension line.
+        assert_eq!(lines(&build(&st, &g, None)), 3);
+        // Centered: the dimension line is split in two around the text.
+        st.text_above = false;
+        assert_eq!(lines(&build(&st, &g, None)), 4);
+        // Both extension lines suppressed.
+        st.suppress_ext1 = true;
+        st.suppress_ext2 = true;
+        assert_eq!(lines(&build(&st, &g, None)), 2);
+        // Symmetric and stacked tolerances.
+        st.tolerance = true;
+        st.tol_plus = 0.1;
+        st.tol_minus = 0.1;
+        assert_eq!(texts(&build(&st, &g, None)), vec!["100".to_string(), "±0,1".to_string()]);
+        st.tol_minus = 0.05;
+        assert_eq!(texts(&build(&st, &g, None)), vec!["100".to_string(), "+0,1".to_string(), "-0,05".to_string()]);
+        // The text style is used by the dimension text.
+        st.text_style = "ISO".into();
+        assert!(build(&st, &g, None).entities.iter().any(|e| matches!(&e.kind, EntityKind::Text(t) if t.style == "ISO")));
     }
 
     #[test]

@@ -1005,3 +1005,17 @@ str	Dock on the right	Ancora a destra
 str	Dock on the left	Ancora a sinistra
 str	Collapse (auto-hide)	Comprimi (nascondi automaticamente)
 str	Palette options	Opzioni della palette
+str	Text style	Stile di testo
+str	Text placement	Posizione del testo
+str	Above the line	Sopra la linea
+str	Centered	Centrato
+str	Suppress extension lines	Sopprimi linee di estensione
+str	1st	1ª
+str	2nd	2ª
+str	Tolerances	Tolleranze
+str	Show (equal values = ±)	Mostra (valori uguali = ±)
+str	Lines and arrows	Linee e frecce
+str	Fit	Adatta
+str	Units	Unità
+str	Upper value	Valore superiore
+str	Lower value	Valore inferiore

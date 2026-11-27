@@ -501,8 +501,10 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     // STYLE
     let styles: Vec<_> = doc.text_styles.iter().collect();
     table_start(w, "STYLE", hd::STYLE_TABLE, styles.len());
+    let mut style_handles: Vec<(String, u64)> = vec![];
     for s in styles {
-        record_start(w, "STYLE", hd::STYLE_TABLE, "AcDbTextStyleTableRecord");
+        let sh = record_start(w, "STYLE", hd::STYLE_TABLE, "AcDbTextStyleTableRecord");
+        style_handles.push((s.name.to_uppercase(), sh));
         w.s(2, &s.name);
         w.pair(70, 0);
         w.f(40, s.height);
@@ -567,6 +569,16 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
             w.f(147, d.text_gap);
             w.pair(271, d.decimals);
             w.pair(278, d.decimal_separator as u32);
+            // Text placement, extension line suppression and tolerances.
+            w.pair(77, if d.text_above { 1 } else { 0 });
+            w.pair(75, if d.suppress_ext1 { 1 } else { 0 });
+            w.pair(76, if d.suppress_ext2 { 1 } else { 0 });
+            w.pair(71, if d.tolerance { 1 } else { 0 });
+            w.f(47, d.tol_plus);
+            w.f(48, d.tol_minus);
+            if let Some((_, sh)) = style_handles.iter().find(|(n, _)| *n == d.text_style.to_uppercase()) {
+                w.h(340, *sh);
+            }
             if d.annotative {
                 // Same xdata AutoCAD uses for annotative styles.
                 w.pair(1001, "AcadAnnotative");
@@ -1219,7 +1231,20 @@ WIPEOUT
                 x.overrides.arrow_size = Some(1.8);
             }
         });
+        {
+            let mut st = d.dim_styles.get("Annotative").unwrap().clone();
+            st.text_above = false;
+            st.suppress_ext2 = true;
+            st.tolerance = true;
+            st.tol_plus = 0.2;
+            st.tol_minus = 0.1;
+            st.text_style = "Standard".into();
+            d.dim_styles.insert(st);
+        }
         let (d2, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        let st2 = d2.dim_styles.get("Annotative").unwrap();
+        assert!(!st2.text_above && !st2.suppress_ext1 && st2.suppress_ext2 && st2.tolerance);
+        assert_eq!((st2.tol_plus, st2.tol_minus, st2.text_style.as_str()), (0.2, 0.1, "Standard"));
         assert!(d2.dim_styles.get("Annotative").unwrap().annotative);
         assert_eq!(d2.header.annotation_scale, 50.0);
         let dim = d2.entities().find_map(|e| match &e.kind {

@@ -215,6 +215,8 @@ fn read_color(rec: &Rec, code_aci: i32) -> Color {
 }
 
 fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String, String>) {
+    // Text style handle -> name (DIMSTYLE code 340 refers to the text style).
+    let mut style_handles: HashMap<String, String> = HashMap::new();
     for rec in split_records(pairs) {
         match rec.kind.as_str() {
             "BLOCK_RECORD" => {
@@ -261,6 +263,15 @@ fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String,
                     d.decimal_separator = c;
                 }
                 // AutoCAD marks annotative styles with this xdata (second value 1 = annotative).
+                d.text_above = rec.i(77).unwrap_or(0) != 0;
+                d.suppress_ext1 = rec.i(75).unwrap_or(0) != 0;
+                d.suppress_ext2 = rec.i(76).unwrap_or(0) != 0;
+                d.tolerance = rec.i(71).unwrap_or(0) != 0;
+                d.tol_plus = rec.fd(47, 0.0);
+                d.tol_minus = rec.fd(48, 0.0);
+                if let Some(name) = rec.s(340).and_then(|h| style_handles.get(&h.trim().to_uppercase()).cloned()) {
+                    d.text_style = name;
+                }
                 d.annotative = xdata_list(&rec, "AcadAnnotative", "AnnotativeData")
                     .is_some_and(|l| l.iter().filter(|p| p.code == 1070).nth(1).is_some_and(|p| p.i() == 1));
                 if d.annotative && d.scale <= 0.0 {
@@ -275,6 +286,9 @@ fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String,
             }
             "STYLE" => {
                 let Some(name) = rec.s(2) else { continue };
+                if let Some(h) = rec.s(5) {
+                    style_handles.insert(h.trim().to_uppercase(), name.clone());
+                }
                 if name.is_empty() {
                     continue; // unnamed shape styles
                 }

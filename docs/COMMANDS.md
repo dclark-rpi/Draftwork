@@ -100,7 +100,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 - **Options → Display → Language**: System, English or Italian.
 
 ## Dimension sizes
-- **Dimension style** (DIMSTYLE): text height, arrow size and overall scale; changing them updates the dimensions using the style.
+- **Dimension style** (DIMSTYLE), with the tabs Lines and arrows, Text, Fit, Units, Tolerances and a live preview: line color, baseline spacing, extension lines (offset, extension, suppression of the 1st/2nd), arrowheads and size, text style, color, height and placement (above the line or centered in the line), overall scale or annotative, precision, decimal separator, suffix, tolerances (± when equal, otherwise stacked). Changes update the dimensions using the style.
 - **Annotative** styles: sizes are paper sizes, multiplied by the **annotation scale** chosen in the status bar (or with CANNOSCALE): at 1:50 a 2.5 text is 125 drawing units.
 - **Overrides** of a single dimension: Properties palette → Dimension (overall scale, text height, arrow size; ↺ goes back to the style value). Saved in DXF as AutoCAD does (DSTYLE xdata).
 
