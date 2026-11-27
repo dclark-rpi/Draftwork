@@ -1,6 +1,6 @@
 [package]
 name = "smartcad-plot"
-description = "Vector PDF plotting of SmartCAD drawings"
+description = "Plotting of SmartCAD drawings: vector PDF and Windows printers"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -13,3 +13,6 @@ smartcad-core.workspace = true
 
 [dev-dependencies]
 smartcad-dxf.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps"] }

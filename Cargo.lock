@@ -3359,6 +3359,7 @@ dependencies = [
  "smartcad-dxf",
  "smartcad-geom",
  "smartcad-i18n",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

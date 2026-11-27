@@ -65,7 +65,7 @@ DIMBASELINE**, DIMSTYLE.
 Blocks: **BLOCK, INSERT** (dialog with thumbnails), **WBLOCK**, PURGE, attributes.
 
 Plotting: **PLOT** with an AutoCAD-style dialog — page setup (`<Previous plot>`),
-plotter, ISO/ANSI/ARCH paper sizes, plot area (Display, Extents, Window<, Layout),
+PDF plotter or Windows printers (vector output through the driver, copies), ISO/ANSI/ARCH paper sizes, plot area (Display, Extents, Window<, Layout),
 plot offset or centering, standard scales or fit to paper, scale lineweights, plot style
 tables (monochrome, grayscale), plot stamp, portrait/landscape/upside-down, partial and
 full-screen preview. **-PLOT** chooses the area on the command line. Layouts plot at 1:1
@@ -81,7 +81,7 @@ with their viewports.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
 6. SHX fonts and text styles with real fonts.
 7. Native DWG reader (R2000–R2018) to remove the dependency on external converters.
-8. Plotting to Windows printers and raster output (PNG); named page setups.
+8. Raster output (PNG) and named page setups.
 9. Plugins / scripting (Lua or WASM) and ribbon customization.
 
 ## Architectural principles

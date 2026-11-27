@@ -992,3 +992,8 @@ str	New\nLayout	Nuovo\nlayout
 str	New layout (A3): draw in paper space, add viewports with MVIEW	Nuovo layout (A3): disegnare nello spazio carta, aggiungere finestre con MVISTA
 str	MVIEW (MV): creates a viewport in the active layout	MVISTA (MV): crea una finestra nel layout attivo
 str	Viewport	Finestra
+str	Windows system printer driver	Driver di stampa di Windows
+str	Vector output through the printer driver	Uscita vettoriale tramite il driver della stampante
+str	Plotting to {}...	Stampa su {} in corso...
+str	Plot and Publish job complete: {}	Stampa e pubblicazione completate: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	Stampa e pubblicazione completate: {} (ridotta al {}% per stare nel foglio della stampante)

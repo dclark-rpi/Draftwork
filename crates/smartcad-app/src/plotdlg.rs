@@ -52,6 +52,13 @@ pub struct PlotDialog {
     pub stamp_on: bool,
     /// Plotter selected (false = "None": the plot button is disabled).
     pub plotter: bool,
+    /// Windows printer selected instead of the PDF plotter.
+    pub printer: Option<String>,
+    /// Installed printers (read when the dialog opens).
+    pub printers: Vec<String>,
+    pub copies: u32,
+    /// Printer output written to a file instead of the device.
+    pub to_file: bool,
     /// Layout being plotted (`None` = model space).
     pub layout: Option<usize>,
     /// Page setup: 0 = <None>, 1 = <Previous plot>.
@@ -78,6 +85,10 @@ impl PlotDialog {
             open_after: true,
             stamp_on: false,
             plotter: true,
+            printer: None,
+            printers: vec![],
+            copies: 1,
+            to_file: false,
             layout,
             page_setup: 0,
             more: true,
@@ -89,7 +100,7 @@ impl PlotDialog {
     pub fn open(app: &SmartCadApp) -> Self {
         let display = app.view.world_bbox();
         let layout = app.active_layout;
-        match &app.last_plot {
+        let mut d = match &app.last_plot {
             Some(prev) if prev.layout.is_some() == layout.is_some() => {
                 let mut d = prev.clone();
                 d.display = display;
@@ -102,7 +113,12 @@ impl PlotDialog {
                 d
             }
             _ => Self::new(display, layout),
+        };
+        d.printers = printers();
+        if d.printer.as_ref().is_some_and(|p| !d.printers.contains(p)) {
+            d.printer = None;
         }
+        d
     }
 
     /// Dialog for a plot area picked on the command line (-PLOT).
@@ -300,16 +316,41 @@ fn left_column(app: &mut SmartCadApp, dlg: &mut PlotDialog, ui: &mut Ui, action:
                 ui.set_width(300.0);
                 ui.horizontal(|ui| {
                     ui.label(t!("Name:"));
-                    ComboBox::from_id_salt("plot_device").width(240.0).selected_text(if dlg.plotter { PLOTTER } else { t!("None") }).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut dlg.plotter, false, t!("None"));
-                        ui.selectable_value(&mut dlg.plotter, true, format!("🖨 {PLOTTER}"));
+                    let current = match (&dlg.printer, dlg.plotter) {
+                        (_, false) => t!("None").to_string(),
+                        (Some(p), true) => p.clone(),
+                        (None, true) => PLOTTER.to_string(),
+                    };
+                    ComboBox::from_id_salt("plot_device").width(240.0).height(360.0).selected_text(current).show_ui(ui, |ui| {
+                        if ui.selectable_label(!dlg.plotter, t!("None")).clicked() {
+                            dlg.plotter = false;
+                        }
+                        if ui.selectable_label(dlg.plotter && dlg.printer.is_none(), format!("🖨 {PLOTTER}")).clicked() {
+                            dlg.plotter = true;
+                            dlg.printer = None;
+                        }
+                        for p in dlg.printers.clone() {
+                            if ui.selectable_label(dlg.printer.as_ref() == Some(&p), format!("🖨 {p}")).clicked() {
+                                dlg.plotter = true;
+                                dlg.printer = Some(p);
+                            }
+                        }
                     });
                 });
                 let dim = ui.visuals().weak_text_color();
-                ui.label(RichText::new(format!("{} {}", t!("Plotter:"), if dlg.plotter { t!("Vector PDF writer") } else { t!("None") })).color(dim));
-                ui.label(RichText::new(format!("{} {}", t!("Where:"), t!("File"))).color(dim));
-                ui.label(RichText::new(format!("{} {}", t!("Description:"), t!("Plots to an Adobe PDF file"))).color(dim));
-                ui.add_enabled(false, egui::Checkbox::new(&mut true, t!("Plot to file")));
+                let (plotter, place, desc) = match (&dlg.printer, dlg.plotter) {
+                    (_, false) => (t!("None").to_string(), "-".to_string(), "-".to_string()),
+                    (Some(p), true) => (t!("Windows system printer driver").to_string(), p.clone(), t!("Vector output through the printer driver").to_string()),
+                    (None, true) => (t!("Vector PDF writer").to_string(), t!("File").to_string(), t!("Plots to an Adobe PDF file").to_string()),
+                };
+                ui.label(RichText::new(format!("{} {}", t!("Plotter:"), plotter)).color(dim));
+                ui.label(RichText::new(format!("{} {}", t!("Where:"), place)).color(dim));
+                ui.label(RichText::new(format!("{} {}", t!("Description:"), desc)).color(dim));
+                if dlg.printer.is_some() {
+                    ui.checkbox(&mut dlg.to_file, t!("Plot to file"));
+                } else {
+                    ui.add_enabled(false, egui::Checkbox::new(&mut true, t!("Plot to file")));
+                }
             });
             paper_thumbnail(ui, dlg.sheet(app));
         });
@@ -331,8 +372,13 @@ fn left_column(app: &mut SmartCadApp, dlg: &mut PlotDialog, ui: &mut Ui, action:
             });
         });
         group(ui, "Number of copies", |ui| {
-            let mut one = 1u32;
-            ui.add_enabled(false, DragValue::new(&mut one).range(1..=1));
+            // Copies only make sense on a printer (as in AutoCAD).
+            if dlg.printer.is_some() && !dlg.to_file {
+                ui.add(DragValue::new(&mut dlg.copies).range(1..=99));
+            } else {
+                let mut one = 1u32;
+                ui.add_enabled(false, DragValue::new(&mut one).range(1..=1));
+            }
         });
     });
     ui.horizontal_top(|ui| {
@@ -604,19 +650,57 @@ fn now_text() -> String {
 }
 
 /// "Browse for Plot File", then writes the PDF.
+/// Installed Windows printers.
+fn printers() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        smartcad_plot::winprint::printers()
+    }
+    #[cfg(not(windows))]
+    {
+        vec![]
+    }
+}
+
+/// Plots: to the selected Windows printer (in the background) or to a PDF file.
 fn plot_to_file(app: &mut SmartCadApp, dlg: &PlotDialog) -> bool {
     let stem = app.doc.file_path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| t!("Drawing1").into());
-    let name = match dlg.layout(app) {
-        Some(l) => format!("{stem}-{}.pdf", l.name),
-        None => format!("{stem}-{}.pdf", t!("Model")),
+    let base = match dlg.layout(app) {
+        Some(l) => format!("{stem}-{}", l.name),
+        None => format!("{stem}-{}", t!("Model")),
     };
-    let Some(path) = rfd::FileDialog::new().set_title(t!("Browse for Plot File")).set_file_name(name).add_filter("PDF", &["pdf"]).save_file() else {
+    let sheet = match dlg.layout(app) {
+        Some(l) => smartcad_plot::sheet_layout(&app.full_document(), l, &dlg.settings),
+        None => smartcad_plot::sheet_model(&app.doc, &dlg.settings),
+    };
+    #[cfg(windows)]
+    if let Some(printer) = dlg.printer.clone() {
+        if app.job.is_some() {
+            app.engine.print("Wait for the current operation to finish.");
+            return false;
+        }
+        let output = if dlg.to_file {
+            let Some(p) = rfd::FileDialog::new().set_title(t!("Browse for Plot File")).set_file_name(format!("{base}.prn")).save_file() else {
+                return false;
+            };
+            Some(p)
+        } else {
+            None
+        };
+        let copies = dlg.copies.clamp(1, 99) as u16;
+        let landscape = sheet.width > sheet.height;
+        app.engine.print(tf!("Plotting to {}...", printer));
+        app.job = Some(crate::files::spawn(move || match smartcad_plot::winprint::print_sheet(&printer, &sheet, landscape, copies, output.as_deref()) {
+            Ok(fit) if fit > 0.999 => crate::files::JobResult::Message(tf!("Plot and Publish job complete: {}", printer)),
+            Ok(fit) => crate::files::JobResult::Message(tf!("Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)", printer, (fit * 100.0).round())),
+            Err(e) => crate::files::JobResult::Error(e),
+        }));
+        return true;
+    }
+    let Some(path) = rfd::FileDialog::new().set_title(t!("Browse for Plot File")).set_file_name(format!("{base}.pdf")).add_filter("PDF", &["pdf"]).save_file() else {
         return false;
     };
-    let pdf = match dlg.layout(app) {
-        Some(l) => smartcad_plot::plot_layout_pdf(&app.full_document(), l, &dlg.settings),
-        None => smartcad_plot::plot_pdf(&app.doc, &dlg.settings),
-    };
+    let pdf = smartcad_plot::sheet_pdf(&sheet);
     match std::fs::write(&path, pdf) {
         Ok(()) => {
             let scale = if dlg.is_layout() { "1:1".to_string() } else { dlg.settings.scale_label() };

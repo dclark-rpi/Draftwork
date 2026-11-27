@@ -638,6 +638,7 @@ impl SmartCadApp {
                     self.do_pending(p);
                 }
             }
+            JobResult::Message(m) => self.engine.print(m),
             JobResult::Error(e) => self.engine.print(tf!("Error: {}", e)),
         }
     }

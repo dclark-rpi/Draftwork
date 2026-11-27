@@ -71,8 +71,10 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 
 ## Plot dialog
 - **Page setup**: `<None>` or `<Previous plot>` (the last used settings).
-- **Printer/plotter**: `SmartCAD PDF.pc3`, a vector PDF writer; the file is chosen with
-  *Browse for Plot File*.
+- **Printer/plotter**: `SmartCAD PDF.pc3` (vector PDF writer, the file is chosen with
+  *Browse for Plot File*) or any installed Windows printer: vector output through the
+  printer driver, paper size and orientation passed to the driver, number of copies,
+  optional *Plot to file*. A sheet larger than the printer paper is scaled to fit.
 - **Paper size**: ISO A4–A0, B4–B3, ANSI A–E, Legal, ARCH C–E.
 - **Plot area**: Display, Extents, Window< (pick two corners), Layout.
 - **Plot offset**: X/Y from the printable area or *Center the plot*.

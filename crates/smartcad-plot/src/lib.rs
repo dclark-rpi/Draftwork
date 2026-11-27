@@ -10,6 +10,9 @@ use smartcad_core::{Document, Rgb};
 use smartcad_geom::{BBox, Point2, Vec2};
 use std::fmt::Write as _;
 
+#[cfg(windows)]
+pub mod winprint;
+
 /// Points per millimeter.
 const PT_PER_MM: f64 = 72.0 / 25.4;
 
@@ -270,31 +273,61 @@ fn pdf_string(s: &str) -> String {
     out
 }
 
-struct Content<'a> {
-    s: String,
+/// Drawing operation on the sheet, in millimeters (origin at the lower-left corner).
+/// The same list is written to PDF or sent to a Windows printer.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Op {
+    /// Polyline; `dash` is the dash pattern in mm (on, off, ...).
+    Stroke { pts: Vec<Point2>, closed: bool, width: f64, color: Rgb, dash: Option<Vec<f64>> },
+    /// Even-odd fill of the loops.
+    Fill { loops: Vec<Vec<Point2>>, color: Rgb },
+    /// Single line text (Helvetica metrics): `size` is the em size in mm, `angle` in
+    /// radians, `wf` the horizontal scale factor.
+    Text { origin: Point2, angle: f64, size: f64, wf: f64, text: String, color: Rgb },
+    /// Restricts the following operations to a rectangle until `PopClip`.
+    PushClip(BBox),
+    PopClip,
+}
+
+/// A plotted sheet: size in millimeters and its drawing operations.
+#[derive(Clone, Debug)]
+pub struct Sheet {
+    pub width: f64,
+    pub height: f64,
+    pub ops: Vec<Op>,
+    pub title: String,
+}
+
+/// Advance width of a text in the units of `size` (Helvetica metrics).
+pub fn text_advance(s: &str, size: f64) -> f64 {
+    text_width(s, size)
+}
+
+/// Converts display list items into sheet operations.
+struct Collector<'a> {
+    ops: Vec<Op>,
     st: &'a PlotSettings,
     /// Transform applied before the plot mapping (model → paper for viewports).
     pre: smartcad_geom::Affine2,
     k: f64,
-    last_color: Option<Rgb>,
-    last_width: f64,
 }
 
-impl Content<'_> {
-    fn pt(&self, p: Point2) -> (f64, f64) {
-        let q = self.st.to_paper(self.pre.apply(p));
-        (q.x * PT_PER_MM, q.y * PT_PER_MM)
+impl Collector<'_> {
+    fn p(&self, p: Point2) -> Point2 {
+        self.st.to_paper(self.pre.apply(p))
     }
 
-    fn color(&mut self, c: Rgb) -> Rgb {
+    fn pts(&self, pts: &[Point2]) -> Vec<Point2> {
+        pts.iter().map(|p| self.p(*p)).collect()
+    }
+
+    /// Plotted color: pen assignments; white (color 7) plots black, as in AutoCAD.
+    fn color(&self, c: Rgb) -> Rgb {
         if c == smartcad_core::render::MASK_RGB {
             // WIPEOUT masks plot as white paper.
-            self.s.push_str("1 1 1 RG 1 1 1 rg\n");
-            self.last_color = None;
-            return c;
+            return Rgb::WHITE;
         }
-        // White (color 7) plots black on paper, as in AutoCAD.
-        let c = match self.st.style {
+        match self.st.style {
             PlotStyle::Monochrome => Rgb::BLACK,
             _ if c == Rgb::WHITE => Rgb::BLACK,
             PlotStyle::Grayscale => {
@@ -304,35 +337,11 @@ impl Content<'_> {
                 Rgb(g, g, g)
             }
             PlotStyle::None => c,
-        };
-        if self.last_color != Some(c) {
-            let f = |v: u8| v as f64 / 255.0;
-            let _ = writeln!(self.s, "{:.3} {:.3} {:.3} RG {:.3} {:.3} {:.3} rg", f(c.0), f(c.1), f(c.2), f(c.0), f(c.1), f(c.2));
-            self.last_color = Some(c);
-        }
-        c
-    }
-
-    fn width(&mut self, mm: f64) {
-        let w = (mm * PT_PER_MM).max(0.1);
-        if (w - self.last_width).abs() > 1e-6 {
-            let _ = writeln!(self.s, "{w:.3} w");
-            self.last_width = w;
-        }
-    }
-
-    fn path(&mut self, pts: &[Point2], closed: bool) {
-        for (i, p) in pts.iter().enumerate() {
-            let (x, y) = self.pt(*p);
-            let _ = writeln!(self.s, "{x:.3} {y:.3} {}", if i == 0 { "m" } else { "l" });
-        }
-        if closed {
-            self.s.push_str("h\n");
         }
     }
 
     fn item(&mut self, it: &DrawItem) {
-        self.color(it.color);
+        let color = self.color(it.color);
         let lw = if self.st.lineweights { it.lineweight_mm } else { self.st.default_width_mm };
         let lw = if self.st.scale_lineweights { lw * self.st.mm_per_unit() } else { lw };
         match &it.prim {
@@ -340,38 +349,31 @@ impl Content<'_> {
                 if pts.len() < 2 {
                     return;
                 }
-                self.width((*width * self.k).max(lw));
-                let dashed = it.pattern.as_ref().filter(|p| p.iter().map(|v| v.abs()).sum::<f64>() * self.k > 0.5);
-                if let Some(pat) = dashed {
-                    let arr: Vec<String> = pat
-                        .iter()
-                        .map(|v| format!("{:.3}", (v.abs() * self.k * PT_PER_MM).max(0.01)))
-                        .collect();
-                    let _ = writeln!(self.s, "[{}] 0 d", arr.join(" "));
-                }
-                self.path(pts, *closed);
-                self.s.push_str("S\n");
-                if dashed.is_some() {
-                    self.s.push_str("[] 0 d\n");
-                }
+                let dash = it
+                    .pattern
+                    .as_ref()
+                    .filter(|p| p.iter().map(|v| v.abs()).sum::<f64>() * self.k > 0.5)
+                    .map(|p| p.iter().map(|v| (v.abs() * self.k).max(0.0035)).collect());
+                let op = Op::Stroke { pts: self.pts(pts), closed: *closed, width: (*width * self.k).max(lw), color, dash };
+                self.ops.push(op);
             }
             Prim::Fill { loops } => {
-                for l in loops.iter().filter(|l| l.len() >= 3) {
-                    self.path(l, true);
+                let loops: Vec<Vec<Point2>> = loops.iter().filter(|l| l.len() >= 3).map(|l| self.pts(l)).collect();
+                if !loops.is_empty() {
+                    self.ops.push(Op::Fill { loops, color });
                 }
-                self.s.push_str("f*\n");
             }
             Prim::Dot { pos } => {
-                let (x, y) = self.pt(*pos);
-                let r = 0.15 * PT_PER_MM;
-                let _ = writeln!(self.s, "{:.3} {:.3} {:.3} {:.3} re f", x - r, y - r, 2.0 * r, 2.0 * r);
+                let c = self.p(*pos);
+                let r = 0.15;
+                let sq = vec![c + Vec2::new(-r, -r), c + Vec2::new(r, -r), c + Vec2::new(r, r), c + Vec2::new(-r, r)];
+                self.ops.push(Op::Fill { loops: vec![sq], color });
             }
             Prim::Infinite { base, dir, ray } => {
                 let reach = self.st.area.width().max(self.st.area.height()) * 4.0 + base.distance(self.st.area.center());
                 let a = if *ray { *base } else { *base - *dir * reach };
-                self.width(lw);
-                self.path(&[a, *base + *dir * reach], false);
-                self.s.push_str("S\n");
+                let op = Op::Stroke { pts: self.pts(&[a, *base + *dir * reach]), closed: false, width: lw, color, dash: None };
+                self.ops.push(op);
             }
             Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text } => {
                 let h_mm = height * self.k;
@@ -379,17 +381,17 @@ impl Content<'_> {
                     return;
                 }
                 // AutoCAD height = cap height; Helvetica cap height is 0.718 em.
-                let mut size = h_mm * PT_PER_MM / 0.718;
+                let mut size = h_mm / 0.718;
                 let mut wf = width_factor.max(0.01);
                 let natural = text_width(text, size) * wf;
                 if let Some(fw) = fit_width {
-                    let target = fw * self.k * PT_PER_MM;
+                    let target = fw * self.k;
                     if natural > 0.0 {
                         size *= target / natural;
                         wf = 1.0;
                     }
                 }
-                let w_world = text_width(text, size) * wf / PT_PER_MM / self.k;
+                let w_world = text_width(text, size) * wf / self.k;
                 let dir = Vec2::from_angle(*angle);
                 let up = dir.perp();
                 let base = match v_pos {
@@ -398,34 +400,30 @@ impl Content<'_> {
                     TextVPos::Middle => *anchor - up * (height / 2.0),
                     TextVPos::Top => *anchor - up * *height,
                 };
-                let origin = base - dir * (h_frac * w_world);
-                let (x, y) = self.pt(origin);
-                let (c, s) = ((angle + self.st.text_rotation()).cos(), (angle + self.st.text_rotation()).sin());
-                let _ = writeln!(
-                    self.s,
-                    "BT /F1 {size:.3} Tf {:.4} {:.4} {:.4} {:.4} {x:.3} {y:.3} Tm {} Tj ET",
-                    c * wf,
-                    s * wf,
-                    -s,
-                    c,
-                    pdf_string(text)
-                );
+                let origin = self.p(base - dir * (h_frac * w_world));
+                let angle = angle + self.st.text_rotation();
+                self.ops.push(Op::Text { origin, angle, size, wf, text: text.clone(), color });
             }
         }
     }
+
+    /// Plot stamp along the lower margin, unaffected by the plot transform.
+    fn stamp(&mut self) {
+        let Some(text) = self.st.stamp.clone().filter(|t| !t.is_empty()) else { return };
+        let m = self.st.margin_mm + 1.5;
+        self.ops.push(Op::Text { origin: Point2::new(m, m), angle: 0.0, size: 2.2 / 0.718, wf: 1.0, text, color: Rgb::BLACK });
+    }
 }
 
-/// Renders the document to a single-page PDF.
-pub fn plot_pdf(doc: &Document, st: &PlotSettings) -> Vec<u8> {
+/// Plots the model space area of `st` to a sheet.
+pub fn sheet_model(doc: &Document, st: &PlotSettings) -> Sheet {
     let k = st.mm_per_unit();
     let (pw, ph) = st.paper_size();
     // Chord tolerance of 0.05 mm on paper.
     let tol = 0.05 / k.max(1e-12);
-    let mut c = Content { s: String::new(), st, pre: smartcad_geom::Affine2::IDENTITY, k, last_color: None, last_width: -1.0 };
-    c.s.push_str("1 J 1 j\n");
-    // Clip to the printable region.
-    let m = st.margin_mm * PT_PER_MM;
-    let _ = writeln!(c.s, "{m:.3} {m:.3} {:.3} {:.3} re W n", pw * PT_PER_MM - 2.0 * m, ph * PT_PER_MM - 2.0 * m);
+    let mut c = Collector { ops: vec![], st, pre: smartcad_geom::Affine2::IDENTITY, k };
+    let m = st.margin_mm;
+    c.ops.push(Op::PushClip(BBox::new(Point2::new(m, m), Point2::new(pw - m, ph - m))));
     let mut items = Vec::new();
     for e in doc.entities() {
         if !doc.is_visible(e) || !doc.layer_or_default(&e.layer).plot {
@@ -441,25 +439,15 @@ pub fn plot_pdf(doc: &Document, st: &PlotSettings) -> Vec<u8> {
             c.item(it);
         }
     }
-    plot_stamp(&mut c);
-    write_pdf(pw * PT_PER_MM, ph * PT_PER_MM, &c.s, &doc.title())
+    c.stamp();
+    c.ops.push(Op::PopClip);
+    Sheet { width: pw, height: ph, ops: c.ops, title: doc.title() }
 }
 
-/// Writes the plot stamp along the lower margin, unaffected by the plot transform.
-fn plot_stamp(c: &mut Content) {
-    let Some(text) = c.st.stamp.as_deref().filter(|t| !t.is_empty()) else { return };
-    let (pw, ph) = c.st.paper_size();
-    let size = 2.2 / 0.718 * PT_PER_MM;
-    let m = (c.st.margin_mm + 1.5) * PT_PER_MM;
-    let _ = writeln!(c.s, "0 0 0 rg BT /F1 {size:.3} Tf 1 0 0 1 {m:.3} {m:.3} Tm {} Tj ET", pdf_string(text));
-    let _ = (pw, ph);
-    c.last_color = None;
-}
-
-/// Renders a paper space layout to PDF at 1:1: paper entities plus the model seen
-/// through each viewport (clipped to the viewport frame). Style options (pen
-/// assignments, lineweights, orientation, stamp) are taken from `opts`.
-pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, opts: &PlotSettings) -> Vec<u8> {
+/// Plots a paper space layout at 1:1: paper entities plus the model seen through
+/// each viewport (clipped to the viewport frame). Style options (pen assignments,
+/// lineweights, orientation, stamp) are taken from `opts`.
+pub fn sheet_layout(doc: &Document, layout: &smartcad_core::entity::Layout, opts: &PlotSettings) -> Sheet {
     use smartcad_core::EntityKind;
     let area = BBox::new(Point2::ZERO, Point2::new(layout.paper_width, layout.paper_height));
     let mut st = opts.clone();
@@ -471,11 +459,9 @@ pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, o
     st.center = false;
     st.offset_mm = (0.0, 0.0);
     let (pw, ph) = st.paper_size();
-    let mut c = Content { s: String::new(), st: &st, pre: smartcad_geom::Affine2::IDENTITY, k: 1.0, last_color: None, last_width: -1.0 };
-    c.s.push_str("1 J 1 j\n");
-    let Some(block) = doc.block(&layout.block) else { return write_pdf(pw * PT_PER_MM, ph * PT_PER_MM, &c.s, &doc.title()) };
+    let mut c = Collector { ops: vec![], st: &st, pre: smartcad_geom::Affine2::IDENTITY, k: 1.0 };
     let mut items = Vec::new();
-    for e in &block.entities {
+    for e in doc.block(&layout.block).map(|b| b.entities.as_slice()).unwrap_or_default() {
         if !doc.is_visible(e) {
             continue;
         }
@@ -485,17 +471,11 @@ pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, o
             }
             // Model seen through the viewport, clipped to its frame.
             let corners = vp.corners();
-            let (x0, y0) = c.pt(corners[0]);
-            let (x1, y1) = c.pt(corners[2]);
-            let _ = writeln!(c.s, "q {x0:.3} {y0:.3} {:.3} {:.3} re W n", x1 - x0, y1 - y0);
+            c.ops.push(Op::PushClip(BBox::new(c.p(corners[0]), c.p(corners[2]))));
             c.pre = vp.model_to_paper();
             c.k = vp.scale();
-            c.last_color = None;
-            c.last_width = -1.0;
-            let model_area = BBox::new(
-                vp.view_center - smartcad_geom::Vec2::new(vp.width, vp.height) / (2.0 * vp.scale()),
-                vp.view_center + smartcad_geom::Vec2::new(vp.width, vp.height) / (2.0 * vp.scale()),
-            );
+            let half = smartcad_geom::Vec2::new(vp.width, vp.height) / (2.0 * vp.scale());
+            let model_area = BBox::new(vp.view_center - half, vp.view_center + half);
             let tol = 0.05 / vp.scale().max(1e-12);
             for id in doc.query(&model_area) {
                 let Some(me) = doc.entity(id) else { continue };
@@ -508,12 +488,10 @@ pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, o
                     c.item(it);
                 }
             }
-            c.s.push_str("Q\n");
+            c.ops.push(Op::PopClip);
             c.pre = smartcad_geom::Affine2::IDENTITY;
             c.k = 1.0;
-            c.last_color = None;
-            c.last_width = -1.0;
-            continue;
+            // The frame itself is a paper space entity: drawn below.
         }
         items.clear();
         doc.draw_items(e, 0.05, &mut items);
@@ -521,9 +499,108 @@ pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, o
             c.item(it);
         }
     }
-    plot_stamp(&mut c);
-    write_pdf(pw * PT_PER_MM, ph * PT_PER_MM, &c.s, &doc.title())
+    c.stamp();
+    Sheet { width: pw, height: ph, ops: c.ops, title: doc.title() }
 }
+
+/// PDF content stream of a sheet.
+fn pdf_content(sheet: &Sheet) -> String {
+    let mut s = String::from("1 J 1 j\n");
+    let mut color: Option<Rgb> = None;
+    let mut width = -1.0;
+    let set_color = |s: &mut String, color: &mut Option<Rgb>, c: Rgb| {
+        if *color != Some(c) {
+            let f = |v: u8| v as f64 / 255.0;
+            let _ = writeln!(s, "{:.3} {:.3} {:.3} RG {:.3} {:.3} {:.3} rg", f(c.0), f(c.1), f(c.2), f(c.0), f(c.1), f(c.2));
+            *color = Some(c);
+        }
+    };
+    let path = |s: &mut String, pts: &[Point2], closed: bool| {
+        for (i, p) in pts.iter().enumerate() {
+            let _ = writeln!(s, "{:.3} {:.3} {}", p.x * PT_PER_MM, p.y * PT_PER_MM, if i == 0 { "m" } else { "l" });
+        }
+        if closed {
+            s.push_str("h\n");
+        }
+    };
+    for op in &sheet.ops {
+        match op {
+            Op::Stroke { pts, closed, width: w, color: c, dash } => {
+                set_color(&mut s, &mut color, *c);
+                let w = (w * PT_PER_MM).max(0.1);
+                if (w - width).abs() > 1e-6 {
+                    let _ = writeln!(s, "{w:.3} w");
+                    width = w;
+                }
+                if let Some(d) = dash {
+                    let arr: Vec<String> = d.iter().map(|v| format!("{:.3}", v * PT_PER_MM)).collect();
+                    let _ = writeln!(s, "[{}] 0 d", arr.join(" "));
+                }
+                path(&mut s, pts, *closed);
+                s.push_str("S\n");
+                if dash.is_some() {
+                    s.push_str("[] 0 d\n");
+                }
+            }
+            Op::Fill { loops, color: c } => {
+                set_color(&mut s, &mut color, *c);
+                for l in loops {
+                    path(&mut s, l, true);
+                }
+                s.push_str("f*\n");
+            }
+            Op::Text { origin, angle, size, wf, text, color: c } => {
+                set_color(&mut s, &mut color, *c);
+                let (cs, sn) = (angle.cos(), angle.sin());
+                let _ = writeln!(
+                    s,
+                    "BT /F1 {:.3} Tf {:.4} {:.4} {:.4} {:.4} {:.3} {:.3} Tm {} Tj ET",
+                    size * PT_PER_MM,
+                    cs * wf,
+                    sn * wf,
+                    -sn,
+                    cs,
+                    origin.x * PT_PER_MM,
+                    origin.y * PT_PER_MM,
+                    pdf_string(text)
+                );
+            }
+            Op::PushClip(r) => {
+                let _ = writeln!(
+                    s,
+                    "q {:.3} {:.3} {:.3} {:.3} re W n",
+                    r.min.x * PT_PER_MM,
+                    r.min.y * PT_PER_MM,
+                    r.width() * PT_PER_MM,
+                    r.height() * PT_PER_MM
+                );
+            }
+            Op::PopClip => {
+                // Q restores the graphics state saved by q.
+                s.push_str("Q\n");
+                color = None;
+                width = -1.0;
+            }
+        }
+    }
+    s
+}
+
+/// Writes a sheet as a single-page PDF.
+pub fn sheet_pdf(sheet: &Sheet) -> Vec<u8> {
+    write_pdf(sheet.width * PT_PER_MM, sheet.height * PT_PER_MM, &pdf_content(sheet), &sheet.title)
+}
+
+/// Renders the document to a single-page PDF.
+pub fn plot_pdf(doc: &Document, st: &PlotSettings) -> Vec<u8> {
+    sheet_pdf(&sheet_model(doc, st))
+}
+
+/// Renders a paper space layout to PDF at 1:1 (see [`sheet_layout`]).
+pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, opts: &PlotSettings) -> Vec<u8> {
+    sheet_pdf(&sheet_layout(doc, layout, opts))
+}
+
 
 /// Assembles the PDF file: catalog, pages, page, content stream, Helvetica font, info.
 fn write_pdf(w: f64, h: f64, content: &str, title: &str) -> Vec<u8> {
@@ -591,6 +668,24 @@ mod tests {
         assert!(st.to_paper(Point2::new(150.0, 125.0)).approx_eq(Point2::new(210.0, 148.5), 1e-9));
         st.upside_down = true;
         assert!(st.to_paper(Point2::new(100.0, 100.0)).approx_eq(Point2::new(420.0 - 160.0, 297.0 - 123.5), 1e-9));
+    }
+
+    #[test]
+    fn sheet_operations_are_balanced() {
+        let d = sample();
+        let st = PlotSettings::new(d.extents());
+        let sheet = sheet_model(&d, &st);
+        assert_eq!((sheet.width, sheet.height), (420.0, 297.0));
+        let push = sheet.ops.iter().filter(|o| matches!(o, Op::PushClip(_))).count();
+        let pop = sheet.ops.iter().filter(|o| matches!(o, Op::PopClip)).count();
+        assert_eq!((push, pop), (1, 1));
+        assert!(sheet.ops.iter().any(|o| matches!(o, Op::Text { text, .. } if text.starts_with("Dimension"))));
+        // Everything lies on the sheet.
+        for o in &sheet.ops {
+            if let Op::Stroke { pts, .. } = o {
+                assert!(pts.iter().all(|p| p.x >= 0.0 && p.x <= 420.0 && p.y >= 0.0 && p.y <= 297.0));
+            }
+        }
     }
 
     #[test]

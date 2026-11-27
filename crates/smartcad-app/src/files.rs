@@ -9,6 +9,8 @@ use std::sync::mpsc::{Receiver, channel};
 pub enum JobResult {
     Opened(Box<Document>, String),
     Saved(PathBuf, String),
+    /// Message for the command line (e.g. printing completed).
+    Message(String),
     Error(String),
 }
 
@@ -23,7 +25,7 @@ impl Job {
     }
 }
 
-fn spawn(f: impl FnOnce() -> JobResult + Send + 'static) -> Job {
+pub fn spawn(f: impl FnOnce() -> JobResult + Send + 'static) -> Job {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
         let _ = tx.send(f());
