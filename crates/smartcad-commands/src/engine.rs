@@ -34,6 +34,8 @@ pub enum Request {
     WriteBlock { ids: Vec<EntityId>, base: Point2 },
     /// Open the block insertion dialog.
     InsertDialog,
+    /// Open the quick select dialog (QSELECT).
+    QuickSelect,
 }
 
 /// Area chosen in the PLOT command.
@@ -74,6 +76,10 @@ pub struct Vars {
     /// Paper space being edited: sheet size and model extents (set by the application;
     /// `None` in the model space).
     pub paper: Option<PaperInfo>,
+    /// DONUT inside and outside diameters.
+    pub donut: (f64, f64),
+    /// REVCLOUD arc length.
+    pub revcloud_arc: f64,
 }
 
 /// Data of the active layout used by MVIEW.
@@ -110,6 +116,8 @@ impl Default for Vars {
             lengthen_value: 10.0,
             clipboard: None,
             paper: None,
+            donut: (0.5, 1.0),
+            revcloud_arc: 15.0,
         }
     }
 }

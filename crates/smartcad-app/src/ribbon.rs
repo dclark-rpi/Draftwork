@@ -423,6 +423,11 @@ fn home_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             cmd_btn!(app, ui, small, "xline", "Xline", "XLINE", "XLINE (XL): construction line");
             cmd_btn!(app, ui, small, "xline", "Ray", "RAY", "RAY: semi-infinite line");
         });
+        ui.vertical(|ui| {
+            cmd_btn!(app, ui, small, "spline", "Spline", "SPLINE", "SPLINE (SPL): spline through control vertices");
+            cmd_btn!(app, ui, small, "donut", "Donut", "DONUT", "DONUT (DO): filled rings");
+            cmd_btn!(app, ui, small, "revcloud", "Rev. Cloud", "REVCLOUD", "REVCLOUD: revision cloud (rectangular, polygonal, object)");
+        });
     });
     panel(th, ui, "Modify", |ui| {
         ui.vertical(|ui| {

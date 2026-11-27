@@ -1019,3 +1019,60 @@ str	Fit	Adatta
 str	Units	Unità
 str	Upper value	Valore superiore
 str	Lower value	Valore inferiore
+cmd	DONUT	ANELLO	
+cmd	REVCLOUD	REVNUVOLA	
+cmd	SPLINE	SPLINE	
+cmd	SCALETEXT	SCALATESTO	
+cmd	CAL	CAL	
+kw	Arc length	Lunghezza arco	A
+kw	Object	Oggetto	O
+kw	Rectangular	Rettangolare	R
+kw	Polygonal	Poligonale	P
+kw	Scale factor	Fattore di scala	F
+str	Creates filled rings	Crea anelli pieni
+str	Creates a revision cloud	Crea una nuvola di revisione
+str	Creates a spline through control vertices	Crea una spline per vertici di controllo
+str	Changes the height of texts	Modifica l'altezza dei testi
+str	Command line calculator	Calcolatrice da riga di comando
+str	Specify inside diameter of donut	Specificare diametro interno dell'anello
+str	Specify outside diameter of donut	Specificare diametro esterno dell'anello
+str	Specify center of donut or <exit>	Specificare centro dell'anello o <esci>
+str	The outside diameter must be greater than the inside diameter.	Il diametro esterno deve essere maggiore di quello interno.
+str	Revision cloud finished.	Nuvola di revisione completata.
+str	Minimum arc length: {}	Lunghezza minima dell'arco: {}
+str	Specify the arc length	Specificare la lunghezza dell'arco
+str	Select a closed polyline, a circle or an ellipse.	Selezionare una polilinea chiusa, un cerchio o un'ellisse.
+str	Specify next point or <close>	Specificare punto successivo o <chiudi>
+str	Enter next point	Immettere punto successivo
+str	Current settings: Method=CV  Degree=3	Impostazioni correnti: Metodo=CV  Grado=3
+str	Specify new model height	Specificare nuova altezza nel modello
+str	{} texts changed.	{} testi modificati.
+str	No texts selected.	Nessun testo selezionato.
+str	Expression	Espressione
+str	Invalid expression.	Espressione non valida.
+str	Spline	Spline
+str	SPLINE (SPL): spline through control vertices	SPLINE (SPL): spline per vertici di controllo
+str	Donut	Anello
+str	DONUT (DO): filled rings	ANELLO (DO): anelli pieni
+str	Rev. Cloud	Nuvola rev.
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVNUVOLA: nuvola di revisione (rettangolare, poligonale, da oggetto)
+cmd	QSELECT	SELERAPIDA	
+str	Quick selection by object type and property	Selezione rapida per tipo di oggetto e proprietà
+str	Quick Select...	Selezione rapida...
+str	⚡ Quick Select	⚡ Selezione rapida
+str	{} objects selected.	{} oggetti selezionati.
+str	Apply to:	Applica a:
+str	Current selection	Selezione corrente
+str	Entire drawing	Intero disegno
+str	Object type:	Tipo di oggetto:
+str	Multiple	Multipli
+str	Properties:	Proprietà:
+str	Operator:	Operatore:
+str	= Equals	= Uguale a
+str	<> Not Equal	<> Diverso da
+str	* Select All	* Seleziona tutto
+str	Value:	Valore:
+str	How to apply:	Modalità di applicazione:
+str	Include in new selection set	Includi nel nuovo gruppo di selezione
+str	Exclude from new selection set	Escludi dal nuovo gruppo di selezione
+str	Append to current selection set	Aggiungi al gruppo di selezione corrente

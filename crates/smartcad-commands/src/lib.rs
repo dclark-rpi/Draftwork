@@ -18,6 +18,7 @@ pub mod engine;
 pub mod modify;
 pub mod more;
 pub mod more2;
+pub mod more3;
 pub mod prompt;
 pub mod utility;
 
@@ -42,6 +43,7 @@ pub fn default_registry() -> Registry {
     use modify::*;
     use more::*;
     use more2::*;
+    use more3::*;
     use utility::*;
     let mut r = Registry::default();
     for c in [
@@ -65,6 +67,12 @@ pub fn default_registry() -> Registry {
         cmd!("DIMANGULAR", ["DAN", "DIMANG"], "Angular dimension", DimAngularCmd::default()),
         cmd!("DIMCONTINUE", ["DCO", "DIMCONT"], "Continued dimension from the previous one", DimContinueCmd::default()),
         cmd!("DIMBASELINE", ["DBA", "DIMBASE"], "Baseline dimensions", DimContinueCmd::baseline()),
+        cmd!("DONUT", ["DO"], "Creates filled rings", DonutCmd::default()),
+        cmd!("REVCLOUD", [], "Creates a revision cloud", RevcloudCmd::default()),
+        cmd!("SPLINE", ["SPL"], "Creates a spline through control vertices", SplineCmd::default()),
+        cmd!("SCALETEXT", [], "Changes the height of texts", ScaleTextCmd::default()),
+        cmd!("CAL", [], "Command line calculator", CalCmd),
+        cmd!("QSELECT", [], "Quick selection by object type and property", RequestCmd(Request::QuickSelect)),
         cmd!("MVIEW", ["MV"], "Creates a layout viewport", MviewCmd::default()),
         cmd!("DIMSCALE", ["DIMSCA"], "Overall scale of the current dimension style", DimVarCmd(DimVar::Scale)),
         cmd!("DIMTXT", [], "Text height of the current dimension style", DimVarCmd(DimVar::TextHeight)),
@@ -140,7 +148,7 @@ pub fn default_registry() -> Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smartcad_core::{Document, EntityKind};
+    use smartcad_core::{Document, Entity, EntityKind};
     use smartcad_geom::Point2;
 
     struct H {
@@ -334,6 +342,47 @@ mod tests {
             _ => None,
         }).sum();
         assert!((ext - 60.0).abs() < 1e-9, "{ext}");
+    }
+
+    #[test]
+    fn donut_revcloud_spline_scaletext_cal() {
+        let mut h = H::new();
+        // Two donuts with diameters 2 and 6.
+        for t in ["DONUT", "2", "6", "0,0", "20,0", ""] {
+            h.type_(t);
+        }
+        let donuts: Vec<_> = h.d.entities().filter_map(|e| match &e.kind {
+            EntityKind::Polyline(p) => Some(p.clone()),
+            _ => None,
+        }).collect();
+        assert_eq!(donuts.len(), 2);
+        assert_eq!(donuts[0].vertices[0].start_width, 2.0);
+        assert!(donuts[0].vertices[0].pos.approx_eq(Point2::new(-2.0, 0.0), 1e-9));
+        // Rectangular revision cloud 100 x 50 with arc length 25: 12 arcs.
+        for t in ["REVCLOUD", "A", "25", "0,0", "100,50"] {
+            h.type_(t);
+        }
+        let cloud = h.d.entities().last().map(|e| e.kind.clone());
+        let Some(EntityKind::Polyline(c)) = cloud else { panic!() };
+        assert!(c.closed);
+        assert_eq!(c.vertices.len(), 12);
+        assert!(c.vertices.iter().all(|v| v.bulge.abs() == 0.5));
+        // Spline through 4 control vertices.
+        for t in ["SPLINE", "0,0", "10,10", "20,0", "30,10", ""] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Spline(s)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!((s.degree, s.control_points.len(), s.knots.len()), (3, 4, 8));
+        // SCALETEXT on a pre-selected text.
+        let id = h.d.add(Entity::new(smartcad_core::entity::Text::new(Point2::ZERO, 2.5, "A")));
+        h.s.push(id);
+        h.type_("SCALETEXT");
+        h.type_("5");
+        assert!(matches!(&h.d.entity(id).unwrap().kind, EntityKind::Text(t) if t.height == 5.0));
+        // Calculator.
+        h.type_("CAL");
+        h.type_("(2+3)*4");
+        assert_eq!(h.e.history.last().unwrap(), "20");
     }
 
     #[test]

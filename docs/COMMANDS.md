@@ -18,6 +18,9 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | TEXT | DT | single line, several lines |
 | MTEXT | T, MT | `\P` for a new line |
 | XLINE / RAY | XL | Hor, Ver |
+| SPLINE | SPL | control vertices (CV method, degree 3), Close, Undo |
+| DONUT | DO | inside and outside diameter, then centers |
+| REVCLOUD | | Rectangular, Polygonal, Object, Arc length |
 | ERASE | E, Del | |
 | MOVE | M | Displacement |
 | COPY | CO, CP | multiple copies, Undo |
@@ -56,6 +59,9 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | PLOT | Ctrl+P | plot dialog (see below) |
 | -PLOT | | plot area on the command line: Extents, Display, Window |
 | COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |
+| SCALETEXT | | new height or Scale factor of the selected texts |
+| QSELECT | | quick select dialog: type, property, operator, value, include/exclude |
+| CAL | | calculator: + - * / ^, ( ), sqrt, sin/cos/tan (degrees), pi... |
 | ZOOM | Z | All, Center, Extents, Previous, Window, nX |
 | DIST | DI | |
 | ID | | |

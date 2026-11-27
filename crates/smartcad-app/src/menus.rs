@@ -59,6 +59,9 @@ pub fn command_icon(name: &str) -> &'static str {
         "RECTANG" | "RECTANGCENTER" => "rect",
         "POLYGON" => "polygon",
         "ELLIPSE" => "ellipse",
+        "SPLINE" => "spline",
+        "DONUT" => "donut",
+        "REVCLOUD" => "revcloud",
         "MOVE" => "move",
         "COPY" => "copy",
         "ROTATE" => "rotate",
@@ -200,6 +203,10 @@ pub fn canvas_menu(app: &mut SmartCadApp, ui: &mut Ui) {
     ui.separator();
     if menu_item(ui, "select", "Select All", &app.shortcut_label("@selectall")).clicked() {
         app.do_action("@selectall");
+        ui.close();
+    }
+    if menu_item(ui, "select", "Quick Select...", "").clicked() {
+        app.run_command("QSELECT");
         ui.close();
     }
     if menu_item(ui, "gear", "Options...", "").clicked() {

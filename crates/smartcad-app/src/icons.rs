@@ -117,6 +117,29 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.poly(&pts, false, FG);
             p.dot((0.5, 0.5), YEL);
         }
+        "spline" => {
+            let pts: Vec<(f32, f32)> = (0..=24).map(|i| {
+                let t = i as f32 / 24.0;
+                (0.1 + 0.8 * t, 0.5 - 0.28 * (t * TAU * 1.0).sin())
+            }).collect();
+            p.poly(&pts, false, FG);
+            p.poly(&[(0.1, 0.5), (0.3, 0.12), (0.7, 0.88), (0.9, 0.5)], false, DIM);
+            for c in [(0.1, 0.5), (0.3, 0.12), (0.7, 0.88), (0.9, 0.5)] {
+                p.dot(c, YEL);
+            }
+        }
+        "donut" => {
+            for r in [0.36, 0.33, 0.3, 0.27, 0.24, 0.21] {
+                p.circle((0.5, 0.5), r, FG);
+            }
+            p.dot((0.5, 0.5), YEL);
+        }
+        "revcloud" => {
+            // Scalloped outline of arcs.
+            for (c, a0) in [((0.25, 0.3), PI * 0.5), ((0.5, 0.25), PI * 0.2), ((0.75, 0.3), -PI * 0.2), ((0.8, 0.55), -PI * 0.6), ((0.65, 0.75), -PI), ((0.4, 0.78), -PI * 1.2), ((0.2, 0.6), PI * 0.8)] {
+                p.arc(c, 0.13, a0 - 1.4, a0 + 1.4, FG);
+            }
+        }
         "point" => {
             p.line((0.5, 0.25), (0.5, 0.75), FG);
             p.line((0.25, 0.5), (0.75, 0.5), FG);

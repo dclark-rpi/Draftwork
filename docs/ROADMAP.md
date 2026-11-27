@@ -56,7 +56,9 @@ in Options; commands and options accepted in both languages.
 
 ## Commands ✅
 Draw: LINE, PLINE, CIRCLE, ARC, RECTANG (center, dimensions), POLYGON, ELLIPSE,
-POINT, TEXT, MTEXT, XLINE, RAY, **HATCH** (internal point with islands).
+POINT, TEXT, MTEXT, XLINE, RAY, **SPLINE**, **DONUT**, **REVCLOUD**, **HATCH** (internal point with islands).
+
+Utilities: **QSELECT**, **SCALETEXT**, **CAL**, DIST, ID, LIST.
 
 Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM and EXTEND
 (quick and fence), FILLET and CHAMFER (polylines too), EXPLODE, BREAK, ARRAY

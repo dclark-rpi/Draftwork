@@ -52,6 +52,9 @@ pub struct SmartCadApp {
     pub show_options: bool,
     pub show_dimstyle: bool,
     pub show_insert: bool,
+    /// Quick select dialog (open) and the last settings used.
+    pub quick_select: Option<crate::qselect::QuickSelect>,
+    pub last_quick_select: Option<crate::qselect::QuickSelect>,
     pub plot: Option<crate::plotdlg::PlotDialog>,
     /// Settings of the last plot ("<Previous plot>" page setup).
     pub last_plot: Option<crate::plotdlg::PlotDialog>,
@@ -146,6 +149,8 @@ impl SmartCadApp {
             show_options: false,
             show_dimstyle: false,
             show_insert: false,
+            quick_select: None,
+            last_quick_select: None,
             plot: None,
             last_plot: None,
             plot_window_pick: None,
@@ -357,6 +362,7 @@ impl SmartCadApp {
                 Request::DimStyleManager => self.show_dimstyle = true,
                 Request::WriteBlock { ids, base } => crate::blockdlg::write_block(self, &ids, base),
                 Request::InsertDialog => self.show_insert = true,
+                Request::QuickSelect => self.quick_select = Some(self.last_quick_select.clone().unwrap_or_default()),
                 Request::PlotDialog => self.plot = Some(crate::plotdlg::PlotDialog::open(self)),
                 Request::Plot(area) => {
                     let dlg = match self.plot_window_pick.take() {
@@ -707,6 +713,7 @@ impl eframe::App for SmartCadApp {
         dialogs::windows(self, &ctx);
         plotdlg::show(self, &ctx);
         crate::blockdlg::show(self, &ctx);
+        crate::qselect::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);
         self.autosave_tick();
         if !self.native_titlebar {
