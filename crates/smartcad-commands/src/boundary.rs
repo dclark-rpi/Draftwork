@@ -36,6 +36,7 @@ fn kind_segments(k: &EntityKind, tol: f64, out: &mut Vec<Seg>) {
         EntityKind::Spline(s) => push_pts(&spline_points(s), s.closed),
         EntityKind::Solid(s) => push_pts(&[s.points[0], s.points[1], s.points[3], s.points[2]], true),
         EntityKind::XLine(_) | EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::Hatch(_) | EntityKind::Point(_) => {}
+        EntityKind::Leader(l) => push_pts(&l.vertices, false),
         EntityKind::Insert(_) | EntityKind::Dimension(_) | EntityKind::Viewport(_) => {}
     }
 }

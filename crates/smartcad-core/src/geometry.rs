@@ -330,6 +330,18 @@ impl EntityKind {
                 v.width *= s;
                 v.height *= s;
             }
+            EntityKind::Leader(l) => {
+                for p in &mut l.vertices {
+                    *p = t.apply(*p);
+                }
+                l.arrow_size *= s;
+                if let Some(m) = &mut l.text {
+                    m.insert = t.apply(m.insert);
+                    m.height *= s;
+                    m.width *= s;
+                    m.rotation = readable_angle(t, m.rotation);
+                }
+            }
         }
     }
 
@@ -362,6 +374,7 @@ impl EntityKind {
                 vec![Curve::Segment { a, b: x.base + x.direction * l }]
             }
             EntityKind::Viewport(v) if v.id <= 1 => vec![],
+            EntityKind::Leader(l) => points_to_segments(&l.vertices),
             EntityKind::Viewport(v) => {
                 let c = v.corners();
                 points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
@@ -385,6 +398,14 @@ impl EntityKind {
             EntityKind::MText(m) => {
                 let c = mtext_frame(m).corners();
                 points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
+            }
+            EntityKind::Leader(l) => {
+                let mut v = points_to_segments(&l.vertices);
+                if let Some(m) = &l.text {
+                    let c = mtext_frame(m).corners();
+                    v.extend(points_to_segments(&[c[0], c[1], c[2], c[3], c[0]]));
+                }
+                v
             }
             EntityKind::Hatch(h) => h
                 .loops
@@ -486,6 +507,14 @@ impl EntityKind {
                 }
             }
             EntityKind::Hatch(_) => {}
+            EntityKind::Leader(l) => {
+                for p in &l.vertices {
+                    out.push((SnapKind::Endpoint, *p));
+                }
+                if let Some(m) = &l.text {
+                    out.push((SnapKind::Insertion, m.insert));
+                }
+            }
         }
         out
     }

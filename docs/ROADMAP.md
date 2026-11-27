@@ -32,7 +32,8 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - R2000 writing validated with AutoCAD 2022 (dimensions and paper space included).
 - Every layout is written (LAYOUT objects with sheet size, one paper space block each),
   validated with AutoCAD AUDIT.
-- 🚧 Not written yet: MULTILEADER as a native entity (written as a block).
+- Leaders (MLEADER command) read and written as LEADER + MTEXT; MULTILEADER objects of
+  newer files are imported as blocks.
 
 ## DWG (`smartcad-dwg`) ✅ through a converter
 ODA File Converter, LibreDWG or AutoCAD Core Console. ⏳ Native DWG reader in Rust.
@@ -81,7 +82,7 @@ with their viewports.
 ## Next steps ⏳
 1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
-3. Native MULTILEADER (creation and editing), tables (editable ACAD_TABLE).
+3. Tables (editable ACAD_TABLE).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
 6. Native DWG reader (R2000–R2018) to remove the dependency on external converters.

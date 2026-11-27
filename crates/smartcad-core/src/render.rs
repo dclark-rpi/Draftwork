@@ -212,6 +212,29 @@ impl Document {
                 }
                 None => push(with_font(text_prim(t), self.ttf_of(&t.style)), None),
             },
+            EntityKind::Leader(l) => {
+                if l.vertices.len() >= 2 {
+                    push(Prim::Path { pts: l.vertices.clone(), closed: false, width: 0.0 }, pattern.clone());
+                    if l.arrow && l.arrow_size > 0.0 {
+                        // Closed filled arrowhead at the first vertex.
+                        let (tip, next) = (l.vertices[0], l.vertices[1]);
+                        let d = (tip - next).normalize();
+                        let n = d.perp();
+                        let base = tip - d * l.arrow_size;
+                        let tri = vec![tip, base + n * (l.arrow_size / 6.0), base - n * (l.arrow_size / 6.0)];
+                        push(Prim::Fill { loops: vec![tri] }, None);
+                    }
+                }
+                if let Some(m) = &l.text {
+                    let shx = self.shx_of(&m.style);
+                    for p in mtext_prims(m) {
+                        match &shx {
+                            Some(f) => shx_prims(f, p).into_iter().for_each(|q| push(q, None)),
+                            None => push(with_font(p, self.ttf_of(&m.style)), None),
+                        }
+                    }
+                }
+            }
             EntityKind::MText(m) => {
                 let shx = self.shx_of(&m.style);
                 for p in mtext_prims(m) {

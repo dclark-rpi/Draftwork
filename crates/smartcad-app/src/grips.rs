@@ -32,6 +32,7 @@ pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
             DimensionType::Angular3Point => vec![d.definition_point],
             _ => vec![d.text_mid_point],
         },
+        EntityKind::Leader(l) => l.vertices.clone(),
         _ => vec![],
     }
 }
@@ -128,6 +129,22 @@ pub fn apply_grip(k: &EntityKind, idx: usize, to: Point2) -> Option<EntityKind> 
             (DimensionType::Angular3Point, _) => d.definition_point = to,
             _ => d.text_mid_point = to,
         },
+        EntityKind::Leader(l) => {
+            // Arrowhead and intermediate vertices move alone; the landing (last two
+            // vertices) moves with its text.
+            let n_v = l.vertices.len();
+            let delta = to - *l.vertices.get(idx)?;
+            if idx + 2 >= n_v && n_v >= 3 && idx > 0 {
+                for v in &mut l.vertices[idx..] {
+                    *v += delta;
+                }
+                if let Some(m) = &mut l.text {
+                    m.insert += delta;
+                }
+            } else {
+                l.vertices[idx] = to;
+            }
+        }
         _ => return None,
     }
     if let EntityKind::Arc(a) = &mut n {

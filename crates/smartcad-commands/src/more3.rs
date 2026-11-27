@@ -417,3 +417,73 @@ fn n_full(v: f64) -> String {
     let s = format!("{v:.8}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
+
+// ------------------------------------------------------------------ MLEADER
+
+/// Text height and arrow size of the current dimension style (with its scale).
+fn leader_sizes(doc: &Document) -> (f64, f64) {
+    let st = doc.current_dim_style();
+    let k = if st.annotative { doc.header.annotation_scale } else { st.scale }.max(1e-9);
+    (st.text_height * k, st.arrow_size * k)
+}
+
+/// Leader from the arrowhead to the landing point, with the horizontal landing and
+/// the text placed after it (left or right according to the direction).
+pub fn make_leader(doc: &Document, tip: Point2, landing: Point2, text: Option<&str>) -> Leader {
+    let (h, arrow) = leader_sizes(doc);
+    let dir = if landing.x >= tip.x { 1.0 } else { -1.0 };
+    let dogleg = landing + Vec2::X * (dir * h * 2.0);
+    let text = text.filter(|t| !t.trim().is_empty()).map(|t| {
+        let mut m = MText::new(dogleg + Vec2::X * (dir * h * 0.5), h, t);
+        // Middle left after a landing to the right, middle right otherwise.
+        m.attachment = if dir > 0.0 { 4 } else { 6 };
+        m.style = doc.header.current_text_style.clone();
+        m
+    });
+    Leader { vertices: vec![tip, landing, dogleg], arrow: true, arrow_size: arrow, text }
+}
+
+/// MLEADER: arrowhead location, landing location, then the text.
+#[derive(Default)]
+pub struct MLeaderCmd {
+    tip: Option<Point2>,
+    landing: Option<Point2>,
+}
+
+impl Command for MLeaderCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::point("Specify leader arrowhead location"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (self.tip, self.landing, input) {
+            (None, _, Input::Point(p)) => {
+                self.tip = Some(p);
+                Step::Prompt(Prompt::point("Specify leader landing location").with_base(p))
+            }
+            (Some(_), None, Input::Point(p)) => {
+                self.landing = Some(p);
+                Step::Prompt(Prompt::text("Enter the text (\\P for a new line)"))
+            }
+            (Some(tip), Some(landing), Input::Text(t)) => {
+                let l = make_leader(ctx.doc, tip, landing, Some(&t));
+                ctx.doc.add(ctx.doc.new_entity(l));
+                Step::Done
+            }
+            (Some(tip), Some(landing), Input::Enter) => {
+                let l = make_leader(ctx.doc, tip, landing, None);
+                ctx.doc.add(ctx.doc.new_entity(l));
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        match (self.tip, self.landing) {
+            (Some(tip), None) => vec![ghost(make_leader(doc, tip, cursor, None))],
+            (Some(tip), Some(landing)) => vec![ghost(make_leader(doc, tip, landing, Some("...")))],
+            _ => vec![],
+        }
+    }
+}

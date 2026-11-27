@@ -529,6 +529,7 @@ fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui) {
             cmd_btn!(app, ui, small, "dim_cont", "Continue", "DIMCONTINUE", "DIMCONTINUE (DCO)");
             cmd_btn!(app, ui, small, "dim_base", "Baseline", "DIMBASELINE", "DIMBASELINE (DBA)");
             cmd_btn!(app, ui, small, "dimstyle", "Dim Styles", "DIMSTYLE", "DIMSTYLE (D)");
+            cmd_btn!(app, ui, small, "leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text");
         });
         ui.vertical(|ui| {
             ui.label(t!("Current style:"));

@@ -85,6 +85,8 @@ pub enum EntityKind {
     XLine(XLine),
     /// Paper space viewport showing the model space.
     Viewport(Viewport),
+    /// Leader with arrowhead and optional text (MLEADER / LEADER).
+    Leader(Leader),
 }
 
 impl EntityKind {
@@ -105,6 +107,7 @@ impl EntityKind {
             EntityKind::Solid(_) => "SOLID",
             EntityKind::Dimension(_) => "DIMENSION",
             EntityKind::Viewport(_) => "VIEWPORT",
+            EntityKind::Leader(_) => "LEADER",
             EntityKind::XLine(x) => {
                 if x.ray {
                     "RAY"
@@ -123,7 +126,7 @@ macro_rules! impl_from_kind {
         })*
     };
 }
-impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport);
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader);
 
 impl From<PointEnt> for EntityKind {
     fn from(v: PointEnt) -> Self {
@@ -546,6 +549,17 @@ pub struct XLine {
     pub base: Point2,
     pub direction: Vec2,
     pub ray: bool,
+}
+
+/// Leader (AutoCAD MLEADER / LEADER): a polyline starting at the arrowhead and
+/// ending at the landing, with an optional multiline text placed after the landing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Leader {
+    /// Arrowhead first, landing end last.
+    pub vertices: Vec<Point2>,
+    pub arrow: bool,
+    pub arrow_size: f64,
+    pub text: Option<MText>,
 }
 
 /// Paper space viewport (DXF VIEWPORT): a window on the paper showing part of the model.

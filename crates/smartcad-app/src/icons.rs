@@ -117,6 +117,13 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.poly(&pts, false, FG);
             p.dot((0.5, 0.5), YEL);
         }
+        "leader" => {
+            p.poly(&[(0.12, 0.85), (0.45, 0.42), (0.62, 0.42)], false, FG);
+            p.poly(&[(0.12, 0.85), (0.27, 0.78), (0.19, 0.7)], true, FG);
+            p.line((0.68, 0.32), (0.92, 0.32), BLUE);
+            p.line((0.68, 0.45), (0.9, 0.45), BLUE);
+            p.line((0.68, 0.58), (0.84, 0.58), BLUE);
+        }
         "spline" => {
             let pts: Vec<(f32, f32)> = (0..=24).map(|i| {
                 let t = i as f32 / 24.0;

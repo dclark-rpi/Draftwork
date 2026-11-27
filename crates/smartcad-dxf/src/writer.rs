@@ -807,6 +807,7 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.pair(73, 1);
             w.f(44, m.line_spacing);
         }
+        EntityKind::Leader(l) => write_leader(w, e, l, owner),
         EntityKind::Spline(s) => write_spline(w, e, s, owner),
         EntityKind::Insert(ins) => {
             let h = entity_head(w, "INSERT", e, owner);
@@ -1020,6 +1021,45 @@ fn write_spline(w: &mut W, e: &Entity, s: &Spline, owner: u64) {
     }
 }
 
+/// LEADER followed by its MTEXT annotation (linked by handle, as AutoCAD writes them
+/// in R2000); the arrow size is stored as a DSTYLE override.
+fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
+    if l.vertices.len() < 2 {
+        return;
+    }
+    // The MTEXT is written right after the LEADER: its handle is the next one.
+    let mtext_handle = w.handle + 2;
+    entity_head(w, "LEADER", e, owner);
+    w.pair(100, "AcDbLeader");
+    w.pair(3, "Standard");
+    w.pair(71, if l.arrow { 1 } else { 0 });
+    w.pair(72, 0);
+    w.pair(73, if l.text.is_some() { 0 } else { 3 });
+    w.pair(74, 0);
+    w.pair(75, 0);
+    w.f(40, l.text.as_ref().map_or(0.0, |m| m.height));
+    w.f(41, l.text.as_ref().map_or(0.0, |m| m.width));
+    w.pair(76, l.vertices.len());
+    for p in &l.vertices {
+        w.pt(10, *p);
+    }
+    if l.text.is_some() {
+        w.h(340, mtext_handle);
+    }
+    w.pair(1001, "ACAD");
+    w.pair(1000, "DSTYLE");
+    w.pair(1002, "{");
+    w.pair(1070, 40);
+    w.f(1040, 1.0);
+    w.pair(1070, 41);
+    w.f(1040, l.arrow_size);
+    w.pair(1002, "}");
+    if let Some(m) = &l.text {
+        let te = Entity { kind: EntityKind::MText(m.clone()), ..e.clone() };
+        write_entity(w, &te, owner, &[]);
+    }
+}
+
 /// WIPEOUT mask (stored as a `_WIPEOUT` hatch): AutoCAD writes it as a raster image
 /// with a square image space whose clip polygon is given in -0.5..0.5 coordinates.
 fn write_wipeout(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
@@ -1184,6 +1224,32 @@ mod tests {
         assert_eq!(t, vec!["Dimension Ø50 €°".to_string()]);
         assert!(d2.block("SCREW").is_some());
         assert_eq!(d2.layers.get("WALLS").unwrap().color, Color::RED);
+    }
+
+    #[test]
+    fn roundtrip_preserves_leaders_with_text() {
+        let mut d = Document::new();
+        let mut m = MText::new(Point2::new(32.0, 20.0), 3.5, "Weld\\Pboth sides");
+        m.attachment = 4;
+        d.add(Entity::new(Leader {
+            vertices: vec![Point2::ZERO, Point2::new(20.0, 20.0), Point2::new(30.0, 20.0)],
+            arrow: true,
+            arrow_size: 3.0,
+            text: Some(m),
+        }));
+        let s = write_string(&d);
+        assert!(s.contains("
+LEADER
+") && s.contains("
+MTEXT
+"));
+        let (d2, _) = read_bytes(s.as_bytes()).unwrap();
+        assert_eq!(d2.entity_count(), 1, "the MTEXT is joined to its leader");
+        let EntityKind::Leader(l) = &d2.entities().next().unwrap().kind else { panic!() };
+        assert_eq!(l.vertices.len(), 3);
+        assert!(l.arrow && (l.arrow_size - 3.0).abs() < 1e-9);
+        let t = l.text.as_ref().unwrap();
+        assert_eq!((t.value.as_str(), t.attachment), ("Weld\\Pboth sides", 4));
     }
 
     #[test]

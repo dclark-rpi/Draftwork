@@ -485,6 +485,22 @@ pub fn explode_entity(doc: &Document, e: &Entity) -> Option<Vec<Entity>> {
                 })
                 .collect()
         }
+        EntityKind::Leader(l) => {
+            // Leader line, arrowhead (solid) and text.
+            let mut out = vec![Entity::new(Polyline::from_points(&l.vertices, false)).with_props_of(e)];
+            if l.arrow && l.vertices.len() >= 2 && l.arrow_size > 0.0 {
+                let (tip, next) = (l.vertices[0], l.vertices[1]);
+                let d = (tip - next).normalize();
+                let n = d.perp();
+                let base = tip - d * l.arrow_size;
+                let (a, b) = (base + n * (l.arrow_size / 6.0), base - n * (l.arrow_size / 6.0));
+                out.push(Entity::new(Solid { points: [tip, a, b, b] }).with_props_of(e));
+            }
+            if let Some(m) = &l.text {
+                out.push(Entity::new(EntityKind::MText(m.clone())).with_props_of(e));
+            }
+            out
+        }
         _ => return None,
     };
     Some(parts)

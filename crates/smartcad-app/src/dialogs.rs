@@ -687,6 +687,23 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
         EntityKind::Point(p) => {
             ch |= xy(ui, "Position", &mut p.pos);
         }
+        EntityKind::Leader(l) => {
+            ui.label(t!("Arrowhead"));
+            ch |= ui.checkbox(&mut l.arrow, "").changed();
+            ui.end_row();
+            ch |= num(ui, "Arrow size", &mut l.arrow_size, 0.0);
+            if let Some(m) = &mut l.text {
+                ui.label(t!("Contents"));
+                // \P (MTEXT new line) is edited as a real line break.
+                let mut txt = m.value.replace("\\P", "\n");
+                if ui.add(egui::TextEdit::multiline(&mut txt).desired_rows(2).desired_width(150.0)).changed() {
+                    m.value = txt.replace('\n', "\\P");
+                    ch = true;
+                }
+                ui.end_row();
+                ch |= num(ui, "Text height", &mut m.height, 1e-9);
+            }
+        }
         EntityKind::Viewport(v) if v.id > 1 => {
             ch |= xy(ui, "Center", &mut v.center);
             ch |= num(ui, "Width", &mut v.width, 1e-6);

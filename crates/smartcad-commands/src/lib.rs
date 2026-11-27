@@ -67,6 +67,7 @@ pub fn default_registry() -> Registry {
         cmd!("DIMANGULAR", ["DAN", "DIMANG"], "Angular dimension", DimAngularCmd::default()),
         cmd!("DIMCONTINUE", ["DCO", "DIMCONT"], "Continued dimension from the previous one", DimContinueCmd::default()),
         cmd!("DIMBASELINE", ["DBA", "DIMBASE"], "Baseline dimensions", DimContinueCmd::baseline()),
+        cmd!("MLEADER", ["MLD", "LEADER", "LE", "QLEADER"], "Creates a leader with text", MLeaderCmd::default()),
         cmd!("DONUT", ["DO"], "Creates filled rings", DonutCmd::default()),
         cmd!("REVCLOUD", [], "Creates a revision cloud", RevcloudCmd::default()),
         cmd!("SPLINE", ["SPL"], "Creates a spline through control vertices", SplineCmd::default()),
@@ -383,6 +384,21 @@ mod tests {
         h.type_("CAL");
         h.type_("(2+3)*4");
         assert_eq!(h.e.history.last().unwrap(), "20");
+    }
+
+    #[test]
+    fn mleader_with_text() {
+        let mut h = H::new();
+        for t in ["MLEADER", "0,0", "20,20", "Weld both sides"] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Leader(l)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        // Arrowhead, landing and the horizontal landing towards the right.
+        assert_eq!(l.vertices.len(), 3);
+        assert!(l.vertices[2].x > l.vertices[1].x && l.vertices[2].y == 20.0);
+        let t = l.text.unwrap();
+        assert_eq!((t.value.as_str(), t.attachment), ("Weld both sides", 4));
+        assert!((t.height - 2.5).abs() < 1e-9);
     }
 
     #[test]

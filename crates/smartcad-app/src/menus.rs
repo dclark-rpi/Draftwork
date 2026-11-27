@@ -60,6 +60,7 @@ pub fn command_icon(name: &str) -> &'static str {
         "POLYGON" => "polygon",
         "ELLIPSE" => "ellipse",
         "SPLINE" => "spline",
+        "MLEADER" => "leader",
         "DONUT" => "donut",
         "REVCLOUD" => "revcloud",
         "MOVE" => "move",

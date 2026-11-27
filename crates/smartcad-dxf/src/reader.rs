@@ -344,6 +344,9 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
     let recs = split_records(pairs);
     let mut out = Vec::with_capacity(recs.len());
     let mut paper_out = Vec::new();
+    // (handle, annotation handle) of every entity read, to join LEADERs and their MTEXT.
+    let mut links: Vec<(Option<String>, Option<String>)> = Vec::new();
+    let mut paper_links: Vec<(Option<String>, Option<String>)> = Vec::new();
     let mut i = 0;
     while i < recs.len() {
         let rec = &recs[i];
@@ -387,12 +390,15 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
         };
         match kind {
             Some(k) => {
+                let link = (rec.s(5).map(|h| h.trim().to_uppercase()), rec.s(340).filter(|_| rec.kind == "LEADER").map(|h| h.trim().to_uppercase()));
                 let e = common_props(rec, k);
                 if paper {
                     report.paper_space_skipped += 1;
                     paper_out.push(e);
+                    paper_links.push(link);
                 } else {
                     out.push(e);
+                    links.push(link);
                 }
             }
             None => {
@@ -400,7 +406,30 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             }
         }
     }
+    join_leader_texts(&mut out, &links);
+    join_leader_texts(&mut paper_out, &paper_links);
     (out, paper_out)
+}
+
+/// Moves the MTEXT annotation of each LEADER (code 340) into the leader.
+fn join_leader_texts(list: &mut Vec<Entity>, links: &[(Option<String>, Option<String>)]) {
+    let index: HashMap<&str, usize> = links.iter().enumerate().filter_map(|(i, (h, _))| h.as_deref().map(|h| (h, i))).collect();
+    let mut taken = vec![false; list.len()];
+    for (i, (_, annot)) in links.iter().enumerate() {
+        let Some(j) = annot.as_deref().and_then(|a| index.get(a)).copied() else { continue };
+        if let EntityKind::MText(m) = &list[j].kind {
+            let m = m.clone();
+            if let EntityKind::Leader(l) = &mut list[i].kind {
+                l.text = Some(m);
+                taken[j] = true;
+            }
+        }
+    }
+    let mut k = 0;
+    list.retain(|_| {
+        k += 1;
+        !taken[k - 1]
+    });
 }
 
 fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
@@ -492,7 +521,21 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
             if pts.len() < 2 {
                 return None;
             }
-            EntityKind::Polyline(Polyline::from_points(&pts, false))
+            // Arrow size: DSTYLE override (DIMASZ x DIMSCALE), 2.5 otherwise.
+            let mut size = 2.5;
+            let mut scale = 1.0;
+            if let Some(list) = xdata_list(rec, "ACAD", "DSTYLE") {
+                for pair in list.chunks(2) {
+                    if let [c, v] = pair {
+                        match (c.code, c.i()) {
+                            (1070, 41) => size = v.f(),
+                            (1070, 40) if v.f() > 0.0 => scale = v.f(),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            EntityKind::Leader(Leader { vertices: pts, arrow: rec.i(71).unwrap_or(1) != 0, arrow_size: size * scale, text: None })
         }
         // Arc length dimension: displayed through its anonymous block.
         "ARC_DIMENSION" => EntityKind::Insert(Insert::new(&rec.s(2)?, Point2::ZERO)),

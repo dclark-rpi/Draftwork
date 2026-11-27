@@ -49,6 +49,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | DIMANGULAR | DAN | two lines or an arc |
 | DIMCONTINUE / DIMBASELINE | DCO / DBA | from the last linear dimension |
 | DIMSTYLE | D | dimension style manager |
+| MLEADER | MLD, LEADER, LE | arrowhead, landing, text; grips move the landing with the text; saved as LEADER + MTEXT |
 | DIMSCALE / DIMTXT / DIMASZ | | overall scale, text height, arrow size of the current dimension style |
 | CANNOSCALE | ANNOSCALE | annotation scale (e.g. `1:50`), also in the status bar |
 | BLOCK | B | turns the selection into a block |
