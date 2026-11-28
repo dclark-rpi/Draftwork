@@ -136,9 +136,14 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
         }
     }
     x.skip_bl(2)?;
+    if ver < Ver::R2004 {
+        x.href()?; // current VX (R13-R2000)
+    }
     x.skip_b(2)?; // DIMASO, DIMSHO
     x.skip_b(7)?; // PLINEGEN ... LIMCHECK
-    x.skip_b(1)?; // unknown (R2004+)
+    if ver >= Ver::R2004 {
+        x.skip_b(1)?; // unknown (R2004+)
+    }
     x.skip_b(4)?; // USRTIMER, SKPOLY, ANGDIR, SPLFRAME
     x.skip_b(2)?; // MIRRTEXT, WORLDVIEW
     x.skip_b(3)?; // TILEMODE, PLIMCHECK, VISRETAIN
@@ -147,7 +152,9 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
     x.skip_bs(4)?; // LUNITS, LUPREC, AUNITS, AUPREC
     x.skip_bs(1)?; // ATTMODE
     let pdmode = x.d.bs()?;
-    x.skip_bl(3)?;
+    if ver >= Ver::R2004 {
+        x.skip_bl(3)?;
+    }
     x.skip_bs(5)?; // USERI1-5
     x.skip_bs(14)?; // SPLINESEGS ... TEXTQLTY
     let ltscale = x.d.bd()?;
@@ -160,7 +167,9 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
     let celtscale = x.d.bd()?;
     x.tv_old()?; // MENU
     x.skip_bl(4)?; // TDUCREATE, TDUUPDATE
-    x.skip_bl(3)?;
+    if ver >= Ver::R2004 {
+        x.skip_bl(3)?;
+    }
     x.skip_bl(4)?; // TDINDWG, TDUSRTIMER
     x.cmc()?; // CECOLOR
     x.d.h()?; // HANDSEED (always in the data stream)
@@ -252,8 +261,9 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
         }
     }
     x.skip_bs(2)?; // DIMLWD, DIMLWE
-    for _ in 0..12 {
-        x.href()?; // control objects and dictionaries
+    // Control objects (with VX_CONTROL before R2004) and dictionaries.
+    for _ in 0..if ver < Ver::R2004 { 13 } else { 12 } {
+        x.href()?;
     }
     x.skip_bs(2)?; // TSTACKALIGN, TSTACKSIZE
     x.tv_old()?;
@@ -261,8 +271,10 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
     for _ in 0..3 {
         x.href()?;
     }
-    x.href()?;
-    x.href()?;
+    if ver >= Ver::R2004 {
+        x.href()?; // DICTIONARY_MATERIAL
+        x.href()?; // DICTIONARY_COLOR
+    }
     if ver >= Ver::R2007 {
         x.href()?;
     }

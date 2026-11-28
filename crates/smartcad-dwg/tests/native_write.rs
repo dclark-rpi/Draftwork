@@ -1,0 +1,59 @@
+//! Native DWG writer: the files it writes are read back with the native reader.
+
+use std::path::Path;
+
+const SAMPLE: &str = "0\nSECTION\n2\nENTITIES\n\
+0\nLINE\n8\n0\n10\n0\n20\n0\n30\n0\n11\n100\n21\n50\n31\n0\n\
+0\nCIRCLE\n8\nWALLS\n62\n1\n10\n20\n20\n30\n30\n0\n40\n5\n\
+0\nARC\n8\n0\n10\n0\n20\n0\n30\n0\n40\n10\n50\n0\n51\n90\n\
+0\nTEXT\n8\n0\n10\n5\n20\n5\n30\n0\n40\n2.5\n1\nHello \\U+00E8\n\
+0\nLWPOLYLINE\n8\n0\n90\n3\n70\n1\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n\
+0\nENDSEC\n0\nEOF\n";
+
+fn round_trip(doc: &smartcad_core::Document) -> smartcad_core::Document {
+    let bytes = smartcad_dwg::native::write::write_r2000(doc).expect("native writer");
+    assert_eq!(&bytes[..6], b"AC1015");
+    let (back, _) = smartcad_dwg::native::read_document(&bytes).expect("native reader");
+    back
+}
+
+#[test]
+fn written_dwg_reads_back() {
+    let (doc, _) = smartcad_dxf::read_bytes(SAMPLE.as_bytes()).unwrap();
+    assert_eq!(doc.entity_count(), 5);
+    let back = round_trip(&doc);
+    assert_eq!(back.entity_count(), doc.entity_count());
+    let kinds = |d: &smartcad_core::Document| {
+        let mut v: Vec<&str> = d.entities().map(|e| e.kind.type_name()).collect();
+        v.sort();
+        v
+    };
+    assert_eq!(kinds(&back), kinds(&doc));
+    assert!(back.layers.contains("WALLS"));
+    let a: Vec<_> = doc.entities().map(|e| doc.bbox_of(e.id)).collect();
+    let b: Vec<_> = back.entities().map(|e| back.bbox_of(e.id)).collect();
+    for (x, y) in a.iter().zip(&b) {
+        assert!((x.min.x - y.min.x).abs() < 1e-9 && (x.max.y - y.max.y).abs() < 1e-9, "{x:?} {y:?}");
+    }
+}
+
+/// Every drawing of the local test folder `dxf_dwg/` (not versioned) survives a
+/// round trip through the native writer. Nothing happens when the folder is missing.
+#[test]
+fn local_samples_round_trip() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dxf_dwg");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let path = e.path();
+        let ext = path.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let doc = match ext.as_str() {
+            "dxf" => smartcad_dxf::read_file(&path).unwrap().0,
+            "dwg" => smartcad_dwg::read_file(&path).unwrap().0,
+            _ => continue,
+        };
+        let back = round_trip(&doc);
+        assert_eq!(back.entity_count(), doc.entity_count(), "{}", path.display());
+    }
+}

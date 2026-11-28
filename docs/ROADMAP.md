@@ -2,7 +2,7 @@
 
 Goal: a lightweight **2D** CAD written in Rust, with an interface, commands, aliases
 and workflow as close as possible to AutoCAD, reading and writing **DXF** natively,
-reading **DWG** natively and writing it through a converter.
+reading and writing **DWG** natively.
 
 Legend: ✅ done · 🚧 partial · ⏳ planned
 
@@ -44,11 +44,18 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   viewports, layers, linetypes, text styles, blocks and layouts).
 - ✅ Validated against AutoCAD's own DXF export of the same files: same entities and
   coordinates.
-- ✅ Saving, and opening of R2000 files, through ODA File Converter, LibreDWG or
-  AutoCAD Core Console.
+- ✅ Native reader for AutoCAD 2000 files (AC1015, section locators without a container).
+- ✅ Native writer of AutoCAD 2000 files (AC1015), no external tools: header
+  variables, classes, tables, blocks, layouts with their viewports, dictionaries and
+  all the entities SmartCAD creates. Validated with AutoCAD 2022 on the test drawings:
+  every file opens, AUDIT finds no errors, and AutoCAD's DXF export has the same
+  entities, coordinates, layers, styles and layouts.
+- ✅ Newer DWG versions through ODA File Converter, LibreDWG or AutoCAD Core Console,
+  when installed (otherwise saved as AutoCAD 2000).
 - ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
   text size, fillet radius, point style, insertion units) and dimension style values.
-- ⏳ MULTILEADER, ACAD_TABLE, WIPEOUT/IMAGE; R2000 (AC1015) container; native writer.
+- ⏳ MULTILEADER, ACAD_TABLE, WIPEOUT/IMAGE in the reader; native writer of R2004+
+  files (compressed container); thumbnail preview in written files.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -103,7 +110,7 @@ with their viewports.
 3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
 4. Read-only dynamic blocks; multiline attributes.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
-6. DWG: MULTILEADER and tables in the native reader; native writer.
+6. DWG: MULTILEADER and tables in the native reader; native writer of R2004+ files.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.
 

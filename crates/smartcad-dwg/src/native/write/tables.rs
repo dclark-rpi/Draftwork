@@ -1,0 +1,347 @@
+//! Table objects (controls and entries), block headers, dictionaries and layouts of
+//! an R2000 DWG (ODA specification, chapter 20.4).
+
+use super::dxfin::Rec;
+use super::enc::{Ctx, finish, lw_index, object_common, reactors, start, table_entry, table_entry_named};
+
+/// A table control object: its entries and the extra handles of some tables.
+pub fn control(typ: u16, handle: u64, entries: &[u64], extra: &[u64]) -> Vec<u8> {
+    let mut o = start(typ, handle);
+    object_common(&mut o, 0, &[]);
+    // The entry count is a bit long in some controls and a bit short in others.
+    match typ {
+        48 | 50 | 52 | 60 | 66 => o.d.bl(entries.len() as i32),
+        _ => o.d.bs(entries.len() as i16),
+    }
+    if typ == 68 {
+        o.d.rc(0); // DIMSTYLE_CONTROL: no additional handles
+    }
+    for e in entries {
+        o.h.h(2, *e);
+    }
+    for e in extra {
+        o.h.h(3, *e);
+    }
+    finish(o)
+}
+
+pub fn layer(r: &Rec, ctx: &Ctx) -> Vec<u8> {
+    let mut o = start(51, r.handle());
+    table_entry(&mut o, r);
+    let f70 = r.i(70, 0);
+    let color = r.i(62, 7);
+    let mut flags: i16 = 0;
+    if f70 & 1 != 0 {
+        flags |= 1;
+    }
+    if color < 0 {
+        flags |= 2;
+    }
+    if f70 & 2 != 0 {
+        flags |= 4;
+    }
+    if f70 & 4 != 0 {
+        flags |= 8;
+    }
+    if r.i(290, 1) != 0 {
+        flags |= 16;
+    }
+    flags |= (lw_index(r.i(370, -3)) as i16) << 5;
+    o.d.bs(flags);
+    o.d.cmc(color.unsigned_abs().clamp(1, 255) as i16);
+    o.h.h(5, ctx.placeholder);
+    let lt = ctx.ltype(&r.s(6));
+    o.h.h(5, if lt != 0 { lt } else { ctx.ltype_continuous });
+    finish(o)
+}
+
+pub fn ltype(r: &Rec) -> Vec<u8> {
+    let mut o = start(57, r.handle());
+    table_entry(&mut o, r);
+    let dashes: Vec<f64> = r.all(49).filter_map(|v| v.parse().ok()).collect();
+    o.d.t(&r.s(3));
+    o.d.bd(r.f(40, dashes.iter().map(|d| d.abs()).sum()));
+    o.d.rc(r.i(72, 65) as u8);
+    o.d.rc(dashes.len() as u8);
+    for d in &dashes {
+        o.d.bd(*d);
+        o.d.bs(0);
+        o.d.rd(0.0);
+        o.d.rd(0.0);
+        o.d.bd(1.0);
+        o.d.bd(0.0);
+        o.d.bs(0);
+        o.h.h(5, 0); // shape file of the dash
+    }
+    o.d.bytes(&[0u8; 256]); // text area of complex linetypes
+    finish(o)
+}
+
+pub fn style(r: &Rec) -> Vec<u8> {
+    let mut o = start(53, r.handle());
+    table_entry(&mut o, r);
+    let f70 = r.i(70, 0);
+    o.d.b(f70 & 1 != 0);
+    o.d.b(f70 & 4 != 0);
+    o.d.bd(r.f(40, 0.0));
+    o.d.bd(r.f(41, 1.0));
+    o.d.bd(r.f(50, 0.0).to_radians());
+    o.d.rc(r.i(71, 0) as u8);
+    o.d.bd(r.f(42, 2.5));
+    o.d.t(&r.s(3));
+    o.d.t(&r.s(4));
+    finish(o)
+}
+
+pub fn appid(r: &Rec) -> Vec<u8> {
+    let mut o = start(67, r.handle());
+    table_entry(&mut o, r);
+    o.d.rc(0); // unknown (DXF 71, only with ADE_PROJECTION)
+    finish(o)
+}
+
+pub fn dimstyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
+    let mut o = start(69, r.handle());
+    table_entry(&mut o, r);
+    let d = &mut o.d;
+    d.t(&r.s(3));
+    d.t(&r.s(4));
+    for (code, def) in [(40, 1.0), (41, 0.18), (42, 0.0625), (43, 0.38), (44, 0.18), (45, 0.0), (46, 0.0), (47, 0.0), (48, 0.0)] {
+        d.bd(r.f(code, def));
+    }
+    for (code, def) in [(71, 0), (72, 0), (73, 1), (74, 1), (75, 0), (76, 0)] {
+        d.b(r.i(code, def) != 0);
+    }
+    for (code, def) in [(77, 0), (78, 0), (79, 0)] {
+        d.bs(r.i(code, def) as i16);
+    }
+    for (code, def) in [(140, 0.18), (141, 0.09), (142, 0.0), (143, 25.4), (144, 1.0), (145, 0.0), (146, 1.0), (147, 0.09), (148, 0.0)] {
+        d.bd(r.f(code, def));
+    }
+    d.b(r.i(170, 0) != 0);
+    d.bs(r.i(171, 2) as i16);
+    for (code, def) in [(172, 0), (173, 0), (174, 0), (175, 0)] {
+        d.b(r.i(code, def) != 0);
+    }
+    for code in [176, 177, 178] {
+        d.cmc(r.i(code, 0) as i16);
+    }
+    for (code, def) in [(179, 0), (271, 4), (272, 4), (273, 2), (274, 2), (275, 0), (276, 0), (277, 2), (278, 46), (279, 0), (280, 0)] {
+        d.bs(r.i(code, def) as i16);
+    }
+    d.b(r.i(281, 0) != 0);
+    d.b(r.i(282, 0) != 0);
+    for (code, def) in [(283, 1), (284, 0), (285, 0), (286, 0)] {
+        d.bs(r.i(code, def) as i16);
+    }
+    d.b(r.i(288, 0) != 0);
+    d.bs(r.i(289, 3) as i16);
+    d.bs(r.i(371, -2) as i16);
+    d.bs(r.i(372, -2) as i16);
+    d.b(false);
+    let txsty = if r.has(340) { r.h(340) } else { ctx.style("Standard") };
+    o.h.h(5, txsty);
+    for _ in 0..4 {
+        o.h.h(5, 0); // arrow blocks: default
+    }
+    finish(o)
+}
+
+pub fn vport(r: &Rec) -> Vec<u8> {
+    let mut o = start(65, r.handle());
+    table_entry(&mut o, r);
+    let d = &mut o.d;
+    let size = r.f(40, 100.0);
+    d.bd(size);
+    d.bd(size * r.f(41, 1.5));
+    let c = r.pt(12);
+    d.rd2(c[0], c[1]);
+    d.bd3(r.pt(17));
+    d.bd3(r.pt_or(16, [0.0, 0.0, 1.0]));
+    d.bd(r.f(51, 0.0).to_radians());
+    d.bd(r.f(42, 50.0));
+    d.bd(r.f(43, 0.0));
+    d.bd(r.f(44, 0.0));
+    d.bits(r.i(71, 0) as u64 & 0xF, 4);
+    d.rc(r.i(281, 0) as u8);
+    let ll = r.pt(10);
+    d.rd2(ll[0], ll[1]);
+    let ur = r.pt_or(11, [1.0, 1.0, 0.0]);
+    d.rd2(ur[0], ur[1]);
+    d.b(false); // UCSFOLLOW
+    d.bs(r.i(72, 100) as i16);
+    d.b(r.i(73, 1) != 0);
+    d.bb((r.i(74, 3) & 3) as u8);
+    d.b(r.i(76, 0) != 0);
+    let g = r.pt_or(15, [10.0, 10.0, 0.0]);
+    d.rd2(g[0], g[1]);
+    d.b(r.i(75, 0) != 0);
+    d.b(r.i(77, 0) != 0);
+    d.bs(r.i(78, 0) as i16);
+    d.bd(r.f(50, 0.0).to_radians());
+    let sb = r.pt(13);
+    d.rd2(sb[0], sb[1]);
+    let su = r.pt_or(14, [10.0, 10.0, 0.0]);
+    d.rd2(su[0], su[1]);
+    d.b(false); // UCS at origin
+    d.b(r.i(65, 1) != 0);
+    d.bd3(r.pt(110));
+    d.bd3(r.pt_or(111, [1.0, 0.0, 0.0]));
+    d.bd3(r.pt_or(112, [0.0, 1.0, 0.0]));
+    d.bd(r.f(146, 0.0));
+    d.bs(r.i(79, 0) as i16);
+    o.h.h(5, 0); // named UCS
+    o.h.h(5, 0); // base UCS
+    finish(o)
+}
+
+/// What a block header needs from the BLOCKS section.
+pub struct BlockInfo {
+    pub block: u64,
+    pub endblk: u64,
+    pub first: u64,
+    pub last: u64,
+    pub flags: i64,
+    pub base: [f64; 3],
+    pub description: String,
+}
+
+pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
+    let mut o = start(49, r.handle());
+    // AutoCAD stores anonymous block names without their number ("*U", "*T",
+    // "*Paper_Space") and numbers them again when it loads the file.
+    let name = r.s(2);
+    let name = if name.starts_with('*') { name.trim_end_matches(|c: char| c.is_ascii_digit()) } else { &name };
+    table_entry_named(&mut o, r, name);
+    let f = info.flags;
+    let xref = f & 4 != 0;
+    let overlaid = f & 8 != 0;
+    o.d.b(f & 1 != 0);
+    o.d.b(f & 2 != 0);
+    o.d.b(xref);
+    o.d.b(overlaid);
+    o.d.b(false); // loaded
+    o.d.bd3(info.base);
+    o.d.t("");
+    o.d.rc(0); // no insert handles
+    o.d.t(&info.description);
+    o.d.bl(0); // no preview
+    o.h.h(3, info.block);
+    if !xref && !overlaid {
+        o.h.h(4, info.first);
+        o.h.h(4, info.last);
+    }
+    o.h.h(3, info.endblk);
+    o.h.h(5, r.h(340));
+    finish(o)
+}
+
+pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    let names: Vec<String> = r.all(3).map(str::to_string).collect();
+    let items: Vec<u64> = r.all(350).chain(r.all(360)).map(|v| u64::from_str_radix(v.trim(), 16).unwrap_or(0)).collect();
+    let n = names.len().min(items.len());
+    o.d.bl(n as i32);
+    o.d.bs(r.i(281, 1) as i16);
+    o.d.rc(r.i(280, 0) as u8);
+    for name in names.iter().take(n) {
+        o.d.t(name);
+    }
+    for h in items.iter().take(n) {
+        o.h.h(2, *h);
+    }
+    if r.kind == "ACDBDICTIONARYWDFLT" {
+        o.h.h(5, r.h(340));
+    }
+    finish(o)
+}
+
+pub fn placeholder(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    finish(o)
+}
+
+pub fn layout(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    let ps = r.after("AcDbPlotSettings");
+    let lay = r.after("AcDbLayout");
+    let d = &mut o.d;
+    d.t(&ps.s(1));
+    d.t(&ps.s(2));
+    d.bs(ps.i(70, 688) as i16);
+    for code in [40, 41, 42, 43, 44, 45] {
+        d.bd(ps.f(code, 0.0));
+    }
+    d.t(&ps.s(4));
+    d.bd2(ps.f(46, 0.0), ps.f(47, 0.0));
+    d.bs(ps.i(72, 1) as i16);
+    d.bs(ps.i(73, 0) as i16);
+    d.bs(ps.i(74, 5) as i16);
+    d.bd2(ps.f(48, 0.0), ps.f(49, 0.0));
+    d.bd2(ps.f(140, 0.0), ps.f(141, 0.0));
+    d.t(&ps.s(6));
+    d.bd(ps.f(142, 1.0));
+    d.bd(ps.f(143, 1.0));
+    d.t(&ps.s(7));
+    d.bs(ps.i(75, 0) as i16);
+    d.bd(ps.f(147, 1.0));
+    d.bd2(ps.f(148, 0.0), ps.f(149, 0.0));
+    d.t(&lay.s(1));
+    d.bl(lay.i(71, 0) as i32);
+    d.bs(lay.i(70, 1) as i16);
+    d.bd3(lay.pt(13));
+    let lmin = lay.pt(10);
+    d.rd2(lmin[0], lmin[1]);
+    let lmax = lay.pt_or(11, [420.0, 297.0, 0.0]);
+    d.rd2(lmax[0], lmax[1]);
+    d.bd3(lay.pt(12));
+    d.bd3(lay.pt_or(16, [1.0, 0.0, 0.0]));
+    d.bd3(lay.pt_or(17, [0.0, 1.0, 0.0]));
+    d.bd(lay.f(146, 0.0));
+    d.bs(lay.i(76, 0) as i16);
+    d.bd3(lay.pt(14));
+    d.bd3(lay.pt(15));
+    o.h.h(4, lay.h(330)); // block record of the layout
+    o.h.h(4, lay.h(331)); // last active viewport
+    o.h.h(5, 0); // base UCS
+    o.h.h(5, 0); // named UCS
+    finish(o)
+}
+
+/// The "Standard" multiline style (AutoCAD expects one in ACAD_MLINESTYLE).
+pub fn mlinestyle_standard(handle: u64, owner: u64) -> Vec<u8> {
+    let mut o = start(73, handle);
+    object_common(&mut o, owner, &[owner]);
+    o.d.t("Standard");
+    o.d.t("");
+    o.d.bs(0);
+    o.d.cmc(256);
+    o.d.bd(std::f64::consts::FRAC_PI_2);
+    o.d.bd(std::f64::consts::FRAC_PI_2);
+    o.d.rc(2);
+    for offset in [0.5, -0.5] {
+        o.d.bd(offset);
+        o.d.cmc(256);
+        o.d.bs(32767); // linetype BYLAYER
+    }
+    finish(o)
+}
+
+/// A dictionary built here (not from a DXF record).
+pub fn dictionary_new(handle: u64, owner: u64, items: &[(&str, u64)]) -> Vec<u8> {
+    let mut o = start(42, handle);
+    object_common(&mut o, owner, &[]);
+    o.d.bl(items.len() as i32);
+    o.d.bs(1);
+    o.d.rc(0);
+    for (name, _) in items {
+        o.d.t(name);
+    }
+    for (_, h) in items {
+        o.h.h(2, *h);
+    }
+    finish(o)
+}

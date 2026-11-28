@@ -5,6 +5,8 @@
 //! decoded objects → an in-memory DXF that the DXF reader turns into a
 //! [`Document`](smartcad_core::Document). Going through DXF reuses all the entity
 //! conversion logic (OCS, blocks, layouts, dimensions...).
+//!
+//! The [`write`] module is the native writer of AutoCAD 2000 files.
 
 pub mod bits;
 pub mod container;
@@ -38,6 +40,7 @@ impl Ver {
 pub mod emit;
 pub mod header;
 pub mod objects;
+pub mod write;
 
 /// Decoding statistics.
 #[derive(Debug, Default, Clone)]
@@ -58,8 +61,36 @@ pub fn read_sections(
     match ver {
         Ver::R2004 | Ver::R2010 | Ver::R2013 | Ver::R2018 => container::read_sections(data),
         Ver::R2007 => container2007::read_sections(data),
-        Ver::R2000 => Err("DWG R2000 (AC1015) is not supported by the native reader yet".into()),
+        Ver::R2000 => r2000_sections(data),
     }
+}
+
+/// R13-R2000 files have no container: the section locator records after the file
+/// header give the address and size of each section, and the object map holds
+/// absolute file addresses (the objects "section" is the whole file).
+fn r2000_sections(data: &[u8]) -> Result<std::collections::HashMap<String, Vec<u8>>, String> {
+    let rl = |p: usize| -> Result<usize, String> {
+        data.get(p..p + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+            .ok_or_else(|| "truncated file header".to_string())
+    };
+    let count = rl(0x15)?;
+    let mut out = std::collections::HashMap::new();
+    for i in 0..count.min(16) {
+        let p = 0x19 + i * 9;
+        let number = *data.get(p).ok_or("truncated file header")?;
+        let (addr, size) = (rl(p + 1)?, rl(p + 5)?);
+        let name = match number {
+            0 => "AcDb:Header",
+            1 => "AcDb:Classes",
+            2 => "AcDb:Handles",
+            _ => continue,
+        };
+        let body = data.get(addr..addr + size).ok_or_else(|| format!("section {name} outside the file"))?;
+        out.insert(name.to_string(), body.to_vec());
+    }
+    out.insert("AcDb:AcDbObjects".to_string(), data.to_vec());
+    Ok(out)
 }
 
 /// Converts a DWG file image to DXF text.

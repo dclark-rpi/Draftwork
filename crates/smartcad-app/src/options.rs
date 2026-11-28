@@ -406,12 +406,20 @@ fn page_body(app: &mut SmartCadApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
             section(ui, c, "Saving", |ui| {
                 row(ui, "Save DWG as:", |ui| {
                     let versions = smartcad_dwg::DwgVersion::ALL;
-                    ComboBox::from_id_salt("dwg_ver").selected_text(versions[s.dwg_version.min(versions.len() - 1)].label()).width(240.0).show_ui(ui, |ui| {
+                    let label = |v: smartcad_dwg::DwgVersion| {
+                        if v == smartcad_dwg::DwgVersion::R2000 {
+                            format!("{} ({})", v.label(), t!("native"))
+                        } else {
+                            v.label().to_string()
+                        }
+                    };
+                    ComboBox::from_id_salt("dwg_ver").selected_text(label(versions[s.dwg_version.min(versions.len() - 1)])).width(240.0).show_ui(ui, |ui| {
                         for (i, v) in versions.iter().enumerate() {
-                            ui.selectable_value(&mut s.dwg_version, i, v.label());
+                            ui.selectable_value(&mut s.dwg_version, i, label(*v));
                         }
                     });
                 });
+                hint(ui, c, "AutoCAD 2000 DWG files are written by SmartCAD itself. Newer versions need a converter; without one the file is saved as AutoCAD 2000.");
                 hint(ui, c, "DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.");
                 row(ui, "Automatic save every", |ui| {
                     ui.add(DragValue::new(&mut s.autosave_minutes).range(0..=120).suffix(" min"));
@@ -421,7 +429,7 @@ fn page_body(app: &mut SmartCadApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
             section(ui, c, "Detected DWG converters", |ui| {
                 let b = smartcad_dwg::available_backends();
                 if b.is_empty() {
-                    ui.colored_label(Color32::from_rgb(230, 150, 80), t!("None. DWG files are opened natively; install ODA File Converter (free) to save them."));
+                    ui.colored_label(Color32::from_rgb(230, 150, 80), t!("None (not needed): DWG files are opened and saved natively."));
                 }
                 for x in b {
                     ui.label(format!("✔ {}", x.name()));

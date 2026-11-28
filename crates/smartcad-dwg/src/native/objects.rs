@@ -131,10 +131,12 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
     } else {
         r.end = (20 + size) * 8;
     }
-    let _max = r.bs()?;
-    r.rc()?;
-    r.rc()?;
-    r.b()?;
+    if ver >= Ver::R2004 {
+        let _max = r.bs()?;
+        r.rc()?;
+        r.rc()?;
+        r.b()?;
+    }
     loop {
         let num = r.bs()? as u16;
         let _flags = r.bs()?;

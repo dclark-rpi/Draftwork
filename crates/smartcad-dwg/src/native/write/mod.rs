@@ -1,0 +1,503 @@
+//! Native DWG writer: AutoCAD 2000 (AC1015) files, with no external tools.
+//!
+//! The document is first written as DXF by `smartcad-dxf` (the same records AutoCAD
+//! reads), then every DXF record is encoded as the DWG object with the same handle.
+//! R2000 is read by every AutoCAD release from 2000 on and by all the other CAD
+//! programs, and its file layout has no compression:
+//!
+//! ```text
+//! file header + section locators | header variables | classes | thumbnail
+//! | objects | object map | free space | template
+//! ```
+
+pub mod bitw;
+pub mod dxfin;
+pub mod enc;
+pub mod hdr;
+pub mod tables;
+
+use bitw::{BitW, crc8};
+use dxfin::{Dxf, Rec};
+use enc::Ctx;
+use std::collections::{BTreeMap, HashMap};
+
+const HEADER_END: [u8; 16] = [0x95, 0xA0, 0x4E, 0x28, 0x99, 0x82, 0x1A, 0xE5, 0x5E, 0x41, 0xE0, 0x5F, 0x9D, 0x3A, 0x4D, 0x00];
+const VARS_BEGIN: [u8; 16] = [0xCF, 0x7B, 0x1F, 0x23, 0xFD, 0xDE, 0x38, 0xA9, 0x5F, 0x7C, 0x68, 0xB8, 0x4E, 0x6D, 0x33, 0x5F];
+const CLASSES_BEGIN: [u8; 16] = [0x8D, 0xA1, 0xC4, 0xB8, 0xC4, 0xA9, 0xF8, 0xC5, 0xC0, 0xDC, 0xF4, 0x5F, 0xE7, 0xCF, 0xB6, 0x8A];
+const THUMB_BEGIN: [u8; 16] = [0x1F, 0x25, 0x6D, 0x07, 0xD4, 0x36, 0x28, 0x28, 0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B];
+
+fn not(s: &[u8; 16]) -> [u8; 16] {
+    s.map(|b| !b)
+}
+
+/// Entity types with an encoder (see [`enc::entity`]).
+const ENTITY_KINDS: [&str; 22] = [
+    "TEXT", "ATTRIB", "ATTDEF", "INSERT", "ARC", "CIRCLE", "LINE", "DIMENSION", "POINT", "SOLID", "VIEWPORT",
+    "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "SEQEND", "BLOCK",
+];
+
+/// Writes the document as an AutoCAD 2000 DWG.
+pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
+    let text = smartcad_dxf::write_string(doc);
+    let dxf = dxfin::parse(&text)?;
+    encode(dxf)
+}
+
+/// Free handles above the DXF's handle seed.
+struct Handles(u64);
+
+impl Handles {
+    fn take(&mut self) -> u64 {
+        let h = self.0;
+        self.0 += 1;
+        h
+    }
+}
+
+fn table_map(dxf: &Dxf, table: &str) -> HashMap<String, u64> {
+    dxf.table(table)
+        .map(|t| t.entries.iter().map(|r| (r.s(2).to_uppercase(), r.handle())).collect())
+        .unwrap_or_default()
+}
+
+/// Encodes a parsed DXF.
+pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
+    let max_handle = all_handles(&dxf).max().unwrap_or(0);
+    let seed = dxf.header.get("$HANDSEED").map(|r| r.h(5)).unwrap_or(0).max(max_handle + 1);
+    let mut next = Handles(seed);
+
+    // ---------------------------------------------------------------- context
+    let mut ctx = Ctx {
+        layers: table_map(&dxf, "LAYER"),
+        ltypes: table_map(&dxf, "LTYPE"),
+        styles: table_map(&dxf, "STYLE"),
+        dimstyles: table_map(&dxf, "DIMSTYLE"),
+        blocks: table_map(&dxf, "BLOCK_RECORD"),
+        ..Default::default()
+    };
+    ctx.ltype_bylayer = ctx.ltype("ByLayer");
+    ctx.ltype_byblock = ctx.ltype("ByBlock");
+    ctx.ltype_continuous = ctx.ltype("Continuous");
+    ctx.model = ctx.block("*Model_Space");
+    ctx.paper = ctx.block("*Paper_Space");
+    for (i, c) in dxf.classes.iter().enumerate() {
+        ctx.classes.insert(c.s(1).to_uppercase(), 500 + i as u16);
+    }
+    ctx.placeholder = dxf.objects.iter().find(|r| r.kind == "ACDBPLACEHOLDER").map(Rec::handle).unwrap_or(0);
+    if ctx.model == 0 {
+        return Err("the drawing has no *Model_Space block".into());
+    }
+
+    // ---------------------------------------------------------------- blocks
+    // Entities of every block record in file order (BLOCKS, then ENTITIES), the
+    // attributes of the inserts apart.
+    let mut owned: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    let mut infos: HashMap<u64, tables::BlockInfo> = HashMap::new();
+    let mut attribs: HashMap<u64, (u64, u64, u64)> = HashMap::new();
+    let mut entity_recs: Vec<Rec> = Vec::new();
+    let mut skipped: BTreeMap<String, usize> = BTreeMap::new();
+    {
+        let mut current_block: Option<u64> = None;
+        let mut insert: Option<(u64, Vec<u64>)> = None;
+        let all: Vec<Rec> = dxf.blocks.iter().chain(dxf.entities.iter()).cloned().collect();
+        for r in all {
+            match r.kind.as_str() {
+                "BLOCK" => {
+                    let rec = r.owner();
+                    current_block = Some(rec);
+                    infos.insert(
+                        rec,
+                        tables::BlockInfo {
+                            block: r.handle(),
+                            endblk: 0,
+                            first: 0,
+                            last: 0,
+                            flags: r.i(70, 0),
+                            base: r.pt(10),
+                            description: r.s(4),
+                        },
+                    );
+                    entity_recs.push(r);
+                }
+                "ENDBLK" => {
+                    if let Some(info) = current_block.and_then(|b| infos.get_mut(&b)) {
+                        info.endblk = r.handle();
+                    }
+                    current_block = None;
+                    entity_recs.push(r);
+                }
+                "ATTRIB" => {
+                    if let Some((_, list)) = insert.as_mut() {
+                        list.push(r.handle());
+                    }
+                    entity_recs.push(r);
+                }
+                "SEQEND" => {
+                    if let Some((ins, list)) = insert.take()
+                        && let (Some(first), Some(last)) = (list.first(), list.last())
+                    {
+                        attribs.insert(ins, (*first, *last, r.handle()));
+                        for (i, h) in list.iter().enumerate() {
+                            let prev = if i > 0 { list[i - 1] } else { 0 };
+                            let nxt = list.get(i + 1).copied().unwrap_or(0);
+                            ctx.links.insert(*h, (prev, nxt));
+                        }
+                    }
+                    entity_recs.push(r);
+                }
+                kind if ENTITY_KINDS.contains(&kind) => {
+                    insert = (kind == "INSERT" && r.i(66, 0) == 1).then(|| (r.handle(), vec![]));
+                    owned.entry(r.owner()).or_default().push(r.handle());
+                    entity_recs.push(r);
+                }
+                kind => *skipped.entry(kind.to_string()).or_default() += 1,
+            }
+        }
+    }
+    for (owner, list) in &owned {
+        for (i, h) in list.iter().enumerate() {
+            let prev = if i > 0 { list[i - 1] } else { 0 };
+            let nxt = list.get(i + 1).copied().unwrap_or(0);
+            ctx.links.insert(*h, (prev, nxt));
+        }
+        if let Some(info) = infos.get_mut(owner) {
+            info.first = list.first().copied().unwrap_or(0);
+            info.last = list.last().copied().unwrap_or(0);
+        }
+    }
+    if !skipped.is_empty() {
+        log::warn!("DWG writer: entities not written: {skipped:?}");
+    }
+
+    // ---------------------------------------------------------------- objects
+    let mut objects: BTreeMap<u64, Vec<u8>> = BTreeMap::new();
+    let mut hh = hdr::HeaderHandles::default();
+
+    // Tables.
+    for (name, table) in &dxf.tables {
+        let head = table.head.handle();
+        let mut entries: Vec<u64> = vec![];
+        let mut extra: Vec<u64> = vec![];
+        let typ: u16 = match name.as_str() {
+            "VPORT" => 64,
+            "LTYPE" => 56,
+            "LAYER" => 50,
+            "STYLE" => 52,
+            "VIEW" => 60,
+            "UCS" => 62,
+            "APPID" => 66,
+            "DIMSTYLE" => 68,
+            "BLOCK_RECORD" => 48,
+            _ => continue,
+        };
+        for r in &table.entries {
+            let r = &r.without_xdata();
+            let h = r.handle();
+            let bytes = match name.as_str() {
+                "VPORT" => tables::vport(r),
+                "LTYPE" => tables::ltype(r),
+                "LAYER" => tables::layer(r, &ctx),
+                "STYLE" => tables::style(r),
+                "APPID" => tables::appid(r),
+                "DIMSTYLE" => tables::dimstyle(r, &ctx),
+                "BLOCK_RECORD" => {
+                    let Some(info) = infos.get(&h) else {
+                        return Err(format!("block record {} has no BLOCK", r.s(2)));
+                    };
+                    tables::block_header(r, info)
+                }
+                _ => {
+                    log::warn!("DWG writer: {name} entries not written");
+                    continue;
+                }
+            };
+            objects.insert(h, bytes);
+            let special = match name.as_str() {
+                "BLOCK_RECORD" => h == ctx.model || h == ctx.paper,
+                "LTYPE" => h == ctx.ltype_bylayer || h == ctx.ltype_byblock,
+                _ => false,
+            };
+            if !special {
+                entries.push(h);
+            }
+        }
+        match name.as_str() {
+            "BLOCK_RECORD" => extra = vec![ctx.model, ctx.paper],
+            "LTYPE" => extra = vec![ctx.ltype_byblock, ctx.ltype_bylayer],
+            _ => {}
+        }
+        objects.insert(head, tables::control(typ, head, &entries, &extra));
+        match typ {
+            48 => hh.block_control = head,
+            50 => hh.layer_control = head,
+            52 => hh.style_control = head,
+            56 => hh.ltype_control = head,
+            60 => hh.view_control = head,
+            62 => hh.ucs_control = head,
+            64 => hh.vport_control = head,
+            66 => hh.appid_control = head,
+            68 => hh.dimstyle_control = head,
+            _ => {}
+        }
+    }
+    hh.vx_control = next.take();
+    objects.insert(hh.vx_control, tables::control(70, hh.vx_control, &[], &[]));
+    for (field, typ) in [(&mut hh.view_control, 60u16), (&mut hh.ucs_control, 62)] {
+        if *field == 0 {
+            *field = next.take();
+            objects.insert(*field, tables::control(typ, *field, &[], &[]));
+        }
+    }
+
+    // Dictionaries: the named object dictionary is the first one.
+    let root_idx = dxf.objects.iter().position(|r| r.kind == "DICTIONARY").ok_or("the drawing has no dictionary")?;
+    let root = dxf.objects[root_idx].handle();
+    let item = |dxf: &Dxf, name: &str| -> u64 {
+        let r = &dxf.objects[root_idx];
+        let names: Vec<&str> = r.all(3).collect();
+        let items: Vec<&str> = r.all(350).chain(r.all(360)).collect();
+        names
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(name))
+            .and_then(|i| items.get(i))
+            .and_then(|v| u64::from_str_radix(v.trim(), 16).ok())
+            .unwrap_or(0)
+    };
+    hh.dict_named = root;
+    hh.dict_group = item(&dxf, "ACAD_GROUP");
+    hh.dict_layout = item(&dxf, "ACAD_LAYOUT");
+    hh.dict_plotstylename = item(&dxf, "ACAD_PLOTSTYLENAME");
+    hh.dict_mlinestyle = item(&dxf, "ACAD_MLINESTYLE");
+    hh.dict_plotsettings = item(&dxf, "ACAD_PLOTSETTINGS");
+    let add_root = |dxf: &mut Dxf, name: &str, h: u64| {
+        let r = &mut dxf.objects[root_idx];
+        r.pairs.push((3, name.to_string()));
+        r.pairs.push((350, format!("{h:X}")));
+    };
+    if hh.dict_group == 0 {
+        hh.dict_group = next.take();
+        objects.insert(hh.dict_group, tables::dictionary_new(hh.dict_group, root, &[]));
+        add_root(&mut dxf, "ACAD_GROUP", hh.dict_group);
+    }
+    if hh.dict_mlinestyle == 0 {
+        hh.dict_mlinestyle = next.take();
+        hh.cmlstyle = next.take();
+        objects.insert(
+            hh.dict_mlinestyle,
+            tables::dictionary_new(hh.dict_mlinestyle, root, &[("Standard", hh.cmlstyle)]),
+        );
+        objects.insert(hh.cmlstyle, tables::mlinestyle_standard(hh.cmlstyle, hh.dict_mlinestyle));
+        add_root(&mut dxf, "ACAD_MLINESTYLE", hh.dict_mlinestyle);
+    }
+    if hh.dict_plotsettings == 0 {
+        hh.dict_plotsettings = next.take();
+        objects.insert(hh.dict_plotsettings, tables::dictionary_new(hh.dict_plotsettings, root, &[]));
+        add_root(&mut dxf, "ACAD_PLOTSETTINGS", hh.dict_plotsettings);
+    }
+    for r in &dxf.objects {
+        let r = &r.without_xdata();
+        let class = ctx.classes.get(&r.kind.to_uppercase()).copied();
+        let bytes = match (r.kind.as_str(), class) {
+            ("DICTIONARY", _) => tables::dictionary(r, 42),
+            ("ACDBDICTIONARYWDFLT", Some(c)) => tables::dictionary(r, c),
+            ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
+            ("LAYOUT", Some(c)) => tables::layout(r, c),
+            (kind, _) => {
+                log::warn!("DWG writer: object {kind} not written");
+                continue;
+            }
+        };
+        objects.insert(r.handle(), bytes);
+    }
+
+    // Entities.
+    for r in &entity_recs {
+        match enc::entity(r, &ctx, &attribs) {
+            Some(bytes) => {
+                objects.insert(r.handle(), bytes);
+            }
+            None => log::warn!("DWG writer: entity {} not written", r.kind),
+        }
+    }
+
+    // ---------------------------------------------------------------- header
+    let var = |name: &str, code: i32| dxf.header.get(name).map(|r| r.s(code)).unwrap_or_default();
+    hh.handseed = next.0;
+    hh.clayer = ctx.layer(&var("$CLAYER", 8));
+    hh.textstyle = ctx.style(&var("$TEXTSTYLE", 7));
+    let celtype = ctx.ltype(&var("$CELTYPE", 6));
+    hh.celtype = if celtype != 0 { celtype } else { ctx.ltype_bylayer };
+    hh.dimstyle = ctx.dimstyle(&var("$DIMSTYLE", 2));
+    hh.dimtxsty = dxf
+        .table("DIMSTYLE")
+        .and_then(|t| t.entries.iter().find(|r| r.handle() == hh.dimstyle))
+        .map(|r| r.h(340))
+        .filter(|h| *h != 0)
+        .unwrap_or_else(|| ctx.style("Standard"));
+    hh.model = ctx.model;
+    hh.paper = ctx.paper;
+    hh.ltype_bylayer = ctx.ltype_bylayer;
+    hh.ltype_byblock = ctx.ltype_byblock;
+    hh.ltype_continuous = ctx.ltype_continuous;
+    let metric = dxf.header.get("$MEASUREMENT").map(|r| r.i(70, 1)).unwrap_or(1);
+    let vars = hdr::header_vars(&dxf.header, &hh);
+
+    Ok(assemble(&vars, &dxf.classes, &objects, objects.len() as u32, metric as u16))
+}
+
+/// Every handle used by the DXF.
+fn all_handles(dxf: &Dxf) -> impl Iterator<Item = u64> + '_ {
+    let tables = dxf.tables.iter().flat_map(|(_, t)| std::iter::once(&t.head).chain(t.entries.iter()));
+    tables.chain(dxf.blocks.iter()).chain(dxf.entities.iter()).chain(dxf.objects.iter()).map(Rec::handle)
+}
+
+/// The class section data.
+fn classes_data(classes: &[Rec]) -> Vec<u8> {
+    let mut w = BitW::new();
+    for (i, c) in classes.iter().enumerate() {
+        w.bs(500 + i as i16);
+        w.bs(c.i(90, 0) as i16);
+        w.t(&c.s(3));
+        w.t(&c.s(2));
+        w.t(&c.s(1));
+        w.b(c.i(280, 0) != 0);
+        w.bs(if c.i(281, 0) != 0 { 0x1F2 } else { 0x1F3 });
+    }
+    w.align();
+    w.buf
+}
+
+/// A sentinel-framed section: begin sentinel, RL size, data, CRC, end sentinel.
+fn framed(out: &mut Vec<u8>, begin: &[u8; 16], data: &[u8]) {
+    out.extend_from_slice(begin);
+    let start = out.len();
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(data);
+    let crc = crc8(0xC0C1, &out[start..]);
+    out.extend_from_slice(&crc.to_le_bytes());
+    out.extend_from_slice(&not(begin));
+}
+
+/// The object map: pages of (handle delta, offset delta) pairs.
+fn object_map(locations: &[(u64, u32)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut page_start = out.len();
+    out.extend_from_slice(&[0, 0]);
+    let (mut last_h, mut last_off) = (0u64, 0i64);
+    let close = |out: &mut Vec<u8>, start: usize| {
+        let size = (out.len() - start) as u16;
+        out[start..start + 2].copy_from_slice(&size.to_be_bytes());
+        let crc = crc8(0xC0C1, &out[start..]);
+        out.extend_from_slice(&crc.to_be_bytes());
+    };
+    for &(h, off) in locations {
+        let mut e = BitW::new();
+        e.umc(h - last_h);
+        e.mc(off as i64 - last_off);
+        if out.len() - page_start + e.buf.len() > 2032 {
+            close(&mut out, page_start);
+            page_start = out.len();
+            out.extend_from_slice(&[0, 0]);
+            e = BitW::new();
+            e.umc(h);
+            e.mc(off as i64);
+        }
+        out.extend_from_slice(&e.buf);
+        last_h = h;
+        last_off = off as i64;
+    }
+    close(&mut out, page_start);
+    // Final empty page.
+    let start = out.len();
+    out.extend_from_slice(&[0, 2]);
+    let crc = crc8(0xC0C1, &out[start..]);
+    out.extend_from_slice(&crc.to_be_bytes());
+    out
+}
+
+/// Lays out the file.
+fn assemble(vars: &[u8], classes: &[Rec], objects: &BTreeMap<u64, Vec<u8>>, count: u32, metric: u16) -> Vec<u8> {
+    const RECORDS: usize = 5;
+    let mut out: Vec<u8> = Vec::new();
+    out.extend_from_slice(b"AC1015");
+    out.extend_from_slice(&[0, 0, 0, 0, 0, 0x0F, 1]); // maintenance version 15 (AutoCAD 2000)
+    out.extend_from_slice(&0u32.to_le_bytes()); // image seeker, patched below
+    out.extend_from_slice(&[0x1F, 0x0F]); // application version / maintenance (AutoCAD 2000)
+    out.extend_from_slice(&30u16.to_le_bytes()); // code page ANSI_1252
+    out.extend_from_slice(&(RECORDS as u32).to_le_bytes());
+    let records_at = out.len();
+    out.resize(records_at + RECORDS * 9, 0);
+    let crc_at = out.len();
+    out.extend_from_slice(&[0, 0]);
+    out.extend_from_slice(&HEADER_END);
+
+    let mut rec = [(0u32, 0u32); RECORDS];
+    // 0: header variables.
+    let a = out.len();
+    framed(&mut out, &VARS_BEGIN, vars);
+    rec[0] = (a as u32, (out.len() - a) as u32);
+    // 1: classes.
+    let a = out.len();
+    framed(&mut out, &CLASSES_BEGIN, &classes_data(classes));
+    rec[1] = (a as u32, (out.len() - a) as u32);
+    out.extend_from_slice(&0x0DCAu32.to_le_bytes());
+    // Thumbnail: none.
+    let thumb = out.len() as u32;
+    out.extend_from_slice(&THUMB_BEGIN);
+    out.extend_from_slice(&5u32.to_le_bytes());
+    out.push(0);
+    out.extend_from_slice(&not(&THUMB_BEGIN));
+    out[0x0D..0x11].copy_from_slice(&thumb.to_le_bytes());
+    // Objects, by handle.
+    let objects_at = out.len() as u32;
+    let mut locations = Vec::with_capacity(objects.len());
+    for (h, bytes) in objects {
+        locations.push((*h, out.len() as u32));
+        out.extend_from_slice(bytes);
+    }
+    let crc = crc8(0xC0C1, &out[objects_at as usize..]);
+    out.extend_from_slice(&crc.to_le_bytes());
+    // 2: object map.
+    let a = out.len();
+    out.extend_from_slice(&object_map(&locations));
+    rec[2] = (a as u32, (out.len() - a) as u32);
+    // 3: object free space.
+    let a = out.len();
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    out.extend_from_slice(&(2_440_588 + (secs / 86_400) as u32).to_le_bytes());
+    out.extend_from_slice(&(((secs % 86_400) * 1000) as u32).to_le_bytes());
+    out.extend_from_slice(&objects_at.to_le_bytes());
+    out.push(4);
+    for v in [0x32u32, 0, 0x64, 0, 0x200, 0, 0xFFFF_FFFF, 0] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    rec[3] = (a as u32, (out.len() - a) as u32);
+    // 4: template (the MEASUREMENT variable).
+    let a = out.len();
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&metric.to_le_bytes());
+    rec[4] = (a as u32, (out.len() - a) as u32);
+
+    for (i, (addr, size)) in rec.iter().enumerate() {
+        let p = records_at + i * 9;
+        out[p] = i as u8;
+        out[p + 1..p + 5].copy_from_slice(&addr.to_le_bytes());
+        out[p + 5..p + 9].copy_from_slice(&size.to_le_bytes());
+    }
+    // CRC with seed 0 XORed with a constant for the number of records, which is the
+    // same as the CRC with seed 0xC0C1 that AutoCAD computes.
+    let crc = crc8(0, &out[..crc_at])
+        ^ match RECORDS {
+            3 => 0xA598,
+            4 => 0x8101,
+            5 => 0x3CC4,
+            _ => 0x8461,
+        };
+    out[crc_at..crc_at + 2].copy_from_slice(&crc.to_le_bytes());
+    out
+}

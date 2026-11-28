@@ -7,7 +7,7 @@ smartcad-app  (egui/eframe GUI)
 smartcad-commands  (command engine, prompts, coordinates, commands)
    │
    ├──► smartcad-plot (vector PDF output)
-   ├──► smartcad-dwg  (native DWG reader; DWG writing through external converters)
+   ├──► smartcad-dwg  (native DWG reader and writer; optional external converters)
    │        │
    ├──► smartcad-dxf  (native DXF reader/writer)
    │        │
@@ -74,9 +74,22 @@ Native reader (`native` module), layered like the format:
 - `emit`: writes those objects as an in-memory DXF, read by `smartcad-dxf`, so all
   entity conversion logic is shared with DXF import.
 
+- `write`: the native writer of AutoCAD 2000 (AC1015) files. The document is written
+  as DXF by `smartcad-dxf`, the DXF records are parsed back (`dxfin`) and each one is
+  encoded as the DWG object with the same handle: `bitw` (bit writer and CRC), `enc`
+  (common object data and entities), `tables` (table controls and entries, block
+  headers, dictionaries, layouts), `hdr` (header variables); `mod` builds the
+  name/link context, adds the objects AutoCAD expects (VX table, ACAD_MLINESTYLE with
+  the Standard style, ACAD_PLOTSETTINGS) and lays out the file: header with the
+  section locators, header variables, classes, thumbnail, objects sorted by handle,
+  object map, free space and template. R2000 files have no container, so the reader
+  takes the sections from the same locator records (`r2000_sections`).
+
 `read_file` uses the native reader first and falls back to the `DwgBackend`
-implementations (ODA File Converter, LibreDWG, AutoCAD Core Console), which are also
-used to save DWG files. The `dwgdump` and `dwgtypes` examples help diagnose files.
+implementations (ODA File Converter, LibreDWG, AutoCAD Core Console). `write_file`
+writes AutoCAD 2000 natively; a newer version goes through a backend when one is
+installed, otherwise the file is written natively as AutoCAD 2000. The `dwgdump`,
+`dwgtypes` and `dwgwrite` examples help diagnose files.
 
 ## smartcad-plot
 Converts the display list into PDF path operators: strokes with native dash patterns,

@@ -2,11 +2,13 @@
 //!
 //! DWG support.
 //!
-//! **Reading** uses the [`native`] reader first (AutoCAD 2004 to 2018+ files,
+//! **Reading** uses the [`native`] reader first (AutoCAD 2000 to 2018+ files,
 //! no external tools). When it cannot read a file, the file is converted to DXF
 //! with an external engine and read with `smartcad-dxf`.
 //!
-//! **Writing** converts a DXF written by `smartcad-dxf` with an external engine.
+//! **Writing** uses the native writer ([`native::write`], AutoCAD 2000 files, no
+//! external tools). A newer DWG version can be produced with an external engine,
+//! when one is installed.
 //!
 //! External engines, in order of preference:
 //! 1. **ODA File Converter** (free, Open Design Alliance);
@@ -43,12 +45,12 @@ pub type Result<T> = std::result::Result<T, DwgError>;
 /// DWG version used when saving.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum DwgVersion {
+    #[default]
     R2000,
     R2004,
     R2007,
     R2010,
     R2013,
-    #[default]
     R2018,
 }
 
@@ -350,32 +352,43 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, Stri
     Err(last_err.unwrap_or(DwgError::NoBackend))
 }
 
-/// Saves the document as DWG.
+/// Name of the native writer, as returned by [`write_file`].
+pub const NATIVE_WRITER: &str = "SmartCAD (AutoCAD 2000)";
+
+/// Writes the document as an AutoCAD 2000 DWG with the native writer.
+pub fn write_native(doc: &Document, path: impl AsRef<Path>) -> Result<()> {
+    let bytes = native::write::write_r2000(doc)
+        .map_err(|msg| DwgError::Conversion { backend: NATIVE_WRITER.into(), msg })?;
+    std::fs::write(path, bytes)?;
+    Ok(())
+}
+
+/// Saves the document as DWG; returns the name of the engine used.
+///
+/// AutoCAD 2000 files are always written natively. A newer version is written by
+/// an external converter when one is installed; without one (or when it fails) the
+/// file is written natively as AutoCAD 2000, which every AutoCAD release opens.
 pub fn write_file(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<String> {
     let path = path.as_ref();
-    let backends = available_backends();
-    if backends.is_empty() {
-        return Err(DwgError::NoBackend);
-    }
-    let dir = tempfile::tempdir()?;
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let dxf = dir.path().join(format!("{stem}.dxf"));
-    smartcad_dxf::write_file(doc, &dxf)?;
-    let mut last_err = None;
-    for b in backends {
-        let tmp_out = dir.path().join(format!("{stem}.dwg"));
-        match b.dxf_to_dwg(&dxf, &tmp_out, version) {
-            Ok(()) => {
-                std::fs::copy(&tmp_out, path)?;
-                return Ok(b.name().to_string());
-            }
-            Err(e) => {
-                log::warn!("{}: {e}", b.name());
-                last_err = Some(e);
+    let backends = if version == DwgVersion::R2000 { Vec::new() } else { available_backends() };
+    if !backends.is_empty() {
+        let dir = tempfile::tempdir()?;
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let dxf = dir.path().join(format!("{stem}.dxf"));
+        smartcad_dxf::write_file(doc, &dxf)?;
+        for b in backends {
+            let tmp_out = dir.path().join(format!("{stem}.dwg"));
+            match b.dxf_to_dwg(&dxf, &tmp_out, version) {
+                Ok(()) => {
+                    std::fs::copy(&tmp_out, path)?;
+                    return Ok(b.name().to_string());
+                }
+                Err(e) => log::warn!("{}: {e}", b.name()),
             }
         }
     }
-    Err(last_err.unwrap_or(DwgError::NoBackend))
+    write_native(doc, path)?;
+    Ok(NATIVE_WRITER.to_string())
 }
 
 #[cfg(test)]
@@ -384,7 +397,7 @@ mod tests {
 
     #[test]
     fn version_labels() {
-        assert_eq!(DwgVersion::default().year(), "2018");
+        assert_eq!(DwgVersion::default().year(), "2000");
         assert_eq!(DwgVersion::ALL.len(), 6);
     }
 }

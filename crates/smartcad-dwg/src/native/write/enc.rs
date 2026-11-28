@@ -1,0 +1,871 @@
+//! Encoding of the objects of an R2000 (AC1015) DWG from the DXF records written by
+//! SmartCAD (ODA specification, chapter 20). Every object keeps the handle of its DXF
+//! record.
+
+use super::bitw::{BitW, crc8};
+use super::dxfin::Rec;
+use std::collections::HashMap;
+
+/// Names and links shared by all the objects of the file.
+#[derive(Default)]
+pub struct Ctx {
+    pub layers: HashMap<String, u64>,
+    pub ltypes: HashMap<String, u64>,
+    pub styles: HashMap<String, u64>,
+    pub dimstyles: HashMap<String, u64>,
+    pub blocks: HashMap<String, u64>,
+    pub ltype_bylayer: u64,
+    pub ltype_byblock: u64,
+    pub ltype_continuous: u64,
+    /// Block records of the model space and of the active paper space.
+    pub model: u64,
+    pub paper: u64,
+    /// Previous and next entity of every entity of a block.
+    pub links: HashMap<u64, (u64, u64)>,
+    /// Class number of the class-based types (LAYOUT, WIPEOUT...).
+    pub classes: HashMap<String, u16>,
+    /// Plot style placeholder (code 390 of the layers).
+    pub placeholder: u64,
+}
+
+impl Ctx {
+    fn name(map: &HashMap<String, u64>, name: &str) -> u64 {
+        map.get(&name.to_uppercase()).copied().unwrap_or(0)
+    }
+    pub fn layer(&self, name: &str) -> u64 {
+        Self::name(&self.layers, if name.is_empty() { "0" } else { name })
+    }
+    pub fn ltype(&self, name: &str) -> u64 {
+        Self::name(&self.ltypes, name)
+    }
+    pub fn style(&self, name: &str) -> u64 {
+        let h = Self::name(&self.styles, name);
+        if h != 0 { h } else { Self::name(&self.styles, "Standard") }
+    }
+    pub fn dimstyle(&self, name: &str) -> u64 {
+        let h = Self::name(&self.dimstyles, name);
+        if h != 0 { h } else { self.dimstyles.values().copied().min().unwrap_or(0) }
+    }
+    pub fn block(&self, name: &str) -> u64 {
+        Self::name(&self.blocks, name)
+    }
+}
+
+/// An object being encoded: data stream and handle stream (R2000: both in the same
+/// bit stream, the handles after the data).
+pub struct Obj {
+    pub d: BitW,
+    pub h: BitW,
+    size_pos: usize,
+}
+
+/// Starts an object of DWG type `typ` with handle `handle` (no extended data).
+pub fn start(typ: u16, handle: u64) -> Obj {
+    let mut d = BitW::new();
+    d.bs(typ as i16);
+    let size_pos = d.pos;
+    d.rl(0);
+    d.h(0, handle);
+    d.bs(0); // no extended entity data
+    Obj { d, h: BitW::new(), size_pos }
+}
+
+/// Writes `v` as a raw long at bit position `pos`.
+fn patch_rl(w: &mut BitW, pos: usize, v: u32) {
+    let bytes = v.to_le_bytes();
+    for (k, byte) in bytes.iter().enumerate() {
+        for i in 0..8 {
+            let bit = (byte >> (7 - i)) & 1 == 1;
+            let p = pos + k * 8 + i;
+            let mask = 0x80 >> (p % 8);
+            if bit {
+                w.buf[p / 8] |= mask;
+            } else {
+                w.buf[p / 8] &= !mask;
+            }
+        }
+    }
+}
+
+/// Completes an object: size of the data in bits, handles, size (MS) and CRC.
+pub fn finish(mut o: Obj) -> Vec<u8> {
+    let endbit = o.d.pos;
+    patch_rl(&mut o.d, o.size_pos, endbit as u32);
+    for i in 0..o.h.pos {
+        o.d.b(o.h.buf[i / 8] >> (7 - (i % 8)) & 1 == 1);
+    }
+    o.d.align();
+    let mut out = BitW::new();
+    out.ms(o.d.buf.len() as u32);
+    out.bytes(&o.d.buf);
+    let crc = crc8(0xC0C1, &out.buf);
+    out.rs(crc);
+    out.buf
+}
+
+/// Common part of non-entity objects: reactors and owner.
+pub fn object_common(o: &mut Obj, owner: u64, reactors: &[u64]) {
+    o.d.bl(reactors.len() as i32);
+    o.h.h(4, owner);
+    for r in reactors {
+        o.h.h(4, *r);
+    }
+    o.h.h(3, 0); // no extension dictionary
+}
+
+/// Reactors of a DXF object (`{ACAD_REACTORS` group).
+pub fn reactors(r: &Rec) -> Vec<u64> {
+    let mut out = vec![];
+    let mut inside = false;
+    for (c, v) in &r.pairs {
+        match *c {
+            102 => inside = v.starts_with("{ACAD_REACTORS"),
+            330 if inside => out.push(u64::from_str_radix(v.trim(), 16).unwrap_or(0)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Common table entry fields (name, flags) and handles (owner, xref).
+pub fn table_entry(o: &mut Obj, r: &Rec) {
+    table_entry_named(o, r, &r.s(2));
+}
+
+/// [`table_entry`] with the name to store.
+pub fn table_entry_named(o: &mut Obj, r: &Rec, name: &str) {
+    object_common(o, r.owner(), &[]);
+    o.d.t(name);
+    o.d.b(true); // referenced (AutoCAD sets it on every entry it writes)
+    o.d.bs(0); // xref index + 1
+    o.d.b(r.i(70, 0) & 16 != 0);
+    o.h.h(5, 0); // xref block
+}
+
+/// Lineweight (DXF hundredths of mm) → DWG lineweight index.
+pub fn lw_index(lw: i64) -> u8 {
+    const LW: [i64; 24] = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
+    match lw {
+        -1 => 29,
+        -2 => 30,
+        -3 => 31,
+        v => LW.iter().position(|x| *x == v).map(|i| i as u8).unwrap_or(29),
+    }
+}
+
+/// Common entity data and handles. `owner` is the block record the entity belongs to.
+pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
+    let owner = r.owner();
+    let entmode: u8 = if owner == ctx.model && owner != 0 {
+        2
+    } else if owner == ctx.paper && owner != 0 {
+        1
+    } else {
+        0
+    };
+    o.d.b(false); // no graphic
+    o.d.bb(entmode);
+    o.d.bl(0); // reactors
+    o.d.b(false); // explicit previous / next links
+    o.d.cmc(r.i(62, 256) as i16);
+    o.d.bd(r.f(48, 1.0));
+    let lt = r.s(6);
+    let lt_flag: u8 = if lt.is_empty() || lt.eq_ignore_ascii_case("ByLayer") {
+        0
+    } else if lt.eq_ignore_ascii_case("ByBlock") {
+        1
+    } else if lt.eq_ignore_ascii_case("Continuous") {
+        2
+    } else if ctx.ltype(&lt) != 0 {
+        3
+    } else {
+        0
+    };
+    o.d.bb(lt_flag);
+    o.d.bb(0); // plot style by layer
+    o.d.bs(r.i(60, 0) as i16);
+    o.d.rc(lw_index(r.i(370, -1)));
+    if entmode == 0 {
+        o.h.h(4, owner);
+    }
+    o.h.h(3, 0); // no extension dictionary
+    let (prev, next) = ctx.links.get(&r.handle()).copied().unwrap_or((0, 0));
+    o.h.h(4, prev);
+    o.h.h(4, next);
+    o.h.h(5, ctx.layer(&r.s(8)));
+    if lt_flag == 3 {
+        o.h.h(5, ctx.ltype(&lt));
+    }
+}
+
+fn ext(r: &Rec) -> [f64; 3] {
+    if r.has(210) || r.has(220) || r.has(230) { r.pt_or(210, [0.0, 0.0, 1.0]) } else { [0.0, 0.0, 1.0] }
+}
+
+/// Text data (TEXT, ATTRIB, ATTDEF); `vcode` is the vertical alignment code.
+fn text_data(o: &mut Obj, r: &Rec, vcode: i32) {
+    let ins = r.pt(10);
+    let align = r.has(11).then(|| r.pt(11));
+    let oblique = r.f(51, 0.0).to_radians();
+    let rot = r.f(50, 0.0).to_radians();
+    let width = r.f(41, 1.0);
+    let generation = r.i(71, 0);
+    let ha = r.i(72, 0);
+    let va = r.i(vcode, 0);
+    let mut df: u8 = 0;
+    if ins[2] == 0.0 {
+        df |= 1;
+    }
+    if align.is_none() {
+        df |= 2;
+    }
+    if oblique == 0.0 {
+        df |= 4;
+    }
+    if rot == 0.0 {
+        df |= 8;
+    }
+    if width == 1.0 {
+        df |= 0x10;
+    }
+    if generation == 0 {
+        df |= 0x20;
+    }
+    if ha == 0 {
+        df |= 0x40;
+    }
+    if va == 0 {
+        df |= 0x80;
+    }
+    o.d.rc(df);
+    if df & 1 == 0 {
+        o.d.rd(ins[2]);
+    }
+    o.d.rd2(ins[0], ins[1]);
+    if let Some(a) = align {
+        o.d.dd(a[0], ins[0]);
+        o.d.dd(a[1], ins[1]);
+    }
+    o.d.be(ext(r));
+    o.d.bt(r.f(39, 0.0));
+    if df & 4 == 0 {
+        o.d.rd(oblique);
+    }
+    if df & 8 == 0 {
+        o.d.rd(rot);
+    }
+    o.d.rd(r.f(40, 2.5));
+    if df & 0x10 == 0 {
+        o.d.rd(width);
+    }
+    o.d.t(&r.s(1));
+    if df & 0x20 == 0 {
+        o.d.bs(generation as i16);
+    }
+    if df & 0x40 == 0 {
+        o.d.bs(ha as i16);
+    }
+    if df & 0x80 == 0 {
+        o.d.bs(va as i16);
+    }
+}
+
+/// Encodes an entity record; `None` for types without an encoder.
+pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Option<Vec<u8>> {
+    let r = &r.without_xdata();
+    let handle = r.handle();
+    let typ: u16 = match r.kind.as_str() {
+        "TEXT" => 1,
+        "ATTRIB" => 2,
+        "ATTDEF" => 3,
+        "BLOCK" => 4,
+        "ENDBLK" => 5,
+        "SEQEND" => 6,
+        "INSERT" => {
+            if r.i(70, 1) > 1 || r.i(71, 1) > 1 {
+                8
+            } else {
+                7
+            }
+        }
+        "ARC" => 17,
+        "CIRCLE" => 18,
+        "LINE" => 19,
+        "DIMENSION" => match r.i(70, 0) & 7 {
+            0 => 21,
+            1 => 22,
+            2 => 24,
+            3 => 26,
+            4 => 25,
+            5 => 23,
+            _ => 20,
+        },
+        "POINT" => 27,
+        "SOLID" => 31,
+        "VIEWPORT" => 34,
+        "ELLIPSE" => 35,
+        "SPLINE" => 36,
+        "RAY" => 40,
+        "XLINE" => 41,
+        "MTEXT" => 44,
+        "LEADER" => 45,
+        "LWPOLYLINE" => 77,
+        "HATCH" => 78,
+        "WIPEOUT" => *ctx.classes.get("WIPEOUT")?,
+        _ => return None,
+    };
+    let mut o = start(typ, handle);
+    if r.kind == "WIPEOUT" {
+        // Image entities write their image definition and its reactor before the
+        // common entity handles (null: a wipeout has no image).
+        o.h.h(5, 0);
+        o.h.h(3, 0);
+    }
+    entity_common(&mut o, r, ctx);
+    match r.kind.as_str() {
+        "TEXT" => {
+            text_data(&mut o, r, 73);
+            o.h.h(5, ctx.style(&r.s(7)));
+        }
+        "ATTRIB" | "ATTDEF" => {
+            text_data(&mut o, r, 74);
+            o.d.t(&r.s(2));
+            o.d.bs(r.i(73, 0) as i16);
+            o.d.rc(r.i(70, 0) as u8);
+            if r.kind == "ATTDEF" {
+                o.d.t(&r.s(3));
+            }
+            o.h.h(5, ctx.style(&r.s(7)));
+        }
+        "BLOCK" => o.d.t(&r.s(2)),
+        "ENDBLK" | "SEQEND" => {}
+        "INSERT" => {
+            o.d.bd3(r.pt(10));
+            let (sx, sy, sz) = (r.f(41, 1.0), r.f(42, 1.0), r.f(43, 1.0));
+            if sx == 1.0 && sy == 1.0 && sz == 1.0 {
+                o.d.bb(3);
+            } else {
+                o.d.bb(0);
+                o.d.rd(sx);
+                o.d.dd(sy, sx);
+                o.d.dd(sz, sx);
+            }
+            o.d.bd(r.f(50, 0.0).to_radians());
+            o.d.bd3(ext(r));
+            let att = attribs.get(&handle).copied();
+            o.d.b(att.is_some());
+            if typ == 8 {
+                o.d.bs(r.i(70, 1) as i16);
+                o.d.bs(r.i(71, 1) as i16);
+                o.d.bd(r.f(44, 0.0));
+                o.d.bd(r.f(45, 0.0));
+            }
+            o.h.h(5, ctx.block(&r.s(2)));
+            if let Some((first, last, seqend)) = att {
+                o.h.h(4, first);
+                o.h.h(4, last);
+                o.h.h(3, seqend);
+            }
+        }
+        "ARC" | "CIRCLE" => {
+            o.d.bd3(r.pt(10));
+            o.d.bd(r.f(40, 0.0));
+            o.d.bt(r.f(39, 0.0));
+            o.d.be(ext(r));
+            if r.kind == "ARC" {
+                o.d.bd(r.f(50, 0.0).to_radians());
+                o.d.bd(r.f(51, 0.0).to_radians());
+            }
+        }
+        "LINE" => {
+            let (a, b) = (r.pt(10), r.pt(11));
+            let zz = a[2] == 0.0 && b[2] == 0.0;
+            o.d.b(zz);
+            o.d.rd(a[0]);
+            o.d.dd(b[0], a[0]);
+            o.d.rd(a[1]);
+            o.d.dd(b[1], a[1]);
+            if !zz {
+                o.d.rd(a[2]);
+                o.d.dd(b[2], a[2]);
+            }
+            o.d.bt(r.f(39, 0.0));
+            o.d.be(ext(r));
+        }
+        "POINT" => {
+            o.d.bd3(r.pt(10));
+            o.d.bt(r.f(39, 0.0));
+            o.d.be(ext(r));
+            o.d.bd(r.f(50, 0.0).to_radians());
+        }
+        "SOLID" => {
+            o.d.bt(r.f(39, 0.0));
+            o.d.bd(r.f(30, 0.0));
+            for code in [10, 11, 12, 13] {
+                let p = if code == 13 && !r.has(13) { r.pt(12) } else { r.pt(code) };
+                o.d.rd2(p[0], p[1]);
+            }
+            o.d.be(ext(r));
+        }
+        "ELLIPSE" => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(11));
+            o.d.bd3(ext(r));
+            o.d.bd(r.f(40, 1.0));
+            o.d.bd(r.f(41, 0.0));
+            o.d.bd(r.f(42, std::f64::consts::TAU));
+        }
+        "RAY" | "XLINE" => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(11));
+        }
+        "SPLINE" => spline(&mut o, r),
+        "MTEXT" => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(ext(r));
+            o.d.bd3(r.pt_or(11, [1.0, 0.0, 0.0]));
+            o.d.bd(r.f(41, 0.0));
+            o.d.bd(r.f(40, 2.5));
+            o.d.bs(r.i(71, 1) as i16);
+            o.d.bs(r.i(72, 1) as i16);
+            o.d.bd(r.f(42, 0.0));
+            o.d.bd(r.f(43, 0.0));
+            let mut text: String = r.all(3).collect();
+            text.push_str(&r.s(1));
+            o.d.t(&text);
+            o.d.bs(r.i(73, 1) as i16);
+            o.d.bd(r.f(44, 1.0));
+            o.d.b(false);
+            o.h.h(5, ctx.style(&r.s(7)));
+        }
+        "LWPOLYLINE" => lwpolyline(&mut o, r),
+        "HATCH" => hatch(&mut o, r),
+        "DIMENSION" => dimension(&mut o, r, typ, ctx),
+        "LEADER" => leader(&mut o, r, ctx),
+        "VIEWPORT" => viewport(&mut o, r),
+        "WIPEOUT" => wipeout(&mut o, r),
+        _ => {}
+    }
+    Some(finish(o))
+}
+
+fn spline(o: &mut Obj, r: &Rec) {
+    let flags = r.i(70, 0);
+    let knots: Vec<f64> = r.all(40).filter_map(|v| v.parse().ok()).collect();
+    let weights: Vec<f64> = r.all(41).filter_map(|v| v.parse().ok()).collect();
+    let ctrl = points(r, 10);
+    let fit = points(r, 11);
+    let scenario = if ctrl.is_empty() && !fit.is_empty() { 2 } else { 1 };
+    o.d.bl(scenario);
+    o.d.bl(r.i(71, 3) as i32);
+    if scenario == 2 {
+        o.d.bd(r.f(44, 0.0));
+        o.d.bd3(r.pt(12));
+        o.d.bd3(r.pt(13));
+        o.d.bl(fit.len() as i32);
+        for p in &fit {
+            o.d.bd3(*p);
+        }
+        return;
+    }
+    let rational = !weights.is_empty();
+    o.d.b(rational);
+    o.d.b(flags & 1 != 0);
+    o.d.b(flags & 2 != 0);
+    o.d.bd(r.f(42, 1e-10));
+    o.d.bd(r.f(43, 1e-10));
+    o.d.bl(knots.len() as i32);
+    o.d.bl(ctrl.len() as i32);
+    o.d.b(rational);
+    for k in &knots {
+        o.d.bd(*k);
+    }
+    for (i, p) in ctrl.iter().enumerate() {
+        o.d.bd3(*p);
+        if rational {
+            o.d.bd(weights.get(i).copied().unwrap_or(1.0));
+        }
+    }
+}
+
+/// Points of codes x / x+10 / x+20 in order.
+fn points(r: &Rec, x: i32) -> Vec<[f64; 3]> {
+    let mut out: Vec<[f64; 3]> = vec![];
+    for (c, v) in &r.pairs {
+        let f = v.parse().unwrap_or(0.0);
+        if *c == x {
+            out.push([f, 0.0, 0.0]);
+        } else if *c == x + 10 {
+            if let Some(p) = out.last_mut() {
+                p[1] = f;
+            }
+        } else if *c == x + 20
+            && let Some(p) = out.last_mut()
+        {
+            p[2] = f;
+        }
+    }
+    out
+}
+
+fn lwpolyline(o: &mut Obj, r: &Rec) {
+    // Vertices with their widths and bulges, in order.
+    let mut verts: Vec<([f64; 2], f64, f64, f64)> = vec![];
+    for (c, v) in &r.pairs {
+        let f = v.parse().unwrap_or(0.0);
+        match *c {
+            10 => verts.push(([f, 0.0], 0.0, 0.0, 0.0)),
+            20 => {
+                if let Some(x) = verts.last_mut() {
+                    x.0[1] = f;
+                }
+            }
+            40 => {
+                if let Some(x) = verts.last_mut() {
+                    x.1 = f;
+                }
+            }
+            41 => {
+                if let Some(x) = verts.last_mut() {
+                    x.2 = f;
+                }
+            }
+            42 => {
+                if let Some(x) = verts.last_mut() {
+                    x.3 = f;
+                }
+            }
+            _ => {}
+        }
+    }
+    let cw = r.f(43, 0.0);
+    let elev = r.f(38, 0.0);
+    let thick = r.f(39, 0.0);
+    let e = ext(r);
+    let bulges = verts.iter().any(|v| v.3 != 0.0);
+    let widths = verts.iter().any(|v| v.1 != 0.0 || v.2 != 0.0);
+    let mut flag: i16 = 0;
+    if e != [0.0, 0.0, 1.0] {
+        flag |= 1;
+    }
+    if thick != 0.0 {
+        flag |= 2;
+    }
+    if cw != 0.0 {
+        flag |= 4;
+    }
+    if elev != 0.0 {
+        flag |= 8;
+    }
+    if bulges {
+        flag |= 16;
+    }
+    if widths {
+        flag |= 32;
+    }
+    if r.i(70, 0) & 128 != 0 {
+        flag |= 256;
+    }
+    if r.i(70, 0) & 1 != 0 {
+        flag |= 512;
+    }
+    o.d.bs(flag);
+    if flag & 4 != 0 {
+        o.d.bd(cw);
+    }
+    if flag & 8 != 0 {
+        o.d.bd(elev);
+    }
+    if flag & 2 != 0 {
+        o.d.bd(thick);
+    }
+    if flag & 1 != 0 {
+        o.d.bd3(e);
+    }
+    o.d.bl(verts.len() as i32);
+    if bulges {
+        o.d.bl(verts.len() as i32);
+    }
+    if widths {
+        o.d.bl(verts.len() as i32);
+    }
+    let mut prev: Option<[f64; 2]> = None;
+    for v in &verts {
+        match prev {
+            None => o.d.rd2(v.0[0], v.0[1]),
+            Some(p) => {
+                o.d.dd(v.0[0], p[0]);
+                o.d.dd(v.0[1], p[1]);
+            }
+        }
+        prev = Some(v.0);
+    }
+    if bulges {
+        for v in &verts {
+            o.d.bd(v.3);
+        }
+    }
+    if widths {
+        for v in &verts {
+            o.d.bd(v.1);
+            o.d.bd(v.2);
+        }
+    }
+}
+
+fn hatch(o: &mut Obj, r: &Rec) {
+    let p = &r.pairs;
+    let num = |v: &str| v.parse::<f64>().unwrap_or(0.0);
+    let solid = r.i(70, 0) == 1;
+    o.d.bd(r.f(30, 0.0));
+    o.d.bd3(ext(r));
+    o.d.t(&r.s(2));
+    o.d.b(solid);
+    o.d.b(r.i(71, 0) != 0);
+    // Loops: from code 91 to the code 75 that follows them.
+    /// Flags, closed, has bulges, vertices with their bulge.
+    type Loop = (i64, bool, bool, Vec<([f64; 2], f64)>);
+    let start = p.iter().position(|(c, _)| *c == 91).map(|i| i + 1).unwrap_or(p.len());
+    let mut i = start;
+    let mut loops: Vec<Loop> = vec![];
+    while i < p.len() && p[i].0 != 75 {
+        if p[i].0 == 92 {
+            let flags = num(&p[i].1) as i64;
+            let mut has_bulge = false;
+            let mut closed = true;
+            let mut verts: Vec<([f64; 2], f64)> = vec![];
+            i += 1;
+            while i < p.len() && !matches!(p[i].0, 92 | 75) {
+                match p[i].0 {
+                    72 => has_bulge = num(&p[i].1) != 0.0,
+                    73 => closed = num(&p[i].1) != 0.0,
+                    10 => verts.push(([num(&p[i].1), 0.0], 0.0)),
+                    20 => {
+                        if let Some(v) = verts.last_mut() {
+                            v.0[1] = num(&p[i].1);
+                        }
+                    }
+                    42 => {
+                        if let Some(v) = verts.last_mut() {
+                            v.1 = num(&p[i].1);
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            loops.push((flags | 2, has_bulge, closed, verts));
+        } else {
+            i += 1;
+        }
+    }
+    o.d.bl(loops.len() as i32);
+    for (flags, has_bulge, closed, verts) in &loops {
+        o.d.bl(*flags as i32);
+        o.d.b(*has_bulge);
+        o.d.b(*closed);
+        o.d.bl(verts.len() as i32);
+        for (pt, bulge) in verts {
+            o.d.rd2(pt[0], pt[1]);
+            if *has_bulge {
+                o.d.bd(*bulge);
+            }
+        }
+        o.d.bl(0); // boundary objects
+    }
+    let tail = Rec { kind: String::new(), pairs: p[i.min(p.len())..].to_vec() };
+    o.d.bs(tail.i(75, 0) as i16);
+    o.d.bs(tail.i(76, 1) as i16);
+    if !solid {
+        o.d.bd(tail.f(52, 0.0).to_radians());
+        o.d.bd(tail.f(41, 1.0));
+        o.d.b(tail.i(77, 0) != 0);
+        let lines_at = tail.pairs.iter().position(|(c, _)| *c == 78).map(|i| i + 1).unwrap_or(tail.pairs.len());
+        let mut lines: Vec<(f64, [f64; 4], Vec<f64>)> = vec![];
+        for (c, v) in &tail.pairs[lines_at..] {
+            let f = num(v);
+            match *c {
+                53 => lines.push((f.to_radians(), [0.0; 4], vec![])),
+                43..=46 => {
+                    if let Some(l) = lines.last_mut() {
+                        l.1[(*c - 43) as usize] = f;
+                    }
+                }
+                49 => {
+                    if let Some(l) = lines.last_mut() {
+                        l.2.push(f);
+                    }
+                }
+                98 => break,
+                _ => {}
+            }
+        }
+        o.d.bs(lines.len() as i16);
+        for (angle, v, dashes) in &lines {
+            o.d.bd(*angle);
+            o.d.bd2(v[0], v[1]);
+            o.d.bd2(v[2], v[3]);
+            o.d.bs(dashes.len() as i16);
+            for d in dashes {
+                o.d.bd(*d);
+            }
+        }
+    }
+    o.d.bl(0); // seed points
+}
+
+fn dimension(o: &mut Obj, r: &Rec, typ: u16, ctx: &Ctx) {
+    let flags70 = r.i(70, 0);
+    let mid = r.pt(11);
+    o.d.bd3(ext(r));
+    o.d.rd2(mid[0], mid[1]);
+    o.d.bd(mid[2]);
+    let mut f1: u8 = 0;
+    if flags70 & 128 == 0 {
+        f1 |= 1;
+    }
+    if flags70 & 32 != 0 {
+        f1 |= 2;
+    }
+    o.d.rc(f1);
+    o.d.t(&r.s(1));
+    o.d.bd(r.f(53, 0.0).to_radians());
+    o.d.bd(r.f(51, 0.0).to_radians());
+    o.d.bd3([1.0, 1.0, 1.0]);
+    o.d.bd(0.0);
+    o.d.bs(r.i(71, 5) as i16);
+    o.d.bs(r.i(72, 1) as i16);
+    o.d.bd(r.f(41, 1.0));
+    o.d.bd(r.f(42, 0.0));
+    let p12 = r.pt(12);
+    o.d.rd2(p12[0], p12[1]);
+    match typ {
+        20 => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(13));
+            o.d.bd3(r.pt(14));
+            o.d.rc(if flags70 & 64 != 0 { 1 } else { 0 });
+        }
+        21 | 22 => {
+            o.d.bd3(r.pt(13));
+            o.d.bd3(r.pt(14));
+            o.d.bd3(r.pt(10));
+            o.d.bd(r.f(52, 0.0).to_radians());
+            if typ == 21 {
+                o.d.bd(r.f(50, 0.0).to_radians());
+            }
+        }
+        23 => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(13));
+            o.d.bd3(r.pt(14));
+            o.d.bd3(r.pt(15));
+        }
+        24 => {
+            let p16 = r.pt(16);
+            o.d.rd2(p16[0], p16[1]);
+            o.d.bd3(r.pt(13));
+            o.d.bd3(r.pt(14));
+            o.d.bd3(r.pt(15));
+            o.d.bd3(r.pt(10));
+        }
+        25 => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(15));
+            o.d.bd(r.f(40, 0.0));
+        }
+        _ => {
+            o.d.bd3(r.pt(15));
+            o.d.bd3(r.pt(10));
+            o.d.bd(r.f(40, 0.0));
+        }
+    }
+    o.h.h(5, ctx.dimstyle(&r.s(3)));
+    o.h.h(5, ctx.block(&r.s(2)));
+}
+
+fn leader(o: &mut Obj, r: &Rec, ctx: &Ctx) {
+    let pts = points(r, 10);
+    o.d.b(false);
+    o.d.bs(r.i(73, 3) as i16); // annotation type
+    o.d.bs(r.i(72, 0) as i16); // path type
+    o.d.bl(pts.len() as i32);
+    for p in &pts {
+        o.d.bd3(*p);
+    }
+    o.d.bd3(pts.first().copied().unwrap_or([0.0; 3])); // origin
+    o.d.bd3(ext(r));
+    o.d.bd3(r.pt_or(211, [1.0, 0.0, 0.0]));
+    o.d.bd3(r.pt(212));
+    o.d.bd3(r.pt(213)); // end point projection
+    o.d.bd(r.f(40, 0.0));
+    o.d.bd(r.f(41, 0.0));
+    o.d.b(r.i(74, 0) != 0);
+    o.d.b(r.i(71, 1) != 0);
+    o.d.bs(0);
+    o.d.b(false);
+    o.d.b(false);
+    o.h.h(5, r.h(340));
+    o.h.h(5, ctx.dimstyle(&r.s(3)));
+}
+
+fn viewport(o: &mut Obj, r: &Rec) {
+    o.d.bd3(r.pt(10));
+    o.d.bd(r.f(40, 0.0));
+    o.d.bd(r.f(41, 0.0));
+    o.d.bd3(r.pt(17));
+    o.d.bd3(r.pt_or(16, [0.0, 0.0, 1.0]));
+    o.d.bd(r.f(51, 0.0).to_radians());
+    o.d.bd(r.f(45, 1.0));
+    o.d.bd(r.f(42, 50.0));
+    o.d.bd(r.f(43, 0.0));
+    o.d.bd(r.f(44, 0.0));
+    o.d.bd(r.f(50, 0.0).to_radians());
+    let vc = r.pt(12);
+    o.d.rd2(vc[0], vc[1]);
+    let sb = r.pt(13);
+    o.d.rd2(sb[0], sb[1]);
+    let ss = r.pt_or(14, [10.0, 10.0, 0.0]);
+    o.d.rd2(ss[0], ss[1]);
+    let gs = r.pt_or(15, [10.0, 10.0, 0.0]);
+    o.d.rd2(gs[0], gs[1]);
+    o.d.bs(r.i(72, 1000) as i16);
+    o.d.bl(0); // frozen layers
+    o.d.bl(r.i(90, 32864) as i32);
+    o.d.t(&r.s(1));
+    o.d.rc(r.i(281, 0) as u8);
+    o.d.b(true); // UCS at origin
+    o.d.b(r.i(71, 1) != 0);
+    o.d.bd3(r.pt(110));
+    o.d.bd3(r.pt_or(111, [1.0, 0.0, 0.0]));
+    o.d.bd3(r.pt_or(112, [0.0, 1.0, 0.0]));
+    o.d.bd(r.f(146, 0.0));
+    o.d.bs(r.i(79, 0) as i16);
+    o.h.h(4, 0); // clip boundary
+    o.h.h(5, 0); // viewport entity header
+    o.h.h(5, 0); // named UCS
+    o.h.h(5, 0); // base UCS
+}
+
+fn wipeout(o: &mut Obj, r: &Rec) {
+    o.d.bl(r.i(90, 0) as i32);
+    o.d.bd3(r.pt(10));
+    o.d.bd3(r.pt(11));
+    o.d.bd3(r.pt(12));
+    let s = r.pt(13);
+    o.d.rd2(s[0], s[1]);
+    o.d.bs(r.i(70, 7) as i16);
+    o.d.b(r.i(280, 1) != 0);
+    o.d.rc(r.i(281, 50) as u8);
+    o.d.rc(r.i(282, 50) as u8);
+    o.d.rc(r.i(283, 0) as u8);
+    let verts: Vec<[f64; 3]> = points(r, 14);
+    let typ = r.i(71, 2);
+    o.d.bs(typ as i16);
+    if typ != 1 {
+        o.d.bl(verts.len() as i32);
+    }
+    for v in &verts {
+        o.d.rd2(v[0], v[1]);
+    }
+}
