@@ -169,12 +169,12 @@ impl RenderCache {
     }
 }
 
-/// Items of the list drawn by egui when the GPU draws the lines and fills.
+/// Items of the list drawn by egui when the GPU draws the lines, fills and texts.
 fn overlay_of(entries: &[Cached]) -> Vec<(u32, u32)> {
     let mut out = vec![];
     for (e, c) in entries.iter().enumerate() {
         for (i, it) in c.items.iter().enumerate() {
-            if matches!(it.prim, Prim::Text { .. } | Prim::Dot { .. } | Prim::Infinite { .. }) {
+            if matches!(it.prim, Prim::Dot { .. } | Prim::Infinite { .. }) {
                 out.push((e as u32, i as u32));
             }
         }
@@ -267,8 +267,8 @@ impl<'a> Raster<'a> {
         stroke_width(&self.style, item)
     }
 
-    /// Draws the items the GPU scene leaves to egui (texts, points, infinite
-    /// lines) for the entities in view.
+    /// Draws the items the GPU scene leaves to egui (points, infinite lines) for
+    /// the entities in view.
     pub fn draw_overlay(&self, cache: &RenderCache, items: &[(u32, u32)]) {
         for &(e, i) in items {
             let c = &cache.entries[e as usize];
@@ -310,13 +310,13 @@ impl<'a> Raster<'a> {
         }
     }
 
-    /// Highlights the given entities (selection or hover); with `lines` false the
-    /// paths are left out (drawn by the GPU).
-    pub fn highlight(&self, cache: &RenderCache, ids: &[EntityId], glow: Color32, extra: f32, lines: bool) {
+    /// Highlights the given entities (selection or hover); with `all` false the
+    /// paths and texts are left out (drawn by the GPU).
+    pub fn highlight(&self, cache: &RenderCache, ids: &[EntityId], glow: Color32, extra: f32, all: bool) {
         for id in ids {
             if let Some(&i) = cache.index.get(id) {
                 for it in &cache.entries[i].items {
-                    if lines || !matches!(it.prim, Prim::Path { .. }) {
+                    if all || !matches!(it.prim, Prim::Path { .. } | Prim::Text { .. }) {
                         self.item(it, Some(glow), extra);
                     }
                 }

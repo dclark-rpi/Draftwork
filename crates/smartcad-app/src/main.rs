@@ -5,6 +5,7 @@
 #[macro_use]
 extern crate smartcad_i18n;
 
+mod glyphs;
 mod gpu;
 mod app;
 mod blockdlg;

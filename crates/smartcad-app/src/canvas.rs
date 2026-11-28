@@ -248,7 +248,8 @@ fn tracking_point(app: &mut SmartCadApp, raw: Point2) -> Option<Point2> {
 
 fn handle_input(app: &mut SmartCadApp, ui: &egui::Ui, resp: &egui::Response) {
     let ctx = ui.ctx().clone();
-    let hover_pos = resp.hover_pos();
+    // Profiling: no hover (the cursor may stay anywhere over the window).
+    let hover_pos = resp.hover_pos().filter(|_| app.profile.is_none());
     if let Some(hp) = hover_pos {
         ctx.set_cursor_icon(CursorIcon::None);
         let raw = app.view.s2w(hp);

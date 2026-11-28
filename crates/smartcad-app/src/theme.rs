@@ -109,13 +109,13 @@ pub fn cad_family() -> FontFamily {
     FontFamily::Name("cad".into())
 }
 
-fn load_system_font(names: &[&str]) -> Option<Vec<u8>> {
+pub(crate) fn load_system_font(names: &[&str]) -> Option<Vec<u8>> {
     let dir = std::env::var("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")).ok()?;
     names.iter().find_map(|n| std::fs::read(dir.join(n)).ok())
 }
 
 /// IBM Plex Sans, variable (SIL OFL 1.1, `assets/fonts/ibm-plex-sans/OFL.txt`).
-const PLEX_SANS: &[u8] = include_bytes!("../assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf");
+pub(crate) const PLEX_SANS: &[u8] = include_bytes!("../assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf");
 
 /// Semibold interface text (titles, active tabs).
 pub fn semibold() -> FontFamily {

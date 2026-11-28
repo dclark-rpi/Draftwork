@@ -136,6 +136,14 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   base scene (their bytes zeroed in the GPU buffers) and drawn by a delta scene; the
   base is rebuilt when the edits exceed a quarter of the drawing. Each pass of a frame (drawing,
   highlights, layout viewports, plot preview) has its own uniform slot.
+  Texts are glyph quads cut out of the atlas of `glyphs.rs`.
+- `glyphs.rs`: the glyph atlas of the GPU texts. Each glyph of the TrueType fonts
+  (the text style font, Arial, the interface font as fallbacks; read with
+  `ab_glyph`) is rasterized once at 64 px and stored as a signed distance field
+  (exact two-pass distance transform, refined with the edge coverage); the fragment
+  shader turns the distance into a one-pixel antialiased edge, with four samples and
+  slightly bolder strokes when the text is small. Layout follows the egui drawing
+  (capital height, alignments, fit) plus the width factor of the style.
   `SMARTCAD_NO_GPU=1` forces the egui drawing; `SMARTCAD_PROFILE=1` writes frame times
   to `%TEMP%\smartcad_profile.txt` (with `_SELECT`, `_LAYOUT`, `_NOZOOM` variants).
 - `appbar.rs`: application bar used as the title bar (File menu, quick actions, drawing

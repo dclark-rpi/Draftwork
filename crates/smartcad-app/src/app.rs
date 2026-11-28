@@ -818,6 +818,14 @@ impl eframe::App for SmartCadApp {
                 let dx = if p.frames % 2 == 0 { w / 2.0 } else { -w / 2.0 };
                 self.doc.transform_entities(&[id], &smartcad_geom::Affine2::translation(smartcad_geom::Vec2::new(dx, 0.0)));
             }
+            // SMARTCAD_PROFILE_VIEW="x,y,scale": a fixed view (center, pixels per unit).
+            if let Some(v) = std::env::var("SMARTCAD_PROFILE_VIEW").ok().filter(|_| self.doc.entity_count() > 0) {
+                let n: Vec<f64> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                if let [x, y, k] = n[..] {
+                    self.view.center = smartcad_geom::Point2::new(x, y);
+                    self.view.scale = k;
+                }
+            }
             // SMARTCAD_PROFILE_SELECT: the whole drawing selected (highlight cost).
             if self.selection.is_empty() && std::env::var_os("SMARTCAD_PROFILE_SELECT").is_some() {
                 self.selection = self.doc.entities().map(|e| e.id).collect();

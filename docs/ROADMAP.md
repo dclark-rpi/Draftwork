@@ -91,6 +91,10 @@ in Options; commands and options accepted in both languages.
   GPU delta scene drawn over the base where they are hidden): an edit per frame on
   20,000 entities costs 5.5 ms instead of 38. Layout viewports, MSPACE and the plot
   preview use the same scenes.
+- **Texts on the GPU**: glyphs rasterized once into a signed distance field atlas
+  and drawn as quads, sharp and antialiased at any zoom and rotation, with the width
+  factor of the text style. 20,000 texts: 1.8 ms per frame at any zoom (egui drawing:
+  3 to 31 ms, pauses up to 124 ms).
 - Every mouse click is taken, also several in one frame and while the mouse moves
   (points are given on the button press, as in AutoCAD).
 
@@ -128,7 +132,7 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. Texts on the GPU; base scene rebuilt in the background too.
+5. Base scene rebuilt in the background too; SHX fonts on the GPU.
 6. DWG: native writer of R2004+ files.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.

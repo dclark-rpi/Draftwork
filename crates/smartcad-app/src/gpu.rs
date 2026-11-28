@@ -1,13 +1,14 @@
 //! GPU drawing of the drawing (wgpu, through an egui paint callback).
 //!
-//! The lines and fills of the display list are uploaded once to GPU buffers, in
+//! The lines, fills and texts of the display list are uploaded once to GPU buffers, in
 //! world coordinates; every frame only the view transform (a few bytes) changes,
 //! so panning, zooming, moving the cursor or a window costs the same whatever the
 //! size of the drawing. Lines are instanced quads widened in the vertex shader
 //! (screen width in points, or drawing units for wide polylines) with an
 //! antialiased edge; fills are triangles. The draw order of the entities is kept
-//! by drawing alternating runs of lines and fills. Texts, points and infinite
-//! lines stay with egui (`Raster::draw_overlay`).
+//! by drawing alternating runs of lines, fills and glyphs. Glyphs are quads cut
+//! out of the distance field atlas of `glyphs.rs`; points and infinite lines stay
+//! with egui (`Raster::draw_overlay`).
 //!
 //! An edit does not rebuild the whole scene: the edited entities are hidden in the
 //! base scene (their bytes in the GPU buffers are zeroed) and drawn by a small
@@ -39,6 +40,18 @@ struct Seg {
     width: [f32; 2],
 }
 
+/// A glyph: quad (lower-left corner and sides, relative to the scene origin) and
+/// its rectangle in the atlas (pixels).
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct TextInst {
+    p0: [f32; 2],
+    ex: [f32; 2],
+    ey: [f32; 2],
+    uv: [f32; 4],
+    color: [u8; 4],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Vtx {
@@ -64,13 +77,23 @@ struct Uniforms {
     /// width in points.
     over: [f32; 4],
     extra: f32,
-    _pad2: [f32; 3],
+    _pad2: f32,
+    /// Size of the glyph atlas in pixels.
+    atlas: [f32; 2],
 }
 
 #[derive(Clone, Debug)]
 enum Run {
     Segs(Range<u32>),
     Tris(Range<u32>),
+    Texts(Range<u32>),
+}
+
+/// Lines and glyphs of some entities, sorted and merged (highlight pass).
+#[derive(Default)]
+pub struct Ranges {
+    segs: Vec<Range<u32>>,
+    texts: Vec<Range<u32>>,
 }
 
 /// Line and fill ranges of an entity in a scene.
@@ -78,6 +101,7 @@ enum Run {
 pub struct Parts {
     segs: Range<u32>,
     tris: Range<u32>,
+    texts: Range<u32>,
 }
 
 /// The drawing as GPU geometry: the whole cache (base scene) or only the entities
@@ -87,8 +111,9 @@ pub struct Scene {
     pub origin: Point2,
     segs: Vec<Seg>,
     tris: Vec<Vtx>,
+    texts: Vec<TextInst>,
     runs: Vec<Run>,
-    /// Lines and fills of each entity.
+    /// Lines, fills and glyphs of each entity.
     parts: HashMap<EntityId, Parts>,
     /// Unique number of the scene: its GPU buffers are uploaded once.
     generation: u64,
@@ -119,8 +144,10 @@ impl Scene {
         let generation = SCENES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let rel = |p: &Point2| [(p.x - origin.x) as f32, (p.y - origin.y) as f32];
         let mut s = Scene { origin, generation, ..Default::default() };
+        let mut atlas = crate::glyphs::atlas().lock().unwrap_or_else(|e| e.into_inner());
+        let mut quads = Vec::new();
         for c in entries {
-            let (seg0, tri0) = (s.segs.len() as u32, s.tris.len() as u32);
+            let (seg0, tri0, txt0) = (s.segs.len() as u32, s.tris.len() as u32, s.texts.len() as u32);
             for (it, mesh) in c.items.iter().zip(&c.meshes) {
                 let color = if it.color == MASK_RGB { style.mask } else { color32(it.color, style.light_bg) }.to_array();
                 match &it.prim {
@@ -151,7 +178,7 @@ impl Scene {
                                 }
                             }
                         }
-                        s.push_run(true, start, s.segs.len());
+                        s.push_run(0, start, s.segs.len());
                     }
                     Prim::Fill { loops } => {
                         let start = s.tris.len();
@@ -168,13 +195,28 @@ impl Scene {
                                 s.tris.push(Vtx { pos: rel(&v[k as usize]), color });
                             }
                         }
-                        s.push_run(false, start, s.tris.len());
+                        s.push_run(1, start, s.tris.len());
                     }
-                    // Texts, points and infinite lines are drawn by egui.
-                    Prim::Text { .. } | Prim::Dot { .. } | Prim::Infinite { .. } => {}
+                    Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, font } => {
+                        quads.clear();
+                        atlas.layout(font.as_deref(), text, *anchor, *angle, *height, *width_factor, *h_frac, *v_pos, *fit_width, &mut quads);
+                        let start = s.texts.len();
+                        for q in &quads {
+                            s.texts.push(TextInst {
+                                p0: rel(&q.p0),
+                                ex: [q.ex.x as f32, q.ex.y as f32],
+                                ey: [q.ey.x as f32, q.ey.y as f32],
+                                uv: q.uv,
+                                color,
+                            });
+                        }
+                        s.push_run(2, start, s.texts.len());
+                    }
+                    // Points and infinite lines are drawn by egui.
+                    Prim::Dot { .. } | Prim::Infinite { .. } => {}
                 }
             }
-            s.parts.insert(c.id, Parts { segs: seg0..s.segs.len() as u32, tris: tri0..s.tris.len() as u32 });
+            s.parts.insert(c.id, Parts { segs: seg0..s.segs.len() as u32, tris: tri0..s.tris.len() as u32, texts: txt0..s.texts.len() as u32 });
         }
         s
     }
@@ -186,33 +228,41 @@ impl Scene {
 
     /// Line ranges of some entities, sorted and merged (few draw calls even when
     /// the whole drawing is selected).
-    pub fn ranges_of<'a>(&self, ids: impl Iterator<Item = &'a EntityId>) -> Vec<Range<u32>> {
-        let mut v: Vec<Range<u32>> = ids.filter_map(|id| self.parts.get(id)).map(|p| p.segs.clone()).filter(|r| !r.is_empty()).collect();
-        v.sort_by_key(|r| r.start);
-        let mut out: Vec<Range<u32>> = Vec::with_capacity(v.len());
-        for r in v {
-            match out.last_mut() {
-                Some(last) if last.end >= r.start => last.end = last.end.max(r.end),
-                _ => out.push(r),
+    pub fn ranges_of<'a>(&self, ids: impl Iterator<Item = &'a EntityId>) -> Ranges {
+        let parts: Vec<&Parts> = ids.filter_map(|id| self.parts.get(id)).collect();
+        let merged = |v: Vec<Range<u32>>| {
+            let mut v: Vec<Range<u32>> = v.into_iter().filter(|r| !r.is_empty()).collect();
+            v.sort_by_key(|r| r.start);
+            let mut out: Vec<Range<u32>> = Vec::with_capacity(v.len());
+            for r in v {
+                match out.last_mut() {
+                    Some(last) if last.end >= r.start => last.end = last.end.max(r.end),
+                    _ => out.push(r),
+                }
             }
-        }
-        out
+            out
+        };
+        Ranges { segs: merged(parts.iter().map(|p| p.segs.clone()).collect()), texts: merged(parts.iter().map(|p| p.texts.clone()).collect()) }
     }
 
     /// Lines and fills of some entities (to hide them in the base scene).
     pub fn parts_of(&self, ids: &[EntityId]) -> Vec<Parts> {
-        ids.iter().filter_map(|id| self.parts.get(id)).filter(|p| !p.segs.is_empty() || !p.tris.is_empty()).cloned().collect()
+        ids.iter().filter_map(|id| self.parts.get(id)).filter(|p| !p.segs.is_empty() || !p.tris.is_empty() || !p.texts.is_empty()).cloned().collect()
     }
 
-    fn push_run(&mut self, segs: bool, start: usize, end: usize) {
+    /// Extends the last run or starts one; `kind`: 0 lines, 1 fills, 2 glyphs.
+    fn push_run(&mut self, kind: u8, start: usize, end: usize) {
         if start == end {
             return;
         }
         let r = start as u32..end as u32;
-        match (self.runs.last_mut(), segs) {
-            (Some(Run::Segs(last)), true) if last.end == r.start => last.end = r.end,
-            (Some(Run::Tris(last)), false) if last.end == r.start => last.end = r.end,
-            _ => self.runs.push(if segs { Run::Segs(r) } else { Run::Tris(r) }),
+        match (self.runs.last_mut(), kind) {
+            (Some(Run::Segs(last)), 0) | (Some(Run::Tris(last)), 1) | (Some(Run::Texts(last)), 2) if last.end == r.start => last.end = r.end,
+            _ => self.runs.push(match kind {
+                0 => Run::Segs(r),
+                1 => Run::Tris(r),
+                _ => Run::Texts(r),
+            }),
         }
     }
 }
@@ -227,8 +277,12 @@ struct U {
     pad: f32,
     over: vec4<f32>,
     extra: f32,
+    pad2: f32,
+    atlas: vec2<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
+@group(1) @binding(0) var atlas_tex: texture_2d<f32>;
+@group(1) @binding(1) var atlas_smp: sampler;
 
 // World (relative to the scene origin) -> points from the center of the area, y down.
 fn to_pt(p: vec2<f32>) -> vec2<f32> {
@@ -319,6 +373,58 @@ fn vs_tri(@location(0) p: vec2<f32>, @location(1) color: vec4<f32>) -> TriOut {
 fn fs_tri(i: TriOut) -> @location(0) vec4<f32> {
     return out_color(i.color);
 }
+
+struct TextOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) uv: vec2<f32>,
+    // The glyph cell (texel centers at its border), to keep the samples inside it.
+    @location(2) @interpolate(flat) cell: vec4<f32>,
+};
+
+@vertex
+fn vs_text(@builtin(vertex_index) vi: u32,
+           @location(0) p0: vec2<f32>, @location(1) ex: vec2<f32>, @location(2) ey: vec2<f32>,
+           @location(3) uv: vec4<f32>, @location(4) color: vec4<f32>) -> TextOut {
+    let cx = f32(vi & 1u);
+    let cy = f32((vi >> 1u) & 1u);
+    var o: TextOut;
+    o.pos = to_clip(to_pt(p0 + ex * cx + ey * cy));
+    // Atlas rows grow downwards: the bottom of the quad is the last row of the cell.
+    o.uv = vec2<f32>(mix(uv.x, uv.z, cx), mix(uv.w, uv.y, cy)) / u.atlas;
+    o.cell = (uv + vec4<f32>(0.5, 0.5, -0.5, -0.5)) / vec4<f32>(u.atlas, u.atlas);
+    o.color = color;
+    if (u.over.a > 0.0) {
+        o.color = u.over;
+    }
+    return o;
+}
+
+fn coverage(uv: vec2<f32>, cell: vec4<f32>, w: f32, bias: f32) -> f32 {
+    let d = textureSampleLevel(atlas_tex, atlas_smp, clamp(uv, cell.xy, cell.zw), 0.0).r - 0.5;
+    return clamp((d + bias) / w + 0.5, 0.0, 1.0);
+}
+
+@fragment
+fn fs_text(i: TextOut) -> @location(0) vec4<f32> {
+    // Distance to the outline (0.5 on it) turned into a one pixel wide edge.
+    let dx = dpdx(i.uv);
+    let dy = dpdy(i.uv);
+    let uv = clamp(i.uv, i.cell.xy, i.cell.zw);
+    let d0 = textureSample(atlas_tex, atlas_smp, uv).r - 0.5;
+    let w = max(fwidth(d0), 0.0001);
+    // Reduced glyphs (more than one atlas texel per pixel): four samples in the
+    // pixel, so that thin strokes do not vanish, and strokes a little bolder (as
+    // hinted small text).
+    let texels = max(length(dx), length(dy)) * u.atlas.x;
+    var a = clamp(d0 / w + 0.5, 0.0, 1.0);
+    if (texels > 1.0) {
+        let bias = 0.3 * w;
+        a = 0.25 * (coverage(i.uv + 0.25 * (dx + dy), i.cell, w, bias) + coverage(i.uv + 0.25 * (dx - dy), i.cell, w, bias)
+            + coverage(i.uv - 0.25 * (dx + dy), i.cell, w, bias) + coverage(i.uv - 0.25 * (dx - dy), i.cell, w, bias));
+    }
+    return out_color(i.color * a);
+}
 "#;
 
 /// The GPU buffers of a scene.
@@ -326,6 +432,7 @@ struct Buffers {
     generation: u64,
     segs: Option<wgpu::Buffer>,
     tris: Option<wgpu::Buffer>,
+    texts: Option<wgpu::Buffer>,
     runs: Vec<Run>,
     last_use: u64,
     /// Number of hidden parts already zeroed in the buffers.
@@ -339,7 +446,13 @@ const KEEP_SCENES: usize = 4;
 struct Gpu {
     seg_pipe: wgpu::RenderPipeline,
     tri_pipe: wgpu::RenderPipeline,
+    text_pipe: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    /// Glyph atlas: texture layout, sampler, texture bind group and its version.
+    tex_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    atlas: Option<(wgpu::Texture, wgpu::BindGroup, u32)>,
+    atlas_version: u64,
     /// Uniforms of each pass of a frame (see [`Slot`]), created on demand.
     slots: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     srgb: bool,
@@ -388,9 +501,27 @@ pub fn init(cc: &eframe::CreationContext<'_>) -> bool {
         }],
     });
 
+    let tex_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("smartcad glyphs"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+        ],
+    });
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("smartcad glyphs"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
     let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("smartcad drawing"),
-        bind_group_layouts: &[Some(&layout)],
+        bind_group_layouts: &[Some(&layout), Some(&tex_layout)],
         immediate_size: 0,
     });
     let target = [Some(wgpu::ColorTargetState {
@@ -425,7 +556,14 @@ pub fn init(cc: &eframe::CreationContext<'_>) -> bool {
         &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vtx>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &tri_attrs })],
         wgpu::PrimitiveTopology::TriangleList,
     );
-    let gpu = Gpu { seg_pipe, tri_pipe, layout, slots: vec![], srgb: rs.target_format.is_srgb(), scenes: vec![], uses: 0 };
+    let text_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x4, 4 => Unorm8x4];
+    let text_pipe = pipeline(
+        "vs_text",
+        "fs_text",
+        &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<TextInst>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &text_attrs })],
+        wgpu::PrimitiveTopology::TriangleStrip,
+    );
+    let gpu = Gpu { seg_pipe, tri_pipe, text_pipe, tex_layout, sampler, atlas: None, atlas_version: 0, layout, slots: vec![], srgb: rs.target_format.is_srgb(), scenes: vec![], uses: 0 };
     rs.renderer.write().callback_resources.insert(gpu);
     true
 }
@@ -450,7 +588,7 @@ pub struct Draw {
     scene: Arc<Scene>,
     uniforms: Uniforms,
     /// Highlight pass: the line ranges drawn again with the highlight colour.
-    highlight: Option<Vec<Range<u32>>>,
+    highlight: Option<Ranges>,
     slot: Slot,
     /// Parts of the scene hidden (edited entities drawn by the delta scene); the
     /// list only grows for a scene.
@@ -468,13 +606,14 @@ impl Draw {
             _pad: 0.0,
             over: [0.0; 4],
             extra: 0.0,
-            _pad2: [0.0; 3],
+            _pad2: 0.0,
+            atlas: [1.0, 1.0],
         };
         Self { scene, uniforms, highlight: None, slot: Slot::DRAWING, hide: None }
     }
 
     /// The highlight pass of `ranges` (see [`Scene::ranges_of`]).
-    pub fn highlight(mut self, slot: Slot, ranges: Vec<Range<u32>>, color: Color32, extra: f32) -> Self {
+    pub fn highlight(mut self, slot: Slot, ranges: Ranges, color: Color32, extra: f32) -> Self {
         self.slot = slot;
         self.uniforms.over = color.to_normalized_gamma_f32();
         self.uniforms.extra = extra;
@@ -531,6 +670,7 @@ impl egui_wgpu::CallbackTrait for Draw {
                     generation: s.generation,
                     segs: buffer("smartcad lines", bytemuck::cast_slice(&s.segs)),
                     tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris)),
+                    texts: buffer("smartcad texts", bytemuck::cast_slice(&s.texts)),
                     runs: s.runs.clone(),
                     last_use: uses,
                     hidden: 0,
@@ -549,11 +689,55 @@ impl egui_wgpu::CallbackTrait for Draw {
                     let size = std::mem::size_of::<Vtx>() as u64;
                     queue.write_buffer(buf, p.tris.start as u64 * size, &vec![0u8; p.tris.len() * size as usize]);
                 }
+                if let (Some(buf), false) = (&b.texts, p.texts.is_empty()) {
+                    let size = std::mem::size_of::<TextInst>() as u64;
+                    queue.write_buffer(buf, p.texts.start as u64 * size, &vec![0u8; p.texts.len() * size as usize]);
+                }
             }
             b.hidden = hide.len();
         }
+        // Glyph atlas: uploaded again when glyphs were added (texture recreated when
+        // it grew).
+        let atlas_size = {
+            let a = crate::glyphs::atlas().lock().unwrap_or_else(|e| e.into_inner());
+            if g.atlas_version != a.version || g.atlas.is_none() {
+                if g.atlas.as_ref().is_none_or(|t| t.2 != a.size) {
+                    let texture = device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some("smartcad glyphs"),
+                        size: wgpu::Extent3d { width: a.size, height: a.size, depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::R8Unorm,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                        view_formats: &[],
+                    });
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                    let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("smartcad glyphs"),
+                        layout: &g.tex_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&g.sampler) },
+                        ],
+                    });
+                    g.atlas = Some((texture, bind, a.size));
+                }
+                if let Some((texture, _, _)) = &g.atlas {
+                    queue.write_texture(
+                        wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                        &a.pixels,
+                        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(a.size), rows_per_image: Some(a.size) },
+                        wgpu::Extent3d { width: a.size, height: a.size, depth_or_array_layers: 1 },
+                    );
+                }
+                g.atlas_version = a.version;
+            }
+            a.size
+        };
         let mut u = self.uniforms;
         u.srgb = if g.srgb { 1.0 } else { 0.0 };
+        u.atlas = [atlas_size as f32; 2];
         queue.write_buffer(g.slot(device, self.slot.0), 0, bytemuck::bytes_of(&u));
         vec![]
     }
@@ -563,11 +747,21 @@ impl egui_wgpu::CallbackTrait for Draw {
         let Some(sb) = g.scenes.iter().find(|b| b.generation == self.scene.generation) else { return };
         let Some((_, bind)) = g.slots.get(self.slot.0) else { return };
         pass.set_bind_group(0, bind, &[]);
+        if let Some((_, atlas, _)) = &g.atlas {
+            pass.set_bind_group(1, atlas, &[]);
+        }
         if let Some(ranges) = &self.highlight {
             if let Some(b) = &sb.segs {
                 pass.set_pipeline(&g.seg_pipe);
                 pass.set_vertex_buffer(0, b.slice(..));
-                for r in ranges {
+                for r in &ranges.segs {
+                    pass.draw(0..4, r.clone());
+                }
+            }
+            if let (Some(b), Some(_)) = (&sb.texts, &g.atlas) {
+                pass.set_pipeline(&g.text_pipe);
+                pass.set_vertex_buffer(0, b.slice(..));
+                for r in &ranges.texts {
                     pass.draw(0..4, r.clone());
                 }
             }
@@ -587,6 +781,13 @@ impl egui_wgpu::CallbackTrait for Draw {
                         pass.set_pipeline(&g.tri_pipe);
                         pass.set_vertex_buffer(0, b.slice(..));
                         pass.draw(r.clone(), 0..1);
+                    }
+                }
+                Run::Texts(r) => {
+                    if let (Some(b), Some(_)) = (&sb.texts, &g.atlas) {
+                        pass.set_pipeline(&g.text_pipe);
+                        pass.set_vertex_buffer(0, b.slice(..));
+                        pass.draw(0..4, r.clone());
                     }
                 }
             }
