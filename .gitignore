@@ -7,5 +7,7 @@
 /samples/out/
 # Personal DXF/DWG test files (not versioned)
 /dxf_dwg/
+# Reference sources of another project (not versioned)
+/solidcraft-main/
 .vscode/
 .idea/

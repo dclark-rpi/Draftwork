@@ -974,6 +974,9 @@ fn icon_tab(ui: &mut Ui, selected: bool, icon: &str, label: &str) -> bool {
     resp.clicked()
 }
 
+/// Page of the options window with the shortcut keys.
+pub const PAGE_SHORTCUTS: usize = 4;
+
 /// Options window. Returns true when it must be closed (OK).
 fn options(app: &mut SmartCadApp, ui: &mut Ui) -> bool {
     ui.horizontal_wrapped(|ui| {

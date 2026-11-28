@@ -1,526 +1,263 @@
-//! Title bar, quick access toolbar and ribbon with tabs and panels.
+//! Ribbon: a card with the tab row (pill tabs and the command search) and one row of
+//! command groups. Design and fitting after SolidCraft's ribbon (`crates/ui-kit`,
+//! MIT OR Apache-2.0, see docs/THIRD_PARTY.md):
+//! - every command is a button of the same height, the icon over a label of up to two
+//!   lines; a split button's lower half opens its variants;
+//! - under each group its name with ▾ opens a menu with all its commands;
+//! - when the window is narrow, [`fit`] narrows the buttons, then moves the last buttons
+//!   of the groups into their menus, collapses groups into one button and finally moves
+//!   the last groups into the » menu.
+//!
+//! The tabs are described as data ([`Group`], [`Item`]); a few controls that are not
+//! commands (layer list, current properties...) are fixed-width [`Item::Widget`]s.
 
 use crate::app::SmartCadApp;
 use crate::{dialogs, files, icons, theme};
-use egui::{Align2, FontId, Frame, Id, Margin, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, FontId, Frame, Id, Margin, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 const TABS: [&str; 6] = ["Home", "Insert", "Annotate", "View", "Manage", "Output"];
 
-pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
-    let c = theme::ui(app.settings.theme);
-    egui::Panel::top("titlebar")
-        .resizable(false)
-        .frame(Frame::NONE.fill(c.title).inner_margin(Margin::symmetric(6, 3)))
-        .show(ui, |ui| title_bar(app, ui));
-    if !app.settings.show_ribbon {
-        return;
+pub const TAB_ROW_HEIGHT: f32 = 30.0;
+pub const GROUP_HEIGHT: f32 = 86.0;
+pub const BUTTON_HEIGHT: f32 = 60.0;
+pub const BUTTON_GAP: f32 = 3.0;
+pub const BUTTON_MIN_WIDTH: f32 = 54.0;
+pub const BUTTON_MAX_WIDTH: f32 = 76.0;
+pub const BUTTON_LABEL_PADDING: f32 = 10.0;
+/// Where a button's label starts below the button's top edge, under its icon.
+pub const BUTTON_LABEL_TOP: f32 = 32.0;
+pub const COLLAPSED_WIDTH: f32 = 72.0;
+/// The gap after each group (its separator).
+pub const PANEL_GAP: f32 = 1.0;
+/// The » button's room, kept only while some group is in it.
+pub const MORE_ROOM: f32 = 40.0;
+const LABEL_SIZE: f32 = 12.0;
+const SEARCH_WIDTH: f32 = 200.0;
+
+// ------------------------------------------------------------------ fitting
+// `fit` and its helpers are adapted from SolidCraft's ribbon (MIT OR Apache-2.0).
+
+/// How a group is drawn on a ribbon that may be too narrow for every button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fit {
+    /// Its first buttons (all of them, or the ones that fit); its menu lists every command.
+    Buttons,
+    /// One button that opens the group's menu.
+    Collapsed,
+    /// In the » menu at the end of the ribbon.
+    More,
+}
+
+/// A button's preferred and minimum widths.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ButtonSize {
+    pub width: f32,
+    pub min_width: f32,
+}
+
+/// One group as [`fit`] sees it, in button order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelSize {
+    pub buttons: Vec<ButtonSize>,
+}
+
+/// Where [`fit`] put a group: its first buttons and their fitted widths.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    pub fit: Fit,
+    pub shown: usize,
+    pub widths: Vec<f32>,
+}
+
+impl Plan {
+    pub fn full(panel: &PanelSize) -> Self {
+        Self { fit: Fit::Buttons, shown: panel.buttons.len(), widths: panel.buttons.iter().map(|b| b.width).collect() }
     }
-    egui::Panel::top("ribbon_tabs")
-        .resizable(false)
-        .frame(Frame::NONE.fill(c.title).inner_margin(Margin { left: 10, right: 10, top: 2, bottom: 0 }))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (i, t) in TABS.iter().enumerate() {
-                    if ribbon_tab(ui, app.ribbon_tab == i, t, &c) {
-                        app.ribbon_tab = i;
-                    }
-                }
-            });
-        });
-    egui::Panel::top("ribbon")
-        .resizable(false)
-        .frame(Frame::NONE.fill(c.ribbon).inner_margin(Margin::symmetric(6, 4)))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let mut rb = Rb::new(ui, app.ribbon_tab, app.settings.theme);
-                match app.ribbon_tab {
-                    0 => home_tab(app, ui, &mut rb),
-                    1 => insert_tab(app, ui, &mut rb),
-                    2 => annotate_tab(app, ui, &mut rb),
-                    3 => view_tab(app, ui, &mut rb),
-                    4 => manage_tab(app, ui, &mut rb),
-                    _ => output_tab(app, ui, &mut rb),
-                }
-                rb.finish(ui);
-            });
-        });
-}
 
-fn title_bar(app: &mut SmartCadApp, ui: &mut Ui) {
-    let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    ui.horizontal(|ui| {
-        // Application button (program icon) opening the application menu, as in AutoCAD.
-        let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 26.0), Sense::click());
-        if resp.hovered() {
-            ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
-        }
-        icons::paint(ui.painter(), rect.shrink(2.0), "app", dark);
-        let resp = resp.on_hover_text(t!("Application menu"));
-        egui::Popup::menu(&resp).show(|ui| {
-            ui.set_min_width(260.0);
-            ui.label(egui::RichText::new(t!("SmartCAD")).strong().size(15.0));
-            ui.separator();
-            let sc = |app: &SmartCadApp, a: &str| app.shortcut_label(a);
-            if icons::menu_item(ui, "new", "New", &sc(app, "NEW")).clicked() {
-                app.run_command("NEW");
-                ui.close();
-            }
-            if icons::menu_item(ui, "open", "Open...", &sc(app, "OPEN")).clicked() {
-                app.run_command("OPEN");
-                ui.close();
-            }
-            if icons::menu_item(ui, "save", "Save", &sc(app, "QSAVE")).clicked() {
-                files::save(app, false);
-                ui.close();
-            }
-            if icons::menu_item(ui, "saveas", "Save As...", &sc(app, "SAVEAS")).clicked() {
-                files::save(app, true);
-                ui.close();
-            }
-            ui.separator();
-            if icons::menu_item(ui, "plot", "Plot...", &sc(app, "PLOT")).clicked() {
-                app.run_command("PLOT");
-                ui.close();
-            }
-            ui.separator();
-            if icons::menu_item(ui, "gear", "Options...", &sc(app, "@options")).clicked() {
-                app.show_options = true;
-                ui.close();
-            }
-            if icons::menu_item(ui, "keyboard", "Shortcuts and aliases...", "").clicked() {
-                app.show_options = true;
-                app.options_tab = 4;
-                ui.close();
-            }
-            if icons::menu_item(ui, "help", "Command list", &sc(app, "@help")).clicked() {
-                app.show_help = true;
-                ui.close();
-            }
-            ui.separator();
-            if icons::menu_item(ui, "exit", "Exit SmartCAD", "").clicked() {
-                app.run_command("QUIT");
-                ui.close();
-            }
-        });
-        for (icon, cmd, tip) in [
-            ("new", "NEW", "New (Ctrl+N)"),
-            ("open", "OPEN", "Open (Ctrl+O)"),
-            ("save", "QSAVE", "Save (Ctrl+S)"),
-            ("saveas", "SAVEAS", "Save As (Ctrl+Shift+S)"),
-            ("undo", "U", "Undo (Ctrl+Z)"),
-            ("redo", "REDO", "Redo (Ctrl+Y)"),
-        ] {
-            if tool_icon(ui, icon, 22.0, dark).on_hover_text(t!(tip)).clicked() {
-                match cmd {
-                    "QSAVE" => files::save(app, false),
-                    "SAVEAS" => files::save(app, true),
-                    c => app.run_command(c),
-                }
-            }
-        }
-        let title = format!("SmartCAD   {}{}", app.doc.title(), if app.doc.modified { " *" } else { "" });
-        let rect = ui.max_rect();
-        ui.painter().text(
-            pos2(rect.center().x, rect.center().y),
-            Align2::CENTER_CENTER,
-            title,
-            FontId::proportional(13.0),
-            theme::ui(app.settings.theme).text,
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if !app.settings_native_titlebar() {
-                window_buttons(ui, dark);
-                ui.add_space(8.0);
-            }
-            if tool_icon(ui, "gear", 22.0, dark).on_hover_text(t!("Options (OP)")).clicked() {
-                app.show_options = true;
-            }
-            let label = if app.settings.show_ribbon { "▲" } else { "▼" };
-            if ui.small_button(label).on_hover_text(t!("Collapse/expand the ribbon")).clicked() {
-                app.settings.show_ribbon = !app.settings.show_ribbon;
-            }
-            // The free central space acts as title bar: drag and double click.
-            if !app.settings_native_titlebar() {
-                let free = ui.available_rect_before_wrap();
-                let resp = ui.interact(free, ui.scope_id().with("title_drag"), Sense::click_and_drag());
-                if resp.double_clicked() {
-                    toggle_maximize(ui.ctx());
-                } else if resp.drag_started_by(egui::PointerButton::Primary) {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                }
-            }
-        });
-    });
-}
+    fn more() -> Self {
+        Self { fit: Fit::More, shown: 0, widths: Vec::new() }
+    }
 
-fn toggle_maximize(ctx: &egui::Context) {
-    let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
-}
-
-/// Minimize / maximize / close buttons (integrated title bar).
-fn window_buttons(ui: &mut Ui, dark: bool) {
-    let fg = if dark { egui::Color32::from_rgb(225, 230, 238) } else { egui::Color32::from_rgb(40, 44, 52) };
-    let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-    for kind in ["close", "max", "min"] {
-        let (rect, resp) = ui.allocate_exact_size(vec2(44.0, 26.0), Sense::click());
-        if resp.hovered() {
-            let bg = if kind == "close" { egui::Color32::from_rgb(232, 17, 35) } else { ui.visuals().widgets.hovered.weak_bg_fill };
-            ui.painter().rect_filled(rect, 0.0, bg);
-        }
-        let c = rect.center();
-        let st = egui::Stroke::new(1.0, if resp.hovered() && kind == "close" { egui::Color32::WHITE } else { fg });
-        let p = ui.painter();
-        match kind {
-            "close" => {
-                p.line_segment([c + vec2(-5.0, -5.0), c + vec2(5.0, 5.0)], st);
-                p.line_segment([c + vec2(-5.0, 5.0), c + vec2(5.0, -5.0)], st);
-            }
-            "max" => {
-                if max {
-                    p.rect_stroke(Rect::from_center_size(c + vec2(-1.0, 1.0), vec2(8.0, 8.0)), 0.0, st, egui::StrokeKind::Middle);
-                    p.line_segment([c + vec2(-2.0, -5.0), c + vec2(6.0, -5.0)], st);
-                    p.line_segment([c + vec2(6.0, -5.0), c + vec2(6.0, 3.0)], st);
-                } else {
-                    p.rect_stroke(Rect::from_center_size(c, vec2(10.0, 10.0)), 0.0, st, egui::StrokeKind::Middle);
-                }
-            }
-            _ => {
-                p.line_segment([c + vec2(-5.0, 0.0), c + vec2(5.0, 0.0)], st);
-            }
-        }
-        let tip = match kind {
-            "close" => t!("Close"),
-            "max" => if max { t!("Restore Down") } else { t!("Maximize") },
-            _ => t!("Minimize"),
-        };
-        if resp.on_hover_text(tip).clicked() {
-            let ctx = ui.ctx();
-            match kind {
-                "close" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                "max" => toggle_maximize(ctx),
-                _ => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
-            }
+    /// The group's width on the ribbon (0 in the » menu).
+    pub fn width(&self) -> f32 {
+        match self.fit {
+            Fit::More => 0.0,
+            Fit::Collapsed => COLLAPSED_WIDTH,
+            Fit::Buttons => panel_width(self.widths.get(..self.shown).unwrap_or_default()),
         }
     }
 }
 
-/// Resizing from the edges when the window has no system decorations.
-pub fn resize_borders(ctx: &egui::Context) {
-    use egui::{CursorIcon, ResizeDirection as D};
-    let (max, rect, pos, pressed) = ctx.input(|i| {
-        (i.viewport().maximized.unwrap_or(false), i.viewport_rect(), i.pointer.hover_pos(), i.pointer.primary_pressed())
-    });
-    if max {
-        return;
+/// A group's width with these button widths.
+pub fn panel_width(buttons: &[f32]) -> f32 {
+    (buttons.iter().sum::<f32>() + buttons.len().saturating_sub(1) as f32 * BUTTON_GAP + 8.0).max(COLLAPSED_WIDTH)
+}
+
+/// Fits groups into `room`, giving up as little as it takes, one small step at a time:
+/// 1. buttons narrow from their measured label widths to their minimum;
+/// 2. groups hand their last buttons to their menu one at a time, the group showing the
+///    most buttons first (the rightmost of equals), down to one button (collapsed);
+/// 3. the last groups go into the » menu.
+///
+/// The result depends only on `room`, so it never flickers. Nothing is dropped.
+pub fn fit(panels: &[PanelSize], room: f32) -> Vec<Plan> {
+    let room = if room.is_finite() { room } else { 0.0 };
+    if let Some(plans) = shrink(panels, room) {
+        return plans;
     }
-    let Some(p) = pos else { return };
-    let m = 5.0;
-    let (l, r, t, b) = (p.x - rect.left() < m, rect.right() - p.x < m, p.y - rect.top() < m, rect.bottom() - p.y < m);
-    let dir = match (l, r, t, b) {
-        (true, _, true, _) => Some((D::NorthWest, CursorIcon::ResizeNorthWest)),
-        (_, true, true, _) => Some((D::NorthEast, CursorIcon::ResizeNorthEast)),
-        (true, _, _, true) => Some((D::SouthWest, CursorIcon::ResizeSouthWest)),
-        (_, true, _, true) => Some((D::SouthEast, CursorIcon::ResizeSouthEast)),
-        (true, ..) => Some((D::West, CursorIcon::ResizeWest)),
-        (_, true, ..) => Some((D::East, CursorIcon::ResizeEast)),
-        (_, _, true, _) => Some((D::North, CursorIcon::ResizeNorth)),
-        (_, _, _, true) => Some((D::South, CursorIcon::ResizeSouth)),
-        _ => None,
-    };
-    if let Some((d, icon)) = dir {
-        ctx.set_cursor_icon(icon);
-        if pressed {
-            ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(d));
+    for kept in (0..panels.len()).rev() {
+        if let Some(mut plans) = shrink(panels.get(..kept).unwrap_or_default(), room - MORE_ROOM) {
+            plans.extend(panels.iter().skip(kept).map(|_| Plan::more()));
+            return plans;
         }
     }
+    panels.iter().map(|_| Plan::more()).collect()
 }
 
-/// Icon-only button.
-pub fn tool_icon(ui: &mut Ui, icon: &str, size: f32, dark: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+fn used(plans: &[Plan]) -> f32 {
+    plans.iter().filter(|p| p.fit != Fit::More).map(|p| p.width() + PANEL_GAP).sum()
+}
+
+fn shrink(panels: &[PanelSize], room: f32) -> Option<Vec<Plan>> {
+    let mut plans: Vec<Plan> = panels.iter().map(Plan::full).collect();
+    if used(&plans) <= room {
+        return Some(plans);
     }
-    icons::paint(ui.painter(), rect.shrink(2.0), icon, dark);
-    resp
-}
-
-/// Text truncated with "…" to `max_width`.
-fn paint_label(ui: &Ui, pos: egui::Pos2, align: Align2, text: &str, size: f32, max_width: f32, color: egui::Color32) {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), FontId::proportional(size), color);
-    job.wrap = egui::text::TextWrapping::truncate_at_width(max_width.max(1.0));
-    let galley = ui.painter().layout_job(job);
-    let rect = align.anchor_size(pos, galley.size());
-    ui.painter().galley(rect.min, galley, color);
-}
-
-/// Marks that a ribbon button was used (closes the popup of a collapsed panel).
-fn fired(ui: &Ui) {
-    ui.data_mut(|d| d.insert_temp(Id::NULL.with("ribbon_fired"), true));
-}
-
-/// Display level of the panel being drawn: 0 full, 1 compact (small buttons
-/// without labels).
-fn level(ui: &Ui) -> u8 {
-    ui.data(|d| d.get_temp(Id::NULL.with("ribbon_level"))).unwrap_or(0)
-}
-
-fn set_level(ui: &Ui, l: u8) {
-    ui.data_mut(|d| d.insert_temp(Id::NULL.with("ribbon_level"), l));
-}
-
-fn big(app: &SmartCadApp, ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bool {
-    let (label, tip) = (t!(label), t!(tip));
-    let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let (rect, resp) = ui.allocate_exact_size(vec2(58.0, 72.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
-    }
-    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(34.0, 34.0));
-    icons::paint(ui.painter(), icon_rect, icon, dark);
-    let text_col = theme::ui(app.settings.theme).text;
-    for (i, line) in label.split('\n').enumerate() {
-        let pos = pos2(rect.center().x, rect.top() + 46.0 + i as f32 * 13.0);
-        paint_label(ui, pos, Align2::CENTER_TOP, line, 11.5, rect.width() - 2.0, text_col);
-    }
-    let clicked = rich_tip(resp, icon, label, tip, dark).clicked();
-    if clicked {
-        fired(ui);
-    }
-    clicked
-}
-
-fn small(app: &SmartCadApp, ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bool {
-    let (label, tip) = (t!(label), t!(tip));
-    let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let compact = level(ui) >= 1;
-    let (rect, resp) = ui.allocate_exact_size(vec2(if compact { 24.0 } else { 92.0 }, 22.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
-    }
-    icons::paint(ui.painter(), Rect::from_min_size(rect.min + vec2(2.0, 2.0), vec2(18.0, 18.0)), icon, dark);
-    if !compact {
-        let col = theme::ui(app.settings.theme).text;
-        paint_label(ui, pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, 12.0, rect.width() - 26.0, col);
-    }
-    let clicked = rich_tip(resp, icon, label, tip, dark).clicked();
-    if clicked {
-        fired(ui);
-    }
-    clicked
-}
-
-/// Height of every ribbon panel (title included): the ribbon keeps the same height
-/// on every tab.
-const PANEL_H: f32 = 92.0;
-
-/// Width of a collapsed panel button.
-const COLLAPSED_W: f32 = 64.0;
-
-/// Widths of a panel measured at each display level (full, compact, collapsed).
-#[derive(Clone, Debug)]
-struct PanelInfo {
-    title: String,
-    widths: [Option<f32>; 3],
-}
-
-/// Adaptive layout of the panels of a ribbon tab: when the window is too narrow the
-/// panels are reduced from right to left, first to compact (small buttons without
-/// labels), then collapsed into a single button that opens the panel in a popup.
-/// Widths are measured while drawing and kept between frames.
-struct Rb {
-    th: crate::settings::UiTheme,
-    key: Id,
-    stored: Vec<PanelInfo>,
-    levels: Vec<u8>,
-    seen: Vec<PanelInfo>,
-}
-
-impl Rb {
-    fn new(ui: &Ui, tab: usize, th: crate::settings::UiTheme) -> Self {
-        let key = Id::NULL.with(("ribbon_layout", tab));
-        let stored: Vec<PanelInfo> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
-        let levels = plan(&stored, ui.available_width());
-        Rb { th, key, stored, levels, seen: vec![] }
-    }
-
-    fn finish(self, ui: &Ui) {
-        let same = |a: &Option<f32>, b: &Option<f32>| match (a, b) {
-            (Some(x), Some(y)) => (x - y).abs() <= 0.5,
-            (x, y) => x.is_some() == y.is_some(),
-        };
-        let changed = self.seen.len() != self.stored.len()
-            || self.seen.iter().zip(&self.stored).any(|(a, b)| a.title != b.title || !a.widths.iter().zip(&b.widths).all(|(x, y)| same(x, y)));
-        if changed {
-            ui.ctx().request_repaint();
-        }
-        ui.data_mut(|d| d.insert_temp(self.key, self.seen));
-        set_level(ui, 0);
-    }
-}
-
-/// Display level of every panel so that the tab fits in `avail` pixels.
-fn plan(panels: &[PanelInfo], avail: f32) -> Vec<u8> {
-    let width = |p: &PanelInfo, l: u8| match l {
-        0 => p.widths[0].unwrap_or(250.0),
-        1 => p.widths[1].or(p.widths[0].map(|w| w * 0.7)).unwrap_or(180.0),
-        _ => p.widths[2].unwrap_or(COLLAPSED_W + 10.0),
-    };
-    let mut lv = vec![0u8; panels.len()];
-    let total = |lv: &[u8]| panels.iter().zip(lv).map(|(p, &l)| width(p, l)).sum::<f32>();
-    for step in 1..=2 {
-        for i in (0..panels.len()).rev() {
-            if total(&lv) <= avail {
-                return lv;
+    for reduction in 1..=((BUTTON_MAX_WIDTH - BUTTON_MIN_WIDTH) as usize) {
+        for (plan, panel) in plans.iter_mut().zip(panels) {
+            for (width, button) in plan.widths.iter_mut().zip(&panel.buttons) {
+                *width = (button.width - reduction as f32).max(button.min_width);
             }
-            // Skip the compact step when it would not gain space.
-            if step == 1 && width(&panels[i], 1) >= width(&panels[i], 0) - 1.0 {
-                continue;
+        }
+        if used(&plans) <= room {
+            return Some(plans);
+        }
+    }
+    while used(&plans) > room {
+        let pick = plans
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.fit == Fit::Buttons && (p.shown > 1 || p.width() > COLLAPSED_WIDTH))
+            .max_by(|(i, a), (j, b)| a.shown.cmp(&b.shown).then(i.cmp(j)));
+        let (i, _) = pick?;
+        if let Some(p) = plans.get_mut(i) {
+            p.shown = p.shown.saturating_sub(1).max(1);
+            if p.shown == 1 {
+                p.fit = Fit::Collapsed;
             }
-            lv[i] = step;
         }
     }
-    lv
+    Some(plans)
 }
 
-/// Ribbon panel with the title at the bottom (or collapsed into a single button).
-fn panel(rb: &mut Rb, ui: &mut Ui, icon: &str, title: &str, content: impl FnOnce(&mut Ui)) {
-    let lvl = rb.levels.get(rb.seen.len()).copied().unwrap_or(0).min(2);
-    let mut info = rb.stored.iter().find(|p| p.title == title).cloned().unwrap_or(PanelInfo { title: title.to_string(), widths: [None; 3] });
-    let x0 = ui.cursor().min.x;
-    if lvl == 2 {
-        collapsed_panel(rb.th, ui, icon, title, content);
-    } else {
-        set_level(ui, lvl);
-        panel_body(rb.th, ui, title, content);
-        set_level(ui, 0);
+// ------------------------------------------------------------------ labels
+
+fn label_width(painter: &egui::Painter, text: &str) -> f32 {
+    painter.layout_no_wrap(text.to_string(), FontId::proportional(LABEL_SIZE), Color32::WHITE).size().x
+}
+
+/// At most two lines, broken at spaces (an explicit `\n` wins).
+fn label_lines(painter: &egui::Painter, label: &str, width: f32) -> Vec<String> {
+    if let Some((a, b)) = label.split_once('\n') {
+        return vec![a.trim().to_string(), b.trim().to_string()];
     }
-    ui.separator();
-    info.widths[lvl as usize] = Some(ui.cursor().min.x - x0);
-    rb.seen.push(info);
-}
-
-fn panel_body(th: crate::settings::UiTheme, ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
-    let title = t!(title);
-    let c = theme::ui(th);
-    ui.vertical(|ui| {
-        ui.set_height(PANEL_H);
-        ui.horizontal(|ui| {
-            ui.set_height(PANEL_H - 16.0);
-            content(ui);
-        });
-        ui.add_space(2.0);
-        ui.label(egui::RichText::new(title).size(11.0).color(c.text_dim));
-    });
-}
-
-/// Collapsed panel: a button with the panel icon and name that opens the full panel.
-fn collapsed_panel(th: crate::settings::UiTheme, ui: &mut Ui, icon: &str, title: &str, content: impl FnOnce(&mut Ui)) {
-    let c = theme::ui(th);
-    let dark = th == crate::settings::UiTheme::Dark;
-    let (rect, resp) = ui.allocate_exact_size(vec2(COLLAPSED_W, PANEL_H), Sense::click());
-    let name = t!(title);
-    let resp = resp.on_hover_text(name);
-    let popup = egui::Popup::menu(&resp)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .frame(Frame::popup(ui.style()).fill(c.ribbon));
-    if popup.is_open() || resp.hovered() {
-        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+    let words: Vec<&str> = label.split_whitespace().collect();
+    if words.len() < 2 || label_width(painter, label) <= width {
+        return vec![label.to_string()];
     }
-    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 24.0), vec2(32.0, 32.0));
-    icons::paint(ui.painter(), icon_rect, icon, dark);
-    paint_label(ui, pos2(rect.center().x, rect.top() + 50.0), Align2::CENTER_TOP, name, 11.5, rect.width() - 4.0, c.text);
-    ui.painter().text(pos2(rect.center().x, rect.top() + 66.0), Align2::CENTER_TOP, "▾", FontId::proportional(11.0), c.text);
-    popup.show(|ui| {
-        ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired")));
-        set_level(ui, 0);
-        ui.horizontal(|ui| panel_body(th, ui, title, content));
-        if ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired"))).unwrap_or(false) {
-            ui.close();
+    // The longest first line that fits.
+    let mut cut = 1;
+    for k in 1..words.len() {
+        if label_width(painter, &words[..k].join(" ")) <= width {
+            cut = k;
         }
-    });
+    }
+    vec![words[..cut].join(" "), words[cut..].join(" ")]
 }
 
-/// Runs a command from the ribbon.
-macro_rules! cmd_btn {
-    ($app:ident, $ui:ident, $kind:ident, $icon:expr, $label:expr, $cmd:expr, $tip:expr) => {
-        if $kind($app, $ui, $icon, $label, $tip) {
-            $app.run_command($cmd);
+/// Lines truncated with "…" to `width`.
+fn button_lines(painter: &egui::Painter, label: &str, width: f32) -> Vec<String> {
+    let mut lines = label_lines(painter, label, width);
+    for line in &mut lines {
+        if label_width(painter, line) > width {
+            while !line.is_empty() && label_width(painter, &format!("{}…", line.trim_end())) > width {
+                line.pop();
+            }
+            *line = format!("{}…", line.trim_end());
         }
-    };
+    }
+    lines
+}
+
+fn button_width(painter: &egui::Painter, label: &str) -> f32 {
+    let widest = label_lines(painter, label, BUTTON_MAX_WIDTH - BUTTON_LABEL_PADDING).iter().map(|l| label_width(painter, l)).fold(0.0_f32, f32::max);
+    (widest + BUTTON_LABEL_PADDING).clamp(BUTTON_MIN_WIDTH, BUTTON_MAX_WIDTH)
+}
+
+fn paint_lines(ui: &Ui, top: Pos2, lines: &[String], color: Color32) {
+    for (i, line) in lines.iter().enumerate() {
+        ui.painter().text(top + vec2(0.0, i as f32 * (LABEL_SIZE + 2.0)), Align2::CENTER_TOP, line, FontId::proportional(LABEL_SIZE), color);
+    }
+}
+
+// ------------------------------------------------------------------ data
+
+/// What a button does.
+#[derive(Clone, Copy)]
+pub enum Act {
+    Command(&'static str),
+    Macro(&'static [&'static str]),
+    App(fn(&mut SmartCadApp)),
+}
+
+impl Act {
+    fn run(self, app: &mut SmartCadApp) {
+        match self {
+            Act::Command(c) => app.run_command(c),
+            Act::Macro(m) => app.run_macro(m),
+            Act::App(f) => f(app),
+        }
+    }
 }
 
 /// A ribbon variant: icon, label, macro tokens (`\` waits for one user input).
-type Variant<'a> = (&'a str, &'a str, &'a [&'a str]);
+type Variant = (&'static str, &'static str, &'static [&'static str]);
 
-fn variants_popup(app: &mut SmartCadApp, resp: &egui::Response, variants: &[Variant]) {
-    egui::Popup::menu(resp).show(|ui| {
-        ui.set_min_width(200.0);
-        for (icon, label, tokens) in variants {
-            if icons::menu_item(ui, icon, label, "").clicked() {
-                fired(ui);
-                app.run_macro(tokens);
-                ui.close();
-            }
-        }
-    });
+pub struct Button {
+    pub icon: &'static str,
+    pub label: &'static str,
+    pub tip: &'static str,
+    pub act: Act,
+    /// Split button: the lower half opens these (the first is the button's own command).
+    pub variants: &'static [Variant],
 }
 
-/// Large split button: the icon runs the first variant, the lower part opens the list.
-fn split_big(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, variants: &[Variant]) {
-    let (label, tip) = (t!(label), t!(tip));
-    let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let (rect, _) = ui.allocate_exact_size(vec2(58.0, 72.0), Sense::hover());
-    let top = Rect::from_min_max(rect.min, pos2(rect.right(), rect.top() + 42.0));
-    let bottom = Rect::from_min_max(pos2(rect.left(), rect.top() + 42.0), rect.max);
-    let id = ui.make_persistent_id(("split_big", label));
-    let main = ui.interact(top, id.with(1), Sense::click());
-    let more = ui.interact(bottom, id.with(2), Sense::click());
-    let hover_bg = ui.visuals().widgets.hovered.weak_bg_fill;
-    if main.hovered() || more.hovered() {
-        ui.painter().rect_filled(rect, 3.0, hover_bg.gamma_multiply(0.6));
-        ui.painter().rect_filled(if main.hovered() { top } else { bottom }, 3.0, hover_bg);
-    }
-    icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(34.0, 34.0)), variants[0].0, dark);
-    let text_col = theme::ui(app.settings.theme).text;
-    paint_label(ui, pos2(rect.center().x, rect.top() + 46.0), Align2::CENTER_TOP, label, 11.5, rect.width() - 2.0, text_col);
-    ui.painter().text(pos2(rect.center().x, rect.top() + 60.0), Align2::CENTER_TOP, "▾", FontId::proportional(11.0), text_col);
-    if rich_tip(main, variants[0].0, label, tip, dark).clicked() {
-        fired(ui);
-        app.run_macro(variants[0].2);
-    }
-    variants_popup(app, &more, variants);
+pub enum Item {
+    Button(Button),
+    /// A control that is not a command, `width` wide.
+    Widget { key: &'static str, width: f32, draw: fn(&mut SmartCadApp, &mut Ui) },
 }
 
-/// Small split button with a dropdown arrow on the right.
-fn split_small(app: &mut SmartCadApp, ui: &mut Ui, label: &str, tip: &str, variants: &[Variant]) {
-    let (label, tip) = (t!(label), t!(tip));
-    let dark = app.settings.theme == crate::settings::UiTheme::Dark;
-    let compact = level(ui) >= 1;
-    let (rect, _) = ui.allocate_exact_size(vec2(if compact { 38.0 } else { 104.0 }, 22.0), Sense::hover());
-    let left = Rect::from_min_max(rect.min, pos2(rect.right() - 16.0, rect.bottom()));
-    let right = Rect::from_min_max(pos2(rect.right() - 16.0, rect.top()), rect.max);
-    let id = ui.make_persistent_id(("split_small", label));
-    let main = ui.interact(left, id.with(1), Sense::click());
-    let more = ui.interact(right, id.with(2), Sense::click());
-    let hover_bg = ui.visuals().widgets.hovered.weak_bg_fill;
-    if main.hovered() || more.hovered() {
-        ui.painter().rect_filled(rect, 3.0, hover_bg.gamma_multiply(0.6));
-        ui.painter().rect_filled(if main.hovered() { left } else { right }, 3.0, hover_bg);
-    }
-    icons::paint(ui.painter(), Rect::from_min_size(rect.min + vec2(2.0, 2.0), vec2(18.0, 18.0)), variants[0].0, dark);
-    let text_col = theme::ui(app.settings.theme).text;
-    if !compact {
-        paint_label(ui, pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, label, 12.0, rect.width() - 42.0, text_col);
-    }
-    ui.painter().text(right.center(), Align2::CENTER_CENTER, "▾", FontId::proportional(11.0), text_col);
-    if rich_tip(main, variants[0].0, label, tip, dark).clicked() {
-        fired(ui);
-        app.run_macro(variants[0].2);
-    }
-    variants_popup(app, &more, variants);
+pub struct Group {
+    pub label: &'static str,
+    pub icon: &'static str,
+    pub items: Vec<Item>,
+}
+
+fn b(icon: &'static str, label: &'static str, cmd: &'static str, tip: &'static str) -> Item {
+    Item::Button(Button { icon, label, tip, act: Act::Command(cmd), variants: &[] })
+}
+
+fn app_b(icon: &'static str, label: &'static str, f: fn(&mut SmartCadApp), tip: &'static str) -> Item {
+    Item::Button(Button { icon, label, tip, act: Act::App(f), variants: &[] })
+}
+
+fn split(label: &'static str, tip: &'static str, variants: &'static [Variant]) -> Item {
+    Item::Button(Button { icon: variants[0].0, label, tip, act: Act::Macro(variants[0].2), variants })
+}
+
+fn widget(key: &'static str, width: f32, draw: fn(&mut SmartCadApp, &mut Ui)) -> Item {
+    Item::Widget { key, width, draw }
 }
 
 const CIRCLE_V: &[Variant] = &[
@@ -556,188 +293,254 @@ const DIM_V: &[Variant] = &[
     ("dim_base", "Baseline", &["DIMBASELINE"]),
 ];
 
-fn home_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    let th = app.settings.theme;
-    panel(rb, ui, "line", "Draw", |ui| {
-        cmd_btn!(app, ui, big, "line", "Line", "LINE", "LINE (L): creates line segments");
-        cmd_btn!(app, ui, big, "pline", "Polyline", "PLINE", "PLINE (PL): creates a polyline");
-        split_big(app, ui, "Circle", "CIRCLE (C)", CIRCLE_V);
-        split_big(app, ui, "Arc", "ARC (A)", ARC_V);
-        ui.vertical(|ui| {
-            split_small(app, ui, "Rectangle", "RECTANG (REC)", RECT_V);
-            split_small(app, ui, "Ellipse", "ELLIPSE (EL)", ELLIPSE_V);
-            cmd_btn!(app, ui, small, "hatch", "Hatch", "HATCH", "HATCH (H): select closed boundaries");
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "point", "Point", "POINT", "POINT (PO): multiple points");
-            cmd_btn!(app, ui, small, "xline", "Xline", "XLINE", "XLINE (XL): construction line");
-            cmd_btn!(app, ui, small, "xline", "Ray", "RAY", "RAY: semi-infinite line");
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "spline", "Spline", "SPLINE", "SPLINE (SPL): spline through control vertices");
-            cmd_btn!(app, ui, small, "donut", "Donut", "DONUT", "DONUT (DO): filled rings");
-            cmd_btn!(app, ui, small, "revcloud", "Rev. Cloud", "REVCLOUD", "REVCLOUD: revision cloud (rectangular, polygonal, object)");
-        });
-    });
-    panel(rb, ui, "move", "Modify", |ui| {
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "move", "Move", "MOVE", "MOVE (M)");
-            cmd_btn!(app, ui, small, "copy", "Copy", "COPY", "COPY (CO)");
-            cmd_btn!(app, ui, small, "stretch", "Stretch", "STRETCH", "STRETCH (S): select with a window from right to left");
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "rotate", "Rotate", "ROTATE", "ROTATE (RO)");
-            cmd_btn!(app, ui, small, "mirror", "Mirror", "MIRROR", "MIRROR (MI)");
-            cmd_btn!(app, ui, small, "scale", "Scale", "SCALE", "SCALE (SC)");
-        });
-        ui.vertical(|ui| {
-            split_small(app, ui, "Trim", "TRIM (TR) / EXTEND (EX)", TRIM_V);
-            split_small(app, ui, "Fillet", "FILLET (F) / CHAMFER (CHA)", FILLET_V);
-            split_small(app, ui, "Array", "ARRAY (AR)", ARRAY_V);
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "erase", "Erase", "ERASE", "ERASE (E / Del)");
-            cmd_btn!(app, ui, small, "explode", "Explode", "EXPLODE", "EXPLODE (X)");
-            cmd_btn!(app, ui, small, "offset", "Offset", "OFFSET", "OFFSET (O)");
-        });
-        ui.vertical(|ui| {
-            split_small(app, ui, "Break", "BREAK (BR)", BREAK_V);
-            cmd_btn!(app, ui, small, "matchprop", "Match Prop.", "MATCHPROP", "MATCHPROP (MA)");
-            cmd_btn!(app, ui, small, "join", "Join", "JOIN", "JOIN (J): joins contiguous objects");
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "lengthen", "Lengthen", "LENGTHEN", "LENGTHEN (LEN)");
-            cmd_btn!(app, ui, small, "align", "Align", "ALIGN", "ALIGN (AL)");
-        });
-    });
-    panel(rb, ui, "mtext", "Annotation", |ui| {
-        split_big(app, ui, "Text", "MTEXT (T) / TEXT (DT)", TEXT_V);
-        split_big(app, ui, "Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V);
-    });
-    panel(rb, ui, "layers", "Layer", |ui| {
-        if big(app, ui, "layers", "Layer\nProperties", "LAYER (LA): layer properties manager") {
-            app.show_layers = true;
+fn tab_groups(tab: usize) -> Vec<Group> {
+    match tab {
+        0 => vec![
+            Group {
+                label: "Draw",
+                icon: "line",
+                items: vec![
+                    b("line", "Line", "LINE", "LINE (L): creates line segments"),
+                    b("pline", "Polyline", "PLINE", "PLINE (PL): creates a polyline"),
+                    split("Circle", "CIRCLE (C)", CIRCLE_V),
+                    split("Arc", "ARC (A)", ARC_V),
+                    split("Rectangle", "RECTANG (REC)", RECT_V),
+                    split("Ellipse", "ELLIPSE (EL)", ELLIPSE_V),
+                    b("hatch", "Hatch", "HATCH", "HATCH (H): select closed boundaries"),
+                    b("spline", "Spline", "SPLINE", "SPLINE (SPL): spline through control vertices"),
+                    b("point", "Point", "POINT", "POINT (PO): multiple points"),
+                    b("xline", "Xline", "XLINE", "XLINE (XL): construction line"),
+                    b("xline", "Ray", "RAY", "RAY: semi-infinite line"),
+                    b("donut", "Donut", "DONUT", "DONUT (DO): filled rings"),
+                    b("revcloud", "Rev. Cloud", "REVCLOUD", "REVCLOUD: revision cloud (rectangular, polygonal, object)"),
+                ],
+            },
+            Group {
+                label: "Modify",
+                icon: "move",
+                items: vec![
+                    b("move", "Move", "MOVE", "MOVE (M)"),
+                    b("copy", "Copy", "COPY", "COPY (CO)"),
+                    b("rotate", "Rotate", "ROTATE", "ROTATE (RO)"),
+                    b("mirror", "Mirror", "MIRROR", "MIRROR (MI)"),
+                    b("scale", "Scale", "SCALE", "SCALE (SC)"),
+                    b("stretch", "Stretch", "STRETCH", "STRETCH (S): select with a window from right to left"),
+                    split("Trim", "TRIM (TR) / EXTEND (EX)", TRIM_V),
+                    split("Fillet", "FILLET (F) / CHAMFER (CHA)", FILLET_V),
+                    b("offset", "Offset", "OFFSET", "OFFSET (O)"),
+                    split("Array", "ARRAY (AR)", ARRAY_V),
+                    b("erase", "Erase", "ERASE", "ERASE (E / Del)"),
+                    b("explode", "Explode", "EXPLODE", "EXPLODE (X)"),
+                    split("Break", "BREAK (BR)", BREAK_V),
+                    b("join", "Join", "JOIN", "JOIN (J): joins contiguous objects"),
+                    b("lengthen", "Lengthen", "LENGTHEN", "LENGTHEN (LEN)"),
+                    b("align", "Align", "ALIGN", "ALIGN (AL)"),
+                    b("matchprop", "Match Prop.", "MATCHPROP", "MATCHPROP (MA)"),
+                ],
+            },
+            Group {
+                label: "Annotation",
+                icon: "mtext",
+                items: vec![
+                    split("Text", "MTEXT (T) / TEXT (DT)", TEXT_V),
+                    split("Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V),
+                    b("leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text"),
+                    b("table", "Table", "TABLE", "TABLE (TB): table with editable cells"),
+                ],
+            },
+            Group {
+                label: "Layer",
+                icon: "layers",
+                items: vec![
+                    app_b("layers", "Layer\nProperties", |a| a.show_layers = true, "LAYER (LA): layer properties manager"),
+                    widget("layer_tools", 210.0, layer_tools),
+                ],
+            },
+            Group { label: "Properties", icon: "matchprop", items: vec![widget("current_props", 150.0, current_props)] },
+            Group {
+                label: "Utilities",
+                icon: "dist",
+                items: vec![
+                    b("dist", "Distance", "DIST", "DIST (DI): measures distance"),
+                    b("id", "ID Point", "ID", "ID: coordinates of a point"),
+                    b("list", "List", "LIST", "LIST (LI)"),
+                ],
+            },
+        ],
+        1 => vec![
+            Group {
+                label: "Block",
+                icon: "block_insert",
+                items: vec![
+                    app_b("block_insert", "Insert", |a| a.show_insert = true, "INSERT (I): inserts a block"),
+                    b("block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects"),
+                    b("block_edit", "Block\nEditor", "BEDIT", "BEDIT (BE): edits a block definition"),
+                    b("block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file"),
+                    b("explode", "Explode", "EXPLODE", "EXPLODE (X)"),
+                    b("purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers"),
+                ],
+            },
+            Group {
+                label: "Attributes",
+                icon: "attedit",
+                items: vec![
+                    b("attdef", "Define\nAttributes", "ATTDEF", "ATTDEF (ATT): attribute definition for blocks"),
+                    b("attedit", "Edit\nAttributes", "ATTEDIT", "ATTEDIT (ATE): edits the attribute values of a block"),
+                    b("repeat", "Sync\nAttributes", "ATTSYNC", "ATTSYNC: updates the attributes of the block references to the definitions"),
+                ],
+            },
+        ],
+        2 => vec![
+            Group {
+                label: "Text",
+                icon: "mtext",
+                items: vec![b("mtext", "Multiline\nText", "MTEXT", "MTEXT (T)"), b("text", "Single\nLine", "TEXT", "TEXT (DT)")],
+            },
+            Group { label: "Hatch", icon: "hatch", items: vec![b("hatch", "Hatch", "HATCH", "HATCH (H)"), widget("hatch_pattern", 140.0, hatch_pattern)] },
+            Group {
+                label: "Dimensions",
+                icon: "dim_lin",
+                items: vec![
+                    split("Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V),
+                    b("dim_cont", "Continue", "DIMCONTINUE", "DIMCONTINUE (DCO)"),
+                    b("dim_base", "Baseline", "DIMBASELINE", "DIMBASELINE (DBA)"),
+                    b("dimstyle", "Dim Styles", "DIMSTYLE", "DIMSTYLE (D)"),
+                    widget("dim_style", 150.0, dim_style),
+                ],
+            },
+            Group {
+                label: "Leaders and tables",
+                icon: "leader",
+                items: vec![b("leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text"), b("table", "Table", "TABLE", "TABLE (TB): table with editable cells")],
+            },
+        ],
+        3 => vec![
+            Group {
+                label: "Navigate",
+                icon: "zoom_ext",
+                items: vec![
+                    app_b("zoom_ext", "Extents", |a| a.zoom_extents(), "ZOOM Extents (double-click the wheel)"),
+                    b("zoom_win", "Window", "ZOOM", "ZOOM Window"),
+                    Item::Button(Button { icon: "zoom_prev", label: "Previous", tip: "ZOOM Previous", act: Act::Macro(&["ZOOM", "P"]), variants: &[] }),
+                ],
+            },
+            Group {
+                label: "Layouts",
+                icon: "zoom_win",
+                items: vec![
+                    app_b("layers", "New\nLayout", |a| a.new_layout(), "New layout (A3): draw in paper space, add viewports with MVIEW"),
+                    b("zoom_win", "Viewport", "MVIEW", "MVIEW (MV): creates a viewport in the active layout"),
+                ],
+            },
+            Group {
+                label: "Interface",
+                icon: "st_clean",
+                items: vec![widget("interface", 330.0, interface), app_b("st_clean", "Clean\nScreen", |a| a.do_action("@cleanscreen"), "Clean screen (Ctrl+0)")],
+            },
+            Group { label: "Theme", icon: "gear", items: vec![widget("theme", 100.0, theme_choice)] },
+        ],
+        4 => vec![
+            Group {
+                label: "Customization",
+                icon: "gear",
+                items: vec![
+                    app_b("gear", "Options", |a| a.show_options = true, "OPTIONS (OP)"),
+                    app_b(
+                        "keyboard",
+                        "Shortcut\nKeys",
+                        |a| {
+                            a.show_options = true;
+                            a.options_tab = dialogs::PAGE_SHORTCUTS;
+                        },
+                        "Customize shortcut keys and command aliases",
+                    ),
+                    app_b("help", "Command\nList", |a| a.show_help = true, "List of commands and aliases (F1)"),
+                ],
+            },
+            Group { label: "Application", icon: "repeat", items: vec![b("repeat", "Regen", "REGEN", "REGEN (RE)")] },
+        ],
+        _ => vec![Group {
+            label: "Export",
+            icon: "plot",
+            items: vec![app_b("saveas", "Save\nAs", |a| files::save(a, true), "Save as DXF or DWG"), b("plot", "Plot", "PLOT", "PLOT (Ctrl+P): plots to PDF")],
+        }],
+    }
+}
+
+// ------------------------------------------------------------------ widgets
+
+fn layer_tools(app: &mut SmartCadApp, ui: &mut Ui) {
+    dialogs::layer_combo(app, ui);
+    ui.horizontal(|ui| {
+        let dark = app.settings.theme == crate::settings::UiTheme::Dark;
+        for (icon, cmd, tip) in [
+            ("layoff", "LAYOFF", "Turn off the object's layer (LAYOFF)"),
+            ("layfrz", "LAYFRZ", "Freeze the object's layer (LAYFRZ)"),
+            ("laylck", "LAYLCK", "Lock the object's layer (LAYLCK)"),
+            ("layulk", "LAYULK", "Unlock the object's layer (LAYULK)"),
+            ("laymcur", "LAYMCUR", "Make the object's layer current (LAYMCUR)"),
+            ("layon", "LAYON", "Turn all layers on (LAYON)"),
+            ("laythw", "LAYTHW", "Thaw all layers (LAYTHW)"),
+        ] {
+            if tool_icon(ui, icon, 22.0, dark).on_hover_text(t!(tip)).clicked() {
+                fired(ui);
+                app.run_command(cmd);
+            }
         }
-        ui.vertical(|ui| {
-            ui.add_space(2.0);
-            dialogs::layer_combo(app, ui);
-            ui.horizontal(|ui| {
-                let dark = th == crate::settings::UiTheme::Dark;
-                for (icon, cmd, tip) in [
-                    ("layoff", "LAYOFF", "Turn off the object's layer (LAYOFF)"),
-                    ("layfrz", "LAYFRZ", "Freeze the object's layer (LAYFRZ)"),
-                    ("laylck", "LAYLCK", "Lock the object's layer (LAYLCK)"),
-                    ("layulk", "LAYULK", "Unlock the object's layer (LAYULK)"),
-                    ("laymcur", "LAYMCUR", "Make the object's layer current (LAYMCUR)"),
-                    ("layon", "LAYON", "Turn all layers on (LAYON)"),
-                    ("laythw", "LAYTHW", "Thaw all layers (LAYTHW)"),
-                ] {
-                    if tool_icon(ui, icon, 22.0, dark).on_hover_text(t!(tip)).clicked() {
-                        app.run_command(cmd);
-                    }
-                }
-            });
-        });
-    });
-    panel(rb, ui, "matchprop", "Properties", |ui| {
-        ui.vertical(|ui| dialogs::current_props(app, ui));
-    });
-    panel(rb, ui, "dist", "Utilities", |ui| {
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "dist", "Distance", "DIST", "DIST (DI): measures distance");
-            cmd_btn!(app, ui, small, "id", "ID Point", "ID", "ID: coordinates of a point");
-            cmd_btn!(app, ui, small, "list", "List", "LIST", "LIST (LI)");
-        });
     });
 }
 
-fn annotate_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    panel(rb, ui, "mtext", "Text", |ui| {
-        cmd_btn!(app, ui, big, "mtext", "Multiline\nText", "MTEXT", "MTEXT (T)");
-        cmd_btn!(app, ui, big, "text", "Single\nLine", "TEXT", "TEXT (DT)");
+fn current_props(app: &mut SmartCadApp, ui: &mut Ui) {
+    dialogs::current_props(app, ui);
+}
+
+fn hatch_pattern(app: &mut SmartCadApp, ui: &mut Ui) {
+    ui.label(t!("Pattern:"));
+    let current = app.engine.vars.hatch_pattern.clone();
+    egui::ComboBox::from_id_salt("hatch_pat").selected_text(current.as_str()).width(120.0).show_ui(ui, |ui| {
+        for n in smartcad_core::entity::pattern_names() {
+            ui.selectable_value(&mut app.engine.vars.hatch_pattern, n.to_string(), n);
+        }
     });
-    panel(rb, ui, "hatch", "Hatch", |ui| {
-        cmd_btn!(app, ui, big, "hatch", "Hatch", "HATCH", "HATCH (H)");
-        ui.vertical(|ui| {
-            ui.label(t!("Pattern:"));
-            let current = app.engine.vars.hatch_pattern.clone();
-            egui::ComboBox::from_id_salt("hatch_pat").selected_text(current.as_str()).width(110.0).show_ui(ui, |ui| {
-                for n in smartcad_core::entity::pattern_names() {
-                    ui.selectable_value(&mut app.engine.vars.hatch_pattern, n.to_string(), n);
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.label(t!("Scale"));
-                ui.add(egui::DragValue::new(&mut app.engine.vars.hatch_scale).speed(0.05).range(0.001..=1e6));
-            });
-        });
-    });
-    panel(rb, ui, "dim_lin", "Dimensions", |ui| {
-        split_big(app, ui, "Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V);
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "dim_cont", "Continue", "DIMCONTINUE", "DIMCONTINUE (DCO)");
-            cmd_btn!(app, ui, small, "dim_base", "Baseline", "DIMBASELINE", "DIMBASELINE (DBA)");
-            cmd_btn!(app, ui, small, "dimstyle", "Dim Styles", "DIMSTYLE", "DIMSTYLE (D)");
-        });
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text");
-            cmd_btn!(app, ui, small, "table", "Table", "TABLE", "TABLE (TB): table with editable cells");
-        });
-        ui.vertical(|ui| {
-            let cur = app.doc.header.current_dim_style.clone();
-            let names: Vec<String> = app.doc.dim_styles.iter().map(|s| s.name.clone()).collect();
-            egui::ComboBox::from_id_salt("cur_dimstyle")
-                .selected_text(cur.as_str())
-                .width(110.0)
-                .show_ui(ui, |ui| {
-                    for n in names {
-                        ui.selectable_value(&mut app.doc.header.current_dim_style, n.clone(), n);
-                    }
-                })
-                .response
-                .on_hover_text(t!("Current style:"));
-            // Sizes of the current style (DIMTXT / DIMASZ): existing dimensions follow.
-            let mut st = app.doc.current_dim_style();
-            let before = st.clone();
-            for (label, v, tip) in [
-                ("Text", &mut st.text_height, "DIMTXT: dimension text height"),
-                ("Arrows", &mut st.arrow_size, "DIMASZ: arrow size"),
-            ] {
-                ui.horizontal(|ui| {
-                    ui.add_sized([44.0, 18.0], egui::Label::new(egui::RichText::new(t!(label)).size(11.5)));
-                    ui.add(egui::DragValue::new(v).speed(0.05).range(0.01..=1e6).max_decimals(3)).on_hover_text(t!(tip));
-                });
-            }
-            if st != before {
-                let name = st.name.clone();
-                app.doc.dim_styles.insert(st);
-                app.doc.begin("DIMSTYLE");
-                app.doc.regenerate_dimensions(|d| d.style == name);
-                app.doc.commit();
-            }
-        });
+    ui.horizontal(|ui| {
+        ui.label(t!("Scale"));
+        ui.add(egui::DragValue::new(&mut app.engine.vars.hatch_scale).speed(0.05).range(0.001..=1e6));
     });
 }
 
-fn view_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    panel(rb, ui, "zoom_ext", "Navigate", |ui| {
-        if big(app, ui, "zoom_ext", "Extents", "ZOOM Extents (double-click the wheel)") {
-            app.zoom_extents();
-        }
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "zoom_win", "Window", "ZOOM", "ZOOM Window");
-            if small(app, ui, "zoom_prev", "Previous", "ZOOM Previous") {
-                app.run_macro(&["ZOOM", "P"]);
+fn dim_style(app: &mut SmartCadApp, ui: &mut Ui) {
+    let cur = app.doc.header.current_dim_style.clone();
+    let names: Vec<String> = app.doc.dim_styles.iter().map(|s| s.name.clone()).collect();
+    egui::ComboBox::from_id_salt("cur_dimstyle")
+        .selected_text(cur.as_str())
+        .width(130.0)
+        .show_ui(ui, |ui| {
+            for n in names {
+                ui.selectable_value(&mut app.doc.header.current_dim_style, n.clone(), n);
             }
+        })
+        .response
+        .on_hover_text(t!("Current style:"));
+    // Sizes of the current style (DIMTXT / DIMASZ): existing dimensions follow.
+    let mut st = app.doc.current_dim_style();
+    let before = st.clone();
+    for (label, v, tip) in [("Text", &mut st.text_height, "DIMTXT: dimension text height"), ("Arrows", &mut st.arrow_size, "DIMASZ: arrow size")] {
+        ui.horizontal(|ui| {
+            ui.add_sized([44.0, 18.0], egui::Label::new(egui::RichText::new(t!(label)).size(11.5)));
+            ui.add(egui::DragValue::new(v).speed(0.05).range(0.01..=1e6).max_decimals(3)).on_hover_text(t!(tip));
         });
-    });
-    panel(rb, ui, "zoom_win", "Layouts", |ui| {
-        if big(app, ui, "layers", "New\nLayout", "New layout (A3): draw in paper space, add viewports with MVIEW") {
-            app.new_layout();
-        }
-        cmd_btn!(app, ui, big, "zoom_win", "Viewport", "MVIEW", "MVIEW (MV): creates a viewport in the active layout");
-    });
-    panel(rb, ui, "st_clean", "Interface", |ui| {
+    }
+    if st != before {
+        let name = st.name.clone();
+        app.doc.dim_styles.insert(st);
+        app.doc.begin("DIMSTYLE");
+        app.doc.regenerate_dimensions(|d| d.style == name);
+        app.doc.commit();
+    }
+}
+
+fn interface(app: &mut SmartCadApp, ui: &mut Ui) {
+    ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.checkbox(&mut app.settings.show_properties, t!("Properties (Ctrl+1)"));
             ui.checkbox(&mut app.settings.show_cmdline, t!("Command line (Ctrl+9)"));
@@ -748,97 +551,345 @@ fn view_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
             ui.checkbox(&mut app.settings.lineweight, t!("Lineweights"));
             ui.checkbox(&mut app.settings.grid, t!("Grid (F7)"));
         });
-        if big(app, ui, "st_clean", "Clean\nScreen", "Clean screen (Ctrl+0)") {
-            app.do_action("@cleanscreen");
-        }
     });
-    panel(rb, ui, "gear", "Theme", |ui| {
-        ui.vertical(|ui| {
-            ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Dark, t!("Dark"));
-            ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Light, t!("Light"));
-            if ui.button(t!("Options...")).clicked() {
-                app.show_options = true;
+}
+
+fn theme_choice(app: &mut SmartCadApp, ui: &mut Ui) {
+    ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Dark, t!("Dark"));
+    ui.radio_value(&mut app.settings.theme, crate::settings::UiTheme::Light, t!("Light"));
+    if ui.button(t!("Options...")).clicked() {
+        app.show_options = true;
+    }
+}
+
+// ------------------------------------------------------------------ drawing
+
+/// Marks that a ribbon command ran (closes the group menu it came from).
+fn fired(ui: &Ui) {
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("ribbon_fired"), true));
+}
+
+pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
+    if !app.settings.show_ribbon {
+        return;
+    }
+    let c = theme::ui(app.settings.theme);
+    egui::Panel::top("ribbon")
+        .resizable(false)
+        .frame(Frame::NONE.fill(c.panel).inner_margin(Margin { left: 8, right: 8, top: 6, bottom: 4 }))
+        .show(ui, |ui| {
+            let height = TAB_ROW_HEIGHT + 1.0 + GROUP_HEIGHT;
+            let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+            ui.painter().rect(card, 8.0, c.ribbon, Stroke::new(1.0, c.border), egui::StrokeKind::Inside);
+            let tab_row = Rect::from_min_size(card.min, vec2(card.width(), TAB_ROW_HEIGHT));
+            tabs_row(app, ui, tab_row, &c);
+            ui.painter().line_segment([pos2(card.left() + 1.0, tab_row.bottom()), pos2(card.right() - 1.0, tab_row.bottom())], Stroke::new(1.0, c.border));
+            let groups_rect = Rect::from_min_max(pos2(card.left() + 4.0, tab_row.bottom() + 1.0), pos2(card.right() - 4.0, card.bottom()));
+            let groups = tab_groups(app.ribbon_tab);
+            draw_groups(app, ui, &groups, groups_rect, &c);
+        });
+}
+
+fn tabs_row(app: &mut SmartCadApp, ui: &mut Ui, row: Rect, c: &theme::Ui) {
+    let mut x = row.left() + 6.0;
+    for (i, name) in TABS.iter().enumerate() {
+        let label = t!(name);
+        let active = app.ribbon_tab == i;
+        let font = if active { FontId::new(13.0, theme::semibold()) } else { FontId::proportional(13.0) };
+        let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), c.text).size().x + 22.0;
+        let rect = Rect::from_min_size(pos2(x, row.top() + 4.0), vec2(w, row.height() - 8.0));
+        let resp = ui.interact(rect, Id::NULL.with(("ribbon_tab", i)), Sense::click());
+        if active {
+            ui.painter().rect_filled(rect, 6.0, c.active);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(rect, 6.0, c.hover);
+        }
+        let col = if active {
+            c.selected_ink
+        } else if resp.hovered() {
+            c.text
+        } else {
+            c.text_dim
+        };
+        ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, font, col);
+        if resp.clicked() {
+            app.ribbon_tab = i;
+        }
+        x += w + 2.0;
+    }
+    let search = Rect::from_min_max(pos2(row.right() - SEARCH_WIDTH - 6.0, row.top() + 4.0), pos2(row.right() - 6.0, row.bottom() - 4.0));
+    if search.left() > x + 10.0 {
+        command_search(app, ui, search, c);
+    }
+}
+
+/// "Search commands": finds commands by name, alias or description and runs them.
+fn command_search(app: &mut SmartCadApp, ui: &mut Ui, rect: Rect, c: &theme::Ui) {
+    let key = Id::NULL.with("ribbon_search");
+    let mut query: String = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    let edit = egui::TextEdit::singleline(&mut query).hint_text(format!("🔍 {}", t!("Search commands"))).desired_width(rect.width()).margin(vec2(6.0, 3.0));
+    let resp = child.add(edit);
+    let q = query.trim().to_lowercase();
+    let mut run: Option<&'static str> = None;
+    if !q.is_empty() && (resp.has_focus() || resp.lost_focus()) {
+        let found: Vec<(&'static str, &'static str, &'static str)> = app
+            .engine
+            .registry
+            .all()
+            .iter()
+            .filter(|ci| {
+                ci.name.to_lowercase().contains(&q)
+                    || ci.display().to_lowercase().contains(&q)
+                    || ci.aliases.iter().any(|a| a.to_lowercase() == q)
+                    || ci.desc().to_lowercase().contains(&q)
+            })
+            .take(12)
+            .map(|ci| (ci.name, ci.display(), ci.desc()))
+            .collect();
+        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            run = found.first().map(|f| f.0);
+        }
+        egui::Area::new(key.with("results")).order(egui::Order::Foreground).fixed_pos(pos2(rect.right() - 340.0, rect.bottom() + 4.0)).show(ui.ctx(), |ui| {
+            Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_width(330.0);
+                if found.is_empty() {
+                    ui.label(egui::RichText::new(t!("No command found.")).color(c.text_dim));
+                }
+                for (name, display, desc) in &found {
+                    let r = ui.add(egui::Button::new(egui::RichText::new(format!("{display}  —  {desc}"))).frame(false).min_size(vec2(320.0, 22.0)));
+                    if r.clicked() {
+                        run = Some(name);
+                    }
+                }
+            });
+        });
+    }
+    if let Some(name) = run {
+        query.clear();
+        app.run_command(name);
+    }
+    ui.data_mut(|d| d.insert_temp(key, query));
+}
+
+fn item_size(painter: &egui::Painter, item: &Item) -> ButtonSize {
+    match item {
+        Item::Button(b) => ButtonSize { width: button_width(painter, t!(b.label)), min_width: BUTTON_MIN_WIDTH },
+        Item::Widget { width, .. } => ButtonSize { width: *width, min_width: *width },
+    }
+}
+
+fn draw_groups(app: &mut SmartCadApp, ui: &mut Ui, groups: &[Group], rect: Rect, c: &theme::Ui) {
+    let painter = ui.painter().clone();
+    let sizes: Vec<PanelSize> = groups.iter().map(|g| PanelSize { buttons: g.items.iter().map(|i| item_size(&painter, i)).collect() }).collect();
+    let plans = fit(&sizes, rect.width());
+    let top = rect.top() + 3.0;
+    let mut px = rect.left();
+    let mut overflow = vec![];
+    for (gi, (group, plan)) in groups.iter().zip(&plans).enumerate() {
+        if plan.fit == Fit::More {
+            overflow.push(gi);
+            continue;
+        }
+        let width = plan.width();
+        let label_rect = Rect::from_min_size(pos2(px + 4.0, top + BUTTON_HEIGHT + 3.0), vec2(width - 8.0, 18.0));
+        if plan.fit == Fit::Collapsed {
+            let br = Rect::from_min_size(pos2(px + 4.0, top), vec2(width - 8.0, BUTTON_HEIGHT + 18.0));
+            let resp = ui.interact(br, Id::NULL.with(("ribbon_collapsed", group.label)), Sense::click());
+            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+            if resp.hovered() || open {
+                painter.rect_filled(br, 6.0, c.hover);
+            }
+            icons::paint(&painter, Rect::from_center_size(pos2(br.center().x, top + 18.0), vec2(28.0, 28.0)), group.icon, c.dark);
+            let lines = button_lines(&painter, t!(group.label), br.width() - 6.0);
+            paint_lines(ui, pos2(br.center().x, top + BUTTON_LABEL_TOP + 4.0), &lines, c.text);
+            dropdown_arrow(&painter, pos2(br.center().x, br.bottom() - 6.0), c.text_dim);
+            group_menu(app, &resp.on_hover_text(t!(group.label)), group);
+        } else {
+            // Buttons narrower than the group (a one-button group) are centred.
+            let shown = plan.shown.min(group.items.len());
+            let buttons_width: f32 = plan.widths.iter().take(shown).sum::<f32>() + shown.saturating_sub(1) as f32 * BUTTON_GAP;
+            let mut x = px + 4.0 + ((width - 8.0 - buttons_width) / 2.0).max(0.0).floor();
+            for (ii, item) in group.items.iter().take(shown).enumerate() {
+                let w = plan.widths[ii];
+                let slot = Rect::from_min_size(pos2(x, top), vec2(w, BUTTON_HEIGHT));
+                match item {
+                    Item::Button(btn) => draw_button(app, ui, slot, btn, c),
+                    Item::Widget { key, draw, .. } => {
+                        let builder = egui::UiBuilder::new().id_salt(("ribbon_widget", *key)).max_rect(slot.shrink2(vec2(2.0, 1.0))).layout(egui::Layout::top_down(egui::Align::Min));
+                        let mut child = ui.new_child(builder);
+                        child.spacing_mut().item_spacing.y = 3.0;
+                        draw(app, &mut child);
+                    }
+                }
+                x += w + BUTTON_GAP;
+            }
+            // The group's name; with ▾ it opens the menu with every command.
+            let resp = ui.interact(label_rect, Id::NULL.with(("ribbon_group", group.label)), Sense::click());
+            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+            if resp.hovered() || open {
+                painter.rect_filled(label_rect, 5.0, c.hover);
+            }
+            let name = t!(group.label);
+            let tw = painter.layout_no_wrap(name.to_string(), FontId::proportional(11.5), c.text_dim).size().x;
+            painter.text(label_rect.center() - vec2(6.0, 0.0), Align2::CENTER_CENTER, name, FontId::proportional(11.5), c.text_dim);
+            dropdown_arrow(&painter, pos2(label_rect.center().x + tw / 2.0, label_rect.center().y), c.text_dim);
+            group_menu(app, &resp.on_hover_text(t!("All the commands of the group")), group);
+        }
+        px += width;
+        painter.line_segment([pos2(px, top + 4.0), pos2(px, rect.bottom() - 6.0)], Stroke::new(1.0, c.border));
+        px += PANEL_GAP;
+    }
+    if !overflow.is_empty() {
+        let br = Rect::from_min_size(pos2(rect.right() - MORE_ROOM + 4.0, top), vec2(MORE_ROOM - 8.0, BUTTON_HEIGHT + 18.0));
+        let resp = ui.interact(br, Id::NULL.with("ribbon_more"), Sense::click());
+        if resp.hovered() {
+            painter.rect_filled(br, 6.0, c.hover);
+        }
+        painter.text(br.center(), Align2::CENTER_CENTER, "»", FontId::proportional(20.0), c.text);
+        let resp = resp.on_hover_text(t!("More commands"));
+        egui::Popup::menu(&resp).show(|ui| {
+            ui.set_min_width(220.0);
+            for gi in overflow {
+                let g = &groups[gi];
+                ui.menu_button(t!(g.label), |ui| group_menu_body(app, ui, g));
             }
         });
-    });
-}
-
-fn manage_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    panel(rb, ui, "gear", "Customization", |ui| {
-        if big(app, ui, "gear", "Options", "OPTIONS (OP)") {
-            app.show_options = true;
-            app.options_tab = 0;
-        }
-        if big(app, ui, "keyboard", "Shortcut\nKeys", "Customize shortcut keys and command aliases") {
-            app.show_options = true;
-            app.options_tab = 4;
-        }
-        if big(app, ui, "help", "Command\nList", "List of commands and aliases (F1)") {
-            app.show_help = true;
-        }
-    });
-    panel(rb, ui, "repeat", "Application", |ui| {
-        cmd_btn!(app, ui, big, "repeat", "Regen", "REGEN", "REGEN (RE)");
-    });
-}
-
-fn output_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    panel(rb, ui, "plot", "Export", |ui| {
-        if big(app, ui, "saveas", "Save\nAs", "Save as DXF or DWG") {
-            files::save(app, true);
-        }
-        cmd_btn!(app, ui, big, "plot", "Plot", "PLOT", "PLOT (Ctrl+P): plots to PDF");
-    });
-}
-
-/// AutoCAD-like ribbon tab: the active tab is a raised tab merged with the ribbon below.
-fn ribbon_tab(ui: &mut Ui, active: bool, label: &str, c: &theme::Ui) -> bool {
-    let label = t!(label);
-    let font = FontId::proportional(13.0);
-    let galley = ui.painter().layout_no_wrap(label.to_string(), font.clone(), c.text);
-    let size = vec2(galley.size().x + 26.0, 26.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let p = ui.painter();
-    let radius = egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 };
-    if active {
-        p.rect_filled(rect, radius, c.ribbon);
-        // Accent line on top of the active tab.
-        let top = Rect::from_min_size(rect.min + vec2(4.0, 0.0), vec2(rect.width() - 8.0, 2.5));
-        p.rect_filled(top, 1.0, theme::ACCENT);
-    } else if resp.hovered() {
-        p.rect_filled(rect.shrink2(vec2(0.0, 2.0)).translate(vec2(0.0, 2.0)), radius, c.hover.gamma_multiply(0.7));
     }
-    let col = if active || resp.hovered() { c.text } else { c.text_dim };
-    let font = if active { FontId::new(13.0, egui::FontFamily::Proportional) } else { font };
-    p.text(rect.center() + vec2(0.0, 1.0), Align2::CENTER_CENTER, label, font, col);
-    if active {
-        // Bold effect: draw the label twice with a half-pixel offset.
-        p.text(rect.center() + vec2(0.5, 1.0), Align2::CENTER_CENTER, label, FontId::proportional(13.0), col);
-    }
-    resp.clicked()
 }
 
-fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
-    panel(rb, ui, "block_insert", "Block", |ui| {
-        if big(app, ui, "block_insert", "Insert", "INSERT (I): inserts a block") {
-            app.show_insert = true;
+/// The chevron of every ribbon menu.
+fn dropdown_arrow(painter: &egui::Painter, at: Pos2, ink: Color32) {
+    let s = Stroke::new(1.2, ink);
+    painter.line_segment([at + vec2(-3.5, -1.5), at + vec2(0.0, 2.0)], s);
+    painter.line_segment([at + vec2(0.0, 2.0), at + vec2(3.5, -1.5)], s);
+}
+
+fn draw_button(app: &mut SmartCadApp, ui: &mut Ui, slot: Rect, btn: &Button, c: &theme::Ui) {
+    let label = t!(btn.label);
+    let painter = ui.painter().clone();
+    let is_split = !btn.variants.is_empty();
+    // A split button runs its first variant from the icon half; the lower half opens the list.
+    let main_rect = if is_split { Rect::from_min_max(slot.min, pos2(slot.right(), slot.top() + 31.0)) } else { slot };
+    let lower = Rect::from_min_max(pos2(slot.left(), slot.top() + 31.0), slot.max);
+    let id = Id::NULL.with(("ribbon_button", btn.label, btn.icon));
+    let main = ui.interact(main_rect, id, Sense::click());
+    let more = is_split.then(|| ui.interact(lower, id.with("more"), Sense::click()));
+    let more_open = more.as_ref().is_some_and(|m| egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(m)));
+    let hovered = main.hovered() || more.as_ref().is_some_and(|m| m.hovered()) || more_open;
+    if hovered {
+        painter.rect_filled(slot, 6.0, if is_split { c.hover.gamma_multiply(0.6) } else { c.hover });
+        if is_split {
+            painter.rect_filled(if main.hovered() { main_rect } else { lower }, 6.0, c.hover);
         }
-        cmd_btn!(app, ui, big, "block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects");
-        cmd_btn!(app, ui, big, "block_edit", "Block
-Editor", "BEDIT", "BEDIT (BE): edits a block definition");
-        ui.vertical(|ui| {
-            cmd_btn!(app, ui, small, "block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file");
-            cmd_btn!(app, ui, small, "explode", "Explode", "EXPLODE", "EXPLODE (X)");
-            cmd_btn!(app, ui, small, "purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers");
+    }
+    icons::paint(&painter, Rect::from_center_size(pos2(slot.center().x, slot.top() + 16.0), vec2(26.0, 26.0)), btn.icon, c.dark);
+    let lines = button_lines(&painter, label, slot.width() - 6.0);
+    paint_lines(ui, pos2(slot.center().x, slot.top() + BUTTON_LABEL_TOP), &lines, c.text);
+    if is_split {
+        dropdown_arrow(&painter, pos2(slot.center().x, slot.bottom() - 3.0), c.text_dim);
+    }
+    if rich_tip(main, btn.icon, label, t!(btn.tip), c.dark).clicked() {
+        fired(ui);
+        btn.act.run(app);
+    }
+    if let Some(m) = more {
+        egui::Popup::menu(&m).show(|ui| {
+            ui.set_min_width(220.0);
+            for (icon, vlabel, tokens) in btn.variants {
+                if icons::menu_item(ui, icon, vlabel, "").clicked() {
+                    app.run_macro(tokens);
+                    ui.close();
+                }
+            }
         });
-    });
-    panel(rb, ui, "attedit", "Attributes", |ui| {
-        cmd_btn!(app, ui, big, "attdef", "Define\nAttributes", "ATTDEF", "ATTDEF (ATT): attribute definition for blocks");
-        cmd_btn!(app, ui, big, "attedit", "Edit\nAttributes", "ATTEDIT", "ATTEDIT (ATE): edits the attribute values of a block");
+    }
+}
+
+/// The menu of a group (from its name, or its collapsed button).
+fn group_menu(app: &mut SmartCadApp, resp: &egui::Response, group: &Group) {
+    let has_widgets = group.items.iter().any(|i| matches!(i, Item::Widget { .. }));
+    let behavior = if has_widgets { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+    egui::Popup::menu(resp).close_behavior(behavior).show(|ui| {
+        ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired")));
+        group_menu_body(app, ui, group);
+        if ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with("ribbon_fired"))).unwrap_or(false) {
+            ui.close();
+        }
     });
 }
 
-/// AutoCAD-like rich tooltip: large icon, command name and description.
+fn group_menu_body(app: &mut SmartCadApp, ui: &mut Ui, group: &Group) {
+    ui.set_min_width(240.0);
+    for item in &group.items {
+        match item {
+            Item::Button(btn) => {
+                if icons::menu_item(ui, btn.icon, &btn.label.replace('\n', " "), "").clicked() {
+                    fired(ui);
+                    btn.act.run(app);
+                    ui.close();
+                }
+                for (icon, vlabel, tokens) in btn.variants.iter().skip(1) {
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        if icons::menu_item(ui, icon, vlabel, "").clicked() {
+                            fired(ui);
+                            app.run_macro(tokens);
+                            ui.close();
+                        }
+                    });
+                }
+            }
+            Item::Widget { draw, .. } => {
+                ui.separator();
+                draw(app, ui);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ shared helpers
+
+/// Resizing from the edges when the window has no system decorations.
+pub fn resize_borders(ctx: &egui::Context) {
+    use egui::{CursorIcon, ResizeDirection as D};
+    let (max, rect, pos, pressed) = ctx.input(|i| (i.viewport().maximized.unwrap_or(false), i.viewport_rect(), i.pointer.hover_pos(), i.pointer.primary_pressed()));
+    if max {
+        return;
+    }
+    let Some(p) = pos else { return };
+    let m = 5.0;
+    let (l, r, t, b) = (p.x - rect.left() < m, rect.right() - p.x < m, p.y - rect.top() < m, rect.bottom() - p.y < m);
+    let dir = match (l, r, t, b) {
+        (true, _, true, _) => Some((D::NorthWest, CursorIcon::ResizeNorthWest)),
+        (_, true, true, _) => Some((D::NorthEast, CursorIcon::ResizeNorthEast)),
+        (true, _, _, true) => Some((D::SouthWest, CursorIcon::ResizeSouthWest)),
+        (_, true, _, true) => Some((D::SouthEast, CursorIcon::ResizeSouthEast)),
+        (true, ..) => Some((D::West, CursorIcon::ResizeWest)),
+        (_, true, ..) => Some((D::East, CursorIcon::ResizeEast)),
+        (_, _, true, _) => Some((D::North, CursorIcon::ResizeNorth)),
+        (_, _, _, true) => Some((D::South, CursorIcon::ResizeSouth)),
+        _ => None,
+    };
+    if let Some((d, icon)) = dir {
+        ctx.set_cursor_icon(icon);
+        if pressed {
+            ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(d));
+        }
+    }
+}
+
+/// Icon-only button.
+pub fn tool_icon(ui: &mut Ui, icon: &str, size: f32, dark: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    icons::paint(ui.painter(), rect.shrink(2.0), icon, dark);
+    resp
+}
+
+/// Rich tooltip: large icon, command name and description.
 fn rich_tip(resp: egui::Response, icon: &str, label: &str, tip: &str, dark: bool) -> egui::Response {
     let label = label.replace('\n', " ");
     resp.on_hover_ui(|ui| {
@@ -847,7 +898,7 @@ fn rich_tip(resp: egui::Response, icon: &str, label: &str, tip: &str, dark: bool
             let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
             icons::paint(ui.painter(), r, icon, dark);
             ui.vertical(|ui| {
-                ui.label(egui::RichText::new(&label).strong().size(14.0));
+                ui.label(egui::RichText::new(&label).family(theme::semibold()).size(14.0));
                 // "NAME (alias): description" → name line + description.
                 match tip.split_once(':') {
                     Some((cmd, desc)) => {
@@ -863,4 +914,38 @@ fn rich_tip(resp: egui::Response, icon: &str, label: &str, tip: &str, dark: bool
         ui.separator();
         ui.label(egui::RichText::new(t!("Press F1 for the full list of commands")).size(11.0).italics());
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn panels(n: usize, buttons: usize) -> Vec<PanelSize> {
+        (0..n).map(|_| PanelSize { buttons: vec![ButtonSize { width: 70.0, min_width: BUTTON_MIN_WIDTH }; buttons] }).collect()
+    }
+
+    #[test]
+    fn fit_steps_down_without_dropping_anything() {
+        let p = panels(3, 4);
+        let full: f32 = p.iter().map(|g| Plan::full(g).width() + PANEL_GAP).sum();
+        // Room for everything: nothing changes.
+        assert!(fit(&p, full).iter().all(|pl| pl.fit == Fit::Buttons && pl.shown == 4));
+        // A little less: buttons narrow, still all shown.
+        let narrowed = fit(&p, full - 20.0);
+        assert!(narrowed.iter().all(|pl| pl.shown == 4) && narrowed.iter().any(|pl| pl.widths.iter().any(|w| *w < 70.0)));
+        // Much less: groups collapse.
+        let tight = fit(&p, 3.0 * (COLLAPSED_WIDTH + PANEL_GAP));
+        assert!(tight.iter().all(|pl| pl.fit == Fit::Collapsed));
+        // Less than one collapsed button each: the last group goes into the » menu.
+        let tiny = fit(&p, 2.0 * (COLLAPSED_WIDTH + PANEL_GAP) + MORE_ROOM);
+        assert_eq!(tiny.iter().filter(|pl| pl.fit == Fit::More).count(), 1);
+        assert_eq!(tiny.last().unwrap().fit, Fit::More);
+    }
+
+    #[test]
+    fn every_tab_has_groups() {
+        for t in 0..TABS.len() {
+            assert!(!tab_groups(t).is_empty());
+        }
+    }
 }

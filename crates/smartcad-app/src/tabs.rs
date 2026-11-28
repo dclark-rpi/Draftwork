@@ -4,9 +4,8 @@
 //! drawings are parked in `tabs`, where the slot of the active one is a placeholder.
 
 use crate::app::SmartCadApp;
-use crate::theme;
 use crate::view::View;
-use egui::{Align2, FontId, Frame, Margin, Rect, Sense, Stroke, Ui, vec2};
+use egui::vec2;
 use smartcad_core::{Document, EntityId};
 use smartcad_geom::Point2;
 use std::path::PathBuf;
@@ -198,73 +197,8 @@ pub fn orphan_autosaves() -> Vec<(PathBuf, std::time::SystemTime)> {
 // ------------------------------------------------------------------ UI
 
 /// File tabs bar above the drawing area (AutoCAD style).
-pub fn show_bar(app: &mut SmartCadApp, ui: &mut Ui) {
-    let c = theme::ui(app.settings.theme);
-    let mut switch = None;
-    let mut close = None;
-    let mut new = false;
-    egui::Panel::top("doc_tabs")
-        .resizable(false)
-        .frame(Frame::NONE.fill(c.title).inner_margin(Margin { left: 6, right: 6, top: 3, bottom: 0 }))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for i in 0..app.tab_count() {
-                    let (title, modified) = app.tab_title(i);
-                    let active = i == app.active_tab;
-                    let label = if modified { format!("{title} *") } else { title };
-                    let font = FontId::proportional(12.5);
-                    let w = ui.painter().layout_no_wrap(label.clone(), font.clone(), c.text).size().x + 52.0;
-                    let (rect, resp) = ui.allocate_exact_size(vec2(w.min(260.0), 26.0), Sense::click());
-                    let radius = egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 };
-                    let fill = if active { theme::ui(app.settings.theme).panel } else if resp.hovered() { c.hover.gamma_multiply(0.6) } else { c.title };
-                    ui.painter().rect_filled(rect, radius, fill);
-                    if active {
-                        ui.painter().rect_filled(Rect::from_min_size(rect.min + vec2(3.0, 0.0), vec2(rect.width() - 6.0, 2.0)), 1.0, theme::ACCENT);
-                    }
-                    crate::icons::paint(ui.painter(), Rect::from_min_size(rect.min + vec2(6.0, 5.0), vec2(16.0, 16.0)), "app", c.dark);
-                    let text_col = if active { c.text } else { c.text_dim };
-                    ui.painter().with_clip_rect(rect.shrink2(vec2(26.0, 0.0))).text(rect.left_center() + vec2(26.0, 1.0), Align2::LEFT_CENTER, &label, font, text_col);
-                    let xr = Rect::from_center_size(rect.right_center() - vec2(12.0, -1.0), vec2(16.0, 16.0));
-                    let xresp = ui.interact(xr, ui.make_persistent_id(("tab_close", i)), Sense::click());
-                    if xresp.hovered() {
-                        ui.painter().rect_filled(xr, 3.0, egui::Color32::from_rgb(200, 60, 60));
-                    }
-                    if resp.hovered() || active || xresp.hovered() {
-                        let s = Stroke::new(1.2, if xresp.hovered() { egui::Color32::WHITE } else { text_col });
-                        ui.painter().line_segment([xr.center() - vec2(4.0, 4.0), xr.center() + vec2(4.0, 4.0)], s);
-                        ui.painter().line_segment([xr.center() + vec2(-4.0, 4.0), xr.center() + vec2(4.0, -4.0)], s);
-                    }
-                    if xresp.clicked() {
-                        close = Some(i);
-                    } else if resp.clicked() {
-                        switch = Some(i);
-                    }
-                    resp.on_hover_text(app_tab_tooltip(app, i));
-                }
-                let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_filled(rect.shrink(2.0), 4.0, c.hover);
-                }
-                ui.painter().text(rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(18.0), c.text);
-                if resp.on_hover_text(t!("New drawing (Ctrl+N)")).clicked() {
-                    new = true;
-                }
-            });
-        });
-    if let Some(i) = switch {
-        app.switch_tab(i);
-    }
-    if let Some(i) = close {
-        app.switch_tab(i);
-        app.request_pending(crate::app::Pending::Close);
-    }
-    if new {
-        app.open_in_tab(Document::new());
-    }
-}
-
-fn app_tab_tooltip(app: &SmartCadApp, i: usize) -> String {
+/// Hover text of drawing tab `i`: its path.
+pub fn tab_tooltip(app: &SmartCadApp, i: usize) -> String {
     let doc = if i == app.active_tab { &app.doc } else { &app.tabs[i].doc };
     match &doc.file_path {
         Some(p) => p.display().to_string(),

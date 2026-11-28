@@ -1155,3 +1155,10 @@ str	Closes the block editor	Chiude l'editor blocchi
 cmd	ATTSYNC	SINCATT	
 cmd	BSAVE	BSALVA	
 cmd	BCLOSE	BCHIUDI	
+str	Search commands	Cerca comandi
+str	No command found.	Nessun comando trovato.
+str	All the commands of the group	Tutti i comandi del gruppo
+str	More commands	Altri comandi
+str	Leaders and tables	Direttrici e tabelle
+str	Sync\nAttributes	Sincronizza\nattributi
+str	Write Block...	Scrivi blocco...

@@ -18,6 +18,7 @@ mod layoutview;
 mod menus;
 mod plotdlg;
 mod qselect;
+mod appbar;
 mod attedit;
 mod blockedit;
 mod tabledlg;

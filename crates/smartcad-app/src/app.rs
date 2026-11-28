@@ -713,8 +713,8 @@ impl eframe::App for SmartCadApp {
             self.step_macro();
         }
 
+        crate::appbar::show(self, ui);
         ribbon::show(self, ui);
-        crate::tabs::show_bar(self, ui);
         crate::blockedit::show_bar(self, ui);
         if self.settings.show_statusbar {
             statusbar::show(self, ui);

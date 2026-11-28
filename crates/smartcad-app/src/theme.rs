@@ -7,7 +7,8 @@ use std::sync::Arc;
 // Colors drawn over the drawing (independent of the theme).
 pub const AXIS_X: Color32 = Color32::from_rgb(150, 60, 60);
 pub const AXIS_Y: Color32 = Color32::from_rgb(60, 130, 60);
-pub const ACCENT: Color32 = Color32::from_rgb(0, 122, 204);
+/// Accent colour (selection, active tabs, primary buttons).
+pub const ACCENT: Color32 = Color32::from_rgb(58, 136, 238);
 pub const SNAP_MARKER: Color32 = Color32::from_rgb(220, 255, 0);
 pub const GRIP: Color32 = Color32::from_rgb(30, 110, 255);
 pub const GRIP_HOT: Color32 = Color32::from_rgb(255, 40, 40);
@@ -20,43 +21,69 @@ pub const CROSSING_FILL: Color32 = Color32::from_rgba_premultiplied(20, 90, 30, 
 #[derive(Clone, Copy, Debug)]
 pub struct Ui {
     pub dark: bool,
+    /// Palettes, dialogs and the area around the ribbon card.
     pub panel: Color32,
+    /// The ribbon card.
     pub ribbon: Color32,
+    /// Status bar and other secondary bars.
     pub title: Color32,
     pub text: Color32,
     pub text_dim: Color32,
     pub hover: Color32,
+    /// Selected rows and pressed tools (soft accent).
     pub active: Color32,
-    #[allow(dead_code)]
     pub border: Color32,
     pub input_bg: Color32,
+    /// Section headers and raised cards.
+    pub panel_header: Color32,
+    /// The application bar (title bar) and its text, hover fill and active document tab.
+    pub app_bar: Color32,
+    pub app_bar_text: Color32,
+    pub app_bar_hover: Color32,
+    pub app_bar_tab: Color32,
+    /// Text on a soft accent fill.
+    pub selected_ink: Color32,
 }
 
+/// Interface palettes, after SolidCraft's theme tokens (MIT OR Apache-2.0, see
+/// docs/THIRD_PARTY.md).
 pub fn ui(theme: UiTheme) -> Ui {
     match theme {
         UiTheme::Dark => Ui {
             dark: true,
-            panel: Color32::from_rgb(59, 68, 83),
-            ribbon: Color32::from_rgb(68, 77, 93),
-            title: Color32::from_rgb(40, 47, 58),
-            text: Color32::from_rgb(230, 233, 238),
-            text_dim: Color32::from_rgb(160, 168, 180),
-            hover: Color32::from_rgb(82, 93, 112),
-            active: Color32::from_rgb(36, 101, 155),
-            border: Color32::from_rgb(45, 52, 64),
-            input_bg: Color32::from_rgb(38, 44, 54),
+            panel: Color32::from_rgb(39, 43, 52),
+            ribbon: Color32::from_rgb(39, 43, 52),
+            title: Color32::from_rgb(28, 31, 38),
+            text: Color32::from_rgb(222, 226, 232),
+            text_dim: Color32::from_rgb(148, 155, 168),
+            hover: Color32::from_rgb(54, 61, 74),
+            active: Color32::from_rgb(42, 70, 110),
+            border: Color32::from_rgb(63, 69, 82),
+            input_bg: Color32::from_rgb(31, 35, 43),
+            panel_header: Color32::from_rgb(47, 52, 62),
+            app_bar: Color32::from_rgb(28, 31, 38),
+            app_bar_text: Color32::from_rgb(222, 226, 232),
+            app_bar_hover: Color32::from_rgba_unmultiplied(255, 255, 255, 22),
+            app_bar_tab: Color32::from_rgb(53, 59, 71),
+            selected_ink: Color32::from_rgb(156, 199, 245),
         },
         UiTheme::Light => Ui {
             dark: false,
-            panel: Color32::from_rgb(233, 235, 238),
-            ribbon: Color32::from_rgb(245, 246, 248),
-            title: Color32::from_rgb(214, 218, 224),
-            text: Color32::from_rgb(30, 34, 40),
-            text_dim: Color32::from_rgb(95, 102, 112),
-            hover: Color32::from_rgb(208, 222, 240),
-            active: Color32::from_rgb(160, 196, 236),
-            border: Color32::from_rgb(190, 195, 203),
+            panel: Color32::from_rgb(250, 251, 252),
+            ribbon: Color32::from_rgb(246, 247, 249),
+            title: Color32::from_rgb(236, 238, 242),
+            text: Color32::from_rgb(38, 42, 50),
+            text_dim: Color32::from_rgb(110, 116, 128),
+            hover: Color32::from_rgb(226, 234, 246),
+            active: Color32::from_rgb(214, 230, 250),
+            border: Color32::from_rgb(208, 212, 220),
             input_bg: Color32::WHITE,
+            panel_header: Color32::from_rgb(236, 238, 242),
+            app_bar: Color32::from_rgb(52, 56, 64),
+            app_bar_text: Color32::from_rgb(230, 234, 242),
+            app_bar_hover: Color32::from_rgba_unmultiplied(255, 255, 255, 28),
+            app_bar_tab: Color32::from_rgb(70, 77, 90),
+            selected_ink: Color32::from_rgb(26, 80, 127),
         },
     }
 }
@@ -87,11 +114,24 @@ fn load_system_font(names: &[&str]) -> Option<Vec<u8>> {
     names.iter().find_map(|n| std::fs::read(dir.join(n)).ok())
 }
 
+/// IBM Plex Sans, variable (SIL OFL 1.1, `assets/fonts/ibm-plex-sans/OFL.txt`).
+const PLEX_SANS: &[u8] = include_bytes!("../assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf");
+
+/// Semibold interface text (titles, active tabs).
+pub fn semibold() -> FontFamily {
+    FontFamily::Name("ui-semibold".into())
+}
+
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    if let Some(data) = load_system_font(&["segoeui.ttf"]) {
-        fonts.font_data.insert("ui".into(), Arc::new(FontData::from_owned(data)));
-        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "ui".into());
+    let fallbacks = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    // Interface font: IBM Plex Sans at 400 (regular) and 600 (semibold), egui's faces after it
+    // for the symbols it lacks.
+    for (name, weight, family) in [("plex-sans", 400.0, FontFamily::Proportional), ("plex-sans-semibold", 600.0, semibold())] {
+        let mut data = FontData::from_static(PLEX_SANS);
+        data.tweak.coords = egui::epaint::text::VariationCoords::new([(b"wght", weight)]);
+        fonts.font_data.insert(name.into(), Arc::new(data));
+        fonts.families.insert(family, std::iter::once(name.to_string()).chain(fallbacks.iter().cloned()).collect());
     }
     let mut cad = vec![];
     if let Some(data) = load_system_font(&["arial.ttf"]) {
@@ -109,11 +149,19 @@ pub fn apply(ctx: &egui::Context, theme: UiTheme, scale: f32) {
     let mut v = if c.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.panel_fill = c.panel;
     v.window_fill = c.panel;
+    v.window_stroke = egui::Stroke::new(1.0, c.border);
+    v.window_corner_radius = egui::CornerRadius::same(8);
+    v.menu_corner_radius = egui::CornerRadius::same(6);
     v.extreme_bg_color = c.input_bg;
-    v.faint_bg_color = if c.dark { Color32::from_rgb(64, 73, 88) } else { Color32::from_rgb(225, 228, 233) };
+    v.faint_bg_color = c.panel_header;
     v.override_text_color = Some(c.text);
     v.selection.bg_fill = c.active;
-    let btn = if c.dark { Color32::from_rgb(72, 82, 99) } else { Color32::from_rgb(222, 226, 232) };
+    v.selection.stroke = egui::Stroke::new(1.0, c.selected_ink);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = egui::CornerRadius::same(6);
+    }
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, c.border);
+    let btn = c.panel_header;
     v.widgets.inactive.weak_bg_fill = btn;
     v.widgets.inactive.bg_fill = btn;
     v.widgets.hovered.weak_bg_fill = c.hover;
@@ -125,8 +173,10 @@ pub fn apply(ctx: &egui::Context, theme: UiTheme, scale: f32) {
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
         s.spacing.button_padding = egui::vec2(6.0, 2.0);
-        // Smaller titles for windows and palettes.
-        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(14.5));
+        // Smaller titles for windows and palettes, in the semibold face.
+        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::new(14.5, semibold()));
+        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
+        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
     });
     ctx.set_zoom_factor(scale.clamp(0.75, 2.0));
 }
