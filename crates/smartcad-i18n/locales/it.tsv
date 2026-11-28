@@ -1162,3 +1162,19 @@ str	More commands	Altri comandi
 str	Leaders and tables	Direttrici e tabelle
 str	Sync\nAttributes	Sincronizza\nattributi
 str	Write Block...	Scrivi blocco...
+str	Search settings	Cerca nelle impostazioni
+str	Restore the page defaults	Ripristina i valori predefiniti della pagina
+str	Language, saving and file formats.	Lingua, salvataggio e formati dei file.
+str	APPEARANCE	ASPETTO
+str	Theme, size of the interface and colours of the drawing area.	Tema, dimensione dell'interfaccia e colori dell'area di disegno.
+str	Which parts of the window are shown.	Quali parti della finestra sono visibili.
+str	DRAWING	DISEGNO
+str	Object snaps, polar tracking and the grid.	Snap ad oggetto, puntamento polare e griglia.
+str	Pickbox and selection windows.	Mirino di selezione e finestre di selezione.
+str	INPUT	INPUT
+str	Input	Input
+str	Keyboard and mouse behaviour.	Comportamento di tastiera e mouse.
+str	Key combinations of commands and actions.	Combinazioni di tasti dei comandi e delle azioni.
+str	Short names typed on the command line, like acad.pgp.	Nomi brevi digitati sulla riga di comando, come acad.pgp.
+str	Language	Lingua
+str	Drawing area	Area di disegno

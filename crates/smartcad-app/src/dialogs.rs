@@ -810,18 +810,7 @@ pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
         });
         app.show_osnap = open;
     }
-    if app.show_options {
-        let mut open = true;
-        centered(egui::Window::new(t!("⚙ Options")).open(&mut open).default_size([640.0, 520.0]), ctx, "options").show(ctx, |ui| {
-            if options(app, ui) {
-                app.show_options = false;
-            }
-        });
-        if !open {
-            app.show_options = false;
-            app.settings.save();
-        }
-    }
+    crate::options::show(app, ctx);
     if app.show_help {
         let mut open = true;
         centered(egui::Window::new(t!("❓ Command List (F1)")).open(&mut open).default_size([560.0, 460.0]), ctx, "help").show(ctx, |ui| help(app, ui));
@@ -931,7 +920,7 @@ fn save_prompt(app: &mut SmartCadApp, ctx: &Context, p: Pending) {
     }
 }
 
-fn osnap_settings(s: &mut DraftSettings, ui: &mut Ui) {
+pub(crate) fn osnap_settings(s: &mut DraftSettings, ui: &mut Ui) {
     ui.checkbox(&mut s.osnap, t!("Object Snap On (F3)"));
     ui.separator();
     egui::Grid::new("osnap_grid").num_columns(2).spacing(vec2(24.0, 6.0)).show(ui, |ui| {
@@ -956,142 +945,8 @@ fn osnap_settings(s: &mut DraftSettings, ui: &mut Ui) {
     });
 }
 
-/// Tab header with icon, used by the Options window.
-fn icon_tab(ui: &mut Ui, selected: bool, icon: &str, label: &str) -> bool {
-    let label = t!(label);
-    let dark = ui.visuals().dark_mode;
-    let galley_w = label.chars().count() as f32 * 7.0 + 34.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley_w, 28.0), Sense::click());
-    let v = ui.visuals();
-    if selected {
-        ui.painter().rect_filled(rect, 4.0, v.selection.bg_fill);
-    } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, v.widgets.hovered.weak_bg_fill);
-    }
-    crate::icons::paint(ui.painter(), egui::Rect::from_min_size(rect.min + vec2(5.0, 5.0), vec2(18.0, 18.0)), icon, dark || selected);
-    let col = if selected { Color32::WHITE } else { v.text_color() };
-    ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), col);
-    resp.clicked()
-}
 
-/// Page of the options window with the shortcut keys.
-pub const PAGE_SHORTCUTS: usize = 4;
-
-/// Options window. Returns true when it must be closed (OK).
-fn options(app: &mut SmartCadApp, ui: &mut Ui) -> bool {
-    ui.horizontal_wrapped(|ui| {
-        for (i, (icon, t)) in [
-            ("display", "Display"),
-            ("st_osnap", "Drafting"),
-            ("select", "Selection and input"),
-            ("save", "Open and Save"),
-            ("keyboard", "Shortcut keys"),
-            ("list", "Command aliases"),
-        ]
-        .iter()
-        .enumerate()
-        {
-            if icon_tab(ui, app.options_tab == i, icon, t) {
-                app.options_tab = i;
-            }
-        }
-    });
-    ui.separator();
-    let tab = app.options_tab;
-    egui::ScrollArea::vertical().max_height(400.0).auto_shrink([false, true]).show(ui, |ui| match tab {
-        0 => display_options(&mut app.settings, ui),
-        1 => {
-            let s = &mut app.settings;
-            section(ui, "st_osnap", "Object Snap");
-            osnap_settings(s, ui);
-            ui.horizontal(|ui| {
-                ui.label(t!("Aperture size (px):"));
-                ui.add(egui::Slider::new(&mut s.aperture, 4.0..=40.0));
-            });
-            section(ui, "st_polar", "Polar tracking and grid");
-            ui.checkbox(&mut s.axis_magnet, t!("Horizontal/vertical magnet when ORTHO and POLAR are off"))
-                .on_hover_text(t!("Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line"));
-            ui.horizontal(|ui| {
-                ui.label(t!("Polar angle increment:"));
-                ComboBox::from_id_salt("polar_inc").selected_text(format!("{}°", s.polar_angle)).show_ui(ui, |ui| {
-                    for a in [5.0, 10.0, 15.0, 18.0, 22.5, 30.0, 45.0, 90.0] {
-                        ui.selectable_value(&mut s.polar_angle, a, format!("{a}°"));
-                    }
-                });
-            });
-            ui.horizontal(|ui| {
-                ui.label(t!("Snap and grid spacing:"));
-                ui.add(DragValue::new(&mut s.snap_spacing).speed(0.5).range(0.001..=1e6));
-            });
-        }
-        2 => {
-            let s = &mut app.settings;
-            section(ui, "select", "Selection");
-            ui.horizontal(|ui| {
-                ui.label(t!("Pickbox size (px):"));
-                ui.add(egui::Slider::new(&mut s.pickbox, 3.0..=30.0));
-            });
-            ui.label(t!("Left→right = window (blue), right→left = crossing (green), Shift+click removes."));
-            section(ui, "keyboard", "Input");
-            ui.checkbox(&mut s.space_is_enter, t!("The space bar acts as Enter and repeats the last command"));
-            ui.checkbox(&mut s.right_click_enter, t!("Right click acts as Enter (Shift+right click menu for snaps only)"));
-            ui.checkbox(&mut s.dynamic_input, t!("Dynamic input near the cursor"));
-        }
-        3 => {
-            let s = &mut app.settings;
-            section(ui, "save", "Saving");
-            ui.horizontal(|ui| {
-                ui.label(t!("Save DWG as:"));
-                let versions = smartcad_dwg::DwgVersion::ALL;
-                ComboBox::from_id_salt("dwg_ver").selected_text(versions[s.dwg_version.min(versions.len() - 1)].label()).show_ui(ui, |ui| {
-                    for (i, v) in versions.iter().enumerate() {
-                        ui.selectable_value(&mut s.dwg_version, i, v.label());
-                    }
-                });
-            });
-            ui.label(t!("DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version."));
-            ui.horizontal(|ui| {
-                ui.label(t!("Automatic save every"));
-                ui.add(DragValue::new(&mut s.autosave_minutes).range(0..=120).suffix(" min"));
-                ui.label(t!("(0 = off)"));
-            });
-            section(ui, "open", "Detected DWG converters");
-            let b = smartcad_dwg::available_backends();
-            if b.is_empty() {
-                ui.colored_label(Color32::from_rgb(230, 120, 80), t!("None. DWG files are opened natively; install ODA File Converter (free) to save them."));
-            }
-            for x in b {
-                ui.label(format!("✔ {}", x.name()));
-            }
-        }
-        4 => shortcuts_editor(app, ui),
-        _ => aliases_editor(app, ui),
-    });
-    ui.separator();
-    let mut close = false;
-    ui.horizontal(|ui| {
-        if ui.button(t!("   OK   ")).clicked() {
-            app.settings.save();
-            app.keymap.save();
-            close = true;
-        }
-        if ui.button(t!("Apply")).clicked() {
-            app.settings.save();
-            app.keymap.save();
-        }
-        if ui.button(t!("Restore defaults")).clicked() {
-            match tab {
-                4 => app.keymap.bindings = crate::keys::KeyMap::default().bindings,
-                5 => {
-                    app.keymap.aliases.clear();
-                    rebuild_registry(app);
-                }
-                _ => app.settings = DraftSettings::default(),
-            }
-        }
-    });
-    close
-}
+pub use crate::options::PAGE_SHORTCUTS;
 
 /// Section title with icon.
 fn section(ui: &mut Ui, icon: &str, title: &str) {
@@ -1104,62 +959,6 @@ fn section(ui: &mut Ui, icon: &str, title: &str) {
     ui.add_space(2.0);
 }
 
-fn display_options(s: &mut DraftSettings, ui: &mut Ui) {
-    section(ui, "display", "Appearance");
-    ui.horizontal(|ui| {
-        ui.label(t!("Interface theme:"));
-        ui.radio_value(&mut s.theme, UiTheme::Dark, t!("🌙 Dark"));
-        ui.radio_value(&mut s.theme, UiTheme::Light, t!("☀ Light"));
-    });
-    ui.horizontal(|ui| {
-        ui.label(t!("Language:"));
-        let label = |code: &str| match smartcad_i18n::Lang::from_code(code) {
-            Some(l) => l.name().to_string(),
-            None => format!("{} ({})", t!("System"), smartcad_i18n::Lang::system().name()),
-        };
-        ComboBox::from_id_salt("ui_language").selected_text(label(&s.language)).show_ui(ui, |ui| {
-            for code in ["auto", "en", "it"] {
-                ui.selectable_value(&mut s.language, code.to_string(), label(code));
-            }
-        });
-    });
-    ui.horizontal(|ui| {
-        ui.label(t!("Interface size:"));
-        ui.add(egui::Slider::new(&mut s.ui_scale, 0.75..=2.0).step_by(0.05));
-    });
-    ui.horizontal(|ui| {
-        ui.label(t!("Model space background:"));
-        ui.color_edit_button_srgb(&mut s.canvas_bg);
-        if ui.button(t!("Dark")).clicked() {
-            s.canvas_bg = DraftSettings::DARK_BG;
-        }
-        if ui.button(t!("Black")).clicked() {
-            s.canvas_bg = [0, 0, 0];
-        }
-        if ui.button(t!("White")).clicked() {
-            s.canvas_bg = DraftSettings::WHITE_BG;
-        }
-    });
-    section(ui, "properties", "Window elements");
-    ui.checkbox(&mut s.native_titlebar, t!("Use the Windows title bar (at next startup)"));
-    ui.checkbox(&mut s.show_ribbon, t!("Show the ribbon"));
-    ui.checkbox(&mut s.show_cmdline, t!("Show the text command line"));
-    ui.horizontal(|ui| {
-        ui.add_space(20.0);
-        ui.label(t!("Visible history lines:"));
-        ui.add(DragValue::new(&mut s.cmdline_lines).range(0..=15));
-    });
-    ui.checkbox(&mut s.show_statusbar, t!("Show the status bar"));
-    ui.checkbox(&mut s.show_properties, t!("Show the Properties palette"));
-    ui.checkbox(&mut s.show_ucs_icon, t!("Show the UCS icon"));
-    ui.checkbox(&mut s.lineweight, t!("Display lineweights (LWT)"));
-    section(ui, "select", "Crosshairs");
-    ui.horizontal(|ui| {
-        ui.label(t!("Crosshair size (%):"));
-        ui.add(egui::Slider::new(&mut s.cursor_size, 1.0..=100.0));
-    });
-}
-
 /// Human readable name of a bound action (command local name or internal action).
 fn binding_label(app: &SmartCadApp, action: &str) -> String {
     if action.starts_with('@') {
@@ -1169,7 +968,7 @@ fn binding_label(app: &SmartCadApp, action: &str) -> String {
     }
 }
 
-fn shortcuts_editor(app: &mut SmartCadApp, ui: &mut Ui) {
+pub(crate) fn shortcuts_editor(app: &mut SmartCadApp, ui: &mut Ui) {
     section(ui, "keyboard", "Shortcut keys");
     ui.label(t!("Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates."));
     ui.add_space(4.0);
@@ -1226,7 +1025,7 @@ fn shortcuts_editor(app: &mut SmartCadApp, ui: &mut Ui) {
 }
 
 /// Rebuilds the command registry with the user aliases.
-fn rebuild_registry(app: &mut SmartCadApp) {
+pub(crate) fn rebuild_registry(app: &mut SmartCadApp) {
     let mut r = smartcad_commands::default_registry();
     for (alias, cmd) in &app.keymap.aliases {
         r.add_alias(alias, cmd);
@@ -1234,7 +1033,7 @@ fn rebuild_registry(app: &mut SmartCadApp) {
     app.engine.registry = r;
 }
 
-fn aliases_editor(app: &mut SmartCadApp, ui: &mut Ui) {
+pub(crate) fn aliases_editor(app: &mut SmartCadApp, ui: &mut Ui) {
     section(ui, "list", "Command aliases (like acad.pgp)");
     ui.label(t!("Personal aliases are added to the default ones (F1 shows the full list)."));
     ui.add_space(4.0);

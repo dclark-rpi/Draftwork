@@ -2,7 +2,7 @@
 
 ```
 smartcad-app  (egui/eframe GUI)
-   │   ribbon · canvas · command line · status bar · dialogs · plot dialog
+   │   app bar · ribbon · canvas · command line · status bar · dialogs · options · plot dialog
    ▼
 smartcad-commands  (command engine, prompts, coordinates, commands)
    │
@@ -102,7 +102,14 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
 ## smartcad-app
 - `canvas.rs`: view, zoom/pan, OSNAP/ORTHO/POLAR/OTRACK, window/crossing selection, grips.
 - `raster.rs`: drawing of the display list with caching and culling.
-- `ribbon.rs`, `cmdline.rs`, `statusbar.rs`, `dialogs.rs`: AutoCAD-style interface.
+- `appbar.rs`: application bar used as the title bar (File menu, quick actions, drawing
+  tabs, window buttons).
+- `ribbon.rs`: ribbon described as data (groups of commands and a few fixed-width
+  controls), fitted to the window width; command search in the tab row.
+- `options.rs`: options window (pages, search, collapsible sections, Apply / Cancel).
+- `cmdline.rs`, `statusbar.rs`, `dialogs.rs`: command line, status bar, palettes and dialogs.
+- The look (application bar, ribbon, options window, palette, IBM Plex Sans) follows
+  SolidCraft's design; see `docs/THIRD_PARTY.md`.
 - `plotdlg.rs`: the plot dialog (page setup, plotter, paper, plot area, offset, scale,
   plot style table, options, orientation, partial and full preview).
 - `settings.rs`: preferences saved in `%APPDATA%\SmartCAD\settings.ini`.

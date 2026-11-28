@@ -118,6 +118,8 @@ pub struct SmartCadApp {
     pub context_osnap: bool,
     /// Selected tab of the Options window.
     pub options_tab: usize,
+    /// Settings and keys when the options window opened (or at the last Apply), for Cancel.
+    pub options_snapshot: Option<(crate::settings::DraftSettings, crate::keys::KeyMap)>,
     allow_close: bool,
     /// System title bar active in this session.
     native_titlebar: bool,
@@ -199,6 +201,7 @@ impl SmartCadApp {
             now: 0.0,
             context_osnap: false,
             options_tab: 0,
+            options_snapshot: None,
             allow_close: false,
             native_titlebar: settings_native,
             last_title: String::new(),
