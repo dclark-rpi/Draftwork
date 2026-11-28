@@ -56,6 +56,10 @@ pub struct SmartCadApp {
     pub quick_select: Option<crate::qselect::QuickSelect>,
     /// Table being edited in the table editor.
     pub table_edit: Option<smartcad_core::EntityId>,
+    /// Open attribute editor (ATTEDIT).
+    pub att_edit: Option<crate::attedit::AttEdit>,
+    /// Open block editor (BEDIT).
+    pub block_edit: Option<crate::blockedit::BlockEdit>,
     pub last_quick_select: Option<crate::qselect::QuickSelect>,
     pub plot: Option<crate::plotdlg::PlotDialog>,
     /// Settings of the last plot ("<Previous plot>" page setup).
@@ -153,6 +157,8 @@ impl SmartCadApp {
             show_insert: false,
             quick_select: None,
             table_edit: None,
+            att_edit: None,
+            block_edit: None,
             last_quick_select: None,
             plot: None,
             last_plot: None,
@@ -312,6 +318,8 @@ impl SmartCadApp {
 
     /// Sets a new document (after opening or creating one).
     pub fn set_document(&mut self, doc: Document) {
+        self.block_edit = None;
+        self.engine.vars.block_editor = None;
         self.model_doc = None;
         self.doc = doc;
         self.active_layout = None;
@@ -365,6 +373,10 @@ impl SmartCadApp {
                 Request::DimStyleManager => self.show_dimstyle = true,
                 Request::WriteBlock { ids, base } => crate::blockdlg::write_block(self, &ids, base),
                 Request::InsertDialog => self.show_insert = true,
+                Request::BlockEditor(name) => self.open_block_editor(&name),
+                Request::BlockEditorSave => self.save_block_editor(),
+                Request::BlockEditorClose(save) => self.close_block_editor(save),
+                Request::AttributeEditor(id) => self.att_edit = crate::attedit::AttEdit::open(self, id),
                 Request::QuickSelect => self.quick_select = Some(self.last_quick_select.clone().unwrap_or_default()),
                 Request::PlotDialog => self.plot = Some(crate::plotdlg::PlotDialog::open(self)),
                 Request::Plot(area) => {
@@ -703,6 +715,7 @@ impl eframe::App for SmartCadApp {
 
         ribbon::show(self, ui);
         crate::tabs::show_bar(self, ui);
+        crate::blockedit::show_bar(self, ui);
         if self.settings.show_statusbar {
             statusbar::show(self, ui);
         }
@@ -718,6 +731,7 @@ impl eframe::App for SmartCadApp {
         crate::blockdlg::show(self, &ctx);
         crate::qselect::show(self, &ctx);
         crate::tabledlg::show(self, &ctx);
+        crate::attedit::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);
         self.autosave_tick();
         if !self.native_titlebar {

@@ -824,6 +824,8 @@ fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
             app.show_insert = true;
         }
         cmd_btn!(app, ui, big, "block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects");
+        cmd_btn!(app, ui, big, "block_edit", "Block
+Editor", "BEDIT", "BEDIT (BE): edits a block definition");
         ui.vertical(|ui| {
             cmd_btn!(app, ui, small, "block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file");
             cmd_btn!(app, ui, small, "explode", "Explode", "EXPLODE", "EXPLODE (X)");
@@ -831,10 +833,8 @@ fn insert_tab(app: &mut SmartCadApp, ui: &mut Ui, rb: &mut Rb) {
         });
     });
     panel(rb, ui, "attedit", "Attributes", |ui| {
-        if big(app, ui, "attedit", "Edit\nAttributes", "Select a block: attributes are edited in the Properties palette") {
-            app.settings.show_properties = true;
-            app.engine.print("Select a block: attribute values are edited in the Properties palette.");
-        }
+        cmd_btn!(app, ui, big, "attdef", "Define\nAttributes", "ATTDEF", "ATTDEF (ATT): attribute definition for blocks");
+        cmd_btn!(app, ui, big, "attedit", "Edit\nAttributes", "ATTEDIT", "ATTEDIT (ATE): edits the attribute values of a block");
     });
 }
 

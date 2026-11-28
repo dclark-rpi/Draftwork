@@ -251,7 +251,7 @@ impl EntityKind {
                 }
             }
             EntityKind::Point(p) => p.pos = t.apply(p.pos),
-            EntityKind::Text(tx) => {
+            EntityKind::Text(tx) | EntityKind::AttDef(crate::entity::AttDef { text: tx, .. }) => {
                 tx.insert = t.apply(tx.insert);
                 tx.align_point = tx.align_point.map(|p| t.apply(p));
                 tx.height *= s;
@@ -393,6 +393,7 @@ impl EntityKind {
             }
             EntityKind::Point(_)
             | EntityKind::Text(_)
+            | EntityKind::AttDef(_)
             | EntityKind::MText(_)
             | EntityKind::Insert(_)
             | EntityKind::Hatch(_)
@@ -403,7 +404,7 @@ impl EntityKind {
     /// Curves used for picking (includes text frames and hatch boundaries).
     pub fn pick_curves(&self) -> Vec<Curve> {
         match self {
-            EntityKind::Text(t) => {
+            EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => {
                 let c = text_frame(t).corners();
                 points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
             }
@@ -486,7 +487,7 @@ impl EntityKind {
                 }
             }
             EntityKind::Point(p) => out.push((SnapKind::Node, p.pos)),
-            EntityKind::Text(t) => {
+            EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => {
                 out.push((SnapKind::Insertion, t.insert));
                 if let Some(a) = t.align_point {
                     out.push((SnapKind::Insertion, a));
@@ -539,7 +540,7 @@ impl EntityKind {
     /// Local bounding box (for INSERT/DIMENSION only the definition points).
     pub fn local_bbox(&self) -> BBox {
         match self {
-            EntityKind::Text(t) => BBox::from_points(text_frame(t).corners()),
+            EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => BBox::from_points(text_frame(t).corners()),
             EntityKind::MText(m) => BBox::from_points(mtext_frame(m).corners()),
             EntityKind::Point(p) => BBox::new(p.pos, p.pos),
             EntityKind::Insert(i) => BBox::new(i.insert, i.insert),

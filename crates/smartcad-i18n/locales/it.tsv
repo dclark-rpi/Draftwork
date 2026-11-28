@@ -1105,3 +1105,53 @@ str	TABLE (TB): table with editable cells	TABELLA (TB): tabella con celle modifi
 str	Column width	Larghezza colonna
 str	Row height	Altezza riga
 str	undecodable objects	oggetti non decodificabili
+str	Edit Attributes	Modifica attributi
+str	Tag	Tag
+str	Value	Valore
+str	Block: {}	Blocco: {}
+str	Prompt	Messaggio
+str	Invisible	Invisibile
+str	Constant	Costante
+str	Preset	Preimpostato
+str	Enter an option to change	Specificare un'opzione da modificare
+str	Enter attribute tag name	Specificare il nome del tag dell'attributo
+str	The tag cannot be empty or contain spaces.	Il tag non può essere vuoto né contenere spazi.
+str	Enter attribute value	Specificare il valore dell'attributo
+str	Enter attribute prompt	Specificare il messaggio dell'attributo
+str	Enter default attribute value	Specificare il valore di default dell'attributo
+str	Select block reference	Selezionare il riferimento al blocco
+str	The selected object is not a block with attributes.	L'oggetto selezionato non è un blocco con attributi.
+str	Current attribute modes: Invisible={} Constant={} Preset={}	Modalità attributo correnti: Invisibile={} Costante={} Preimpostato={}
+str	Creates an attribute definition for blocks	Crea una definizione di attributo per i blocchi
+str	Edits the attribute values of a block reference	Modifica i valori degli attributi di un riferimento a blocco
+str	ATTDEF (ATT): attribute definition for blocks	DEFATT (ATT): definizione di attributo per i blocchi
+str	ATTEDIT (ATE): edits the attribute values of a block	MODATT (ATE): modifica i valori degli attributi di un blocco
+str	Define\nAttributes	Definisci\nattributi
+kw	Invisible	Invisibile	I
+kw	Constant	Costante	C
+kw	Preset	Preimpostato	P
+kw	Done	Fine	F
+cmd	ATTDEF	DEFATT	
+cmd	ATTEDIT	MODATT	
+str	{} block references updated.	{} riferimenti a blocco aggiornati.
+str	The block editor is already open on "{}".	L'editor blocchi è già aperto su "{}".
+str	The block editor is not open.	L'editor blocchi non è aperto.
+str	Save changes to the block?	Salvare le modifiche al blocco?
+str	Define Attribute	Definisci attributo
+str	Save Block	Salva blocco
+str	Close Block Editor	Chiudi editor blocchi
+str	New block "{}".	Nuovo blocco "{}".
+str	Block Editor - {}	Editor blocchi - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	Editor blocchi: "{}". BSALVA salva il blocco, BCHIUDI chiude l'editor.
+str	Block "{}" saved.	Blocco "{}" salvato.
+str	Block Editor: {}	Editor blocchi: {}
+str	Close the block editor first (BCLOSE).	Chiudere prima l'editor blocchi (BCHIUDI).
+str	Block\nEditor	Editor\nblocchi
+str	BEDIT (BE): edits a block definition	BEDIT (BE): modifica una definizione di blocco
+str	Updates the attributes of the block references to the definitions	Aggiorna gli attributi dei riferimenti a blocco secondo le definizioni
+str	Opens the block editor	Apre l'editor blocchi
+str	Saves the block in the block editor	Salva il blocco nell'editor blocchi
+str	Closes the block editor	Chiude l'editor blocchi
+cmd	ATTSYNC	SINCATT	
+cmd	BSAVE	BSALVA	
+cmd	BCLOSE	BCHIUDI	

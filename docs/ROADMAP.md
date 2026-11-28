@@ -83,7 +83,9 @@ Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM and EXTEND
 Dimensions: **DIMLINEAR, DIMALIGNED, DIMRADIUS, DIMDIAMETER, DIMANGULAR, DIMCONTINUE,
 DIMBASELINE**, DIMSTYLE.
 
-Blocks: **BLOCK, INSERT** (dialog with thumbnails), **WBLOCK**, PURGE, attributes.
+Blocks: **BLOCK, INSERT** (dialog with thumbnails), **WBLOCK**, PURGE; **block editor**
+(BEDIT, BSAVE, BCLOSE); **attribute definitions** (ATTDEF) asked when inserting, edited
+with ATTEDIT and kept in sync with ATTSYNC (also after saving a block).
 
 Plotting: **PLOT** with an AutoCAD-style dialog — page setup (`<Previous plot>`),
 PDF plotter or Windows printers (vector output through the driver, copies), ISO/ANSI/ARCH paper sizes, plot area (Display, Extents, Window<, Layout),
@@ -98,7 +100,7 @@ with their viewports.
 1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
-4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
+4. Read-only dynamic blocks; multiline attributes.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
 6. DWG: MULTILEADER and tables in the native reader; native writer.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.

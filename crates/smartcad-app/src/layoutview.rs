@@ -35,6 +35,9 @@ impl SmartCadApp {
 
     /// The whole drawing: the model with the paper space being edited stored back.
     pub fn full_document(&self) -> Cow<'_, Document> {
+        if let Some(d) = self.outer_with_block() {
+            return Cow::Owned(d);
+        }
         match (&self.model_doc, self.layout_block()) {
             (Some(m), Some(b)) => {
                 let mut d = m.clone();
@@ -50,6 +53,10 @@ impl SmartCadApp {
 
     /// Makes layout `i` active for editing (its paper space becomes the document).
     pub fn enter_layout(&mut self, i: usize) {
+        if self.in_block_editor() {
+            self.engine.print("Close the block editor first (BCLOSE).");
+            return;
+        }
         self.leave_layout();
         let Some(l) = self.doc.layouts.get(i).cloned() else { return };
         let tol = self.pick_tol();

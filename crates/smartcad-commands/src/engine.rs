@@ -36,6 +36,14 @@ pub enum Request {
     InsertDialog,
     /// Open the quick select dialog (QSELECT).
     QuickSelect,
+    /// Open the attribute editor of a block reference (ATTEDIT).
+    AttributeEditor(EntityId),
+    /// Open the block editor on a block, created when missing (BEDIT).
+    BlockEditor(String),
+    /// Store the block being edited (BSAVE).
+    BlockEditorSave,
+    /// Leave the block editor, saving the block when true (BCLOSE).
+    BlockEditorClose(bool),
 }
 
 /// Area chosen in the PLOT command.
@@ -68,6 +76,8 @@ pub struct Vars {
     /// Last dimension created (for DIMCONTINUE / DIMBASELINE).
     pub last_dim: Option<EntityId>,
     pub last_block: Option<String>,
+    /// Block open in the block editor (set by the application).
+    pub block_editor: Option<String>,
     pub insert_scale: f64,
     pub insert_rotation: f64,
     pub lengthen_value: f64,
@@ -113,6 +123,7 @@ impl Default for Vars {
             hatch_angle: 0.0,
             last_dim: None,
             last_block: None,
+            block_editor: None,
             insert_scale: 1.0,
             insert_rotation: 0.0,
             lengthen_value: 10.0,

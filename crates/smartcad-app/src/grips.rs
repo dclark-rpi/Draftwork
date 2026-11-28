@@ -23,6 +23,7 @@ pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
         EntityKind::Ellipse(e) => vec![e.center, e.center + e.major_axis, e.center - e.major_axis],
         EntityKind::Point(p) => vec![p.pos],
         EntityKind::Text(t) => vec![t.insert],
+        EntityKind::AttDef(a) => vec![a.text.insert],
         EntityKind::MText(m) => vec![m.insert],
         EntityKind::Insert(i) => vec![i.insert],
         EntityKind::XLine(x) => vec![x.base],
@@ -111,6 +112,11 @@ pub fn apply_grip(k: &EntityKind, idx: usize, to: Point2) -> Option<EntityKind> 
             let d = to - t.insert;
             t.insert = to;
             t.align_point = t.align_point.map(|p| p + d);
+        }
+        EntityKind::AttDef(a) => {
+            let d = to - a.text.insert;
+            a.text.insert = to;
+            a.text.align_point = a.text.align_point.map(|p| p + d);
         }
         EntityKind::MText(m) => m.insert = to,
         EntityKind::Insert(i) => {

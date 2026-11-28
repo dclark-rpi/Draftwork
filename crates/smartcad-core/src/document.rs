@@ -74,6 +74,26 @@ impl Block {
         Self { name: name.into(), base, entities: vec![], description: String::new() }
     }
 
+    /// Attribute definitions whose value is asked for each insert (not constant).
+    pub fn attdefs(&self) -> impl Iterator<Item = &crate::entity::AttDef> {
+        self.entities.iter().filter_map(|e| match &e.kind {
+            crate::entity::EntityKind::AttDef(a) if !a.constant => Some(a),
+            _ => None,
+        })
+    }
+
+    /// Attributes of an insert of this block: `values` by tag (case-insensitive);
+    /// missing tags take the default value.
+    pub fn attributes_for(&self, ins: &crate::entity::Insert, values: &[(String, String)]) -> Vec<crate::entity::Attribute> {
+        let xf = ins.transform(self.base, 0, 0);
+        self.attdefs()
+            .map(|a| {
+                let v = values.iter().find(|(t, _)| t.eq_ignore_ascii_case(&a.tag)).map(|(_, v)| v.as_str()).unwrap_or(&a.default);
+                a.attribute(v, &xf)
+            })
+            .collect()
+    }
+
     /// Anonymous blocks (*D dimensions, *U, *X hatches...) and layout spaces.
     pub fn is_anonymous(&self) -> bool {
         self.name.starts_with('*')
@@ -300,6 +320,32 @@ impl Document {
         }
     }
 
+    /// Inserts of `block` whose attributes no longer match the attribute definitions
+    /// (ATTSYNC): returned with the attributes rebuilt, keeping the values by tag and
+    /// using the default for new tags. Positions and sizes follow the definitions.
+    pub fn synced_inserts(&self, block: &str) -> Vec<Entity> {
+        let Some(b) = self.block(block) else { return vec![] };
+        self.entities
+            .values()
+            .filter_map(|e| {
+                let EntityKind::Insert(ins) = &e.kind else { return None };
+                if !ins.block.eq_ignore_ascii_case(block) {
+                    return None;
+                }
+                let values: Vec<(String, String)> = ins.attributes.iter().map(|a| (a.tag.clone(), a.text.value.clone())).collect();
+                let attrs = b.attributes_for(ins, &values);
+                if attrs == ins.attributes {
+                    return None;
+                }
+                let mut ne = e.clone();
+                if let EntityKind::Insert(i) = &mut ne.kind {
+                    i.attributes = attrs;
+                }
+                Some(ne)
+            })
+            .collect()
+    }
+
     /// Removes unused blocks and layers (PURGE). Returns (blocks, layers) removed.
     pub fn purge(&mut self) -> (usize, usize) {
         let used = self.used_blocks();
@@ -447,6 +493,10 @@ impl Document {
         f: &mut dyn FnMut(&EntityKind),
     ) {
         if depth > 16 {
+            return;
+        }
+        // Inside inserts, attribute definitions are replaced by the insert attributes.
+        if depth > 0 && matches!(&e.kind, EntityKind::AttDef(a) if !a.constant) {
             return;
         }
         match &e.kind {

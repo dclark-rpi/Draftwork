@@ -24,6 +24,8 @@ pub struct DocSlot {
 
 impl SmartCadApp {
     fn stash(&mut self) -> DocSlot {
+        // The block being edited is kept: the editor closes saving it.
+        self.close_block_editor(true);
         self.leave_layout();
         DocSlot {
             doc: std::mem::take(&mut self.doc),

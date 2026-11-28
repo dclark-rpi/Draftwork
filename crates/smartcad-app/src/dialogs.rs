@@ -659,6 +659,29 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
             ch |= angle(ui, "Rotation", &mut t.rotation);
             ch |= num(ui, "Width factor", &mut t.width_factor, 0.01);
         }
+        EntityKind::AttDef(a) => {
+            ui.label(t!("Tag"));
+            let mut tag = a.tag.clone();
+            if ui.text_edit_singleline(&mut tag).changed() && !tag.trim().is_empty() {
+                a.set_tag(&tag);
+                ch = true;
+            }
+            ui.end_row();
+            ui.label(t!("Prompt"));
+            ch |= ui.text_edit_singleline(&mut a.prompt).changed();
+            ui.end_row();
+            ui.label(t!("Default"));
+            ch |= ui.text_edit_singleline(&mut a.default).changed();
+            ui.end_row();
+            for (label, flag) in [("Invisible", &mut a.invisible), ("Constant", &mut a.constant), ("Preset", &mut a.preset)] {
+                ui.label(t!(label));
+                ch |= ui.checkbox(flag, "").changed();
+                ui.end_row();
+            }
+            ch |= xy(ui, "Position", &mut a.text.insert);
+            ch |= num(ui, "Height", &mut a.text.height, 1e-9);
+            ch |= angle(ui, "Rotation", &mut a.text.rotation);
+        }
         EntityKind::MText(m) => {
             ui.label(t!("Contents"));
             ch |= ui.text_edit_multiline(&mut m.value).changed();

@@ -1,11 +1,12 @@
-//! Writes a sample drawing with two paper space layouts, a table and a leader (used
+//! Writes a sample drawing with two paper space layouts, a table, a leader and a
+//! block with an attribute (used
 //! to validate the written DXF with AutoCAD).
 //!
 //! ```sh
 //! cargo run -p smartcad-dxf --example layouts -- output.dxf
 //! ```
 
-use smartcad_core::entity::{Circle, Layout, Leader, Line, MText, Table, Text, Viewport};
+use smartcad_core::entity::{AttDef, Circle, Insert, Layout, Leader, Line, MText, Table, Text, Viewport};
 use smartcad_core::{Block, Document, Entity};
 use smartcad_geom::Point2;
 
@@ -21,6 +22,13 @@ fn main() {
     d.add(Entity::new(t));
     let text = MText::new(Point2::new(82.0, 40.0), 3.0, "Hole");
     d.add(Entity::new(Leader { vertices: vec![Point2::new(60.0, 25.0), Point2::new(75.0, 40.0), Point2::new(81.0, 40.0)], arrow: true, arrow_size: 2.5, text: Some(text) }));
+    let mut part = Block::new("PART", Point2::ZERO);
+    part.entities.push(Entity::new(Circle { center: Point2::ZERO, radius: 5.0 }));
+    part.entities.push(Entity::new(AttDef::new(Point2::new(6.0, 0.0), 2.5, "CODE", "Part code", "A1")));
+    let mut ins = Insert::new("PART", Point2::new(150.0, 20.0));
+    ins.attributes = part.attributes_for(&ins, &[("CODE".into(), "B7".into())]);
+    d.insert_block(part);
+    d.add(Entity::new(ins));
     for (block, text, vp_w, vp_h) in [("*Paper_Space", "Sheet A", 380.0, 250.0), ("*Paper_Space0", "Sheet B", 180.0, 250.0)] {
         let mut b = Block::new(block, Point2::ZERO);
         b.entities.push(Entity::new(Viewport { center: Point2::new(20.0 + vp_w / 2.0, 20.0 + vp_h / 2.0), width: vp_w, height: vp_h, view_center: Point2::new(50.0, 25.0), view_height: 80.0, id: 2 }));

@@ -1,0 +1,140 @@
+//! Block editor (BEDIT): the entities of a block definition are edited as a drawing
+//! of their own, with the block base point at the origin.
+//!
+//! As for layouts, while the editor is open `app.doc` holds the block contents (see
+//! `Document::extract_space`), so every command, selection, snap and undo works on
+//! them; the drawing is kept in the editor state and the block is stored back with
+//! BSAVE or when closing.
+
+use crate::app::SmartCadApp;
+use crate::theme;
+use crate::view::View;
+use egui::{Frame, Margin, RichText, Ui};
+use smartcad_core::Document;
+use smartcad_geom::{Affine2, Point2};
+
+/// State of the open block editor.
+pub struct BlockEdit {
+    pub name: String,
+    /// The drawing that contains the block.
+    pub outer: Document,
+    pub outer_view: View,
+}
+
+/// Stores the edited contents in block `name` of `outer` (base point at the origin)
+/// and updates the attributes of its inserts.
+fn store(outer: &mut Document, name: &str, edited: &Document) {
+    outer.merge_space(name, edited);
+    let mut b = outer.block(name).cloned().unwrap_or_else(|| smartcad_core::Block::new(name, Point2::ZERO));
+    b.base = Point2::ZERO;
+    outer.insert_block(b);
+    let updated = outer.synced_inserts(name);
+    if !updated.is_empty() {
+        outer.begin("ATTSYNC");
+        for e in updated {
+            outer.replace(e.id, e);
+        }
+        outer.commit();
+    }
+}
+
+impl SmartCadApp {
+    /// True while the block editor is open.
+    pub fn in_block_editor(&self) -> bool {
+        self.block_edit.is_some()
+    }
+
+    /// The drawing with the block being edited stored back (for saving and plotting).
+    pub fn outer_with_block(&self) -> Option<Document> {
+        let st = self.block_edit.as_ref()?;
+        let mut d = st.outer.clone();
+        store(&mut d, &st.name, &self.doc);
+        d.file_path = st.outer.file_path.clone();
+        d.display_name = st.outer.display_name.clone();
+        d.modified = self.doc.modified;
+        Some(d)
+    }
+
+    /// Opens the block editor on `name` (a new empty block is created when missing).
+    pub fn open_block_editor(&mut self, name: &str) {
+        if self.in_block_editor() {
+            return;
+        }
+        self.leave_layout();
+        let tol = self.pick_tol();
+        self.engine.cancel(&mut self.doc, &mut self.selection, tol);
+        if self.doc.block(name).is_none() {
+            self.doc.insert_block(smartcad_core::Block::new(name, Point2::ZERO));
+            self.engine.print(tf!("New block \"{}\".", name));
+        }
+        let base = self.doc.block(name).map(|b| b.base).unwrap_or(Point2::ZERO);
+        let mut ed = self.doc.extract_space(name);
+        // The base point goes to the origin, as in AutoCAD.
+        let ids: Vec<_> = ed.entities().map(|e| e.id).collect();
+        ed.transform_entities(&ids, &Affine2::translation(Point2::ZERO - base));
+        ed.clear_history();
+        // The editor document carries the "modified" state of the whole drawing.
+        ed.modified = self.doc.modified;
+        ed.display_name = Some(tf!("Block Editor - {}", name).to_string());
+        let outer = std::mem::replace(&mut self.doc, ed);
+        self.block_edit = Some(BlockEdit { name: name.to_string(), outer, outer_view: self.view });
+        self.engine.vars.block_editor = Some(name.to_string());
+        self.selection.clear();
+        self.grip = None;
+        self.cache.invalidate();
+        self.zoom_extents();
+        self.engine.print(tf!("Block editor: \"{}\". BSAVE saves the block, BCLOSE closes the editor.", name));
+    }
+
+    /// Stores the block being edited (BSAVE).
+    pub fn save_block_editor(&mut self) {
+        let Some(st) = self.block_edit.as_mut() else { return };
+        store(&mut st.outer, &st.name, &self.doc);
+        st.outer.modified = self.doc.modified;
+        self.engine.print(tf!("Block \"{}\" saved.", st.name));
+    }
+
+    /// Closes the block editor, storing the block when `save` is true (BCLOSE).
+    pub fn close_block_editor(&mut self, save: bool) {
+        if save {
+            self.save_block_editor();
+        }
+        let modified = self.doc.modified;
+        let Some(mut st) = self.block_edit.take() else { return };
+        st.outer.modified = modified;
+        let tol = self.pick_tol();
+        self.engine.cancel(&mut self.doc, &mut self.selection, tol);
+        self.doc = st.outer;
+        let rect = self.view.rect;
+        self.view = st.outer_view;
+        self.view.rect = rect;
+        self.engine.vars.block_editor = None;
+        self.selection.clear();
+        self.grip = None;
+        self.cache.invalidate();
+    }
+}
+
+/// Contextual bar shown while the block editor is open.
+pub fn show_bar(app: &mut SmartCadApp, ui: &mut Ui) {
+    let Some(name) = app.block_edit.as_ref().map(|s| s.name.clone()) else { return };
+    let c = theme::ui(app.settings.theme);
+    egui::Panel::top("block_editor_bar")
+        .resizable(false)
+        .frame(Frame::NONE.fill(theme::ACCENT.gamma_multiply(0.35)).inner_margin(Margin::symmetric(10, 4)))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(tf!("Block Editor: {}", name)).strong().color(c.text));
+                ui.separator();
+                if ui.button(t!("Define Attribute")).on_hover_text("ATTDEF").clicked() {
+                    app.run_command("ATTDEF");
+                }
+                if ui.button(t!("Save Block")).on_hover_text("BSAVE").clicked() {
+                    app.save_block_editor();
+                }
+                if ui.button(t!("Close Block Editor")).on_hover_text("BCLOSE").clicked() {
+                    app.run_command("BCLOSE");
+                }
+            });
+        });
+}

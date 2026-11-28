@@ -459,11 +459,8 @@ pub fn explode_entity(doc: &Document, e: &Entity) -> Option<Vec<Entity>> {
                     }
                 }
             }
-            for a in &ins.attributes {
-                if !a.invisible {
-                    out.push(Entity::new(EntityKind::Text(a.text.clone())).with_props_of(e));
-                }
-            }
+            // As in AutoCAD, the attribute values are dropped: the attribute
+            // definitions of the block come back with their tags.
             out
         }
         EntityKind::Dimension(d) => {

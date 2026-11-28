@@ -46,12 +46,13 @@ impl Command for BlockCmd {
                 let base = self.base.unwrap();
                 let mut block = Block::new(&self.name, base);
                 block.entities = ids.iter().filter_map(|id| ctx.doc.entity(*id).cloned()).collect();
+                let mut ins = Insert::new(&self.name, base);
+                ins.attributes = block.attributes_for(&ins, &[]);
                 ctx.doc.insert_block(block);
                 // As AutoCAD "Convert to block": the objects are replaced by an insert.
                 for id in &ids {
                     ctx.doc.erase(*id);
                 }
-                let ins = Insert::new(&self.name, base);
                 ctx.doc.add(ctx.doc.new_entity(ins));
                 ctx.print(smartcad_i18n::tf!("Block \"{}\" created with {} objects.", self.name, ids.len()));
                 Step::Done
@@ -70,11 +71,36 @@ pub struct InsertCmd {
     rotation_deg: f64,
     /// Pending sub-prompt: 'S' scale, 'R' rotation.
     sub: Option<char>,
+    /// Insert waiting for its attribute values.
+    pending: Option<Entity>,
+    /// Attributes still to ask: (tag, prompt, default).
+    asks: Vec<(String, String, String)>,
+    values: Vec<(String, String)>,
 }
 
 impl InsertCmd {
     fn point_prompt(&self) -> Step {
         Step::Prompt(Prompt::point("Specify insertion point").keywords(&[("Scale", "S"), ("Rotate", "R")]))
+    }
+
+    /// Prompt for the next attribute value.
+    fn value_prompt(&self) -> Step {
+        let (tag, prompt, default) = &self.asks[self.values.len()];
+        let msg = if prompt.trim().is_empty() { tag.as_str() } else { prompt.as_str() };
+        let mut p = Prompt::text(msg);
+        p.default = Some(default.clone());
+        Step::Prompt(p)
+    }
+
+    /// Adds the insert with the attributes collected so far (defaults for the rest).
+    fn finish(&mut self, ctx: &mut Ctx) -> Step {
+        if let Some(mut e) = self.pending.take() {
+            if let (EntityKind::Insert(ins), Some(block)) = (&mut e.kind, ctx.doc.block(self.name.as_deref().unwrap_or_default())) {
+                ins.attributes = block.attributes_for(ins, &self.values);
+            }
+            ctx.doc.add(e);
+        }
+        Step::Done
     }
 
     fn entity_at(&self, p: Point2) -> Option<Entity> {
@@ -97,6 +123,17 @@ impl Command for InsertCmd {
     }
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if self.pending.is_some() {
+            let default = self.asks[self.values.len()].2.clone();
+            let value = match input {
+                Input::Text(t) => t,
+                Input::Enter => default,
+                _ => return self.finish(ctx),
+            };
+            let tag = self.asks[self.values.len()].0.clone();
+            self.values.push((tag, value));
+            return if self.values.len() < self.asks.len() { self.value_prompt() } else { self.finish(ctx) };
+        }
         if let Some(which) = self.sub.take() {
             if let Input::Value(v) = input {
                 if which == 'S' && v > 0.0 {
@@ -141,19 +178,27 @@ impl Command for InsertCmd {
                 })
             }
             Input::Point(p) => {
-                if let Some(mut e) = self.entity_at(p) {
-                    let props = ctx.doc.new_entity(PointEnt { pos: p });
-                    e = e.with_props_of(&props);
-                    ctx.doc.add(e);
-                }
-                Step::Done
+                let Some(mut e) = self.entity_at(p) else { return Step::Done };
+                let props = ctx.doc.new_entity(PointEnt { pos: p });
+                e = e.with_props_of(&props);
+                self.pending = Some(e);
+                // Values asked for every non-preset attribute definition, in order.
+                self.asks = ctx
+                    .doc
+                    .block(self.name.as_deref().unwrap_or_default())
+                    .map(|b| b.attdefs().filter(|a| !a.preset).map(|a| (a.tag.clone(), a.prompt.clone(), a.default.clone())).collect())
+                    .unwrap_or_default();
+                if self.asks.is_empty() { self.finish(ctx) } else { self.value_prompt() }
             }
             _ => Step::Done,
         }
     }
 
     fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
-        self.entity_at(cursor).into_iter().collect()
+        match &self.pending {
+            Some(e) => vec![e.clone()],
+            None => self.entity_at(cursor).into_iter().collect(),
+        }
     }
 }
 

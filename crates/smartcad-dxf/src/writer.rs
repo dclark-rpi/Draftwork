@@ -812,6 +812,17 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.pair(100, "AcDbText");
             w.pair(73, v_code(t.v_align));
         }
+        EntityKind::AttDef(a) => {
+            entity_head(w, "ATTDEF", e, owner);
+            w.pair(100, "AcDbText");
+            // Code 1 is the default value; the tag goes in code 2.
+            text_body(w, &Text { value: a.default.clone(), ..a.text.clone() });
+            w.pair(100, "AcDbAttributeDefinition");
+            w.s(3, &a.prompt);
+            w.s(2, &a.tag);
+            w.pair(70, a.flags());
+            w.pair(74, v_code(a.text.v_align));
+        }
         EntityKind::MText(m) => {
             entity_head(w, "MTEXT", e, owner);
             w.pair(100, "AcDbMText");
@@ -1342,6 +1353,25 @@ MTEXT
         assert!(l.arrow && (l.arrow_size - 3.0).abs() < 1e-9);
         let t = l.text.as_ref().unwrap();
         assert_eq!((t.value.as_str(), t.attachment), ("Weld\\Pboth sides", 4));
+    }
+
+    #[test]
+    fn roundtrip_preserves_attribute_definitions() {
+        let mut d = Document::new();
+        let mut b = Block::new("PART", Point2::ZERO);
+        let mut a = AttDef::new(Point2::new(1.0, 2.0), 2.5, "CODE", "Part code", "A1");
+        a.invisible = true;
+        b.entities.push(Entity::new(a.clone()));
+        let mut ins = Insert::new("PART", Point2::new(10.0, 0.0));
+        ins.attributes = b.attributes_for(&ins, &[("CODE".into(), "B7".into())]);
+        d.insert_block(b);
+        d.add(Entity::new(ins));
+        let (d2, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        let blk = d2.block("PART").unwrap();
+        let EntityKind::AttDef(a2) = &blk.entities[0].kind else { panic!("{:?}", blk.entities) };
+        assert_eq!((&a2.tag, &a2.prompt, &a2.default, &a2.text.value, a2.invisible), (&a.tag, &a.prompt, &a.default, &a.tag, true));
+        let EntityKind::Insert(i2) = &d2.entities().next().unwrap().kind else { panic!() };
+        assert_eq!((i2.attributes[0].tag.as_str(), i2.attributes[0].text.value.as_str()), ("CODE", "B7"));
     }
 
     #[test]

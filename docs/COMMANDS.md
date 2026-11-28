@@ -53,8 +53,14 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | TABLE | TB | columns, data rows, insertion point; cells in the Table Editor (Properties → Edit cells...) |
 | DIMSCALE / DIMTXT / DIMASZ | | overall scale, text height, arrow size of the current dimension style |
 | CANNOSCALE | ANNOSCALE | annotation scale (e.g. `1:50`), also in the status bar |
-| BLOCK | B | turns the selection into a block |
-| INSERT | I | dialog with thumbnails; INSERTCMD from the command line |
+| BLOCK | B | turns the selection into a block (attributes get their default values) |
+| INSERT | I | dialog with thumbnails; INSERTCMD from the command line; asks the attribute values |
+| ATTDEF | ATT | attribute definition: modes (Invisible/Constant/Preset), tag, prompt, default value |
+| ATTEDIT | ATE, EATTEDIT | edits the attribute values of a block reference in a dialog |
+| ATTSYNC | | updates the attributes of the references of a block to its definitions |
+| BEDIT | BE | block editor: the block contents become the drawing, base point at the origin |
+| BSAVE | | saves the block in the block editor (the references are updated) |
+| BCLOSE | | closes the block editor, asking whether to save |
 | WBLOCK | W | writes objects to a new DXF |
 | PURGE | PU | unused blocks and layers |
 | MVIEW | MV | viewport in the active layout: two corners or Fit; scale in the Properties palette |

@@ -89,6 +89,8 @@ pub enum EntityKind {
     Leader(Leader),
     /// Table with editable cells.
     Table(Table),
+    /// Attribute definition (in a block definition).
+    AttDef(AttDef),
 }
 
 impl EntityKind {
@@ -111,6 +113,7 @@ impl EntityKind {
             EntityKind::Viewport(_) => "VIEWPORT",
             EntityKind::Leader(_) => "LEADER",
             EntityKind::Table(_) => "TABLE",
+            EntityKind::AttDef(_) => "ATTDEF",
             EntityKind::XLine(x) => {
                 if x.ray {
                     "RAY"
@@ -129,7 +132,7 @@ macro_rules! impl_from_kind {
         })*
     };
 }
-impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table);
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table, AttDef);
 
 impl From<PointEnt> for EntityKind {
     fn from(v: PointEnt) -> Self {
@@ -409,6 +412,65 @@ pub struct Attribute {
     pub tag: String,
     pub text: Text,
     pub invisible: bool,
+}
+
+/// Attribute definition (ATTDEF): placed in a block definition, it gives every
+/// insert of the block an attribute with its own value.
+///
+/// `text` is the displayed text, whose value is the tag (as AutoCAD shows attribute
+/// definitions); the default value is kept in `default`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AttDef {
+    pub tag: String,
+    pub prompt: String,
+    pub default: String,
+    pub text: Text,
+    pub invisible: bool,
+    /// Constant: same value in every insert, not asked when inserting.
+    pub constant: bool,
+    /// Preset: the default value is used without asking.
+    pub preset: bool,
+}
+
+impl AttDef {
+    pub fn new(insert: Point2, height: f64, tag: &str, prompt: &str, default: &str) -> Self {
+        let tag = tag.trim().to_uppercase().replace(' ', "_");
+        Self {
+            text: Text::new(insert, height, &tag),
+            tag,
+            prompt: prompt.to_string(),
+            default: default.to_string(),
+            invisible: false,
+            constant: false,
+            preset: false,
+        }
+    }
+
+    /// Changes the tag (kept in sync with the displayed text).
+    pub fn set_tag(&mut self, tag: &str) {
+        self.tag = tag.trim().to_uppercase().replace(' ', "_");
+        self.text.value = self.tag.clone();
+    }
+
+    /// DXF flags (code 70): 1 invisible, 2 constant, 8 preset.
+    pub fn flags(&self) -> i64 {
+        self.invisible as i64 | (self.constant as i64) << 1 | (self.preset as i64) << 3
+    }
+
+    pub fn set_flags(&mut self, f: i64) {
+        self.invisible = f & 1 != 0;
+        self.constant = f & 2 != 0;
+        self.preset = f & 8 != 0;
+    }
+
+    /// Text shown in an insert: the value placed with the insert transform.
+    pub fn attribute(&self, value: &str, xf: &Affine2) -> Attribute {
+        let mut k = EntityKind::Text(Text { value: String::new(), ..self.text.clone() });
+        k.transform(xf);
+        let EntityKind::Text(mut text) = k else { unreachable!() };
+        text.value = value.to_string();
+        Attribute { tag: self.tag.clone(), text, invisible: self.invisible }
+    }
 }
 
 /// Hatch boundary: vertices with bulge, always closed.

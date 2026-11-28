@@ -380,13 +380,7 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             }
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
             "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
-            // Attribute definitions are not visible in block references.
-            "ATTDEF" => {
-                if in_block {
-                    continue;
-                }
-                read_text(rec)
-            }
+            "ATTDEF" => Some(read_attdef(rec)),
             _ => read_entity(rec),
         };
         match kind {
@@ -512,7 +506,7 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
             })
         }
         "LWPOLYLINE" => read_lwpolyline(rec),
-        "TEXT" | "ATTDEF" => return read_text(rec),
+        "TEXT" => return read_text(rec),
         "MTEXT" => read_mtext(rec),
         "SPLINE" => read_spline(rec),
         "HATCH" => read_hatch(rec),
@@ -704,15 +698,19 @@ fn text_from_rec(rec: &Rec, vcode: i32) -> Text {
 }
 
 fn read_text(rec: &Rec) -> Option<EntityKind> {
-    // TEXT stores the vertical alignment in code 73, ATTDEF/ATTRIB in code 74.
-    let vcode = if rec.kind == "TEXT" { 73 } else { 74 };
-    let t = text_from_rec(rec, vcode);
-    if t.value.is_empty() && rec.kind == "ATTDEF" {
-        let mut t2 = t;
-        t2.value = rec.s(2).unwrap_or_default();
-        return Some(EntityKind::Text(t2));
-    }
-    Some(EntityKind::Text(t))
+    Some(EntityKind::Text(text_from_rec(rec, 73)))
+}
+
+/// ATTDEF: code 1 default value, 2 tag, 3 prompt, 70 flags; the vertical alignment
+/// is in code 74.
+fn read_attdef(rec: &Rec) -> EntityKind {
+    let text = text_from_rec(rec, 74);
+    let default = text.value.clone();
+    let tag = rec.s(2).unwrap_or_default();
+    let mut a = AttDef::new(text.insert, text.height, &tag, &rec.s(3).unwrap_or_default(), &default);
+    a.text = Text { value: a.tag.clone(), ..text };
+    a.set_flags(rec.i(70).unwrap_or(0));
+    EntityKind::AttDef(a)
 }
 
 fn read_mtext(rec: &Rec) -> EntityKind {

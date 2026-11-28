@@ -204,6 +204,26 @@ impl Document {
             EntityKind::XLine(x) => {
                 push(Prim::Infinite { base: x.base, dir: x.direction, ray: x.ray }, pattern)
             }
+            // Attribute definition: the tag is shown outside blocks; inside an insert
+            // only constant attributes are drawn (with their value), the others are
+            // replaced by the attributes of the insert.
+            EntityKind::AttDef(a) => {
+                let t = if ctx.depth == 0 {
+                    a.text.clone()
+                } else if a.constant && !a.invisible {
+                    Text { value: a.default.clone(), ..a.text.clone() }
+                } else {
+                    return;
+                };
+                match self.shx_of(&t.style) {
+                    Some(f) => {
+                        for p in shx_prims(&f, text_prim(&t)) {
+                            push(p, None);
+                        }
+                    }
+                    None => push(with_font(text_prim(&t), self.ttf_of(&t.style)), None),
+                }
+            }
             EntityKind::Text(t) => match self.shx_of(&t.style) {
                 Some(f) => {
                     for p in shx_prims(&f, text_prim(t)) {

@@ -539,6 +539,24 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.line((0.5, 0.4), (0.82, 0.4), DIM);
             p.line((0.5, 0.6), (0.82, 0.6), DIM);
         }
+        "block_edit" => {
+            // Block (square with a circle) and a pencil.
+            p.poly(&[(0.08, 0.35), (0.62, 0.35), (0.62, 0.9), (0.08, 0.9)], true, FG);
+            p.arc((0.35, 0.62), 0.15, 0.0, std::f32::consts::TAU, BLUE);
+            p.line((0.55, 0.45), (0.9, 0.1), YEL);
+            p.line((0.6, 0.5), (0.95, 0.15), YEL);
+            p.line((0.55, 0.45), (0.6, 0.5), YEL);
+        }
+        "attdef" => {
+            // Tag in a dashed frame with a "+" (new attribute definition).
+            p.dashed((0.08, 0.3), (0.72, 0.3), FG);
+            p.dashed((0.72, 0.3), (0.72, 0.75), FG);
+            p.dashed((0.72, 0.75), (0.08, 0.75), FG);
+            p.dashed((0.08, 0.75), (0.08, 0.3), FG);
+            p.text((0.4, 0.52), "TAG", 0.22, BLUE);
+            p.line((0.84, 0.12), (0.84, 0.36), YEL);
+            p.line((0.72, 0.24), (0.96, 0.24), YEL);
+        }
         "join" => {
             p.line((0.1, 0.7), (0.45, 0.7), FG);
             p.line((0.55, 0.7), (0.9, 0.3), FG);

@@ -7,6 +7,7 @@
 //! [`default_registry`] with its global name and aliases; translated names and
 //! aliases come from the `smartcad-i18n` tables.
 
+pub mod attrib;
 pub mod blocks;
 pub mod boundary;
 pub mod clipboard;
@@ -129,6 +130,12 @@ pub fn default_registry() -> Registry {
         cmd!("BLOCK", ["B", "BMAKE"], "Creates a block definition from objects", BlockCmd::default()),
         cmd!("INSERT", ["I", "DDINSERT"], "Inserts a block (dialog with previews)", RequestCmd(Request::InsertDialog)),
         cmd!("INSERTCMD", [], "Inserts a block from the command line", InsertCmd::default()),
+        cmd!("ATTDEF", ["ATT", "DDATTDEF"], "Creates an attribute definition for blocks", attrib::AttDefCmd::default()),
+        cmd!("ATTEDIT", ["ATE", "EATTEDIT", "DDATTE"], "Edits the attribute values of a block reference", attrib::AttEditCmd),
+        cmd!("ATTSYNC", [], "Updates the attributes of the block references to the definitions", attrib::AttSyncCmd),
+        cmd!("BEDIT", ["BE"], "Opens the block editor", attrib::BEditCmd),
+        cmd!("BSAVE", [], "Saves the block in the block editor", attrib::BSaveCmd),
+        cmd!("BCLOSE", [], "Closes the block editor", attrib::BCloseCmd),
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),
         cmd!("PURGE", ["PU"], "Removes unused blocks and layers", PurgeCmd),
         cmd!("JOIN", ["J"], "Joins contiguous lines, arcs and polylines", JoinCmd::default()),
@@ -385,6 +392,47 @@ mod tests {
         h.type_("CAL");
         h.type_("(2+3)*4");
         assert_eq!(h.e.history.last().unwrap(), "20");
+    }
+
+    #[test]
+    fn attribute_definition_block_and_insert() {
+        let mut h = H::new();
+        // ATTDEF: modes (Enter = done), tag, prompt, default, start point, height.
+        for t in ["ATTDEF", "", "code", "Part code", "A1", "0,0", "2.5"] {
+            h.type_(t);
+        }
+        let Some(EntityKind::AttDef(a)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!((a.tag.as_str(), a.prompt.as_str(), a.default.as_str(), a.text.value.as_str()), ("CODE", "Part code", "A1", "CODE"));
+        // BLOCK converts the objects: the new insert gets the default value.
+        h.s = h.d.entities().map(|e| e.id).collect();
+        for t in ["BLOCK", "PART", "0,0", ""] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Insert(i)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!((i.attributes.len(), i.attributes[0].text.value.as_str()), (1, "A1"));
+        // INSERT asks the value after the insertion point.
+        for t in ["INSERTCMD", "PART", "50,0", "B7"] {
+            h.type_(t);
+        }
+        assert!(!h.e.is_active());
+        let Some(EntityKind::Insert(i)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!(i.attributes[0].text.value, "B7");
+        assert!(i.attributes[0].text.insert.distance(Point2::new(50.0, 0.0)) < 1e-9);
+        // The definition moves (as after BEDIT): ATTSYNC moves the attributes and
+        // keeps their values.
+        let mut b = h.d.block("PART").cloned().unwrap();
+        for e in &mut b.entities {
+            if let EntityKind::AttDef(a) = &mut e.kind {
+                a.text.insert = Point2::new(0.0, 10.0);
+            }
+        }
+        h.d.insert_block(b);
+        for t in ["ATTSYNC", "PART"] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Insert(i)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!(i.attributes[0].text.value, "B7");
+        assert!(i.attributes[0].text.insert.distance(Point2::new(50.0, 10.0)) < 1e-9);
     }
 
     #[test]
