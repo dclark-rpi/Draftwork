@@ -15,7 +15,7 @@ impl Out {
 }
 
 /// Builds the DXF text from the decoded objects (in object map order).
-pub fn to_dxf(version: &str, objs: &[Obj]) -> String {
+pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) -> String {
     let by_handle: HashMap<u64, usize> = objs
         .iter()
         .enumerate()
@@ -91,6 +91,12 @@ pub fn to_dxf(version: &str, objs: &[Obj]) -> String {
     out.pair(2, "HEADER");
     out.pair(9, "$ACADVER");
     out.pair(1, version);
+    for (var, codes) in header {
+        out.pair(9, var);
+        for (code, v) in codes {
+            out.pair(*code, &value_text(v, &name));
+        }
+    }
     out.pair(0, "ENDSEC");
 
     out.pair(0, "SECTION");
@@ -220,19 +226,23 @@ fn next_free(
 
 fn write_codes(out: &mut Out, o: &Obj, name: &dyn Fn(u64) -> String) {
     for (code, v) in &o.codes {
-        let text = match v {
-            V::S(s) => s.replace("\r\n", "\\P").replace(['\n', '\r'], "\\P"),
-            V::F(f) => {
-                if f.is_finite() {
-                    format!("{f}")
-                } else {
-                    "0".into()
-                }
+        out.pair(*code, &value_text(v, name));
+    }
+}
+
+/// DXF text of a value.
+fn value_text(v: &V, name: &dyn Fn(u64) -> String) -> String {
+    match v {
+        V::S(s) => s.replace("\r\n", "\\P").replace(['\n', '\r'], "\\P"),
+        V::F(f) => {
+            if f.is_finite() {
+                format!("{f}")
+            } else {
+                "0".into()
             }
-            V::I(i) => i.to_string(),
-            V::H(h) => format!("{h:X}"),
-            V::Name(h) => name(*h),
-        };
-        out.pair(*code, &text);
+        }
+        V::I(i) => i.to_string(),
+        V::H(h) => format!("{h:X}"),
+        V::Name(h) => name(*h),
     }
 }

@@ -46,8 +46,9 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   coordinates.
 - ✅ Saving, and opening of R2000 files, through ODA File Converter, LibreDWG or
   AutoCAD Core Console.
-- ⏳ Header variables (current layer, LTSCALE, units), MULTILEADER, ACAD_TABLE,
-  WIPEOUT/IMAGE and dimension style values; R2000 (AC1015) container; native writer.
+- ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
+  text size, fillet radius, point style, insertion units) and dimension style values.
+- ⏳ MULTILEADER, ACAD_TABLE, WIPEOUT/IMAGE; R2000 (AC1015) container; native writer.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -99,7 +100,7 @@ with their viewports.
 3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
 4. Block editor (BEDIT), attributes with ATTDEF, read-only dynamic blocks.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
-6. DWG: header variables, MULTILEADER and tables in the native reader; native writer.
+6. DWG: MULTILEADER and tables in the native reader; native writer.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.
 

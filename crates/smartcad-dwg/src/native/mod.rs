@@ -36,6 +36,7 @@ impl Ver {
 }
 
 pub mod emit;
+pub mod header;
 pub mod objects;
 
 /// Decoding statistics.
@@ -104,7 +105,8 @@ pub fn to_dxf(data: &[u8]) -> Result<(String, Stats), String> {
         }
     }
     let version = String::from_utf8_lossy(&data[..6]).into_owned();
-    Ok((emit::to_dxf(&version, &objs), stats))
+    let header = sections.get("AcDb:Header").map(|h| header::read(h, ver, maint)).unwrap_or_default();
+    Ok((emit::to_dxf(&version, &header, &objs), stats))
 }
 
 /// Reads a DWG file into a document with the native reader.

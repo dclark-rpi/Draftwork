@@ -115,8 +115,7 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
     let mut r = Bits::new(data, ver);
     r.pos = 16 * 8;
     let size = r.rl()? as usize;
-    let _ = maint;
-    if ver >= Ver::R2010 {
+    if super::header::has_size_hi(ver, maint) {
         r.rl()?; // high 32 bits of the size
     }
     let mut strings = None;
@@ -166,7 +165,7 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
 }
 
 /// Locates the string stream of an R2007+ object whose data ends at `endbit`.
-fn string_stream(data: &[u8], ver: Ver, endbit: usize) -> Bits<'_> {
+pub(crate) fn string_stream(data: &[u8], ver: Ver, endbit: usize) -> Bits<'_> {
     let empty = Bits::at(data, ver, 0, 0);
     if endbit == 0 || endbit > data.len() * 8 {
         return empty;
@@ -1398,6 +1397,55 @@ impl<'a> Decoder<'a> {
                 obj.f(50, obl.to_degrees());
                 obj.s(3, font);
                 obj.s(4, big);
+            }
+            "DIMSTYLE" => {
+                o.tv()?; // DIMPOST
+                o.tv()?; // DIMAPOST
+                let bd = |o: &mut O, obj: &mut Obj, code: i32| -> R<()> {
+                    let v = o.d.bd()?;
+                    obj.f(code, v);
+                    Ok(())
+                };
+                for code in [40, 41, 42, 43, 44, 45, 46, 47, 48] {
+                    bd(o, obj, code)?; // DIMSCALE ... DIMTM
+                }
+                if ver >= Ver::R2007 {
+                    o.d.bd()?; // DIMFXL
+                    o.d.bd()?; // DIMJOGANG
+                    o.d.bs()?; // DIMTFILL
+                    o.cmc()?; // DIMTFILLCLR
+                }
+                for code in [71, 72, 73, 74, 75, 76] {
+                    let v = o.d.b()?;
+                    obj.i(code, v as i64); // DIMTOL ... DIMSE2
+                }
+                for code in [77, 78, 79] {
+                    let v = o.d.bs()?;
+                    obj.i(code, v as i64); // DIMTAD, DIMZIN, DIMAZIN
+                }
+                if ver >= Ver::R2007 {
+                    o.d.bs()?; // DIMARCSYM
+                }
+                for code in [140, 141, 142, 143, 144, 145, 146, 147, 148] {
+                    bd(o, obj, code)?; // DIMTXT ... DIMALTRND
+                }
+                o.d.b()?; // DIMALT
+                o.d.bs()?; // DIMALTD
+                for _ in 0..4 {
+                    o.d.b()?; // DIMTOFL, DIMSAH, DIMTIX, DIMSOXD
+                }
+                for _ in 0..3 {
+                    o.cmc()?; // DIMCLRD, DIMCLRE, DIMCLRT
+                }
+                for code in [179, 271, 272, 273, 274, 275, 276, 277, 278] {
+                    let v = o.d.bs()?;
+                    obj.i(code, v as i64); // DIMADEC ... DIMDSEP
+                }
+                // The text style is the first handle after the common ones.
+                let style = o.href()?;
+                if style != 0 {
+                    obj.push(340, V::H(style));
+                }
             }
             "LTYPE" => {
                 let desc = o.tv()?;
