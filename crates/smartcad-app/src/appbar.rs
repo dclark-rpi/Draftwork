@@ -27,16 +27,6 @@ fn icon_button(ui: &mut Ui, icon: &str, tip: &str, c: &theme::Ui) -> bool {
     resp.on_hover_text(tip).clicked()
 }
 
-/// Text button of the bar (File).
-fn text_button(ui: &mut Ui, text: &str, c: &theme::Ui) -> egui::Response {
-    let font = FontId::proportional(13.0);
-    let w = ui.painter().layout_no_wrap(text.to_string(), font.clone(), c.app_bar_text).size().x + 16.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, ITEM), Sense::click());
-    hover_fill(ui, rect, &resp, c);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, font, c.app_bar_text);
-    resp
-}
-
 fn separator(ui: &mut Ui, c: &theme::Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(9.0, ITEM), Sense::hover());
     ui.painter().line_segment([pos2(rect.center().x, rect.top() + 7.0), pos2(rect.center().x, rect.bottom() - 7.0)], Stroke::new(1.0, c.app_bar_text.gamma_multiply(0.3)));
@@ -71,15 +61,24 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
 }
 
 fn left(app: &mut SmartCadApp, ui: &mut Ui, c: &theme::Ui) {
-    // Logo and name.
-    let (r, _) = ui.allocate_exact_size(vec2(22.0, ITEM), Sense::hover());
-    icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(20.0, 20.0)), "app", true);
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new("SmartCAD").family(theme::semibold()).size(13.5).color(c.app_bar_text));
-    ui.add_space(6.0);
-    separator(ui, c);
-    let resp = text_button(ui, t!("File"), c);
+    // Logo and name: they open the File menu.
+    let font = FontId::new(13.5, theme::semibold());
+    let name_w = ui.painter().layout_no_wrap("SmartCAD".into(), font.clone(), c.app_bar_text).size().x;
+    let (rect, resp) = ui.allocate_exact_size(vec2(8.0 + 20.0 + 6.0 + name_w + 18.0, ITEM), Sense::click());
+    hover_fill(ui, rect, &resp, c);
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+    if open {
+        ui.painter().rect_filled(rect, 5.0, c.app_bar_hover);
+    }
+    icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), vec2(20.0, 20.0)), "app", true);
+    ui.painter().text(pos2(rect.left() + 34.0, rect.center().y), Align2::LEFT_CENTER, "SmartCAD", font, c.app_bar_text);
+    let ch = pos2(rect.right() - 9.0, rect.center().y);
+    let s = Stroke::new(1.2, c.app_bar_text.gamma_multiply(0.7));
+    ui.painter().line_segment([ch + vec2(-3.5, -1.5), ch + vec2(0.0, 2.0)], s);
+    ui.painter().line_segment([ch + vec2(0.0, 2.0), ch + vec2(3.5, -1.5)], s);
+    let resp = resp.on_hover_text(t!("File"));
     file_menu(app, &resp);
+    separator(ui, c);
     let sc = |app: &SmartCadApp, a: &str| {
         let k = app.shortcut_label(a);
         if k.is_empty() { String::new() } else { format!(" ({k})") }

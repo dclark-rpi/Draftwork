@@ -8,7 +8,7 @@ use crate::app::SmartCadApp;
 use crate::dialogs;
 use crate::settings::{DraftSettings, UiTheme};
 use crate::theme;
-use egui::{Align2, Color32, ComboBox, DragValue, FontId, Frame, Id, Margin, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Color32, ComboBox, DragValue, FontId, Frame, Id, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 
 /// A page: section heading in the list, icon, title, subtitle and the words the search
 /// looks for (English; their translations are searched too).
@@ -21,6 +21,8 @@ struct Page {
 }
 
 pub const PAGE_SHORTCUTS: usize = 6;
+const WIDTH: f32 = 880.0;
+const HEIGHT: f32 = 600.0;
 const PAGE_ALIASES: usize = 7;
 
 const PAGES: [Page; 8] = [
@@ -97,6 +99,7 @@ fn page_matches(i: usize, query: &str) -> bool {
 pub fn show(app: &mut SmartCadApp, ctx: &egui::Context) {
     if !app.show_options {
         app.options_snapshot = None;
+        ctx.data_mut(|d| d.remove_temp::<egui::Vec2>(Id::NULL.with("options_offset")));
         return;
     }
     if app.options_snapshot.is_none() {
@@ -104,14 +107,27 @@ pub fn show(app: &mut SmartCadApp, ctx: &egui::Context) {
     }
     let c = theme::ui(app.settings.theme);
     let mut action = None;
+    // Opens in the middle of the window; dragging the header moves it (the offset from the
+    // middle is kept while the window stays open).
+    let offset_id = Id::NULL.with("options_offset");
+    let offset: egui::Vec2 = ctx.data(|d| d.get_temp(offset_id)).unwrap_or_default();
+    let screen = ctx.content_rect();
+    let mut pos = screen.center() - vec2(WIDTH, HEIGHT) / 2.0 + offset;
+    pos.x = pos.x.clamp(screen.left() - WIDTH + 120.0, screen.right() - 120.0);
+    pos.y = pos.y.clamp(screen.top(), screen.bottom() - 48.0);
+    let frame = Frame::NONE
+        .fill(c.panel)
+        .stroke(Stroke::new(1.0, c.border))
+        .corner_radius(10)
+        .shadow(egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(110) });
     let win = egui::Window::new("options_window")
         .title_bar(false)
         .resizable(false)
         .collapsible(false)
-        .fixed_size([880.0, 600.0])
-        .frame(Frame::window(&ctx.global_style()).inner_margin(Margin::ZERO).corner_radius(10))
-        // Fixed size, kept in the middle of the window.
-        .anchor(Align2::CENTER_CENTER, [0.0, 0.0]);
+        .movable(false)
+        .fixed_size([WIDTH, HEIGHT])
+        .frame(frame)
+        .fixed_pos(pos);
     win.show(ctx, |ui| {
         action = window_body(app, ui, &c);
     });
@@ -151,12 +167,22 @@ enum Action {
 fn window_body(app: &mut SmartCadApp, ui: &mut Ui, c: &theme::Ui) -> Option<Action> {
     let mut action = None;
     // The window takes its whole size; every part is placed inside this rectangle.
-    let (full, _) = ui.allocate_exact_size(vec2(880.0, 600.0), Sense::hover());
+    let (full, _) = ui.allocate_exact_size(vec2(WIDTH, HEIGHT), Sense::hover());
     let header_h = 48.0;
     let footer_h = 52.0;
     let nav_w = 210.0;
     // Header: title, search, close.
     let header = Rect::from_min_size(full.min, vec2(full.width(), header_h));
+    // Dragging the header (outside the search box and the close button) moves the window.
+    let drag = ui.interact(Rect::from_min_max(header.min, pos2(header.right() - 320.0, header.bottom())), Id::NULL.with("options_drag"), Sense::drag());
+    if drag.dragged() {
+        let id = Id::NULL.with("options_offset");
+        let off: egui::Vec2 = ui.data(|d| d.get_temp(id)).unwrap_or_default();
+        ui.data_mut(|d| d.insert_temp(id, off + drag.drag_delta()));
+    }
+    if drag.hovered() || drag.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    }
     let query_id = Id::NULL.with("options_search");
     let mut query: String = ui.data(|d| d.get_temp(query_id)).unwrap_or_default();
     {
