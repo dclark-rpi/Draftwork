@@ -166,6 +166,74 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
     }
 }
 
+/// DXF groups (1000-1071) of the extended data of one application (ODA 2.14):
+/// each item is a byte group code - 1000 followed by its value.
+fn eed_codes(d: &[u8], ver: Ver, out: &mut Vec<(i32, V)>) {
+    let mut p = 0usize;
+    let take = |p: &mut usize, n: usize| -> Option<&[u8]> {
+        let s = d.get(*p..*p + n)?;
+        *p += n;
+        Some(s)
+    };
+    let f64_at = |b: &[u8]| f64::from_le_bytes(b.try_into().unwrap_or([0; 8]));
+    while p < d.len() {
+        let code = d[p];
+        p += 1;
+        let item = match code {
+            0 => {
+                if ver >= Ver::R2007 {
+                    let Some(n) = take(&mut p, 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize) else { break };
+                    let Some(b) = take(&mut p, n * 2) else { break };
+                    let units: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+                    (1000, V::S(String::from_utf16_lossy(&units)))
+                } else {
+                    let Some(n) = take(&mut p, 1).map(|b| b[0] as usize) else { break };
+                    if take(&mut p, 2).is_none() {
+                        break; // code page
+                    }
+                    let Some(b) = take(&mut p, n) else { break };
+                    (1000, V::S(super::bits::decode_ansi(b)))
+                }
+            }
+            2 => {
+                let Some(b) = take(&mut p, 1) else { break };
+                (1002, V::S(if b[0] == 0 { "{" } else { "}" }.into()))
+            }
+            3 | 5 => {
+                let Some(b) = take(&mut p, 8) else { break };
+                let h = u64::from_le_bytes(b.try_into().unwrap_or([0; 8]));
+                if code == 3 { (1003, V::Name(h)) } else { (1005, V::H(h)) }
+            }
+            4 => {
+                let Some(n) = take(&mut p, 1).map(|b| b[0] as usize) else { break };
+                let Some(b) = take(&mut p, n) else { break };
+                (1004, V::S(b.iter().map(|x| format!("{x:02X}")).collect()))
+            }
+            10..=13 => {
+                let Some(b) = take(&mut p, 24) else { break };
+                let c = 1000 + code as i32;
+                out.push((c, V::F(f64_at(&b[0..8]))));
+                out.push((c + 10, V::F(f64_at(&b[8..16]))));
+                (c + 20, V::F(f64_at(&b[16..24])))
+            }
+            40..=42 => {
+                let Some(b) = take(&mut p, 8) else { break };
+                (1000 + code as i32, V::F(f64_at(b)))
+            }
+            70 => {
+                let Some(b) = take(&mut p, 2) else { break };
+                (1070, V::I(i16::from_le_bytes([b[0], b[1]]) as i64))
+            }
+            71 => {
+                let Some(b) = take(&mut p, 4) else { break };
+                (1071, V::I(i32::from_le_bytes(b.try_into().unwrap_or([0; 4])) as i64))
+            }
+            _ => break,
+        };
+        out.push(item);
+    }
+}
+
 /// Locates the string stream of an R2007+ object whose data ends at `endbit`.
 pub(crate) fn string_stream(data: &[u8], ver: Ver, endbit: usize) -> Bits<'_> {
     let empty = Bits::at(data, ver, 0, 0);
@@ -366,6 +434,8 @@ struct EntCommon {
     ltscale: f64,
     lw: u8,
     invisible: bool,
+    /// Before R2004: the previous / next entity handles are present.
+    links: bool,
 }
 
 impl<'a> Decoder<'a> {
@@ -413,14 +483,19 @@ impl<'a> Decoder<'a> {
             ver,
             handle,
         };
-        // Extended entity data (skipped).
+        // Extended entity data: (application, data bytes).
+        let mut eed: Vec<(u64, Vec<u8>)> = vec![];
         loop {
             let n = o.d.bs()?;
             if n <= 0 {
                 break;
             }
-            o.d.h()?;
-            o.d.pos += n as usize * 8;
+            let app = o.d.h()?.value;
+            let mut data = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                data.push(o.d.rc()?);
+            }
+            eed.push((app, data));
         }
         let kind: &str = match typ {
             1 => "TEXT",
@@ -452,6 +527,7 @@ impl<'a> Decoder<'a> {
             51 => "LAYER",
             53 => "STYLE",
             57 => "LTYPE",
+            67 => "APPID",
             69 => "DIMSTYLE",
             77 => "LWPOLYLINE",
             78 => "HATCH",
@@ -460,6 +536,8 @@ impl<'a> Decoder<'a> {
                 Some("LWPOLYLINE") => "LWPOLYLINE",
                 Some("HATCH") => "HATCH",
                 Some("LAYOUT") => "LAYOUT",
+                Some("MULTILEADER") => "MULTILEADER",
+                Some("ACAD_TABLE") => "ACAD_TABLE",
                 Some("ARC_DIMENSION") => "ARC_DIMENSION",
                 Some("LARGE_RADIAL_DIMENSION") => "LARGE_RADIAL_DIMENSION",
                 _ => return Ok(None),
@@ -468,7 +546,7 @@ impl<'a> Decoder<'a> {
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID"
         );
         let mut obj = Obj {
             handle,
@@ -481,6 +559,10 @@ impl<'a> Decoder<'a> {
             obj.entmode = c.entmode;
             obj.push(5, V::H(handle));
             self.entity(&mut o, &mut obj, typ, &c)?;
+            for (app, data) in &eed {
+                obj.push(1001, V::Name(*app));
+                eed_codes(data, ver, &mut obj.codes);
+            }
         } else {
             let reactors = o.d.bl()?;
             let xdic = if ver >= Ver::R2004 { !o.d.b()? } else { true };
@@ -516,9 +598,12 @@ impl<'a> Decoder<'a> {
         if ver >= Ver::R2013 {
             o.d.b()?;
         }
-        // The "no links" bit only exists before R2004 (links are not used since).
+        // The "no links" bit only exists before R2004 (links are not used since);
+        // when it is clear, the previous and next entity handles follow the
+        // extension dictionary.
+        let mut links = false;
         if ver < Ver::R2004 {
-            o.d.b()?;
+            links = !o.d.b()?;
         }
         let color = o.d.enc()?;
         let ltscale = o.d.bd()?;
@@ -547,6 +632,7 @@ impl<'a> Decoder<'a> {
             ltscale,
             lw,
             invisible,
+            links,
         })
     }
 
@@ -560,6 +646,10 @@ impl<'a> Decoder<'a> {
         }
         if c.xdic {
             o.href()?;
+        }
+        if c.links {
+            o.href()?; // previous entity
+            o.href()?; // next entity
         }
         if self.ver >= Ver::R2004 && c.color.has_book {
             o.href()?;
@@ -607,6 +697,166 @@ impl<'a> Decoder<'a> {
         Ok(())
     }
 
+    /// MULTILEADER (ODA 20.4.86): the leaders and the text of its annotation
+    /// context, written as the DXF CONTEXT_DATA groups the DXF reader draws. The
+    /// entity's own handles precede the common entity handles.
+    fn mleader(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
+        let ver = self.ver;
+        let count = |n: i32| -> R<usize> { if (0..5000).contains(&n) { Ok(n as usize) } else { Err(Eof) } };
+        if ver >= Ver::R2010 {
+            o.d.bs()?; // class version
+        }
+        let mut handles = 0usize;
+        // Leaders.
+        let mut leaders: Vec<(i32, V)> = vec![];
+        for _ in 0..count(o.d.bl()?)? {
+            leaders.push((302, V::S("LEADER{".into())));
+            let has_last = o.d.b()?;
+            let has_dogleg = o.d.b()?;
+            if has_last {
+                let p = o.d.bd3()?;
+                leaders.extend([(10, V::F(p[0])), (20, V::F(p[1])), (30, V::F(p[2]))]);
+            }
+            if has_dogleg {
+                let v = o.d.bd3()?;
+                leaders.extend([(11, V::F(v[0])), (21, V::F(v[1])), (31, V::F(v[2]))]);
+            }
+            for _ in 0..count(o.d.bl()?)? {
+                o.d.bd3()?;
+                o.d.bd3()?;
+            }
+            o.d.bl()?; // branch index
+            let dogleg = o.d.bd()?;
+            leaders.push((40, V::F(dogleg)));
+            for _ in 0..count(o.d.bl()?)? {
+                leaders.push((304, V::S("LEADER_LINE{".into())));
+                for _ in 0..count(o.d.bl()?)? {
+                    let p = o.d.bd3()?;
+                    leaders.extend([(10, V::F(p[0])), (20, V::F(p[1])), (30, V::F(p[2]))]);
+                }
+                for _ in 0..count(o.d.bl()?)? {
+                    o.d.bd3()?;
+                    o.d.bd3()?;
+                }
+                o.d.bl()?; // line index
+                if ver >= Ver::R2010 {
+                    o.d.bs()?;
+                    o.cmc()?;
+                    handles += 1; // linetype
+                    o.d.bl()?;
+                    o.d.bd()?;
+                    handles += 1; // arrowhead
+                    o.d.bl()?;
+                }
+                leaders.push((305, V::S("}".into())));
+            }
+            if ver >= Ver::R2010 {
+                o.d.bs()?;
+            }
+            leaders.push((303, V::S("}".into())));
+        }
+        // Context data.
+        obj.s(300, "CONTEXT_DATA{".into());
+        obj.f(40, o.d.bd()?);
+        o.d.bd3()?; // content base
+        obj.f(41, o.d.bd()?);
+        obj.f(140, o.d.bd()?);
+        o.d.bd()?; // landing gap
+        for _ in 0..4 {
+            o.d.bs()?;
+        }
+        if o.d.b()? {
+            let text = o.tv()?;
+            o.d.bd3()?; // normal
+            handles += 1; // text style
+            let loc = o.d.bd3()?;
+            obj.s(304, text);
+            obj.pt(12, loc);
+            o.d.bd3()?; // direction
+            for _ in 0..4 {
+                o.d.bd()?; // rotation, width, height, line spacing
+            }
+            o.d.bs()?;
+            o.cmc()?;
+            o.d.bs()?;
+            o.d.bs()?;
+            o.cmc()?;
+            o.d.bd()?;
+            o.d.bl()?;
+            o.d.b()?;
+            o.d.b()?;
+            o.d.bs()?;
+            o.d.b()?;
+            o.d.bd()?;
+            o.d.bd()?;
+            o.d.b()?;
+            for _ in 0..count(o.d.bl()?)? {
+                o.d.bd()?;
+            }
+            o.d.b()?;
+            o.d.b()?;
+        } else if o.d.b()? {
+            handles += 1; // block
+            o.d.bd3()?;
+            o.d.bd3()?;
+            o.d.bd3()?;
+            o.d.bd()?;
+            o.cmc()?;
+            for _ in 0..16 {
+                o.d.bd()?;
+            }
+        }
+        o.d.bd3()?; // base
+        o.d.bd3()?; // base direction
+        o.d.bd3()?; // base vertical
+        o.d.b()?; // normal reversed
+        if ver >= Ver::R2010 {
+            o.d.bs()?; // text top attachment
+            o.d.bs()?; // text bottom attachment
+        }
+        obj.codes.extend(leaders);
+        obj.s(301, "}".into());
+        // The specific handles: those of the context, then mleader style, line
+        // linetype, arrowhead, text style and block style of the entity.
+        for _ in 0..handles + 5 {
+            o.href()?;
+        }
+        // The data up to the arrowheads and block labels, which own handles too.
+        o.d.bl()?; // override flags
+        o.d.bs()?;
+        o.cmc()?;
+        o.d.bl()?;
+        o.d.b()?;
+        o.d.b()?;
+        o.d.bd()?;
+        o.d.bd()?;
+        o.d.bs()?;
+        o.d.bs()?;
+        o.d.bs()?;
+        o.d.bs()?;
+        o.d.bs()?;
+        o.cmc()?;
+        o.d.b()?;
+        o.cmc()?;
+        o.d.bd3()?;
+        o.d.bd()?;
+        o.d.bs()?;
+        o.d.b()?;
+        if ver <= Ver::R2007 {
+            for _ in 0..count(o.d.bl()?)? {
+                o.d.b()?;
+                o.href()?;
+            }
+        }
+        for _ in 0..count(o.d.bl()?)? {
+            o.href()?;
+            o.tv()?;
+            o.d.bs()?;
+            o.d.bd()?;
+        }
+        self.entity_handles(o, obj, c)
+    }
+
     fn entity(&self, o: &mut O, obj: &mut Obj, typ: u16, c: &EntCommon) -> R<()> {
         let ver = self.ver;
         match obj.kind.as_str() {
@@ -646,7 +896,9 @@ impl<'a> Decoder<'a> {
                 let st = o.href()?;
                 obj.push(7, V::Name(st));
             }
-            "INSERT" | "MINSERT" => {
+            // A table starts like an insert: its anonymous "*T" block holds the
+            // drawn table (lines and cell texts), so it is read as an INSERT of it.
+            "INSERT" | "MINSERT" | "ACAD_TABLE" => {
                 let ins = o.d.bd3()?;
                 let (sx, sy, sz) = match o.d.bb()? {
                     3 => (1.0, 1.0, 1.0),
@@ -928,6 +1180,7 @@ impl<'a> Decoder<'a> {
                 let st = o.href()?;
                 obj.push(7, V::Name(st));
             }
+            "MULTILEADER" => self.mleader(o, obj, c)?,
             "LEADER" => {
                 o.d.b()?;
                 let _annot = o.d.bs()?;
@@ -1294,7 +1547,7 @@ impl<'a> Decoder<'a> {
     fn object(&self, o: &mut O, obj: &mut Obj) -> R<()> {
         let ver = self.ver;
         match obj.kind.as_str() {
-            "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" => {
+            "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "APPID" => {
                 obj.name = o.tv()?;
                 // R2007+ keeps only the "xref resolved" short of the table flags.
                 if ver >= Ver::R2007 {

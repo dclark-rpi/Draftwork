@@ -30,6 +30,10 @@ fn written_dwg_reads_back() {
     };
     assert_eq!(kinds(&back), kinds(&doc));
     assert!(back.layers.contains("WALLS"));
+    // Entity handles (previous / next links) are read before the layer.
+    let circle = back.entities().find(|e| e.kind.type_name() == "CIRCLE").unwrap();
+    assert_eq!(circle.layer, "WALLS");
+    assert!(back.entities().filter(|e| e.kind.type_name() != "CIRCLE").all(|e| e.layer == "0"));
     let a: Vec<_> = doc.entities().map(|e| doc.bbox_of(e.id)).collect();
     let b: Vec<_> = back.entities().map(|e| back.bbox_of(e.id)).collect();
     for (x, y) in a.iter().zip(&b) {
@@ -56,4 +60,29 @@ fn local_samples_round_trip() {
         let back = round_trip(&doc);
         assert_eq!(back.entity_count(), doc.entity_count(), "{}", path.display());
     }
+}
+
+/// A SmartCAD table keeps its cells (extended data of its insert) through a DWG.
+#[test]
+fn table_keeps_its_cells() {
+    use smartcad_core::{EntityKind, Table};
+    use smartcad_core::geom::Point2;
+    let mut doc = smartcad_core::Document::new();
+    let mut t = Table::new(Point2::new(5.0, 7.0), 2, 3, 8.0, 30.0, 2.5);
+    for (i, c) in t.cells.iter_mut().enumerate() {
+        *c = format!("Cell {i} è");
+    }
+    let e = doc.new_entity(t.clone());
+    doc.add(e);
+    let back = round_trip(&doc);
+    let tables: Vec<&Table> = back
+        .entities()
+        .filter_map(|e| match &e.kind {
+            EntityKind::Table(t) => Some(t),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "{:?}", back.entities().map(|e| e.kind.type_name()).collect::<Vec<_>>());
+    assert_eq!(tables[0].cells, t.cells);
+    assert_eq!(tables[0].insert, t.insert);
 }

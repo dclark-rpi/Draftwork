@@ -70,7 +70,9 @@ Native reader (`native` module), layered like the format:
   page and section maps, Reed-Solomon de-interleaving, the two LZ77 variants) that
   produce the named sections;
 - `objects`: object map, classes and object decoding (data, string and handle
-  streams); each object becomes a list of DXF group codes;
+  streams); each object becomes a list of DXF group codes, its extended data
+  included. A MULTILEADER becomes the DXF CONTEXT_DATA groups (leaders and text)
+  that the DXF reader draws; an ACAD_TABLE is read as the INSERT of its "*T" block;
 - `emit`: writes those objects as an in-memory DXF, read by `smartcad-dxf`, so all
   entity conversion logic is shared with DXF import.
 

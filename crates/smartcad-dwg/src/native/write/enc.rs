@@ -26,6 +26,8 @@ pub struct Ctx {
     pub classes: HashMap<String, u16>,
     /// Plot style placeholder (code 390 of the layers).
     pub placeholder: u64,
+    /// Registered applications (extended data).
+    pub appids: HashMap<String, u64>,
 }
 
 impl Ctx {
@@ -61,13 +63,113 @@ pub struct Obj {
 
 /// Starts an object of DWG type `typ` with handle `handle` (no extended data).
 pub fn start(typ: u16, handle: u64) -> Obj {
+    start_eed(typ, handle, &[])
+}
+
+/// Starts an object with its extended data: (application handle, data bytes).
+pub fn start_eed(typ: u16, handle: u64, eed: &[(u64, Vec<u8>)]) -> Obj {
     let mut d = BitW::new();
     d.bs(typ as i16);
     let size_pos = d.pos;
     d.rl(0);
     d.h(0, handle);
-    d.bs(0); // no extended entity data
+    for (app, data) in eed {
+        d.bs(data.len() as i16);
+        d.h(5, *app);
+        d.bytes(data);
+    }
+    d.bs(0); // end of the extended data
     Obj { d, h: BitW::new(), size_pos }
+}
+
+/// Extended data of a DXF record (groups from 1001 on) in DWG form (ODA 2.14):
+/// one byte group code - 1000, then the value. Applications that are not
+/// registered and groups without a DWG form are left out.
+pub fn eed(r: &Rec, ctx: &Ctx) -> Vec<(u64, Vec<u8>)> {
+    let mut out: Vec<(u64, Vec<u8>)> = vec![];
+    let Some(start) = r.pairs.iter().position(|(c, _)| *c == 1001) else {
+        return out;
+    };
+    let p = &r.pairs[start..];
+    let num = |i: usize| p.get(i).and_then(|(_, v)| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+    let mut cur: Option<&mut Vec<u8>> = None;
+    let mut i = 0;
+    while i < p.len() {
+        let (code, v) = (&p[i].0, &p[i].1);
+        if *code == 1001 {
+            cur = None;
+            if let Some(h) = ctx.appids.get(&v.to_uppercase()) {
+                out.push((*h, vec![]));
+                cur = out.last_mut().map(|x| &mut x.1);
+            }
+            i += 1;
+            continue;
+        }
+        let Some(buf) = cur.as_deref_mut() else {
+            i += 1;
+            continue;
+        };
+        match code {
+            1000 => {
+                let mut s = super::bitw::encode_ansi(v);
+                s.truncate(255);
+                buf.push(0);
+                buf.push(s.len() as u8);
+                buf.extend_from_slice(&30u16.to_be_bytes()); // code page, big-endian
+                buf.extend_from_slice(&s);
+            }
+            1002 => {
+                buf.push(2);
+                buf.push(if v.trim() == "}" { 1 } else { 0 });
+            }
+            1003 => {
+                buf.push(3);
+                buf.extend_from_slice(&ctx.layer(v).to_le_bytes());
+            }
+            1004 => {
+                let bytes: Vec<u8> = (0..v.trim().len() / 2).filter_map(|k| u8::from_str_radix(&v.trim()[2 * k..2 * k + 2], 16).ok()).collect();
+                buf.push(4);
+                buf.push(bytes.len().min(255) as u8);
+                buf.extend_from_slice(&bytes[..bytes.len().min(255)]);
+            }
+            1005 => {
+                buf.push(5);
+                buf.extend_from_slice(&u64::from_str_radix(v.trim(), 16).unwrap_or(0).to_le_bytes());
+            }
+            1010..=1013 => {
+                buf.push((code - 1000) as u8);
+                let (mut y, mut z) = (0.0, 0.0);
+                let x = num(i);
+                if p.get(i + 1).is_some_and(|(c, _)| *c == code + 10) {
+                    i += 1;
+                    y = num(i);
+                }
+                if p.get(i + 1).is_some_and(|(c, _)| *c == code + 20) {
+                    i += 1;
+                    z = num(i);
+                }
+                for c in [x, y, z] {
+                    buf.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+            1040..=1042 => {
+                buf.push((code - 1000) as u8);
+                buf.extend_from_slice(&num(i).to_le_bytes());
+            }
+            1070 => {
+                buf.push(70);
+                buf.extend_from_slice(&(num(i) as i16).to_le_bytes());
+            }
+            1071 => {
+                buf.push(71);
+                buf.extend_from_slice(&(num(i) as i32).to_le_bytes());
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.retain(|(_, d)| !d.is_empty() && d.len() < 32767);
+    out
 }
 
 /// Writes `v` as a raw long at bit position `pos`.
@@ -272,6 +374,7 @@ fn text_data(o: &mut Obj, r: &Rec, vcode: i32) {
 
 /// Encodes an entity record; `None` for types without an encoder.
 pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Option<Vec<u8>> {
+    let extended = eed(r, ctx);
     let r = &r.without_xdata();
     let handle = r.handle();
     let typ: u16 = match r.kind.as_str() {
@@ -314,7 +417,7 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
         "WIPEOUT" => *ctx.classes.get("WIPEOUT")?,
         _ => return None,
     };
-    let mut o = start(typ, handle);
+    let mut o = start_eed(typ, handle, &extended);
     if r.kind == "WIPEOUT" {
         // Image entities write their image definition and its reactor before the
         // common entity handles (null: a wipeout has no image).

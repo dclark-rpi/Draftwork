@@ -40,7 +40,7 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) 
     let block_names = unique_block_names(&blocks, paper);
     let names: HashMap<u64, String> = objs
         .iter()
-        .filter(|o| matches!(o.kind.as_str(), "LAYER" | "LTYPE" | "STYLE" | "DIMSTYLE"))
+        .filter(|o| matches!(o.kind.as_str(), "LAYER" | "LTYPE" | "STYLE" | "DIMSTYLE" | "APPID"))
         .map(|o| (o.handle, o.name.clone()))
         .chain(block_names)
         .collect();

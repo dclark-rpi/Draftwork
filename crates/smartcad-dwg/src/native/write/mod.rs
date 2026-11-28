@@ -73,6 +73,7 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
         styles: table_map(&dxf, "STYLE"),
         dimstyles: table_map(&dxf, "DIMSTYLE"),
         blocks: table_map(&dxf, "BLOCK_RECORD"),
+        appids: table_map(&dxf, "APPID"),
         ..Default::default()
     };
     ctx.ltype_bylayer = ctx.ltype("ByLayer");

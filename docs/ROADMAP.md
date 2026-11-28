@@ -54,8 +54,13 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   when installed (otherwise saved as AutoCAD 2000).
 - ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
   text size, fillet radius, point style, insertion units) and dimension style values.
-- ⏳ MULTILEADER, ACAD_TABLE, WIPEOUT/IMAGE in the reader; native writer of R2004+
-  files (compressed container); thumbnail preview in written files.
+- ✅ MULTILEADER (leaders, arrowheads, landing and text, drawn as an anonymous block)
+  and ACAD_TABLE (the insert of its "*T" block with lines and cell texts) in the
+  native reader, from AutoCAD 2000 to 2018 files.
+- ✅ Extended data (XDATA) read and written: dimension overrides (DSTYLE), annotative
+  data and the SmartCAD table data, so SmartCAD tables stay editable through a DWG.
+- ⏳ WIPEOUT/IMAGE in the reader; native writer of R2004+ files (compressed
+  container); thumbnail preview in written files.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -107,10 +112,10 @@ with their viewports.
 ## Next steps ⏳
 1. Non-rectangular (clipped) viewports and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
-3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
+3. ACAD_TABLE objects of AutoCAD as editable SmartCAD tables (today shown as their block).
 4. Read-only dynamic blocks; multiline attributes.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
-6. DWG: MULTILEADER and tables in the native reader; native writer of R2004+ files.
+6. DWG: native writer of R2004+ files.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.
 
