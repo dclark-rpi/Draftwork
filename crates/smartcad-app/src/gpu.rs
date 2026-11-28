@@ -8,8 +8,14 @@
 //! antialiased edge; fills are triangles. The draw order of the entities is kept
 //! by drawing alternating runs of lines and fills. Texts, points and infinite
 //! lines stay with egui (`Raster::draw_overlay`).
+//!
+//! An edit does not rebuild the whole scene: the edited entities are hidden in the
+//! base scene (their bytes in the GPU buffers are zeroed) and drawn by a small
+//! delta scene; the base is rebuilt when the delta grows large.
 
-use crate::raster::{RenderCache, Style, color32, stroke_width};
+use crate::raster::{Cached, RenderCache, Style, color32, stroke_width};
+use smartcad_core::EntityId;
+use std::collections::{HashMap, HashSet};
 use bytemuck::{Pod, Zeroable};
 use eframe::egui_wgpu::{self, wgpu};
 use eframe::wgpu::util::DeviceExt;
@@ -67,17 +73,23 @@ enum Run {
     Tris(Range<u32>),
 }
 
-/// The drawing as GPU geometry, plus the items drawn by egui.
+/// Line and fill ranges of an entity in a scene.
+#[derive(Clone, Debug)]
+pub struct Parts {
+    segs: Range<u32>,
+    tris: Range<u32>,
+}
+
+/// The drawing as GPU geometry: the whole cache (base scene) or only the entities
+/// edited since it was built (delta scene, drawn over the base where they are hidden).
 #[derive(Default)]
 pub struct Scene {
-    origin: Point2,
+    pub origin: Point2,
     segs: Vec<Seg>,
     tris: Vec<Vtx>,
     runs: Vec<Run>,
-    /// Lines of every cache entry (for the highlight of the selection).
-    entry_segs: Vec<Range<u32>>,
-    /// (entry, item) of the cache drawn by egui: texts, points, infinite lines.
-    pub overlay: Vec<(u32, u32)>,
+    /// Lines and fills of each entity.
+    parts: HashMap<EntityId, Parts>,
     /// Unique number of the scene: its GPU buffers are uploaded once.
     generation: u64,
 }
@@ -86,9 +98,8 @@ pub struct Scene {
 static SCENES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl Scene {
-    /// Builds the scene from the display list cache.
+    /// The base scene of the whole display list cache.
     pub fn build(cache: &RenderCache, style: &Style) -> Self {
-        let generation = SCENES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut bb = BBox::default();
         for c in &cache.entries {
             if !c.bbox.is_empty() {
@@ -96,11 +107,21 @@ impl Scene {
             }
         }
         let origin = if bb.is_empty() { Point2::ZERO } else { bb.center() };
+        Self::of(cache.entries.iter(), origin, style)
+    }
+
+    /// The delta scene: the entries of `ids`, in the coordinates of the base scene.
+    pub fn build_subset(cache: &RenderCache, style: &Style, ids: &HashSet<EntityId>, origin: Point2) -> Self {
+        Self::of(cache.entries.iter().filter(|c| ids.contains(&c.id)), origin, style)
+    }
+
+    fn of<'a>(entries: impl Iterator<Item = &'a Cached>, origin: Point2, style: &Style) -> Self {
+        let generation = SCENES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let rel = |p: &Point2| [(p.x - origin.x) as f32, (p.y - origin.y) as f32];
         let mut s = Scene { origin, generation, ..Default::default() };
-        for (ei, c) in cache.entries.iter().enumerate() {
-            let entry_start = s.segs.len() as u32;
-            for (ii, (it, mesh)) in c.items.iter().zip(&c.meshes).enumerate() {
+        for c in entries {
+            let (seg0, tri0) = (s.segs.len() as u32, s.tris.len() as u32);
+            for (it, mesh) in c.items.iter().zip(&c.meshes) {
                 let color = if it.color == MASK_RGB { style.mask } else { color32(it.color, style.light_bg) }.to_array();
                 match &it.prim {
                     Prim::Path { pts, closed, width } => {
@@ -149,18 +170,24 @@ impl Scene {
                         }
                         s.push_run(false, start, s.tris.len());
                     }
-                    Prim::Text { .. } | Prim::Dot { .. } | Prim::Infinite { .. } => s.overlay.push((ei as u32, ii as u32)),
+                    // Texts, points and infinite lines are drawn by egui.
+                    Prim::Text { .. } | Prim::Dot { .. } | Prim::Infinite { .. } => {}
                 }
             }
-            s.entry_segs.push(entry_start..s.segs.len() as u32);
+            s.parts.insert(c.id, Parts { segs: seg0..s.segs.len() as u32, tris: tri0..s.tris.len() as u32 });
         }
         s
     }
 
-    /// Line ranges of some cache entries, sorted and merged (few draw calls even
-    /// when the whole drawing is selected).
-    pub fn ranges_of(&self, entries: impl Iterator<Item = usize>) -> Vec<Range<u32>> {
-        let mut v: Vec<Range<u32>> = entries.filter_map(|e| self.entry_segs.get(e).cloned()).filter(|r| !r.is_empty()).collect();
+    /// Whether an entity is in this scene.
+    pub fn has(&self, id: EntityId) -> bool {
+        self.parts.contains_key(&id)
+    }
+
+    /// Line ranges of some entities, sorted and merged (few draw calls even when
+    /// the whole drawing is selected).
+    pub fn ranges_of<'a>(&self, ids: impl Iterator<Item = &'a EntityId>) -> Vec<Range<u32>> {
+        let mut v: Vec<Range<u32>> = ids.filter_map(|id| self.parts.get(id)).map(|p| p.segs.clone()).filter(|r| !r.is_empty()).collect();
         v.sort_by_key(|r| r.start);
         let mut out: Vec<Range<u32>> = Vec::with_capacity(v.len());
         for r in v {
@@ -170,6 +197,11 @@ impl Scene {
             }
         }
         out
+    }
+
+    /// Lines and fills of some entities (to hide them in the base scene).
+    pub fn parts_of(&self, ids: &[EntityId]) -> Vec<Parts> {
+        ids.iter().filter_map(|id| self.parts.get(id)).filter(|p| !p.segs.is_empty() || !p.tris.is_empty()).cloned().collect()
     }
 
     fn push_run(&mut self, segs: bool, start: usize, end: usize) {
@@ -296,6 +328,8 @@ struct Buffers {
     tris: Option<wgpu::Buffer>,
     runs: Vec<Run>,
     last_use: u64,
+    /// Number of hidden parts already zeroed in the buffers.
+    hidden: usize,
 }
 
 /// Scenes kept on the GPU (drawing, model of the layout viewports, a previous one).
@@ -418,6 +452,9 @@ pub struct Draw {
     /// Highlight pass: the line ranges drawn again with the highlight colour.
     highlight: Option<Vec<Range<u32>>>,
     slot: Slot,
+    /// Parts of the scene hidden (edited entities drawn by the delta scene); the
+    /// list only grows for a scene.
+    hide: Option<Arc<Vec<Parts>>>,
 }
 
 impl Draw {
@@ -433,7 +470,7 @@ impl Draw {
             extra: 0.0,
             _pad2: [0.0; 3],
         };
-        Self { scene, uniforms, highlight: None, slot: Slot::DRAWING }
+        Self { scene, uniforms, highlight: None, slot: Slot::DRAWING, hide: None }
     }
 
     /// The highlight pass of `ranges` (see [`Scene::ranges_of`]).
@@ -442,6 +479,11 @@ impl Draw {
         self.uniforms.over = color.to_normalized_gamma_f32();
         self.uniforms.extra = extra;
         self.highlight = Some(ranges);
+        self
+    }
+
+    pub fn hide(mut self, parts: Arc<Vec<Parts>>) -> Self {
+        self.hide = Some(parts);
         self
     }
 
@@ -478,7 +520,11 @@ impl egui_wgpu::CallbackTrait for Draw {
                 }
                 let buffer = |label, contents: &[u8]| {
                     (!contents.is_empty()).then(|| {
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents, usage: wgpu::BufferUsages::VERTEX })
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some(label),
+                            contents,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                        })
                     })
                 };
                 g.scenes.push(Buffers {
@@ -487,8 +533,24 @@ impl egui_wgpu::CallbackTrait for Draw {
                     tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris)),
                     runs: s.runs.clone(),
                     last_use: uses,
+                    hidden: 0,
                 });
             }
+        }
+        // Hide the parts added to the list since the last frame: zeroed lines and
+        // triangles draw nothing.
+        if let (Some(hide), Some(b)) = (&self.hide, g.scenes.iter_mut().find(|b| b.generation == s.generation)) {
+            for p in hide.iter().skip(b.hidden) {
+                if let (Some(buf), false) = (&b.segs, p.segs.is_empty()) {
+                    let size = std::mem::size_of::<Seg>() as u64;
+                    queue.write_buffer(buf, p.segs.start as u64 * size, &vec![0u8; p.segs.len() * size as usize]);
+                }
+                if let (Some(buf), false) = (&b.tris, p.tris.is_empty()) {
+                    let size = std::mem::size_of::<Vtx>() as u64;
+                    queue.write_buffer(buf, p.tris.start as u64 * size, &vec![0u8; p.tris.len() * size as usize]);
+                }
+            }
+            b.hidden = hide.len();
         }
         let mut u = self.uniforms;
         u.srgb = if g.srgb { 1.0 } else { 0.0 };

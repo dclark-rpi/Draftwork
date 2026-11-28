@@ -111,6 +111,36 @@ impl Clone for IndexCell {
     }
 }
 
+/// Identity of a document instance: a clone is another document (its revisions
+/// go their own way), so it gets a new identity.
+#[derive(Debug)]
+struct DocUid(u64);
+
+static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl DocUid {
+    fn new() -> Self {
+        Self(NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl Clone for DocUid {
+    fn clone(&self) -> Self {
+        Self::new()
+    }
+}
+
+/// Model space entities changed at each revision (`None`: anything may have
+/// changed, e.g. a layer or a block), so that the renderer updates only them.
+#[derive(Clone, Debug, Default)]
+struct ChangeLog {
+    entries: Vec<(u64, Option<EntityId>)>,
+    /// Revisions up to this one are no longer in the log.
+    floor: u64,
+}
+
+const MAX_CHANGE_LOG: usize = 1 << 16;
+
 #[derive(Clone, Debug)]
 pub struct Document {
     pub header: Header,
@@ -130,6 +160,8 @@ pub struct Document {
     revision: u64,
     /// Lazily rebuilt spatial index (see `spatial.rs`).
     index: IndexCell,
+    uid: DocUid,
+    changes: ChangeLog,
     pub file_path: Option<PathBuf>,
     /// Name shown for drawings never saved (e.g. "Drawing2.dxf").
     pub display_name: Option<String>,
@@ -170,6 +202,8 @@ impl Document {
             tx: None,
             revision: 0,
             index: Default::default(),
+            uid: DocUid::new(),
+            changes: ChangeLog::default(),
             file_path: None,
             display_name: None,
             modified: false,
@@ -181,8 +215,64 @@ impl Document {
     }
 
     fn touch(&mut self) {
+        self.touch_changes(&[None]);
+    }
+
+    /// A new revision changing the given entities (`None`: anything).
+    fn touch_changes(&mut self, changed: &[Option<EntityId>]) {
         self.revision += 1;
         self.modified = true;
+        let log = &mut self.changes;
+        log.entries.extend(changed.iter().map(|c| (self.revision, *c)));
+        if log.entries.len() > MAX_CHANGE_LOG {
+            let cut = log.entries.len() / 2;
+            log.floor = log.entries[cut - 1].0;
+            log.entries.drain(..cut);
+        }
+    }
+
+    /// Identity of this document instance (a clone has another one).
+    pub fn uid(&self) -> u64 {
+        self.uid.0
+    }
+
+    /// Model space entities changed after revision `since` (added, removed or
+    /// modified; they may repeat); `None` when the change is not limited to some
+    /// entities (layers, blocks, styles...) or is too old to be known.
+    pub fn changes_since(&self, since: u64) -> Option<Vec<EntityId>> {
+        if since == self.revision {
+            return Some(vec![]);
+        }
+        if since < self.changes.floor || since > self.revision {
+            return None;
+        }
+        let start = self.changes.entries.partition_point(|(r, _)| *r <= since);
+        self.changes.entries[start..].iter().map(|(_, c)| *c).collect()
+    }
+
+    /// A copy for drawing in another thread: everything but the undo history.
+    pub fn render_snapshot(&self) -> Document {
+        Document {
+            header: self.header.clone(),
+            layers: self.layers.clone(),
+            linetypes: self.linetypes.clone(),
+            text_styles: self.text_styles.clone(),
+            dim_styles: self.dim_styles.clone(),
+            layouts: self.layouts.clone(),
+            blocks: self.blocks.clone(),
+            entities: self.entities.clone(),
+            bboxes: self.bboxes.clone(),
+            next_id: self.next_id,
+            history: History::default(),
+            tx: None,
+            revision: self.revision,
+            index: IndexCell::default(),
+            uid: DocUid(self.uid.0),
+            changes: ChangeLog::default(),
+            file_path: None,
+            display_name: None,
+            modified: self.modified,
+        }
     }
 
     /// Display name (file name or "Drawing1").
@@ -325,7 +415,9 @@ impl Document {
         b.entities = paper.entities.values().cloned().collect();
         self.blocks.insert(block.to_uppercase(), b);
         self.recompute_bboxes();
-        self.revision += 1;
+        let modified = self.modified;
+        self.touch();
+        self.modified = modified;
         if paper.modified {
             self.modified = true;
         }
@@ -398,6 +490,11 @@ impl Document {
         self.entities.values()
     }
 
+    /// Position of an entity in the drawing order.
+    pub fn entity_position(&self, id: EntityId) -> Option<usize> {
+        self.entities.get_index_of(&id)
+    }
+
     pub fn entity_count(&self) -> usize {
         self.entities.len()
     }
@@ -416,7 +513,7 @@ impl Document {
         let index = self.entities.len();
         self.record(Change::Added { entity: e.clone(), index });
         self.entities.insert(id, e);
-        self.touch();
+        self.touch_changes(&[Some(id)]);
         id
     }
 
@@ -426,7 +523,7 @@ impl Document {
         let e = self.entities.shift_remove(&id)?;
         self.bboxes.remove(&id);
         self.record(Change::Removed { entity: e.clone(), index });
-        self.touch();
+        self.touch_changes(&[Some(id)]);
         Some(e)
     }
 
@@ -441,7 +538,7 @@ impl Document {
         self.bboxes.insert(id, self.compute_bbox(&new));
         self.entities.insert(id, new.clone());
         self.record(Change::Modified { before: old, after: new });
-        self.touch();
+        self.touch_changes(&[Some(id)]);
         true
     }
 
@@ -585,7 +682,13 @@ impl Document {
     /// Visible entities whose extents intersect `area`.
     pub fn query(&self, area: &BBox) -> Vec<EntityId> {
         let mut index = self.index.0.lock().unwrap_or_else(|e| e.into_inner());
-        if index.as_ref().is_none_or(|i| i.revision() != self.revision) {
+        // Stale index: updated with the changed entities when the log knows them.
+        let fresh = match index.as_mut() {
+            Some(i) if i.revision() == self.revision => true,
+            Some(i) => self.changes_since(i.revision()).is_some_and(|ids| i.update(self, &ids)),
+            None => false,
+        };
+        if !fresh {
             *index = Some(crate::spatial::SpatialIndex::build(self));
         }
         index.as_ref().map(|i| i.query(area)).unwrap_or_default()
@@ -696,10 +799,8 @@ impl Document {
     /// Reverts the changes of the open transaction.
     pub fn rollback(&mut self) {
         if let Some(tx) = self.tx.take() {
-            for ch in tx.changes.into_iter().rev() {
-                self.apply_change(ch.inverse());
-            }
-            self.touch();
+            let changed: Vec<Option<EntityId>> = tx.changes.into_iter().rev().map(|ch| self.apply_change(ch.inverse())).collect();
+            self.touch_changes(&changed);
         }
     }
 
@@ -721,11 +822,9 @@ impl Document {
     pub fn undo(&mut self) -> Option<String> {
         self.commit();
         let tx = self.history.undo()?.clone();
-        for ch in tx.changes.iter().rev() {
-            self.apply_change(ch.clone().inverse());
-        }
+        let changed: Vec<Option<EntityId>> = tx.changes.iter().rev().map(|ch| self.apply_change(ch.clone().inverse())).collect();
         self.recompute_bboxes();
-        self.touch();
+        self.touch_changes(&changed);
         Some(tx.name.clone())
     }
 
@@ -733,38 +832,44 @@ impl Document {
     pub fn redo(&mut self) -> Option<String> {
         self.commit();
         let tx = self.history.redo()?.clone();
-        for ch in tx.changes.iter() {
-            self.apply_change(ch.clone());
-        }
+        let changed: Vec<Option<EntityId>> = tx.changes.iter().map(|ch| self.apply_change(ch.clone())).collect();
         self.recompute_bboxes();
-        self.touch();
+        self.touch_changes(&changed);
         Some(tx.name.clone())
     }
 
-    fn apply_change(&mut self, ch: Change) {
+    /// Applies a change; returns the entity it changed (`None` for a layer).
+    fn apply_change(&mut self, ch: Change) -> Option<EntityId> {
         match ch {
             Change::Added { entity, index } => {
                 let id = entity.id;
                 self.bboxes.insert(id, self.compute_bbox(&entity));
                 let idx = index.min(self.entities.len());
                 self.entities.shift_insert(idx, id, entity);
+                Some(id)
             }
             Change::Removed { entity, .. } => {
                 self.entities.shift_remove(&entity.id);
                 self.bboxes.remove(&entity.id);
+                Some(entity.id)
             }
             Change::Modified { after, .. } => {
-                self.bboxes.insert(after.id, self.compute_bbox(&after));
-                self.entities.insert(after.id, after);
+                let id = after.id;
+                self.bboxes.insert(id, self.compute_bbox(&after));
+                self.entities.insert(id, after);
+                Some(id)
             }
-            Change::Layer { name, after, .. } => match after {
-                Some(l) => {
-                    self.layers.insert(l);
+            Change::Layer { name, after, .. } => {
+                match after {
+                    Some(l) => {
+                        self.layers.insert(l);
+                    }
+                    None => {
+                        self.layers.remove(&name);
+                    }
                 }
-                None => {
-                    self.layers.remove(&name);
-                }
-            },
+                None
+            }
         }
     }
 

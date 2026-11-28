@@ -459,27 +459,51 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
         }
     }
     let t_cache = std::time::Instant::now();
-    app.cache.update(&app.doc, &app.view, app.gpu);
+    app.cache.update(&app.doc, &app.view, app.gpu.then(|| painter.ctx()));
     let t_cache = t_cache.elapsed();
     let style = Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: light, mask: bg };
-    // GPU: the geometry is rebuilt only when the cache or the colours change.
+    // GPU: the base scene is rebuilt when the cache was rebuilt or the colours
+    // changed, or when the edits since then are many; otherwise the edited entities
+    // are hidden in it and drawn by the delta scene.
     if app.gpu {
-        let key = crate::gpu::SceneKey { generation: app.cache.generation, lineweight: style.lineweight, light_bg: light, mask: bg };
-        if app.scene_key != Some(key) || app.scene.is_none() {
+        let key = crate::gpu::SceneKey { generation: app.cache.full_generation, lineweight: style.lineweight, light_bg: light, mask: bg };
+        let dirty = app.cache.dirty.len();
+        if app.scene_key != Some(key) || app.scene.is_none() || dirty > 4096 || dirty * 4 > app.cache.entries.len() {
             let t = std::time::Instant::now();
             app.scene = Some(std::sync::Arc::new(crate::gpu::Scene::build(&app.cache, &style)));
             app.scene_key = Some(key);
+            app.cache.dirty.clear();
+            app.delta = None;
+            app.hidden = std::sync::Arc::new(vec![]);
+            app.hidden_ids.clear();
+            app.delta_generation = app.cache.generation;
             if app.profile.is_some() {
                 crate::app::profile_note(&format!("rebuild: cache {:.1} ms, scene {:.1} ms", t_cache.as_secs_f64() * 1000.0, t.elapsed().as_secs_f64() * 1000.0));
+            }
+        } else if app.delta_generation != app.cache.generation {
+            app.delta_generation = app.cache.generation;
+            if let Some(base) = app.scene.clone() {
+                let new_ids: Vec<smartcad_core::EntityId> = app.cache.dirty.iter().filter(|id| !app.hidden_ids.contains(id)).copied().collect();
+                if !new_ids.is_empty() {
+                    let mut h = (*app.hidden).clone();
+                    h.extend(base.parts_of(&new_ids));
+                    app.hidden = std::sync::Arc::new(h);
+                    app.hidden_ids.extend(new_ids);
+                }
+                app.delta = (!app.cache.dirty.is_empty()).then(|| std::sync::Arc::new(crate::gpu::Scene::build_subset(&app.cache, &style, &app.cache.dirty, base.origin)));
             }
         }
     }
     let raster = Raster::new(painter, &app.view, style);
     let grip_entity: Vec<_> = app.grip.map(|g| g.id).into_iter().collect();
+    let ppp = painter.ctx().pixels_per_point();
     match app.scene.as_ref().filter(|_| app.gpu) {
         Some(scene) => {
-            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, painter.ctx().pixels_per_point()).shape(rect));
-            raster.draw_overlay(&app.cache, &scene.overlay);
+            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(app.hidden.clone()).shape(rect));
+            if let Some(d) = &app.delta {
+                painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).shape(rect));
+            }
+            raster.draw_overlay(&app.cache, &app.cache.overlay);
         }
         None => raster.draw_cache(&app.cache, &[]),
     }
@@ -487,10 +511,17 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     // Highlights: the lines on the GPU (cheap even for the whole drawing), the
     // rest with egui.
     let scene = app.scene.clone().filter(|_| app.gpu);
+    let delta = app.delta.clone().filter(|_| app.gpu);
     let highlight = |ids: &[smartcad_core::EntityId], color: Color32, slot: crate::gpu::Slot| {
         if let Some(s) = &scene {
-            let ranges = s.ranges_of(ids.iter().filter_map(|id| app.cache.entry_of(*id)));
-            painter.add(crate::gpu::Draw::new(s.clone(), &app.view, painter.ctx().pixels_per_point()).highlight(slot, ranges, color, 2.0).shape(rect));
+            // Edited entities are in the delta scene, the others in the base.
+            let in_delta = |id: &&smartcad_core::EntityId| delta.as_ref().is_some_and(|d| d.has(**id));
+            let base = s.ranges_of(ids.iter().filter(|id| !in_delta(id)));
+            painter.add(crate::gpu::Draw::new(s.clone(), &app.view, ppp).highlight(slot, base, color, 2.0).shape(rect));
+            if let Some(d) = &delta {
+                let edited = d.ranges_of(ids.iter().filter(|id| in_delta(id)));
+                painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).highlight(slot, edited, color, 2.0).shape(rect));
+            }
         }
         raster.highlight(&app.cache, ids, color, 2.0, scene.is_none());
     };

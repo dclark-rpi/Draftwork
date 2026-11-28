@@ -571,7 +571,7 @@ fn paint_sheet(app: &mut SmartCadApp, dlg: &PlotDialog, painter: &egui::Painter,
     let clipped = painter.with_clip_rect(printable);
     // On the GPU the preview reuses the display list of the canvas (no rebuild).
     if !app.gpu {
-        app.cache.update(&app.doc, &view, false);
+        app.cache.update(&app.doc, &view, None);
     }
     let style = Style { lineweight: lw, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: true, mask: Color32::WHITE };
     if flip < 0.0 {
@@ -586,7 +586,7 @@ fn paint_sheet(app: &mut SmartCadApp, dlg: &PlotDialog, painter: &egui::Painter,
         if let Some(s) = app.plot_scene.clone() {
             let ppp = clipped.ctx().pixels_per_point();
             clipped.add(crate::gpu::Draw::new(s.clone(), &view, ppp).slot(crate::gpu::Slot(crate::gpu::Slot::PREVIEW)).shape(view.rect));
-            Raster::new(&clipped, &view, style).draw_overlay(&app.cache, &s.overlay);
+            Raster::new(&clipped, &view, style).draw_overlay(&app.cache, &app.cache.overlay);
         }
     } else {
         Raster::new(&clipped, &view, style).draw_cache(&app.cache, &[]);

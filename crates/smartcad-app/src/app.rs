@@ -105,6 +105,12 @@ pub struct SmartCadApp {
     pub gpu: bool,
     pub scene: Option<std::sync::Arc<crate::gpu::Scene>>,
     pub scene_key: Option<crate::gpu::SceneKey>,
+    /// GPU scene of the entities edited since the base scene was built, and the
+    /// parts of the base scene they hide.
+    pub delta: Option<std::sync::Arc<crate::gpu::Scene>>,
+    pub delta_generation: u64,
+    pub hidden: std::sync::Arc<Vec<crate::gpu::Parts>>,
+    pub hidden_ids: std::collections::HashSet<smartcad_core::EntityId>,
     /// GPU scene of the model seen through the layout viewports.
     pub model_scene: Option<std::sync::Arc<crate::gpu::Scene>>,
     pub model_scene_key: Option<crate::gpu::SceneKey>,
@@ -209,6 +215,10 @@ impl SmartCadApp {
             gpu: crate::gpu::init(cc) && std::env::var_os("SMARTCAD_NO_GPU").is_none(),
             scene: None,
             scene_key: None,
+            delta: None,
+            delta_generation: 0,
+            hidden: Default::default(),
+            hidden_ids: Default::default(),
             model_scene: None,
             model_scene_key: None,
             plot_scene: None,
@@ -795,6 +805,19 @@ impl eframe::App for SmartCadApp {
             self.enter_layout(0);
         }
         if let Some(p) = self.profile.as_mut() {
+            // SMARTCAD_PROFILE_EDIT: the largest entity moved by half its size, back and
+            // forth every frame (edit cost; a still frame shows it at one place only).
+            if std::env::var_os("SMARTCAD_PROFILE_EDIT").is_some()
+                && let Some((id, w)) = self
+                    .doc
+                    .entities()
+                    .map(|e| (e.id, self.doc.bbox_of(e.id).width()))
+                    .filter(|(_, w)| w.is_finite())
+                    .max_by(|a, b| a.1.total_cmp(&b.1))
+            {
+                let dx = if p.frames % 2 == 0 { w / 2.0 } else { -w / 2.0 };
+                self.doc.transform_entities(&[id], &smartcad_geom::Affine2::translation(smartcad_geom::Vec2::new(dx, 0.0)));
+            }
             // SMARTCAD_PROFILE_SELECT: the whole drawing selected (highlight cost).
             if self.selection.is_empty() && std::env::var_os("SMARTCAD_PROFILE_SELECT").is_some() {
                 self.selection = self.doc.entities().map(|e| e.id).collect();

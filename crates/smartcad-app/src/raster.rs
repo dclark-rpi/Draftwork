@@ -21,59 +21,180 @@ pub(crate) struct Cached {
     pub(crate) bbox: BBox,
 }
 
-/// Display list cache: rebuilt when the document changes or the zoom changes a lot.
+/// A display list being built in a background thread.
+struct Pending {
+    rx: std::sync::mpsc::Receiver<Vec<Cached>>,
+    /// Document, revision and tolerance it is built for.
+    uid: u64,
+    revision: u64,
+    tol: f64,
+}
+
+/// Display list cache. Edits update only the changed entities; a zoom that needs
+/// another chord tolerance rebuilds it, on the GPU in a background thread while
+/// the previous one stays on screen.
 #[derive(Default)]
 pub struct RenderCache {
     pub(crate) entries: Vec<Cached>,
     index: HashMap<EntityId, usize>,
+    /// Document and revision the entries show.
+    uid: u64,
     revision: u64,
     tol: f64,
     valid: bool,
-    /// Incremented at every rebuild (the GPU scene follows it).
+    /// Incremented at every change of the entries (the GPU scene follows it).
     pub(crate) generation: u64,
+    /// Incremented when the whole list is rebuilt (GPU base scene).
+    pub(crate) full_generation: u64,
+    /// Entities changed since the last full rebuild (GPU delta scene).
+    pub(crate) dirty: std::collections::HashSet<EntityId>,
+    /// (entry, item) drawn by egui on the GPU path: texts, points, infinite lines.
+    pub(crate) overlay: Vec<(u32, u32)>,
+    pending: Option<Pending>,
 }
 
 impl RenderCache {
-    /// Index of the entry of an entity.
-    pub fn entry_of(&self, id: EntityId) -> Option<usize> {
-        self.index.get(&id).copied()
-    }
-
     pub fn invalidate(&mut self) {
         self.valid = false;
     }
 
-    /// Rebuilds the display list when the document changed or the zoom needs another
-    /// chord tolerance (~0.3 pixel). With `gpu` the geometry is drawn at any zoom by
-    /// the GPU, so it is built twice as fine and rebuilt only after zooming in 4
-    /// times (or out 128 times); otherwise after zooming in 2 or out 4 times.
-    pub fn update(&mut self, doc: &Document, view: &View, gpu: bool) {
-        let want_tol = view.px(0.3);
-        let (fine, zoom_in, zoom_out) = if gpu { (0.5, 0.5, 64.0) } else { (1.0, 0.5, 4.0) };
-        let zoom_changed = self.tol <= 0.0 || want_tol < self.tol * zoom_in || want_tol > self.tol * zoom_out;
-        if self.valid && self.revision == doc.revision() && !zoom_changed {
+    /// Brings the display list up to date with the document and the view (chord
+    /// tolerance ~0.3 pixel).
+    ///
+    /// With `background` (GPU drawing: any zoom of the geometry is exact) the list
+    /// is built twice as fine and rebuilt only after zooming in 4 times or out 128
+    /// times, in a background thread that wakes the interface when done;
+    /// otherwise it is rebuilt at once after zooming in 2 or out 4 times.
+    pub fn update(&mut self, doc: &Document, view: &View, background: Option<&egui::Context>) {
+        let want = view.px(0.3);
+        let (fine, zoom_in, zoom_out) = if background.is_some() { (0.5, 0.5, 64.0) } else { (1.0, 0.5, 4.0) };
+        // A background build finished: adopt it (later edits are applied below).
+        if let Some(p) = &self.pending {
+            match p.rx.try_recv() {
+                Ok(entries) => {
+                    let p = self.pending.take().expect("pending build");
+                    if p.uid == doc.uid() {
+                        self.set_entries(entries, true);
+                        (self.uid, self.revision, self.tol, self.valid) = (p.uid, p.revision, p.tol, true);
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.pending = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        // Edits: only the entities the change log names.
+        if self.valid && self.uid == doc.uid() && self.revision != doc.revision() {
+            match doc.changes_since(self.revision) {
+                Some(ids) => self.apply_changes(doc, ids),
+                None => self.valid = false,
+            }
+        }
+        if !self.valid || self.uid != doc.uid() || self.tol <= 0.0 {
+            self.pending = None;
+            self.rebuild(doc, want * fine);
             return;
         }
-        self.tol = want_tol * fine;
-        self.revision = doc.revision();
-        self.valid = true;
-        self.generation += 1;
-        self.entries.clear();
-        self.index.clear();
-        // The entities are converted in parallel, in chunks kept in drawing order.
-        let ents: Vec<&Entity> = doc.entities().collect();
-        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16);
-        let chunk = ents.len().div_ceil(threads).max(256);
-        let tol = self.tol;
-        let parts: Vec<Vec<Cached>> = std::thread::scope(|s| {
-            let handles: Vec<_> = ents.chunks(chunk).map(|part| s.spawn(move || build_entries(doc, part, tol))).collect();
-            handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
-        });
-        for c in parts.into_iter().flatten() {
-            self.index.insert(c.id, self.entries.len());
-            self.entries.push(c);
+        if want >= self.tol * zoom_in && want <= self.tol * zoom_out {
+            return;
+        }
+        match background {
+            Some(ctx) => {
+                if self.pending.is_none() {
+                    let snapshot = doc.render_snapshot();
+                    let tol = want * fine;
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let ents: Vec<&Entity> = snapshot.entities().collect();
+                        let _ = tx.send(build_parallel(&snapshot, &ents, tol));
+                        ctx.request_repaint();
+                    });
+                    self.pending = Some(Pending { rx, uid: doc.uid(), revision: doc.revision(), tol });
+                }
+            }
+            None => self.rebuild(doc, want * fine),
         }
     }
+
+    /// Builds the whole list at once.
+    fn rebuild(&mut self, doc: &Document, tol: f64) {
+        let ents: Vec<&Entity> = doc.entities().collect();
+        let entries = build_parallel(doc, &ents, tol);
+        self.set_entries(entries, true);
+        (self.uid, self.revision, self.tol, self.valid) = (doc.uid(), doc.revision(), tol, true);
+    }
+
+    /// Rebuilds the entries of the changed entities and keeps the others, in the
+    /// drawing order of the document.
+    fn apply_changes(&mut self, doc: &Document, ids: Vec<EntityId>) {
+        let changed: std::collections::HashSet<EntityId> = ids.into_iter().collect();
+        self.revision = doc.revision();
+        if changed.is_empty() {
+            return;
+        }
+        let ents: Vec<&Entity> = doc.entities().filter(|e| changed.contains(&e.id)).collect();
+        let mut fresh: HashMap<EntityId, Cached> = build_parallel(doc, &ents, self.tol).into_iter().map(|c| (c.id, c)).collect();
+        // Modified entities that keep their place: replaced in the list.
+        let in_place = changed.iter().all(|id| self.index.contains_key(id) && fresh.contains_key(id));
+        if in_place {
+            for (id, c) in fresh {
+                let i = self.index[&id];
+                self.entries[i] = c;
+            }
+            self.dirty.extend(changed);
+            self.generation += 1;
+            self.overlay = overlay_of(&self.entries);
+            return;
+        }
+        // Added or removed entities: the list follows the drawing order again.
+        let mut old: HashMap<EntityId, Cached> = std::mem::take(&mut self.entries).into_iter().map(|c| (c.id, c)).collect();
+        let entries = doc
+            .entities()
+            .filter_map(|e| if changed.contains(&e.id) { fresh.remove(&e.id) } else { old.remove(&e.id) })
+            .collect();
+        self.dirty.extend(changed);
+        self.set_entries(entries, false);
+    }
+
+    /// Replaces the list; `full` when it was rebuilt from scratch.
+    fn set_entries(&mut self, entries: Vec<Cached>, full: bool) {
+        self.index = entries.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        self.entries = entries;
+        self.overlay = overlay_of(&self.entries);
+        self.generation += 1;
+        if full {
+            self.full_generation += 1;
+            self.dirty.clear();
+        }
+    }
+}
+
+/// Items of the list drawn by egui when the GPU draws the lines and fills.
+fn overlay_of(entries: &[Cached]) -> Vec<(u32, u32)> {
+    let mut out = vec![];
+    for (e, c) in entries.iter().enumerate() {
+        for (i, it) in c.items.iter().enumerate() {
+            if matches!(it.prim, Prim::Text { .. } | Prim::Dot { .. } | Prim::Infinite { .. }) {
+                out.push((e as u32, i as u32));
+            }
+        }
+    }
+    out
+}
+
+/// Display list entries of some entities, converted in parallel (chunks kept in
+/// drawing order).
+fn build_parallel(doc: &Document, ents: &[&Entity], tol: f64) -> Vec<Cached> {
+    if ents.len() < 512 {
+        return build_entries(doc, ents, tol);
+    }
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16);
+    let chunk = ents.len().div_ceil(threads).max(256);
+    let parts: Vec<Vec<Cached>> = std::thread::scope(|s| {
+        let handles: Vec<_> = ents.chunks(chunk).map(|part| s.spawn(move || build_entries(doc, part, tol))).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+    });
+    parts.into_iter().flatten().collect()
 }
 
 /// Display list entries of some entities.

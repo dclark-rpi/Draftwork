@@ -335,18 +335,20 @@ pub fn draw_viewports_gpu(
 ) {
     let views: Vec<View> = entities.iter().filter_map(|e| viewport_view(pv, e)).collect();
     let Some(finest) = views.iter().max_by(|a, b| a.scale.total_cmp(&b.scale)) else { return };
-    cache.update(model, finest, true);
+    cache.update(model, finest, Some(painter.ctx()));
+    // The model seen through viewports changes rarely: the scene follows every change.
     let key = crate::gpu::SceneKey { generation: cache.generation, lineweight: style.lineweight, light_bg: style.light_bg, mask: style.mask };
     if *scene.1 != Some(key) || scene.0.is_none() {
         *scene.0 = Some(std::sync::Arc::new(crate::gpu::Scene::build(cache, &style)));
         *scene.1 = Some(key);
+        cache.dirty.clear();
     }
     let Some(s) = scene.0.clone() else { return };
     let ppp = painter.ctx().pixels_per_point();
     for (i, mv) in views.iter().enumerate() {
         let clipped = painter.with_clip_rect(mv.rect.intersect(clip));
         clipped.add(crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i)).shape(mv.rect));
-        Raster::new(&clipped, mv, style).draw_overlay(cache, &s.overlay);
+        Raster::new(&clipped, mv, style).draw_overlay(cache, &cache.overlay);
     }
 }
 
@@ -361,7 +363,7 @@ pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: 
         let vr = Rect::from_two_pos(pv.w2s(c[0]), pv.w2s(c[2]));
         let mv = View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr };
         let clipped = painter.with_clip_rect(vr.intersect(clip));
-        cache.update(model, &mv, false);
+        cache.update(model, &mv, None);
         Raster::new(&clipped, &mv, style).draw_cache(cache, &[]);
         cache.invalidate();
     }

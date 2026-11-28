@@ -55,7 +55,12 @@ intersections, TRIM/EXTEND and hit testing: every complex entity is split into c
 - **Display list** (`render.rs`): every entity becomes `DrawItem`s (polylines, fills,
   texts, points) with colors and linetypes already resolved (ByLayer, ByBlock, layer 0
   inside blocks). It is GUI independent: the screen and the PDF plotter share it.
-- **Spatial index** (`spatial.rs`): a lazy uniform grid for picking, snaps and culling.
+- **Spatial index** (`spatial.rs`): a lazy uniform grid for picking, snaps and culling,
+  updated with the changed entities after an edit (rebuilt when an entity is inserted
+  in the middle of the drawing order or many were removed).
+- **Change log**: every revision of the document records the model space entities it
+  changed (`None` for changes of layers, blocks or styles); `changes_since` gives them
+  to the renderer and the spatial index. Each document instance has its own `uid`.
 - **Snaps** (`snap.rs`): OSNAP search on the nearby entities, inside blocks too.
 
 ## smartcad-dxf
@@ -119,12 +124,17 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
 - `canvas.rs`: view, zoom/pan, OSNAP/ORTHO/POLAR/OTRACK, window/crossing selection, grips.
 - `raster.rs`: the display list cache (built in parallel, one entry per entity) and its
   drawing with egui: texts, points, infinite lines, highlights of texts and fills, and
-  everything when the GPU is not available.
+  everything when the GPU is not available. Edits update only the entities named by
+  the document change log (`Document::changes_since`); a zoom needing another chord
+  tolerance rebuilds the list in a background thread from `Document::render_snapshot`
+  (the document without its undo history), adopted when ready.
 - `gpu.rs`: GPU drawing (wgpu paint callback). The lines (instanced quads widened in
   the vertex shader, antialiased) and the fills of the display list are uploaded once,
   in coordinates relative to the drawing center; a frame writes only the view uniforms.
   The draw order is kept by alternating runs of lines and fills; the selection is the
-  same lines drawn again with the highlight colour. Each pass of a frame (drawing,
+  same lines drawn again with the highlight colour. Edited entities are hidden in the
+  base scene (their bytes zeroed in the GPU buffers) and drawn by a delta scene; the
+  base is rebuilt when the edits exceed a quarter of the drawing. Each pass of a frame (drawing,
   highlights, layout viewports, plot preview) has its own uniform slot.
   `SMARTCAD_NO_GPU=1` forces the egui drawing; `SMARTCAD_PROFILE=1` writes frame times
   to `%TEMP%\smartcad_profile.txt` (with `_SELECT`, `_LAYOUT`, `_NOZOOM` variants).
