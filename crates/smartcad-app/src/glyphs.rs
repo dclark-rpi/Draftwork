@@ -12,7 +12,7 @@ use std::sync::Mutex;
 /// A fast hasher for the small integer keys of the glyph caches (the default one
 /// is made for untrusted keys and costs most of the text layout time).
 #[derive(Default)]
-struct FastHasher(u64);
+pub(crate) struct FastHasher(u64);
 
 impl std::hash::Hasher for FastHasher {
     fn finish(&self) -> u64 {
@@ -37,7 +37,7 @@ impl std::hash::Hasher for FastHasher {
     }
 }
 
-type Fast = std::hash::BuildHasherDefault<FastHasher>;
+pub(crate) type Fast = std::hash::BuildHasherDefault<FastHasher>;
 
 /// Font, glyph id and glyph of a character (`None`: no font has it).
 type Found = Option<(usize, GlyphId, Glyph)>;

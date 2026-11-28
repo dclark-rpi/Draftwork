@@ -47,9 +47,88 @@ pub enum Prim {
         /// TrueType font file of the text style (e.g. "arial.ttf"); `None` = default font.
         font: Option<Shared<str>>,
     },
+    /// Text line of an SHX font: the renderers draw the strokes of its glyphs
+    /// ([`ShxText::paths`], or each glyph once on the GPU with [`ShxText::chars`]).
+    Shx(Shared<ShxText>),
     Dot { pos: Point2 },
     /// Infinite line or ray: clipped to the view by the renderer.
     Infinite { base: Point2, dir: Vec2, ray: bool },
+}
+
+/// A text line with an SHX font, placed as a [`Prim::Text`].
+#[derive(Clone, Debug)]
+pub struct ShxText {
+    pub font: Shared<crate::shx::ShxFont>,
+    pub anchor: Point2,
+    pub angle: f64,
+    pub height: f64,
+    pub width_factor: f64,
+    pub h_frac: f64,
+    pub v_pos: TextVPos,
+    pub fit_width: Option<f64>,
+    pub text: String,
+}
+
+impl PartialEq for ShxText {
+    fn eq(&self, o: &Self) -> bool {
+        Shared::ptr_eq(&self.font, &o.font)
+            && self.anchor == o.anchor
+            && self.angle == o.angle
+            && self.height == o.height
+            && self.width_factor == o.width_factor
+            && self.h_frac == o.h_frac
+            && self.v_pos == o.v_pos
+            && self.fit_width == o.fit_width
+            && self.text == o.text
+    }
+}
+
+impl ShxText {
+    /// The glyphs of the text with the affine map from font units to the drawing
+    /// (a point `p` of a glyph is at `origin + ax * p.x + ay * p.y`). Same placement
+    /// rules as the PDF writer: horizontal fraction, vertical position, fit width.
+    pub fn chars(&self, mut f: impl FnMut(&crate::shx::Glyph, Point2, Vec2, Vec2)) {
+        let wf = self.width_factor.max(0.01);
+        let s = self.height / self.font.above;
+        self.font.with_glyphs(&self.text, |glyphs| {
+            let advance = |g: &Option<&crate::shx::Glyph>| match g {
+                Some(g) => g.advance * s * wf,
+                None => self.height * 0.6 * wf,
+            };
+            let w: f64 = glyphs.iter().map(advance).sum();
+            let (sx, w) = match self.fit_width {
+                Some(fw) if w > 1e-12 => (fw / w, fw),
+                _ => (1.0, w),
+            };
+            let dir = Vec2::from_angle(self.angle);
+            let up = dir.perp();
+            let base = match self.v_pos {
+                TextVPos::Baseline => self.anchor,
+                TextVPos::Bottom => self.anchor + up * (self.height * 0.3),
+                TextVPos::Middle => self.anchor - up * (self.height / 2.0),
+                TextVPos::Top => self.anchor - up * self.height,
+            };
+            let mut origin = base - dir * (self.h_frac * w);
+            let (ax, ay) = (dir * (s * wf * sx), up * s);
+            for g in glyphs {
+                if let Some(g) = g {
+                    f(g, origin, ax, ay);
+                }
+                origin += dir * (advance(g) * sx);
+            }
+        })
+    }
+
+    /// The strokes of the text in drawing coordinates.
+    pub fn paths(&self) -> Vec<Vec<Point2>> {
+        let mut out = vec![];
+        self.chars(|g, o, ax, ay| {
+            for st in &g.strokes {
+                out.push(st.iter().map(|p| o + ax * p.x + ay * p.y).collect());
+            }
+        });
+        out
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -390,28 +469,10 @@ fn with_font(p: Prim, f: Option<Shared<str>>) -> Prim {
     }
 }
 
-/// Converts a text primitive into the strokes of an SHX font (same placement rules as
-/// the PDF writer: horizontal fraction, vertical position, fit width).
-fn shx_prims(font: &crate::shx::ShxFont, p: Prim) -> Vec<Prim> {
+/// A text primitive drawn with an SHX font.
+fn shx_prims(font: &Shared<crate::shx::ShxFont>, p: Prim) -> Vec<Prim> {
     let Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, .. } = p else { return vec![p] };
-    let (strokes, w) = crate::shx::layout(font, &text, height, width_factor.max(0.01));
-    let (sx, w) = match fit_width {
-        Some(fw) if w > 1e-12 => (fw / w, fw),
-        _ => (1.0, w),
-    };
-    let dir = Vec2::from_angle(angle);
-    let up = dir.perp();
-    let base = match v_pos {
-        TextVPos::Baseline => anchor,
-        TextVPos::Bottom => anchor + up * (height * 0.3),
-        TextVPos::Middle => anchor - up * (height / 2.0),
-        TextVPos::Top => anchor - up * height,
-    };
-    let origin = base - dir * (h_frac * w);
-    strokes
-        .into_iter()
-        .map(|s| Prim::Path { pts: s.into_iter().map(|q| origin + dir * (q.x * sx) + up * q.y).collect(), closed: false, width: 0.0 })
-        .collect()
+    vec![Prim::Shx(Shared::new(ShxText { font: font.clone(), anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text }))]
 }
 
 fn text_prim(t: &Text) -> Prim {

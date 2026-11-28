@@ -364,6 +364,11 @@ impl Collector<'_> {
                     self.ops.push(Op::Fill { loops, color });
                 }
             }
+            Prim::Shx(t) => {
+                for pts in t.paths().into_iter().filter(|p| p.len() >= 2) {
+                    self.ops.push(Op::Stroke { pts: self.pts(&pts), closed: false, width: lw, color, dash: None });
+                }
+            }
             Prim::Dot { pos } => {
                 let c = self.p(*pos);
                 let r = 0.15;

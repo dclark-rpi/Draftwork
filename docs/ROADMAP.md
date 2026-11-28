@@ -95,6 +95,10 @@ in Options; commands and options accepted in both languages.
   and drawn as quads, sharp and antialiased at any zoom and rotation, with the width
   factor of the text style. 20,000 texts: 1.8 ms per frame at any zoom (egui drawing:
   3 to 31 ms, pauses up to 124 ms).
+- **SHX texts on the GPU**: the strokes of each glyph are uploaded once and every
+  character only places them; 20,000 SHX texts (3.6 million segments): scene built in
+  50 ms instead of 215 with the characters expanded into lines, 237 MB of memory
+  instead of 280.
 - Every mouse click is taken, also several in one frame and while the mouse moves
   (points are given on the button press, as in AutoCAD).
 
@@ -132,7 +136,7 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. Base scene rebuilt in the background too; SHX fonts on the GPU.
+5. Base scene rebuilt in the background too.
 6. DWG: native writer of R2004+ files.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.

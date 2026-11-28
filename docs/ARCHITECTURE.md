@@ -136,7 +136,13 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   base scene (their bytes zeroed in the GPU buffers) and drawn by a delta scene; the
   base is rebuilt when the edits exceed a quarter of the drawing. Each pass of a frame (drawing,
   highlights, layout viewports, plot preview) has its own uniform slot.
-  Texts are glyph quads cut out of the atlas of `glyphs.rs`.
+  Texts are glyph quads cut out of the atlas of `glyphs.rs`. SHX texts (`Prim::Shx`,
+  one primitive per text line) are strokes: each glyph used is added once to a
+  library of segments in font units shared by all the scenes, each character is a
+  record with its placement and colour, and the vertex shader reads both from
+  storage buffers (4 bytes per segment of a character instead of a 28 byte line).
+  Without storage buffers in the vertex stage (or with `SMARTCAD_NO_GPU_SHX=1`) the
+  characters are expanded into lines.
 - `glyphs.rs`: the glyph atlas of the GPU texts. Each glyph of the TrueType fonts
   (the text style font, Arial, the interface font as fallbacks; read with
   `ab_glyph`) is rasterized once at 64 px and stored as a signed distance field

@@ -10,6 +10,13 @@
 //! out of the distance field atlas of `glyphs.rs`; points and infinite lines stay
 //! with egui (`Raster::draw_overlay`).
 //!
+//! SHX texts are strokes: each glyph is uploaded once (segments in font units, in
+//! a GPU library shared by all the scenes) and each character of a text is a record
+//! with its placement (origin and axes) and colour; the vertex shader reads both
+//! from storage buffers, so a segment of a character costs 8 bytes instead of a
+//! line instance. Without storage buffers in the vertex stage the characters are
+//! expanded into lines.
+//!
 //! An edit does not rebuild the whole scene: the edited entities are hidden in the
 //! base scene (their bytes in the GPU buffers are zeroed) and drawn by a small
 //! delta scene; the base is rebuilt when the delta grows large.
@@ -52,6 +59,68 @@ struct TextInst {
     color: [u8; 4],
 }
 
+/// A character of an SHX text: a point `p` of its glyph is drawn at
+/// `o + ax * p.x + ay * p.y` (relative to the scene origin).
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct ShxChar {
+    o: [f32; 2],
+    ax: [f32; 2],
+    ay: [f32; 2],
+    color: [u8; 4],
+    width: f32,
+    /// First segment of the glyph in the library.
+    glyph: u32,
+    /// Instance of the first segment of the character in the scene.
+    first: u32,
+}
+
+/// A segment of an SHX character: its character record (the segment of the glyph
+/// is `glyph + instance - first`).
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct ShxRef {
+    chr: u32,
+}
+
+/// The segments of the SHX glyphs used so far, in font units, shared by all the
+/// scenes (uploaded again when glyphs are added).
+#[derive(Default)]
+struct ShxLib {
+    segs: Vec<[f32; 4]>,
+    /// Glyph (address in the font cache, where it stays) → its segments.
+    glyphs: HashMap<usize, (u32, u32), crate::glyphs::Fast>,
+    version: u64,
+}
+
+impl ShxLib {
+    fn glyph(&mut self, g: &smartcad_core::shx::Glyph) -> (u32, u32) {
+        let key = g as *const _ as usize;
+        if let Some(r) = self.glyphs.get(&key) {
+            return *r;
+        }
+        let start = self.segs.len() as u32;
+        for st in &g.strokes {
+            for k in st.windows(2) {
+                self.segs.push([k[0].x as f32, k[0].y as f32, k[1].x as f32, k[1].y as f32]);
+            }
+        }
+        let r = (start, self.segs.len() as u32 - start);
+        self.glyphs.insert(key, r);
+        self.version += 1;
+        r
+    }
+}
+
+fn shx_lib() -> &'static std::sync::Mutex<ShxLib> {
+    static L: std::sync::OnceLock<std::sync::Mutex<ShxLib>> = std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Whether the SHX characters are drawn from the glyph library (storage buffers in
+/// the vertex shader); otherwise they are expanded into lines.
+static SHX_GPU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Vtx {
@@ -87,6 +156,7 @@ enum Run {
     Segs(Range<u32>),
     Tris(Range<u32>),
     Texts(Range<u32>),
+    Shx(Range<u32>),
 }
 
 /// Lines and glyphs of some entities, sorted and merged (highlight pass).
@@ -94,14 +164,24 @@ enum Run {
 pub struct Ranges {
     segs: Vec<Range<u32>>,
     texts: Vec<Range<u32>>,
+    shx: Vec<Range<u32>>,
 }
 
-/// Line and fill ranges of an entity in a scene.
+/// Line, fill and glyph ranges of an entity in a scene (SHX: its segments and its
+/// characters).
 #[derive(Clone, Debug)]
 pub struct Parts {
     segs: Range<u32>,
     tris: Range<u32>,
     texts: Range<u32>,
+    shx: Range<u32>,
+    chars: Range<u32>,
+}
+
+impl Parts {
+    fn is_empty(&self) -> bool {
+        self.segs.is_empty() && self.tris.is_empty() && self.texts.is_empty() && self.chars.is_empty()
+    }
 }
 
 /// The drawing as GPU geometry: the whole cache (base scene) or only the entities
@@ -112,6 +192,8 @@ pub struct Scene {
     segs: Vec<Seg>,
     tris: Vec<Vtx>,
     texts: Vec<TextInst>,
+    shx: Vec<ShxRef>,
+    chars: Vec<ShxChar>,
     runs: Vec<Run>,
     /// Lines, fills and glyphs of each entity.
     parts: HashMap<EntityId, Parts>,
@@ -145,9 +227,12 @@ impl Scene {
         let rel = |p: &Point2| [(p.x - origin.x) as f32, (p.y - origin.y) as f32];
         let mut s = Scene { origin, generation, ..Default::default() };
         let mut atlas = crate::glyphs::atlas().lock().unwrap_or_else(|e| e.into_inner());
+        let mut lib = shx_lib().lock().unwrap_or_else(|e| e.into_inner());
+        let shx_gpu = SHX_GPU.load(std::sync::atomic::Ordering::Relaxed);
         let mut quads = Vec::new();
         for c in entries {
             let (seg0, tri0, txt0) = (s.segs.len() as u32, s.tris.len() as u32, s.texts.len() as u32);
+            let (shx0, chr0) = (s.shx.len() as u32, s.chars.len() as u32);
             for (it, mesh) in c.items.iter().zip(&c.meshes) {
                 let color = if it.color == MASK_RGB { style.mask } else { color32(it.color, style.light_bg) }.to_array();
                 match &it.prim {
@@ -212,11 +297,45 @@ impl Scene {
                         }
                         s.push_run(2, start, s.texts.len());
                     }
+                    Prim::Shx(t) => {
+                        let width = stroke_width(style, it);
+                        if shx_gpu {
+                            let start = s.shx.len();
+                            t.chars(|gl, o, ax, ay| {
+                                let (g0, n) = lib.glyph(gl);
+                                if n == 0 {
+                                    return;
+                                }
+                                let chr = s.chars.len() as u32;
+                                let first = s.shx.len() as u32;
+                                s.chars.push(ShxChar { o: rel(&o), ax: [ax.x as f32, ax.y as f32], ay: [ay.x as f32, ay.y as f32], color, width, glyph: g0, first });
+                                s.shx.resize(s.shx.len() + n as usize, ShxRef { chr });
+                            });
+                            s.push_run(3, start, s.shx.len());
+                        } else {
+                            let start = s.segs.len();
+                            for pts in t.paths() {
+                                for k in pts.windows(2) {
+                                    s.segs.push(Seg { a: rel(&k[0]), b: rel(&k[1]), color, width: [width, 0.0] });
+                                }
+                            }
+                            s.push_run(0, start, s.segs.len());
+                        }
+                    }
                     // Points and infinite lines are drawn by egui.
                     Prim::Dot { .. } | Prim::Infinite { .. } => {}
                 }
             }
-            s.parts.insert(c.id, Parts { segs: seg0..s.segs.len() as u32, tris: tri0..s.tris.len() as u32, texts: txt0..s.texts.len() as u32 });
+            s.parts.insert(
+                c.id,
+                Parts {
+                    segs: seg0..s.segs.len() as u32,
+                    tris: tri0..s.tris.len() as u32,
+                    texts: txt0..s.texts.len() as u32,
+                    shx: shx0..s.shx.len() as u32,
+                    chars: chr0..s.chars.len() as u32,
+                },
+            );
         }
         s
     }
@@ -242,26 +361,32 @@ impl Scene {
             }
             out
         };
-        Ranges { segs: merged(parts.iter().map(|p| p.segs.clone()).collect()), texts: merged(parts.iter().map(|p| p.texts.clone()).collect()) }
+        Ranges {
+            segs: merged(parts.iter().map(|p| p.segs.clone()).collect()),
+            texts: merged(parts.iter().map(|p| p.texts.clone()).collect()),
+            shx: merged(parts.iter().map(|p| p.shx.clone()).collect()),
+        }
     }
 
     /// Lines and fills of some entities (to hide them in the base scene).
     pub fn parts_of(&self, ids: &[EntityId]) -> Vec<Parts> {
-        ids.iter().filter_map(|id| self.parts.get(id)).filter(|p| !p.segs.is_empty() || !p.tris.is_empty() || !p.texts.is_empty()).cloned().collect()
+        ids.iter().filter_map(|id| self.parts.get(id)).filter(|p| !p.is_empty()).cloned().collect()
     }
 
-    /// Extends the last run or starts one; `kind`: 0 lines, 1 fills, 2 glyphs.
+    /// Extends the last run or starts one; `kind`: 0 lines, 1 fills, 2 glyphs, 3 SHX
+    /// segments.
     fn push_run(&mut self, kind: u8, start: usize, end: usize) {
         if start == end {
             return;
         }
         let r = start as u32..end as u32;
         match (self.runs.last_mut(), kind) {
-            (Some(Run::Segs(last)), 0) | (Some(Run::Tris(last)), 1) | (Some(Run::Texts(last)), 2) if last.end == r.start => last.end = r.end,
+            (Some(Run::Segs(last)), 0) | (Some(Run::Tris(last)), 1) | (Some(Run::Texts(last)), 2) | (Some(Run::Shx(last)), 3) if last.end == r.start => last.end = r.end,
             _ => self.runs.push(match kind {
                 0 => Run::Segs(r),
                 1 => Run::Tris(r),
-                _ => Run::Texts(r),
+                2 => Run::Texts(r),
+                _ => Run::Shx(r),
             }),
         }
     }
@@ -314,6 +439,31 @@ struct SegOut {
 fn vs_seg(@builtin(vertex_index) vi: u32,
           @location(0) a: vec2<f32>, @location(1) b: vec2<f32>,
           @location(2) color: vec4<f32>, @location(3) w: vec2<f32>) -> SegOut {
+    return seg_vertex(vi, a, b, color, w);
+}
+
+struct ShxChar {
+    o: vec2<f32>,
+    ax: vec2<f32>,
+    ay: vec2<f32>,
+    color: u32,
+    width: f32,
+    glyph: u32,
+    first: u32,
+};
+@group(2) @binding(0) var<storage, read> shx_segs: array<vec4<f32>>;
+@group(2) @binding(1) var<storage, read> shx_chars: array<ShxChar>;
+
+@vertex
+fn vs_shx(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) chr: u32) -> SegOut {
+    let c = shx_chars[chr];
+    let s = shx_segs[c.glyph + ii - c.first];
+    let a = c.o + c.ax * s.x + c.ay * s.y;
+    let b = c.o + c.ax * s.z + c.ay * s.w;
+    return seg_vertex(vi, a, b, unpack4x8unorm(c.color), vec2<f32>(c.width, 0.0));
+}
+
+fn seg_vertex(vi: u32, a: vec2<f32>, b: vec2<f32>, color: vec4<f32>, w: vec2<f32>) -> SegOut {
     let sa = to_pt(a);
     let sb = to_pt(b);
     var dir = sb - sa;
@@ -433,6 +583,10 @@ struct Buffers {
     segs: Option<wgpu::Buffer>,
     tris: Option<wgpu::Buffer>,
     texts: Option<wgpu::Buffer>,
+    shx: Option<wgpu::Buffer>,
+    chars: Option<wgpu::Buffer>,
+    /// Bind group of the characters and the glyph library (and its version).
+    shx_bind: Option<(wgpu::BindGroup, u64)>,
     runs: Vec<Run>,
     last_use: u64,
     /// Number of hidden parts already zeroed in the buffers.
@@ -447,6 +601,10 @@ struct Gpu {
     seg_pipe: wgpu::RenderPipeline,
     tri_pipe: wgpu::RenderPipeline,
     text_pipe: wgpu::RenderPipeline,
+    shx_pipe: Option<wgpu::RenderPipeline>,
+    shx_layout: wgpu::BindGroupLayout,
+    /// The SHX glyph library on the GPU and its version.
+    shx_lib: Option<(wgpu::Buffer, u64)>,
     layout: wgpu::BindGroupLayout,
     /// Glyph atlas: texture layout, sampler, texture bind group and its version.
     tex_layout: wgpu::BindGroupLayout,
@@ -563,7 +721,43 @@ pub fn init(cc: &eframe::CreationContext<'_>) -> bool {
         &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<TextInst>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &text_attrs })],
         wgpu::PrimitiveTopology::TriangleStrip,
     );
-    let gpu = Gpu { seg_pipe, tri_pipe, text_pipe, tex_layout, sampler, atlas: None, atlas_version: 0, layout, slots: vec![], srgb: rs.target_format.is_srgb(), scenes: vec![], uses: 0 };
+    // SHX characters: storage buffers read by the vertex shader.
+    let storage = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::VERTEX,
+        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None },
+        count: None,
+    };
+    let shx_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("smartcad shx"), entries: &[storage(0), storage(1)] });
+    let vertex_storage = rs.adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE)
+        && device.limits().max_storage_buffers_per_shader_stage >= 2
+        && std::env::var_os("SMARTCAD_NO_GPU_SHX").is_none();
+    let shx_pipe = vertex_storage.then(|| {
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("smartcad shx"),
+            bind_group_layouts: &[Some(&layout), Some(&tex_layout), Some(&shx_layout)],
+            immediate_size: 0,
+        });
+        let attrs = wgpu::vertex_attr_array![0 => Uint32];
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("smartcad shx"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_shx"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<ShxRef>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &attrs })],
+            },
+            fragment: Some(wgpu::FragmentState { module: &module, entry_point: Some("fs_seg"), compilation_options: Default::default(), targets: &target }),
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    });
+    SHX_GPU.store(shx_pipe.is_some(), std::sync::atomic::Ordering::Relaxed);
+    let gpu = Gpu { seg_pipe, tri_pipe, text_pipe, shx_pipe, shx_layout, shx_lib: None, tex_layout, sampler, atlas: None, atlas_version: 0, layout, slots: vec![], srgb: rs.target_format.is_srgb(), scenes: vec![], uses: 0 };
     rs.renderer.write().callback_resources.insert(gpu);
     true
 }
@@ -671,6 +865,15 @@ impl egui_wgpu::CallbackTrait for Draw {
                     segs: buffer("smartcad lines", bytemuck::cast_slice(&s.segs)),
                     tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris)),
                     texts: buffer("smartcad texts", bytemuck::cast_slice(&s.texts)),
+                    shx: buffer("smartcad shx", bytemuck::cast_slice(&s.shx)),
+                    chars: (!s.chars.is_empty()).then(|| {
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("smartcad shx chars"),
+                            contents: bytemuck::cast_slice(&s.chars),
+                            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                        })
+                    }),
+                    shx_bind: None,
                     runs: s.runs.clone(),
                     last_use: uses,
                     hidden: 0,
@@ -692,6 +895,10 @@ impl egui_wgpu::CallbackTrait for Draw {
                 if let (Some(buf), false) = (&b.texts, p.texts.is_empty()) {
                     let size = std::mem::size_of::<TextInst>() as u64;
                     queue.write_buffer(buf, p.texts.start as u64 * size, &vec![0u8; p.texts.len() * size as usize]);
+                }
+                if let (Some(buf), false) = (&b.chars, p.chars.is_empty()) {
+                    let size = std::mem::size_of::<ShxChar>() as u64;
+                    queue.write_buffer(buf, p.chars.start as u64 * size, &vec![0u8; p.chars.len() * size as usize]);
                 }
             }
             b.hidden = hide.len();
@@ -735,6 +942,30 @@ impl egui_wgpu::CallbackTrait for Draw {
             }
             a.size
         };
+        // SHX glyph library (grows when texts use new glyphs) and the bind group of
+        // the scene with it.
+        if !s.chars.is_empty() {
+            let lib = shx_lib().lock().unwrap_or_else(|e| e.into_inner());
+            if !lib.segs.is_empty() && g.shx_lib.as_ref().is_none_or(|l| l.1 != lib.version) {
+                let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("smartcad shx glyphs"),
+                    contents: bytemuck::cast_slice(&lib.segs),
+                    usage: wgpu::BufferUsages::STORAGE,
+                });
+                g.shx_lib = Some((buf, lib.version));
+            }
+        }
+        if let (Some((lib, version)), Some(b)) = (&g.shx_lib, g.scenes.iter_mut().find(|b| b.generation == s.generation))
+            && let Some(chars) = &b.chars
+            && b.shx_bind.as_ref().is_none_or(|x| x.1 != *version)
+        {
+            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("smartcad shx"),
+                layout: &g.shx_layout,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: lib.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: chars.as_entire_binding() }],
+            });
+            b.shx_bind = Some((bind, *version));
+        }
         let mut u = self.uniforms;
         u.srgb = if g.srgb { 1.0 } else { 0.0 };
         u.atlas = [atlas_size as f32; 2];
@@ -765,6 +996,14 @@ impl egui_wgpu::CallbackTrait for Draw {
                     pass.draw(0..4, r.clone());
                 }
             }
+            if let (Some(b), Some(pipe), Some((shx, _))) = (&sb.shx, &g.shx_pipe, &sb.shx_bind) {
+                pass.set_pipeline(pipe);
+                pass.set_bind_group(2, shx, &[]);
+                pass.set_vertex_buffer(0, b.slice(..));
+                for r in &ranges.shx {
+                    pass.draw(0..4, r.clone());
+                }
+            }
             return;
         }
         for run in &sb.runs {
@@ -786,6 +1025,14 @@ impl egui_wgpu::CallbackTrait for Draw {
                 Run::Texts(r) => {
                     if let (Some(b), Some(_)) = (&sb.texts, &g.atlas) {
                         pass.set_pipeline(&g.text_pipe);
+                        pass.set_vertex_buffer(0, b.slice(..));
+                        pass.draw(0..4, r.clone());
+                    }
+                }
+                Run::Shx(r) => {
+                    if let (Some(b), Some(pipe), Some((shx, _))) = (&sb.shx, &g.shx_pipe, &sb.shx_bind) {
+                        pass.set_pipeline(pipe);
+                        pass.set_bind_group(2, shx, &[]);
                         pass.set_vertex_buffer(0, b.slice(..));
                         pass.draw(0..4, r.clone());
                     }

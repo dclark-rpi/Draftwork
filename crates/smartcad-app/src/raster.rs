@@ -316,7 +316,7 @@ impl<'a> Raster<'a> {
         for id in ids {
             if let Some(&i) = cache.index.get(id) {
                 for it in &cache.entries[i].items {
-                    if all || !matches!(it.prim, Prim::Path { .. } | Prim::Text { .. }) {
+                    if all || !matches!(it.prim, Prim::Path { .. } | Prim::Text { .. } | Prim::Shx(_)) {
                         self.item(it, Some(glow), extra);
                     }
                 }
@@ -362,6 +362,11 @@ impl<'a> Raster<'a> {
             Prim::Text { anchor, angle, height, width_factor: _, h_frac, v_pos, fit_width, text, font } => {
                 let family = theme::family_for(font.as_deref());
                 self.text(*anchor, *angle, *height, *h_frac, *v_pos, *fit_width, text, color, over.is_some(), family);
+            }
+            Prim::Shx(t) => {
+                for pts in t.paths() {
+                    self.path(&pts, false, None, Stroke::new(w, color));
+                }
             }
             Prim::Dot { pos } => self.point(*pos, color),
             Prim::Infinite { base, dir, ray } => {

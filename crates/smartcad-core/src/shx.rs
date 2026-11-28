@@ -24,7 +24,35 @@ pub struct ShxFont {
     pub below: f64,
     shapes: HashMap<u32, Vec<u8>>,
     unicode: bool,
-    glyphs: Mutex<HashMap<u32, Arc<Glyph>>>,
+    glyphs: Mutex<GlyphCache>,
+}
+
+/// Glyphs built so far (`None`: the font does not have the character); the common
+/// characters are indexed directly.
+#[derive(Debug, Default)]
+struct GlyphCache {
+    low: Vec<Option<Option<Arc<Glyph>>>>,
+    high: HashMap<u32, Option<Arc<Glyph>>>,
+}
+
+/// Characters below this code are cached in a table.
+const LOW: u32 = 0x800;
+
+impl GlyphCache {
+    fn get(&self, code: u32) -> Option<&Option<Arc<Glyph>>> {
+        if code < LOW { self.low.get(code as usize).and_then(|g| g.as_ref()) } else { self.high.get(&code) }
+    }
+
+    fn insert(&mut self, code: u32, g: Option<Arc<Glyph>>) {
+        if code < LOW {
+            if self.low.is_empty() {
+                self.low = vec![None; LOW as usize];
+            }
+            self.low[code as usize] = Some(g);
+        } else {
+            self.high.insert(code, g);
+        }
+    }
 }
 
 /// The 16 standard vector directions (1 unit along X or Y, half units in between).
@@ -97,7 +125,7 @@ impl ShxFont {
         } else {
             return None;
         }
-        Some(ShxFont { name, above: if above > 0.0 { above } else { 8.0 }, below, shapes, unicode, glyphs: Mutex::new(HashMap::new()) })
+        Some(ShxFont { name, above: if above > 0.0 { above } else { 8.0 }, below, shapes, unicode, glyphs: Mutex::new(GlyphCache::default()) })
     }
 
     pub fn load(path: &Path) -> Option<ShxFont> {
@@ -106,17 +134,36 @@ impl ShxFont {
 
     /// Glyph of a character (cached). Missing characters return `None`.
     pub fn glyph(&self, c: char) -> Option<Arc<Glyph>> {
-        let code = c as u32;
-        if let Some(g) = self.glyphs.lock().ok()?.get(&code) {
-            return Some(g.clone());
+        let mut cache = self.glyphs.lock().unwrap_or_else(|e| e.into_inner());
+        self.ensure(&mut cache, c as u32);
+        cache.get(c as u32).cloned().flatten()
+    }
+
+    /// Calls `f` with the glyphs of the characters of a text (missing ones replaced
+    /// by '?', `None` when that is missing too), with one lock of the cache. The
+    /// glyphs stay at the same address as long as the font lives.
+    pub fn with_glyphs<R>(&self, text: &str, f: impl FnOnce(&[Option<&Glyph>]) -> R) -> R {
+        let mut cache = self.glyphs.lock().unwrap_or_else(|e| e.into_inner());
+        self.ensure(&mut cache, '?' as u32);
+        for c in text.chars() {
+            self.ensure(&mut cache, c as u32);
         }
-        let def = self.shapes.get(&code)?;
-        let mut st = Interp { pos: Point2::ZERO, scale: 1.0, pen: true, stack: vec![], strokes: vec![], current: vec![], depth: 0 };
-        st.run(self, def);
-        st.flush();
-        let g = Arc::new(Glyph { strokes: st.strokes, advance: st.pos.x });
-        self.glyphs.lock().ok()?.insert(code, g.clone());
-        Some(g)
+        let q = cache.get('?' as u32).and_then(|g| g.as_deref());
+        let glyphs: Vec<Option<&Glyph>> = text.chars().map(|c| cache.get(c as u32).and_then(|g| g.as_deref()).or(q)).collect();
+        f(&glyphs)
+    }
+
+    fn ensure(&self, cache: &mut GlyphCache, code: u32) {
+        if cache.get(code).is_some() {
+            return;
+        }
+        let g = self.shapes.get(&code).map(|def| {
+            let mut st = Interp { pos: Point2::ZERO, scale: 1.0, pen: true, stack: vec![], strokes: vec![], current: vec![], depth: 0 };
+            st.run(self, def);
+            st.flush();
+            Arc::new(Glyph { strokes: st.strokes, advance: st.pos.x })
+        });
+        cache.insert(code, g);
     }
 }
 
@@ -473,6 +520,30 @@ mod tests {
         let (strokes, w) = layout(&f, "AA", 2.0, 1.0);
         assert_eq!(strokes.len(), 2);
         assert!((w - 8.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn placed_text_matches_the_layout() {
+        use crate::render::{ShxText, TextVPos};
+        let f = Arc::new(ShxFont::parse(&tiny_font()).unwrap());
+        let (strokes, w) = layout(&f, "AA", 2.0, 1.0);
+        // Centered on (10, 5).
+        let t = ShxText { font: f.clone(), anchor: Point2::new(10.0, 5.0), angle: 0.0, height: 2.0, width_factor: 1.0, h_frac: 0.5, v_pos: TextVPos::Baseline, fit_width: None, text: "AA".into() };
+        let paths = t.paths();
+        assert_eq!(paths.len(), strokes.len());
+        for (p, s) in paths.iter().zip(&strokes) {
+            for (a, b) in p.iter().zip(s) {
+                assert!(a.approx_eq(Point2::new(b.x + 10.0 - w / 2.0, b.y + 5.0), 1e-9), "{a:?} {b:?}");
+            }
+        }
+        // Fit to twice the width: stretched along the baseline only.
+        let t = ShxText { fit_width: Some(2.0 * w), h_frac: 0.0, anchor: Point2::ZERO, ..t };
+        let max = |v: &[Vec<Point2>], f: fn(&Point2) -> f64| v.iter().flatten().map(f).fold(f64::MIN, f64::max);
+        assert!((max(&t.paths(), |p| p.x) - 2.0 * max(&strokes, |p| p.x)).abs() < 1e-9);
+        assert!((max(&t.paths(), |p| p.y) - max(&strokes, |p| p.y)).abs() < 1e-9);
+        // A missing character ('B', no '?' either) only advances.
+        let t = ShxText { fit_width: None, text: "AB".into(), ..t };
+        assert_eq!(t.paths().len(), 1);
     }
 
     #[test]
