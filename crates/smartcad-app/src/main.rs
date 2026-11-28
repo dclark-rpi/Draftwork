@@ -31,7 +31,27 @@ mod tabs;
 mod theme;
 mod view;
 
+/// Writes panics to `%APPDATA%\SmartCAD\crash.log` (message, place and backtrace) before
+/// the default report, so a crash can be diagnosed afterwards.
+fn install_crash_log() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(dir) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("SmartCAD")) {
+            let _ = std::fs::create_dir_all(&dir);
+            let bt = std::backtrace::Backtrace::force_capture();
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let text = format!("--- SmartCAD {} crash (unix time {secs})\n{info}\n{bt}\n", env!("CARGO_PKG_VERSION"));
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("crash.log")) {
+                use std::io::Write;
+                let _ = f.write_all(text.as_bytes());
+            }
+        }
+        default(info);
+    }));
+}
+
 fn main() -> eframe::Result {
+    install_crash_log();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let file = std::env::args().nth(1).map(std::path::PathBuf::from);
     // As in AutoCAD: title bar integrated in the ribbon (system decorations disabled).

@@ -176,9 +176,12 @@ fn window_body(app: &mut SmartCadApp, ui: &mut Ui, c: &theme::Ui) -> Option<Acti
     // Dragging the header (outside the search box and the close button) moves the window.
     let drag = ui.interact(Rect::from_min_max(header.min, pos2(header.right() - 320.0, header.bottom())), Id::NULL.with("options_drag"), Sense::drag());
     if drag.dragged() {
+        // The delta is read before locking the memory: `drag_delta` reads the input, and
+        // calling it inside `data_mut` would lock the context twice (deadlock).
+        let delta = drag.drag_delta();
         let id = Id::NULL.with("options_offset");
         let off: egui::Vec2 = ui.data(|d| d.get_temp(id)).unwrap_or_default();
-        ui.data_mut(|d| d.insert_temp(id, off + drag.drag_delta()));
+        ui.data_mut(|d| d.insert_temp(id, off + delta));
     }
     if drag.hovered() || drag.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -515,3 +518,4 @@ fn page_body(app: &mut SmartCadApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
         _ => dialogs::aliases_editor(app, ui),
     }
 }
+
