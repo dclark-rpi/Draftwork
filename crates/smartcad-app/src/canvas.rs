@@ -463,35 +463,62 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     app.cache.update(&app.doc, &app.view, app.gpu.then(|| painter.ctx()));
     let t_cache = t_cache.elapsed();
     let style = Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: light, mask: bg };
-    // GPU: the base scene is rebuilt when the cache was rebuilt or the colours
-    // changed, or when the edits since then are many; otherwise the edited entities
-    // are hidden in it and drawn by the delta scene.
+    // GPU: the edited entities are hidden in the base scene and drawn by the delta
+    // scene. The base is rebuilt at once for another document or other colours,
+    // and in a background thread (the current one staying on screen) when the cache
+    // was rebuilt for another zoom or the edits since the base are many.
     if app.gpu {
-        let key = crate::gpu::SceneKey { generation: app.cache.full_generation, lineweight: style.lineweight, light_bg: light, mask: bg };
-        let dirty = app.cache.dirty.len();
-        if app.scene_key != Some(key) || app.scene.is_none() || dirty > 4096 || dirty * 4 > app.cache.entries.len() {
+        let key = crate::gpu::SceneKey { generation: app.cache.epoch, lineweight: style.lineweight, light_bg: light, mask: bg };
+        let mut new_base = false;
+        let done = app.scene_pending.as_mut().map(|p| p.take());
+        if matches!(done, Some(Err(()))) {
+            app.scene_pending = None;
+        }
+        if let Some(Ok(Some((scene, pkey, gens, ms)))) = done {
+            app.scene_pending = None;
+            if pkey == key && app.scene_key == Some(key) {
+                app.scene = Some(std::sync::Arc::new(scene));
+                app.scene_gen = gens;
+                new_base = true;
+                if app.profile.is_some() {
+                    crate::app::profile_note(&format!("background scene {ms:.1} ms"));
+                }
+            }
+        }
+        if app.scene_key != Some(key) || app.scene.is_none() {
             let t = std::time::Instant::now();
             app.scene = Some(std::sync::Arc::new(crate::gpu::Scene::build(&app.cache, &style)));
             app.scene_key = Some(key);
-            app.cache.dirty.clear();
-            app.delta = None;
-            app.hidden = std::sync::Arc::new(vec![]);
-            app.hidden_ids.clear();
-            app.delta_generation = app.cache.generation;
+            app.scene_gen = (app.cache.generation, app.cache.full_generation);
+            app.scene_pending = None;
+            new_base = true;
             if app.profile.is_some() {
                 crate::app::profile_note(&format!("rebuild: cache {:.1} ms, scene {:.1} ms", t_cache.as_secs_f64() * 1000.0, t.elapsed().as_secs_f64() * 1000.0));
             }
-        } else if app.delta_generation != app.cache.generation {
+        } else if app.scene_pending.is_none()
+            && (app.scene_gen.1 != app.cache.full_generation || app.hidden_ids.len() > 4096 || app.hidden_ids.len() * 4 > app.cache.entries.len())
+        {
+            app.scene_pending = Some(crate::gpu::PendingScene::start(&app.cache, style, key, painter.ctx()));
+        }
+        if new_base {
+            app.cache.forget_changes(app.scene_gen.0);
+            app.delta = None;
+            app.hidden = std::sync::Arc::new(vec![]);
+            app.hidden_ids.clear();
+            app.delta_generation = u64::MAX;
+        }
+        if app.delta_generation != app.cache.generation {
             app.delta_generation = app.cache.generation;
             if let Some(base) = app.scene.clone() {
-                let new_ids: Vec<smartcad_core::EntityId> = app.cache.dirty.iter().filter(|id| !app.hidden_ids.contains(id)).copied().collect();
+                let ids: std::collections::HashSet<smartcad_core::EntityId> = app.cache.changed_since(app.scene_gen.0).collect();
+                let new_ids: Vec<smartcad_core::EntityId> = ids.iter().filter(|id| !app.hidden_ids.contains(id)).copied().collect();
                 if !new_ids.is_empty() {
                     let mut h = (*app.hidden).clone();
                     h.extend(base.parts_of(&new_ids));
                     app.hidden = std::sync::Arc::new(h);
                     app.hidden_ids.extend(new_ids);
                 }
-                app.delta = (!app.cache.dirty.is_empty()).then(|| std::sync::Arc::new(crate::gpu::Scene::build_subset(&app.cache, &style, &app.cache.dirty, base.origin)));
+                app.delta = (!ids.is_empty()).then(|| std::sync::Arc::new(crate::gpu::Scene::build_subset(&app.cache, &style, &ids, base.origin)));
             }
         }
     }

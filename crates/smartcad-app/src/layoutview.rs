@@ -341,7 +341,6 @@ pub fn draw_viewports_gpu(
     if *scene.1 != Some(key) || scene.0.is_none() {
         *scene.0 = Some(std::sync::Arc::new(crate::gpu::Scene::build(cache, &style)));
         *scene.1 = Some(key);
-        cache.dirty.clear();
     }
     let Some(s) = scene.0.clone() else { return };
     let ppp = painter.ctx().pixels_per_point();

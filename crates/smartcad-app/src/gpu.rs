@@ -201,33 +201,76 @@ pub struct Scene {
     generation: u64,
 }
 
+/// A finished background scene: the scene, its key, the cache generation and full
+/// generation it was built from, and the build time in ms.
+pub type ReadyScene = (Scene, SceneKey, (u64, u64), f64);
+
+/// A base scene built in a background thread from a snapshot of the cache entries
+/// (shared, so the snapshot costs one pointer per entity).
+pub struct PendingScene {
+    rx: std::sync::mpsc::Receiver<(Scene, f64)>,
+    key: SceneKey,
+    /// Cache generation and full generation of the snapshot.
+    gens: (u64, u64),
+}
+
+impl PendingScene {
+    pub fn start(cache: &RenderCache, style: Style, key: SceneKey, ctx: &egui::Context) -> Self {
+        let entries = cache.entries.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let t = std::time::Instant::now();
+            let scene = Scene::build_entries(&entries, &style);
+            let _ = tx.send((scene, t.elapsed().as_secs_f64() * 1000.0));
+            ctx.request_repaint();
+        });
+        Self { rx, key, gens: (cache.generation, cache.full_generation) }
+    }
+
+    /// The scene when it is ready (with its key, generations and build time in ms);
+    /// `Err` when the build failed.
+    pub fn take(&mut self) -> Result<Option<ReadyScene>, ()> {
+        match self.rx.try_recv() {
+            Ok((s, ms)) => Ok(Some((s, self.key, self.gens, ms))),
+            Err(std::sync::mpsc::TryRecvError::Empty) => Ok(None),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(()),
+        }
+    }
+}
+
 /// Source of unique scene numbers.
 static SCENES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl Scene {
     /// The base scene of the whole display list cache.
     pub fn build(cache: &RenderCache, style: &Style) -> Self {
+        Self::build_entries(&cache.entries, style)
+    }
+
+    /// The base scene of display list entries (also from another thread: the glyph
+    /// atlas and the SHX library are locked for one text at a time, so the frames
+    /// are not held up).
+    pub fn build_entries(entries: &[Arc<Cached>], style: &Style) -> Self {
         let mut bb = BBox::default();
-        for c in &cache.entries {
+        for c in entries {
             if !c.bbox.is_empty() {
                 bb = bb.union(&c.bbox);
             }
         }
         let origin = if bb.is_empty() { Point2::ZERO } else { bb.center() };
-        Self::of(cache.entries.iter(), origin, style)
+        Self::of(entries.iter().map(|c| &**c), origin, style)
     }
 
     /// The delta scene: the entries of `ids`, in the coordinates of the base scene.
     pub fn build_subset(cache: &RenderCache, style: &Style, ids: &HashSet<EntityId>, origin: Point2) -> Self {
-        Self::of(cache.entries.iter().filter(|c| ids.contains(&c.id)), origin, style)
+        Self::of(cache.entries.iter().filter(|c| ids.contains(&c.id)).map(|c| &**c), origin, style)
     }
 
     fn of<'a>(entries: impl Iterator<Item = &'a Cached>, origin: Point2, style: &Style) -> Self {
         let generation = SCENES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let rel = |p: &Point2| [(p.x - origin.x) as f32, (p.y - origin.y) as f32];
         let mut s = Scene { origin, generation, ..Default::default() };
-        let mut atlas = crate::glyphs::atlas().lock().unwrap_or_else(|e| e.into_inner());
-        let mut lib = shx_lib().lock().unwrap_or_else(|e| e.into_inner());
         let shx_gpu = SHX_GPU.load(std::sync::atomic::Ordering::Relaxed);
         let mut quads = Vec::new();
         for c in entries {
@@ -284,6 +327,7 @@ impl Scene {
                     }
                     Prim::Text { anchor, angle, height, width_factor, h_frac, v_pos, fit_width, text, font } => {
                         quads.clear();
+                        let mut atlas = crate::glyphs::atlas().lock().unwrap_or_else(|e| e.into_inner());
                         atlas.layout(font.as_deref(), text, *anchor, *angle, *height, *width_factor, *h_frac, *v_pos, *fit_width, &mut quads);
                         let start = s.texts.len();
                         for q in &quads {
@@ -295,11 +339,13 @@ impl Scene {
                                 color,
                             });
                         }
+                        drop(atlas);
                         s.push_run(2, start, s.texts.len());
                     }
                     Prim::Shx(t) => {
                         let width = stroke_width(style, it);
                         if shx_gpu {
+                            let mut lib = shx_lib().lock().unwrap_or_else(|e| e.into_inner());
                             let start = s.shx.len();
                             t.chars(|gl, o, ax, ay| {
                                 let (g0, n) = lib.glyph(gl);

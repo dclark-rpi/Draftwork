@@ -87,7 +87,8 @@ in Options; commands and options accepted in both languages.
   the view, so panning, zooming, the cursor and moving windows cost the same whatever
   the size of the drawing (20,000 entities: 17.9 → 2.8 ms per frame; whole drawing
   selected: 17 → 3.5 ms). The display list is rebuilt in parallel and only after a
-  4× zoom in, in a background thread while the previous geometry stays on screen;
+  4× zoom in, in a background thread while the previous geometry stays on screen,
+  and so is the GPU base scene (zoom pause with 20,000 SHX texts: 75 → 26 ms);
   an edit updates only the changed entities (display list, spatial index, and a small
   GPU delta scene drawn over the base where they are hidden): an edit per frame on
   20,000 entities costs 5.5 ms instead of 38. Layout viewports, MSPACE and the plot
@@ -137,10 +138,9 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. Base scene rebuilt in the background too.
-6. DWG: native writer of R2004+ files.
-7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
-8. Plugins / scripting (Lua or WASM) and ribbon customization.
+5. DWG: native writer of R2004+ files.
+6. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
+7. Plugins / scripting (Lua or WASM) and ribbon customization.
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.

@@ -133,8 +133,13 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   in coordinates relative to the drawing center; a frame writes only the view uniforms.
   The draw order is kept by alternating runs of lines and fills; the selection is the
   same lines drawn again with the highlight colour. Edited entities are hidden in the
-  base scene (their bytes zeroed in the GPU buffers) and drawn by a delta scene; the
-  base is rebuilt when the edits exceed a quarter of the drawing. Each pass of a frame (drawing,
+  base scene (their bytes zeroed in the GPU buffers) and drawn by a delta scene. The
+  cache records the generation of the last change of each entity, and the delta
+  scene holds the entities changed after the generation its base was built from.
+  The base is rebuilt at once for another document or other colours; after a zoom
+  that rebuilt the cache, or when the edits exceed a quarter of the drawing, it is
+  rebuilt in a background thread from the shared cache entries while the current
+  base and delta stay on screen. Each pass of a frame (drawing,
   highlights, layout viewports, plot preview) has its own uniform slot.
   Texts are glyph quads cut out of the atlas of `glyphs.rs`. SHX texts (`Prim::Shx`,
   one primitive per text line) are strokes: each glyph used is added once to a

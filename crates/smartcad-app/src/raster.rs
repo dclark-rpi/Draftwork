@@ -8,6 +8,7 @@ use smartcad_core::render::{DrawItem, Prim, TextVPos, dash_polyline};
 use smartcad_core::{Document, Entity, EntityId, Rgb};
 use smartcad_geom::{BBox, Point2, Vec2};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Primitives of an entity together with their extents.
 /// Precomputed triangulation of a filled item (world vertices + triangles).
@@ -32,10 +33,11 @@ struct Pending {
 
 /// Display list cache. Edits update only the changed entities; a zoom that needs
 /// another chord tolerance rebuilds it, on the GPU in a background thread while
-/// the previous one stays on screen.
+/// the previous one stays on screen. The entries are shared, so that a GPU scene
+/// can be built from them in another thread.
 #[derive(Default)]
 pub struct RenderCache {
-    pub(crate) entries: Vec<Cached>,
+    pub(crate) entries: Vec<Arc<Cached>>,
     index: HashMap<EntityId, usize>,
     /// Document and revision the entries show.
     uid: u64,
@@ -46,8 +48,14 @@ pub struct RenderCache {
     pub(crate) generation: u64,
     /// Incremented when the whole list is rebuilt (GPU base scene).
     pub(crate) full_generation: u64,
-    /// Entities changed since the last full rebuild (GPU delta scene).
-    pub(crate) dirty: std::collections::HashSet<EntityId>,
+    /// Incremented when the list is rebuilt because the document changed as a whole
+    /// (another document, a layer change): a GPU base scene of an older epoch
+    /// cannot be completed by a delta scene.
+    pub(crate) epoch: u64,
+    /// Generation of the last change of the entities changed by edits (GPU delta
+    /// scene: the entities changed after its base scene was built); see
+    /// [`RenderCache::forget_changes`].
+    pub(crate) changed: HashMap<EntityId, u64>,
     /// (entry, item) drawn by egui on the GPU path: texts, points, infinite lines.
     pub(crate) overlay: Vec<(u32, u32)>,
     pending: Option<Pending>,
@@ -120,6 +128,8 @@ impl RenderCache {
     fn rebuild(&mut self, doc: &Document, tol: f64) {
         let ents: Vec<&Entity> = doc.entities().collect();
         let entries = build_parallel(doc, &ents, tol);
+        self.epoch += 1;
+        self.changed.clear();
         self.set_entries(entries, true);
         (self.uid, self.revision, self.tol, self.valid) = (doc.uid(), doc.revision(), tol, true);
     }
@@ -133,7 +143,7 @@ impl RenderCache {
             return;
         }
         let ents: Vec<&Entity> = doc.entities().filter(|e| changed.contains(&e.id)).collect();
-        let mut fresh: HashMap<EntityId, Cached> = build_parallel(doc, &ents, self.tol).into_iter().map(|c| (c.id, c)).collect();
+        let mut fresh: HashMap<EntityId, Arc<Cached>> = build_parallel(doc, &ents, self.tol).into_iter().map(|c| (c.id, Arc::new(c))).collect();
         // Modified entities that keep their place: replaced in the list.
         let in_place = changed.iter().all(|id| self.index.contains_key(id) && fresh.contains_key(id));
         if in_place {
@@ -141,36 +151,49 @@ impl RenderCache {
                 let i = self.index[&id];
                 self.entries[i] = c;
             }
-            self.dirty.extend(changed);
             self.generation += 1;
             self.overlay = overlay_of(&self.entries);
-            return;
+        } else {
+            // Added or removed entities: the list follows the drawing order again.
+            let mut old: HashMap<EntityId, Arc<Cached>> = std::mem::take(&mut self.entries).into_iter().map(|c| (c.id, c)).collect();
+            let entries = doc
+                .entities()
+                .filter_map(|e| if changed.contains(&e.id) { fresh.remove(&e.id) } else { old.remove(&e.id) })
+                .collect();
+            self.set_shared(entries, false);
         }
-        // Added or removed entities: the list follows the drawing order again.
-        let mut old: HashMap<EntityId, Cached> = std::mem::take(&mut self.entries).into_iter().map(|c| (c.id, c)).collect();
-        let entries = doc
-            .entities()
-            .filter_map(|e| if changed.contains(&e.id) { fresh.remove(&e.id) } else { old.remove(&e.id) })
-            .collect();
-        self.dirty.extend(changed);
-        self.set_entries(entries, false);
+        let g = self.generation;
+        self.changed.extend(changed.into_iter().map(|id| (id, g)));
+    }
+
+    /// The entities changed after generation `since` (see [`RenderCache::changed`]).
+    pub(crate) fn changed_since(&self, since: u64) -> impl Iterator<Item = EntityId> + '_ {
+        self.changed.iter().filter(move |(_, g)| **g > since).map(|(id, _)| *id)
+    }
+
+    /// Forgets the changes up to generation `upto` (a base scene shows them).
+    pub(crate) fn forget_changes(&mut self, upto: u64) {
+        self.changed.retain(|_, g| *g > upto);
     }
 
     /// Replaces the list; `full` when it was rebuilt from scratch.
     fn set_entries(&mut self, entries: Vec<Cached>, full: bool) {
+        self.set_shared(entries.into_iter().map(Arc::new).collect(), full);
+    }
+
+    fn set_shared(&mut self, entries: Vec<Arc<Cached>>, full: bool) {
         self.index = entries.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
         self.entries = entries;
         self.overlay = overlay_of(&self.entries);
         self.generation += 1;
         if full {
             self.full_generation += 1;
-            self.dirty.clear();
         }
     }
 }
 
 /// Items of the list drawn by egui when the GPU draws the lines, fills and texts.
-fn overlay_of(entries: &[Cached]) -> Vec<(u32, u32)> {
+fn overlay_of(entries: &[Arc<Cached>]) -> Vec<(u32, u32)> {
     let mut out = vec![];
     for (e, c) in entries.iter().enumerate() {
         for (i, it) in c.items.iter().enumerate() {

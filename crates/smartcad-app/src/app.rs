@@ -104,7 +104,12 @@ pub struct SmartCadApp {
     /// The drawing is drawn on the GPU (wgpu renderer).
     pub gpu: bool,
     pub scene: Option<std::sync::Arc<crate::gpu::Scene>>,
+    /// Key of the base scene: epoch of the cache and the drawing style.
     pub scene_key: Option<crate::gpu::SceneKey>,
+    /// Cache generation and full generation the base scene was built from.
+    pub scene_gen: (u64, u64),
+    /// Base scene being built in a background thread.
+    pub scene_pending: Option<crate::gpu::PendingScene>,
     /// GPU scene of the entities edited since the base scene was built, and the
     /// parts of the base scene they hide.
     pub delta: Option<std::sync::Arc<crate::gpu::Scene>>,
@@ -215,6 +220,8 @@ impl SmartCadApp {
             gpu: crate::gpu::init(cc) && std::env::var_os("SMARTCAD_NO_GPU").is_none(),
             scene: None,
             scene_key: None,
+            scene_gen: (0, 0),
+            scene_pending: None,
             delta: None,
             delta_generation: 0,
             hidden: Default::default(),
