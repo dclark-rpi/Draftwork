@@ -21,7 +21,7 @@ const SHEETS: [(&str, f64, f64); 5] = [("A4", 297.0, 210.0), ("A3", 420.0, 297.0
 impl SmartCadApp {
     /// True while a paper space layout is being edited.
     pub fn in_layout(&self) -> bool {
-        self.model_doc.is_some()
+        self.model_doc.is_some() || self.mspace.is_some()
     }
 
     /// The document with the model space.
@@ -30,12 +30,27 @@ impl SmartCadApp {
     }
 
     fn layout_block(&self) -> Option<String> {
-        self.active_layout.and_then(|i| self.doc.layouts.get(i)).map(|l| l.block.clone())
+        self.layout_block_of(None)
+    }
+
+    /// Block of the active layout, read from `paper` (or from `doc`).
+    fn layout_block_of(&self, paper: Option<&Document>) -> Option<String> {
+        let d = paper.unwrap_or(&self.doc);
+        self.active_layout.and_then(|i| d.layouts.get(i)).map(|l| l.block.clone())
     }
 
     /// The whole drawing: the model with the paper space being edited stored back.
     pub fn full_document(&self) -> Cow<'_, Document> {
         if let Some(d) = self.outer_with_block() {
+            return Cow::Owned(d);
+        }
+        // A viewport is active: the model is `doc`, the paper space waits in `mspace`.
+        if let (Some(ms), Some(b)) = (&self.mspace, self.layout_block_of(self.mspace.as_ref().map(|m| &m.paper))) {
+            let mut d = self.doc.clone();
+            d.merge_space(&b, &ms.paper);
+            d.file_path = ms.paper.file_path.clone();
+            d.display_name = ms.paper.display_name.clone();
+            d.modified = self.doc.modified || ms.paper.modified;
             return Cow::Owned(d);
         }
         match (&self.model_doc, self.layout_block()) {
@@ -80,6 +95,7 @@ impl SmartCadApp {
 
     /// Goes back to the model space storing the edited paper space. Returns the layout left.
     pub fn leave_layout(&mut self) -> Option<usize> {
+        self.exit_mspace();
         let block = self.layout_block();
         let model = self.model_doc.take()?;
         let tol = self.pick_tol();
@@ -309,8 +325,9 @@ pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: 
 /// with the paper view `pv`; used by the plot preview.
 pub fn draw_layout_content(app: &mut SmartCadApp, painter: &Painter, pv: &View, layout: &Layout, clip: Rect, lineweight: bool) {
     // Paper entities: the live paper space when this layout is being edited.
-    let paper: Vec<Entity> = if app.in_layout() && app.layout_block().is_some_and(|b| b.eq_ignore_ascii_case(&layout.block)) {
-        app.doc.entities().cloned().collect()
+    let live = app.mspace.as_ref().map(|m| &m.paper).unwrap_or(&app.doc);
+    let paper: Vec<Entity> = if app.in_layout() && app.layout_block_of(Some(live)).is_some_and(|b| b.eq_ignore_ascii_case(&layout.block)) {
+        live.entities().cloned().collect()
     } else {
         app.model().block(&layout.block).map(|b| b.entities.clone()).unwrap_or_default()
     };

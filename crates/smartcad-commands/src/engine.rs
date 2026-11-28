@@ -38,6 +38,10 @@ pub enum Request {
     QuickSelect,
     /// Open the attribute editor of a block reference (ATTEDIT).
     AttributeEditor(EntityId),
+    /// Edit the model through a viewport of the active layout (MSPACE).
+    ModelSpace,
+    /// Back to the paper space of the layout (PSPACE).
+    PaperSpace,
     /// Open the block editor on a block, created when missing (BEDIT).
     BlockEditor(String),
     /// Store the block being edited (BSAVE).

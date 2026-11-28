@@ -20,6 +20,7 @@ mod plotdlg;
 mod qselect;
 mod appbar;
 mod attedit;
+mod mspace;
 mod options;
 mod blockedit;
 mod tabledlg;

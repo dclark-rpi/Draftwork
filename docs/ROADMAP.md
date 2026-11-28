@@ -58,7 +58,8 @@ in Options; commands and options accepted in both languages.
 - Integrated title bar, application menu, quick access toolbar, ribbon with the
   Home/Insert/Annotate/View/Manage/Output tabs, split buttons, rich tooltips.
 - **Drawing tabs** (several open files), **Model/Layout** tabs with paper space editing,
-  MVIEW viewports with scale, new/rename/delete layouts and sheet size.
+  MVIEW viewports with scale, new/rename/delete layouts and sheet size; **MSPACE / PSPACE**:
+  the model is edited through a viewport (zoom and pan change the viewport's view).
 - Command line with clickable options and completion, status bar with icons.
 - Context menus (right click, Shift+right click for temporary snaps).
 - Properties palette, Layer manager, Dimension style manager, Options (light/dark theme,
@@ -97,7 +98,7 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-1. Viewport editing from inside (MSPACE), viewport clipping and layer freeze per viewport.
+1. Non-rectangular (clipped) viewports and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Reading the cells of ACAD_TABLE objects written by AutoCAD (today shown as blocks).
 4. Read-only dynamic blocks; multiline attributes.

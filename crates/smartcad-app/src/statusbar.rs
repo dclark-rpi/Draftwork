@@ -62,6 +62,19 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                 }
                 let x0 = ui.cursor().min.x;
                 crate::layoutview::tabs(app, ui);
+                // In a layout: PAPER / MODEL switch (PSPACE / MSPACE), as in AutoCAD.
+                if app.in_layout() {
+                    let ms = app.in_mspace();
+                    let label = if ms { t!("MODEL") } else { t!("PAPER") };
+                    let r = ui.selectable_label(ms, RichText::new(label).size(11.5).strong()).on_hover_text(t!("Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same"));
+                    if r.clicked() {
+                        if ms {
+                            app.exit_mspace();
+                        } else if !app.enter_mspace(None) {
+                            app.engine.print("No viewport in this layout: create one with MVIEW.");
+                        }
+                    }
+                }
                 ui.separator();
                 let sc = |app: &SmartCadApp, a: &str| {
                     let s = app.shortcut_label(a);

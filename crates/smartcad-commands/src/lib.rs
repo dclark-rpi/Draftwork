@@ -134,6 +134,8 @@ pub fn default_registry() -> Registry {
         cmd!("ATTEDIT", ["ATE", "EATTEDIT", "DDATTE"], "Edits the attribute values of a block reference", attrib::AttEditCmd),
         cmd!("ATTSYNC", [], "Updates the attributes of the block references to the definitions", attrib::AttSyncCmd),
         cmd!("BEDIT", ["BE"], "Opens the block editor", attrib::BEditCmd),
+        cmd!("MSPACE", ["MS"], "Edits the model through a viewport of the layout", RequestCmd(Request::ModelSpace)),
+        cmd!("PSPACE", ["PS"], "Back to the paper space of the layout", RequestCmd(Request::PaperSpace)),
         cmd!("BSAVE", [], "Saves the block in the block editor", attrib::BSaveCmd),
         cmd!("BCLOSE", [], "Closes the block editor", attrib::BCloseCmd),
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),

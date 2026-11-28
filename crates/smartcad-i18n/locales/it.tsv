@@ -1178,3 +1178,12 @@ str	Key combinations of commands and actions.	Combinazioni di tasti dei comandi 
 str	Short names typed on the command line, like acad.pgp.	Nomi brevi digitati sulla riga di comando, come acad.pgp.
 str	Language	Lingua
 str	Drawing area	Area di disegno
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	Modifica il modello attraverso una finestra oppure lo spazio carta (MSPACE / PSPACE); lo stesso con un doppio clic dentro o fuori da una finestra
+str	MODEL	MODELLO
+str	PAPER	CARTA
+str	MSPACE works in a layout.	MSPACE funziona in un layout.
+str	No viewport in this layout: create one with MVIEW.	Nessuna finestra in questo layout: crearne una con MVIEW.
+str	Edits the model through a viewport of the layout	Modifica il modello attraverso una finestra del layout
+str	Back to the paper space of the layout	Torna allo spazio carta del layout
+cmd	MSPACE	MSPAZIO	
+cmd	PSPACE	PSPAZIO	

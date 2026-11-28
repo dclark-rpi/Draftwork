@@ -64,6 +64,8 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | WBLOCK | W | writes objects to a new DXF |
 | PURGE | PU | unused blocks and layers |
 | MVIEW | MV | viewport in the active layout: two corners or Fit; scale in the Properties palette |
+| MSPACE | MS | edits the model through a viewport of the layout (also: double click inside it, or MODEL in the status bar) |
+| PSPACE | PS | back to the paper space (also: double click outside the viewport) |
 | PLOT | Ctrl+P | plot dialog (see below) |
 | -PLOT | | plot area on the command line: Extents, Display, Window |
 | COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |

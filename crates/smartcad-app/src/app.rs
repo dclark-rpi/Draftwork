@@ -74,6 +74,10 @@ pub struct SmartCadApp {
     /// While a layout is active `doc` holds its paper space and the drawing with the
     /// model space is kept here (see `enter_layout`).
     pub model_doc: Option<Document>,
+    /// Model edited through a layout viewport (MSPACE).
+    pub mspace: Option<crate::mspace::MSpace>,
+    /// The active viewport was deleted: back to paper space.
+    pub mspace_lost: bool,
     /// Model view and render cache while a layout is active.
     pub model_view: View,
     pub model_cache: RenderCache,
@@ -169,6 +173,8 @@ impl SmartCadApp {
             active_layout: None,
             paper_view: View::default(),
             model_doc: None,
+            mspace: None,
+            mspace_lost: false,
             model_view: View::default(),
             model_cache: RenderCache::default(),
             fonts_tried: Default::default(),
@@ -299,6 +305,9 @@ impl SmartCadApp {
     }
 
     pub fn zoom_extents(&mut self) {
+        if self.zoom_mspace_extents() {
+            return;
+        }
         self.push_view();
         let ext = self.doc.extents();
         if ext.is_empty() {
@@ -321,6 +330,7 @@ impl SmartCadApp {
 
     /// Sets a new document (after opening or creating one).
     pub fn set_document(&mut self, doc: Document) {
+        self.mspace = None;
         self.block_edit = None;
         self.engine.vars.block_editor = None;
         self.model_doc = None;
@@ -376,6 +386,14 @@ impl SmartCadApp {
                 Request::DimStyleManager => self.show_dimstyle = true,
                 Request::WriteBlock { ids, base } => crate::blockdlg::write_block(self, &ids, base),
                 Request::InsertDialog => self.show_insert = true,
+                Request::ModelSpace => {
+                    if !self.in_layout() {
+                        self.engine.print("MSPACE works in a layout.");
+                    } else if !self.in_mspace() && !self.enter_mspace(None) {
+                        self.engine.print("No viewport in this layout: create one with MVIEW.");
+                    }
+                }
+                Request::PaperSpace => self.exit_mspace(),
                 Request::BlockEditor(name) => self.open_block_editor(&name),
                 Request::BlockEditorSave => self.save_block_editor(),
                 Request::BlockEditorClose(save) => self.close_block_editor(save),

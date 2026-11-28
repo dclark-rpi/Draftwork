@@ -15,12 +15,32 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
     egui::CentralPanel::no_frame().show(ui, |ui| {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         app.view.rect = rect;
+        // Model edited through a viewport: the view follows the viewport.
+        if app.mspace_lost {
+            app.mspace_lost = false;
+            app.exit_mspace();
+        }
+        app.sync_mspace_view();
         if app.zoom_extents_pending && rect.width() > 10.0 {
             app.zoom_extents_pending = false;
             app.zoom_extents();
             app.view_history.clear();
         }
         handle_input(app, ui, &resp);
+        // Double click: inside a viewport of the layout, edit the model through it;
+        // outside the active viewport, back to the paper space (as in AutoCAD).
+        if resp.double_clicked() && !app.engine.is_active()
+            && let Some(pos) = resp.interact_pointer_pos()
+        {
+            if let Some(vr) = app.mspace.as_ref().and_then(|m| m.screen_rect()) {
+                if !vr.contains(pos) {
+                    app.exit_mspace();
+                }
+            } else if app.in_layout() {
+                let p = app.view.s2w(pos);
+                app.enter_mspace(Some(p));
+            }
+        }
         if !app.settings.right_click_enter || app.context_osnap {
             resp.context_menu(|ui| crate::menus::canvas_menu(app, ui));
         }
@@ -389,8 +409,21 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     let paper = app.in_layout();
     let bg = if paper { Color32::WHITE } else { Color32::from_rgb(app.settings.canvas_bg[0], app.settings.canvas_bg[1], app.settings.canvas_bg[2]) };
     let light = paper || app.settings.light_canvas();
+    // Model through a viewport: the sheet stays behind, the model is clipped to the viewport.
+    let clipped;
+    let painter = match app.mspace.as_ref().and_then(|m| m.screen_rect()) {
+        Some(vr) => {
+            crate::mspace::draw_background(app, painter);
+            clipped = painter.with_clip_rect(vr.intersect(rect));
+            &clipped
+        }
+        None => painter,
+    };
     if paper {
-        crate::layoutview::draw_sheet(app, painter);
+        // With an active viewport the sheet is already drawn by `draw_background`.
+        if !app.in_mspace() {
+            crate::layoutview::draw_sheet(app, painter);
+        }
     } else {
         painter.rect_filled(rect, 0.0, bg);
         if app.settings.grid {
