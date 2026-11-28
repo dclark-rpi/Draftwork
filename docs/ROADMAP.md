@@ -23,7 +23,8 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - Transaction-based Undo/Redo, OSNAP, GUI-independent display list.
 - Grid **spatial index** for fast queries, picking and snapping.
 - **Text fonts**: SHX shape fonts (read from the AutoCAD installation or from
-  `%APPDATA%\SmartCAD\fonts`) drawn as strokes on screen, PDF and printers; TrueType
+  `%APPDATA%\SmartCAD\fonts`) drawn as strokes on screen, PDF and printers, with
+  extents (selection, zoom and plot extents) measured on their glyphs; TrueType
   fonts of the text styles on screen and on printers (PDF uses Helvetica).
 
 ## DXF (`smartcad-dxf`) ✅

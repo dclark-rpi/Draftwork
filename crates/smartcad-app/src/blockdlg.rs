@@ -12,7 +12,7 @@ use smartcad_geom::{Affine2, BBox, Point2};
 fn block_extents(app: &SmartCadApp, name: &str) -> BBox {
     let ins = Entity::new(Insert::new(name, Point2::ZERO));
     let mut bb = BBox::EMPTY;
-    app.doc.visit_world_kinds(&ins, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&k.local_bbox()));
+    app.doc.visit_world_kinds(&ins, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&app.doc.kind_bbox(k)));
     bb
 }
 

@@ -463,6 +463,13 @@ pub fn font(name: &str) -> Option<Arc<ShxFont>> {
     found
 }
 
+/// Advance of a text line with the font (`height` = cap height): its width along the
+/// baseline, as placed by [`layout`].
+pub fn advance(font: &ShxFont, text: &str, height: f64, width_factor: f64) -> f64 {
+    let s = height / font.above;
+    font.with_glyphs(text, |glyphs| glyphs.iter().map(|g| g.map_or(height * 0.6, |g| g.advance * s)).sum::<f64>() * width_factor)
+}
+
 /// Strokes of a text line with the font, `height` = cap height, starting at the origin
 /// on the baseline and along +X; `width_factor` stretches horizontally. Returns the
 /// strokes and the total advance.

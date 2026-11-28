@@ -581,8 +581,47 @@ impl Document {
     /// Bounding box of an entity that may not belong to the model space (e.g. paper space).
     pub fn compute_bbox(&self, e: &Entity) -> BBox {
         let mut bb = BBox::EMPTY;
-        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&k.local_bbox()));
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| bb = bb.union(&self.kind_bbox(k)));
         bb
+    }
+
+    /// Frame of a TEXT; with an SHX style its width is measured on the glyphs.
+    pub fn text_frame(&self, t: &crate::entity::Text) -> crate::geometry::TextFrame {
+        let natural = self.shx_of(&t.style).map(|f| crate::shx::advance(&f, &crate::text::decode_percent_codes(&t.value), t.height, t.width_factor.max(0.01)));
+        crate::geometry::text_frame_sized(t, natural)
+    }
+
+    /// Frame of an MTEXT; with an SHX style the lines are measured on the glyphs.
+    pub fn mtext_frame(&self, m: &crate::entity::MText) -> crate::geometry::TextFrame {
+        let longest = self.shx_of(&m.style).map(|f| m.plain_lines().iter().map(|l| crate::shx::advance(&f, l, m.height, 1.0)).fold(0.0, f64::max));
+        crate::geometry::mtext_frame_sized(m, longest)
+    }
+
+    /// Bounding box of a leaf geometry (texts measured with their font).
+    pub fn kind_bbox(&self, k: &EntityKind) -> BBox {
+        match k {
+            EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => BBox::from_points(self.text_frame(t).corners()),
+            EntityKind::MText(m) => BBox::from_points(self.mtext_frame(m).corners()),
+            EntityKind::Leader(_) => self.kind_pick_curves(k).iter().fold(BBox::EMPTY, |b, c| b.union(&c.bbox())),
+            _ => k.local_bbox(),
+        }
+    }
+
+    /// Curves used for picking a leaf geometry (texts measured with their font).
+    pub fn kind_pick_curves(&self, k: &EntityKind) -> Vec<Curve> {
+        let frame = |c: [Point2; 4]| crate::geometry::points_to_segments(&[c[0], c[1], c[2], c[3], c[0]]);
+        match k {
+            EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => frame(self.text_frame(t).corners()),
+            EntityKind::MText(m) => frame(self.mtext_frame(m).corners()),
+            EntityKind::Leader(l) => {
+                let mut v = crate::geometry::points_to_segments(&l.vertices);
+                if let Some(m) = &l.text {
+                    v.extend(frame(self.mtext_frame(m).corners()));
+                }
+                v
+            }
+            _ => k.pick_curves(),
+        }
     }
 
     fn recompute_bboxes(&mut self) {
@@ -663,7 +702,7 @@ impl Document {
     /// Picking curves in world coordinates.
     pub fn pick_curves(&self, e: &Entity) -> Vec<Curve> {
         let mut out = Vec::new();
-        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| out.extend(k.pick_curves()));
+        self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| out.extend(self.kind_pick_curves(k)));
         out
     }
 
@@ -714,9 +753,9 @@ impl Document {
         self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| {
             match k {
                 EntityKind::Text(_) | EntityKind::MText(_) => {
-                    if k.local_bbox().contains_point(p) {
+                    if self.kind_bbox(k).contains_point(p) {
                         // Approximation: for rotated texts use the real frame.
-                        let curves = k.pick_curves();
+                        let curves = self.kind_pick_curves(k);
                         let pts: Vec<Point2> = curves.iter().filter_map(|c| c.start_point()).collect();
                         if point_in_polygon(p, &pts) {
                             best = 0.0;
@@ -731,7 +770,7 @@ impl Document {
                 }
                 _ => {}
             }
-            for c in k.pick_curves() {
+            for c in self.kind_pick_curves(k) {
                 best = best.min(c.distance_to(p));
             }
         });

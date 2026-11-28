@@ -165,7 +165,7 @@ impl Document {
     }
 
     /// SHX font of a text style, when the style uses one that can be loaded.
-    fn shx_of(&self, style: &str) -> Option<std::sync::Arc<crate::shx::ShxFont>> {
+    pub(crate) fn shx_of(&self, style: &str) -> Option<std::sync::Arc<crate::shx::ShxFont>> {
         let st = self.text_styles.get(style).or_else(|| self.text_styles.get("Standard"))?;
         crate::shx::font(&st.font)
     }

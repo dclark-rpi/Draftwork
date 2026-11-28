@@ -90,7 +90,7 @@ pub fn spline_points(s: &Spline) -> Vec<Point2> {
     }
 }
 
-fn points_to_segments(pts: &[Point2]) -> Vec<Curve> {
+pub(crate) fn points_to_segments(pts: &[Point2]) -> Vec<Curve> {
     pts.windows(2)
         .filter(|w| w[0] != w[1])
         .map(|w| Curve::Segment { a: w[0], b: w[1] })
@@ -116,9 +116,18 @@ impl TextFrame {
     }
 }
 
+/// Frame of a TEXT with the width estimated from the number of characters.
 pub fn text_frame(t: &Text) -> TextFrame {
+    text_frame_sized(t, None)
+}
+
+/// Frame of a TEXT; `natural` is the measured width of the text at its height and
+/// width factor (fonts with known glyphs), otherwise it is estimated.
+pub fn text_frame_sized(t: &Text, natural: Option<f64>) -> TextFrame {
     let chars = t.value.chars().count().max(1) as f64;
-    let mut width = chars * t.height * TEXT_CHAR_WIDTH * t.width_factor.max(0.01);
+    let estimate = chars * t.height * TEXT_CHAR_WIDTH * t.width_factor.max(0.01);
+    let natural = natural.filter(|w| *w > 1e-12);
+    let mut width = natural.unwrap_or(estimate);
     let mut angle = t.rotation;
     let anchor = t.anchor();
     let mut height = t.height;
@@ -127,7 +136,11 @@ pub fn text_frame(t: &Text) -> TextFrame {
             width = t.insert.distance(p2);
             angle = t.insert.angle_to(p2);
             if t.h_align == HAlign::Aligned {
-                height = width / (chars * TEXT_CHAR_WIDTH);
+                // The height changes with the width (aspect ratio kept).
+                height = match natural {
+                    Some(n) => t.height * width / n,
+                    None => width / (chars * TEXT_CHAR_WIDTH),
+                };
             }
             return TextFrame { origin: t.insert, angle, width, height };
         }
@@ -152,12 +165,20 @@ pub fn text_frame(t: &Text) -> TextFrame {
     TextFrame { origin, angle, width, height }
 }
 
-/// Frame of an MTEXT.
+/// Frame of an MTEXT with the line widths estimated from the number of characters.
 pub fn mtext_frame(m: &MText) -> TextFrame {
+    mtext_frame_sized(m, None)
+}
+
+/// Frame of an MTEXT; `longest` is the measured width of its longest line (fonts
+/// with known glyphs), otherwise it is estimated.
+pub fn mtext_frame_sized(m: &MText, longest: Option<f64>) -> TextFrame {
     let lines = m.plain_lines();
     let n = lines.len().max(1) as f64;
-    let longest = lines.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f64;
-    let est = longest * m.height * TEXT_CHAR_WIDTH;
+    let est = match longest.filter(|w| *w > 1e-12) {
+        Some(w) => w,
+        None => lines.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f64 * m.height * TEXT_CHAR_WIDTH,
+    };
     let width = if m.width > 0.0 { m.width.min(est.max(m.height)) } else { est };
     let height = m.height + (n - 1.0) * m.height * MTEXT_LINE_FACTOR * m.line_spacing;
     let a = m.attachment.clamp(1, 9) - 1;
