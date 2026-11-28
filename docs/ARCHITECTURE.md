@@ -117,7 +117,17 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
 
 ## smartcad-app
 - `canvas.rs`: view, zoom/pan, OSNAP/ORTHO/POLAR/OTRACK, window/crossing selection, grips.
-- `raster.rs`: drawing of the display list with caching and culling.
+- `raster.rs`: the display list cache (built in parallel, one entry per entity) and its
+  drawing with egui: texts, points, infinite lines, highlights of texts and fills, and
+  everything when the GPU is not available.
+- `gpu.rs`: GPU drawing (wgpu paint callback). The lines (instanced quads widened in
+  the vertex shader, antialiased) and the fills of the display list are uploaded once,
+  in coordinates relative to the drawing center; a frame writes only the view uniforms.
+  The draw order is kept by alternating runs of lines and fills; the selection is the
+  same lines drawn again with the highlight colour. Each pass of a frame (drawing,
+  highlights, layout viewports, plot preview) has its own uniform slot.
+  `SMARTCAD_NO_GPU=1` forces the egui drawing; `SMARTCAD_PROFILE=1` writes frame times
+  to `%TEMP%\smartcad_profile.txt` (with `_SELECT`, `_LAYOUT`, `_NOZOOM` variants).
 - `appbar.rs`: application bar used as the title bar (File menu, quick actions, drawing
   tabs, window buttons).
 - `ribbon.rs`: ribbon described as data (groups of commands and a few fixed-width

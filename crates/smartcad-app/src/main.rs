@@ -5,6 +5,7 @@
 #[macro_use]
 extern crate smartcad_i18n;
 
+mod gpu;
 mod app;
 mod blockdlg;
 mod canvas;
@@ -59,7 +60,7 @@ fn main() -> eframe::Result {
     let startup = settings::DraftSettings::load();
     startup.apply_language();
     let native_titlebar = startup.native_titlebar;
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("SmartCAD")
             .with_inner_size([1400.0, 900.0])
@@ -69,5 +70,9 @@ fn main() -> eframe::Result {
             .with_icon(icons::app_icon()),
         ..Default::default()
     };
+    // Profiling measures the real frame cost, not the display refresh.
+    if std::env::var_os("SMARTCAD_PROFILE").is_some() {
+        options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
+    }
     eframe::run_native("SmartCAD", options, Box::new(move |cc| Ok(Box::new(app::SmartCadApp::new(cc, file)))))
 }

@@ -82,6 +82,13 @@ in Options; commands and options accepted in both languages.
   **customizable shortcut keys and aliases**.
 - Grips with stretching (dimensions too), OSNAP, ORTHO, POLAR, **OTRACK**, dynamic input.
 - **Clipboard** Ctrl+C/X/V across drawings, **automatic save** with recovery.
+- **GPU drawing** (wgpu): the geometry is uploaded once and every frame only changes
+  the view, so panning, zooming, the cursor and moving windows cost the same whatever
+  the size of the drawing (20,000 entities: 17.9 → 2.8 ms per frame; whole drawing
+  selected: 17 → 3.5 ms). The display list is rebuilt in parallel and only after a
+  4× zoom in; layout viewports, MSPACE and the plot preview use the same scenes.
+- Every mouse click is taken, also several in one frame and while the mouse moves
+  (points are given on the button press, as in AutoCAD).
 
 ## Commands ✅
 Draw: LINE, PLINE, CIRCLE, ARC, RECTANG (center, dimensions), POLYGON, ELLIPSE,
@@ -117,7 +124,8 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
+5. Display list rebuilt in the background (no pause after a large zoom in); texts on
+   the GPU.
 6. DWG: native writer of R2004+ files.
 7. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 8. Plugins / scripting (Lua or WASM) and ribbon customization.

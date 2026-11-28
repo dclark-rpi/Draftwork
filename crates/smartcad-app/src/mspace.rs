@@ -185,7 +185,11 @@ pub fn draw_background(app: &mut SmartCadApp, painter: &Painter) {
     let style = Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: true, mask: Color32::WHITE };
     // The other viewports, as on the sheet.
     let others: Vec<Entity> = ms.paper.entities().filter(|e| e.id != ms.viewport && matches!(&e.kind, EntityKind::Viewport(v) if v.id > 1)).cloned().collect();
-    crate::layoutview::draw_viewports(painter, &pv, &others, &app.doc, &mut app.model_cache, rect, style);
+    if app.gpu {
+        crate::layoutview::draw_viewports_gpu(painter, &pv, &others, &app.doc, &mut app.model_cache, (&mut app.model_scene, &mut app.model_scene_key), rect, style, crate::gpu::Slot::VIEWPORTS);
+    } else {
+        crate::layoutview::draw_viewports(painter, &pv, &others, &app.doc, &mut app.model_cache, rect, style);
+    }
     // Paper space entities, faded.
     let paper: Vec<Entity> = ms.paper.entities().filter(|e| !matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)).cloned().collect();
     let faded = painter.clone();

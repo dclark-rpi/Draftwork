@@ -550,7 +550,9 @@ fn paint_sheet(app: &mut SmartCadApp, dlg: &PlotDialog, painter: &egui::Painter,
         // Paper space at 1:1: paper mm -> pixels, origin at the sheet's lower-left corner.
         let pv = View { center: Point2::new(pw / 2.0, ph / 2.0), scale: px_per_mm as f64, rect: sheet };
         crate::layoutview::draw_layout_content(app, painter, &pv, &l, sheet, lw);
-        app.cache.invalidate();
+        if !app.gpu {
+            app.cache.invalidate();
+        }
         return;
     }
     let m = dlg.settings.margin_mm as f32 * px_per_mm;
@@ -567,18 +569,34 @@ fn paint_sheet(app: &mut SmartCadApp, dlg: &PlotDialog, painter: &egui::Painter,
     let flip = if st.upside_down { -1.0 } else { 1.0 };
     let view = View { center: c, scale: k * px_per_mm as f64, rect: sheet.translate(shift) };
     let clipped = painter.with_clip_rect(printable);
-    app.cache.update(&app.doc, &view);
+    // On the GPU the preview reuses the display list of the canvas (no rebuild).
+    if !app.gpu {
+        app.cache.update(&app.doc, &view, false);
+    }
     let style = Style { lineweight: lw, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: true, mask: Color32::WHITE };
     if flip < 0.0 {
         // Upside-down: the preview shows the area outline only, rotated content is in the PDF.
         clipped.text(sheet.center(), egui::Align2::CENTER_CENTER, "∀", egui::FontId::proportional(28.0), Color32::from_rgb(200, 200, 210));
+    } else if app.gpu {
+        let key = crate::gpu::SceneKey { generation: app.cache.generation, lineweight: lw, light_bg: true, mask: Color32::WHITE };
+        if app.plot_scene_key != Some(key) || app.plot_scene.is_none() {
+            app.plot_scene = Some(std::sync::Arc::new(crate::gpu::Scene::build(&app.cache, &style)));
+            app.plot_scene_key = Some(key);
+        }
+        if let Some(s) = app.plot_scene.clone() {
+            let ppp = clipped.ctx().pixels_per_point();
+            clipped.add(crate::gpu::Draw::new(s.clone(), &view, ppp).slot(crate::gpu::Slot(crate::gpu::Slot::PREVIEW)).shape(view.rect));
+            Raster::new(&clipped, &view, style).draw_overlay(&app.cache, &s.overlay);
+        }
     } else {
         Raster::new(&clipped, &view, style).draw_cache(&app.cache, &[]);
     }
     let a = st.area;
     let r = Rect::from_two_pos(view.w2s(a.min), view.w2s(a.max));
     clipped.rect_stroke(r, 0.0, Stroke::new(1.0, theme::ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Middle);
-    app.cache.invalidate();
+    if !app.gpu {
+        app.cache.invalidate();
+    }
 }
 
 /// Full window preview, as the AutoCAD "Preview..." button. Returns true when plotted.

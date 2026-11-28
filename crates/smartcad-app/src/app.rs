@@ -97,6 +97,20 @@ pub struct SmartCadApp {
     pub polar_track: Option<(Point2, f64)>,
     pub hover: Option<EntityId>,
     pub window_start: Option<Point2>,
+    /// Screen position of a left button press on the drawing waiting for its
+    /// release (selection: click or window drag).
+    pub primary_press: Option<egui::Pos2>,
+    pub profile: Option<Profile>,
+    /// The drawing is drawn on the GPU (wgpu renderer).
+    pub gpu: bool,
+    pub scene: Option<std::sync::Arc<crate::gpu::Scene>>,
+    pub scene_key: Option<crate::gpu::SceneKey>,
+    /// GPU scene of the model seen through the layout viewports.
+    pub model_scene: Option<std::sync::Arc<crate::gpu::Scene>>,
+    pub model_scene_key: Option<crate::gpu::SceneKey>,
+    /// GPU scene of the model space plot preview (light background).
+    pub plot_scene: Option<std::sync::Arc<crate::gpu::Scene>>,
+    pub plot_scene_key: Option<crate::gpu::SceneKey>,
     pub grip: Option<GripDrag>,
     pub pending: Option<Pending>,
     /// Action to run once saving has finished.
@@ -190,6 +204,15 @@ impl SmartCadApp {
             polar_track: None,
             hover: None,
             window_start: None,
+            primary_press: None,
+            profile: Profile::from_env(),
+            gpu: crate::gpu::init(cc) && std::env::var_os("SMARTCAD_NO_GPU").is_none(),
+            scene: None,
+            scene_key: None,
+            model_scene: None,
+            model_scene_key: None,
+            plot_scene: None,
+            plot_scene_key: None,
             grip: None,
             pending: None,
             after_save: None,
@@ -734,6 +757,7 @@ impl eframe::App for SmartCadApp {
             self.step_macro();
         }
 
+        let t0 = std::time::Instant::now();
         crate::appbar::show(self, ui);
         ribbon::show(self, ui);
         crate::blockedit::show_bar(self, ui);
@@ -746,7 +770,9 @@ impl eframe::App for SmartCadApp {
         if self.settings.show_properties {
             dialogs::properties_panel(self, ui);
         }
+        let t1 = std::time::Instant::now();
         canvas::show(self, ui);
+        let t2 = std::time::Instant::now();
         dialogs::windows(self, &ctx);
         plotdlg::show(self, &ctx);
         crate::blockdlg::show(self, &ctx);
@@ -764,5 +790,90 @@ impl eframe::App for SmartCadApp {
         if self.job.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+        // SMARTCAD_PROFILE_LAYOUT: the first layout (model through the viewports).
+        if self.profile.is_some() && !self.in_layout() && !self.doc.layouts.is_empty() && self.doc.entity_count() > 0 && std::env::var_os("SMARTCAD_PROFILE_LAYOUT").is_some() {
+            self.enter_layout(0);
+        }
+        if let Some(p) = self.profile.as_mut() {
+            // SMARTCAD_PROFILE_SELECT: the whole drawing selected (highlight cost).
+            if self.selection.is_empty() && std::env::var_os("SMARTCAD_PROFILE_SELECT").is_some() {
+                self.selection = self.doc.entities().map(|e| e.id).collect();
+            }
+            // Every report, zoom in by 2 at the center (6 levels, then back).
+            // SMARTCAD_PROFILE_NOZOOM: the view stays still.
+            if p.frame(t1 - t0, t2 - t1, t2.elapsed(), self.doc.entity_count()) && std::env::var_os("SMARTCAD_PROFILE_NOZOOM").is_none() {
+                let c = self.view.rect.center();
+                if p.reports % 6 == 0 {
+                    self.zoom_extents();
+                } else {
+                    self.view.zoom_at(c, 2.0);
+                }
+            }
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// Appends a line to the profile file.
+pub fn profile_note(line: &str) {
+    let path = std::env::temp_dir().join("smartcad_profile.txt");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        use std::io::Write;
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// Frame timing written to `%TEMP%/smartcad_profile.txt` when the environment
+/// variable SMARTCAD_PROFILE is set (the drawing is repainted continuously).
+#[derive(Default)]
+pub struct Profile {
+    frames: u32,
+    panels: f64,
+    canvas: f64,
+    rest: f64,
+    last: Option<std::time::Instant>,
+    interval: f64,
+    worst: f64,
+    reports: u32,
+}
+
+impl Profile {
+    pub fn from_env() -> Option<Self> {
+        std::env::var_os("SMARTCAD_PROFILE").map(|_| Self::default())
+    }
+
+    /// Adds a frame; true when a report was written.
+    fn frame(&mut self, panels: std::time::Duration, canvas: std::time::Duration, rest: std::time::Duration, entities: usize) -> bool {
+        let now = std::time::Instant::now();
+        if let Some(l) = self.last {
+            let dt = (now - l).as_secs_f64() * 1000.0;
+            self.interval += dt;
+            self.worst = self.worst.max(dt);
+        }
+        self.last = Some(now);
+        self.frames += 1;
+        self.panels += panels.as_secs_f64() * 1000.0;
+        self.canvas += canvas.as_secs_f64() * 1000.0;
+        self.rest += rest.as_secs_f64() * 1000.0;
+        if self.frames == 120 {
+            let n = self.frames as f64;
+            let line = format!(
+                "[{entities} ent, zoom step {}] frame {:.2} ms (worst {:.2}) | panels {:.2} | canvas {:.2} | windows {:.2}\n",
+                self.reports % 6,
+                self.interval / (n - 1.0),
+                self.worst,
+                self.panels / n,
+                self.canvas / n,
+                self.rest / n
+            );
+            let path = std::env::temp_dir().join("smartcad_profile.txt");
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                use std::io::Write;
+                let _ = f.write_all(line.as_bytes());
+            }
+            *self = Self { last: self.last, reports: self.reports + 1, ..Default::default() };
+            return true;
+        }
+        false
     }
 }

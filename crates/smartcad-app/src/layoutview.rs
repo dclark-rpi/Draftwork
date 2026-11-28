@@ -301,7 +301,53 @@ pub fn draw_sheet(app: &mut SmartCadApp, painter: &Painter) {
     let viewports: Vec<Entity> = app.doc.entities().filter(|e| matches!(&e.kind, EntityKind::Viewport(v) if v.id > 1)).cloned().collect();
     let Some(model) = app.model_doc.as_ref() else { return };
     let style = Style { lineweight: app.settings.lineweight, pdmode: model.header.pdmode, pdsize: model.header.pdsize, light_bg: true, mask: Color32::WHITE };
-    draw_viewports(painter, &pv, &viewports, model, &mut app.model_cache, rect, style);
+    if app.gpu {
+        draw_viewports_gpu(painter, &pv, &viewports, model, &mut app.model_cache, (&mut app.model_scene, &mut app.model_scene_key), rect, style, crate::gpu::Slot::VIEWPORTS);
+    } else {
+        draw_viewports(painter, &pv, &viewports, model, &mut app.model_cache, rect, style);
+    }
+}
+
+/// The view of the model inside a viewport, with its screen rectangle.
+fn viewport_view(pv: &View, e: &Entity) -> Option<View> {
+    let EntityKind::Viewport(vp) = &e.kind else { return None };
+    if vp.id <= 1 || vp.width <= 0.0 || vp.height <= 0.0 {
+        return None;
+    }
+    let c = vp.corners();
+    let vr = Rect::from_two_pos(pv.w2s(c[0]), pv.w2s(c[2]));
+    Some(View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr })
+}
+
+/// [`draw_viewports`] on the GPU: the model is built once (at the scale of the most
+/// enlarged viewport) and every viewport draws it with its own view.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_viewports_gpu(
+    painter: &Painter,
+    pv: &View,
+    entities: &[Entity],
+    model: &Document,
+    cache: &mut RenderCache,
+    scene: (&mut Option<std::sync::Arc<crate::gpu::Scene>>, &mut Option<crate::gpu::SceneKey>),
+    clip: Rect,
+    style: Style,
+    slot_base: usize,
+) {
+    let views: Vec<View> = entities.iter().filter_map(|e| viewport_view(pv, e)).collect();
+    let Some(finest) = views.iter().max_by(|a, b| a.scale.total_cmp(&b.scale)) else { return };
+    cache.update(model, finest, true);
+    let key = crate::gpu::SceneKey { generation: cache.generation, lineweight: style.lineweight, light_bg: style.light_bg, mask: style.mask };
+    if *scene.1 != Some(key) || scene.0.is_none() {
+        *scene.0 = Some(std::sync::Arc::new(crate::gpu::Scene::build(cache, &style)));
+        *scene.1 = Some(key);
+    }
+    let Some(s) = scene.0.clone() else { return };
+    let ppp = painter.ctx().pixels_per_point();
+    for (i, mv) in views.iter().enumerate() {
+        let clipped = painter.with_clip_rect(mv.rect.intersect(clip));
+        clipped.add(crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i)).shape(mv.rect));
+        Raster::new(&clipped, mv, style).draw_overlay(cache, &s.overlay);
+    }
 }
 
 /// Draws the model seen through the viewports among `entities`.
@@ -315,7 +361,7 @@ pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: 
         let vr = Rect::from_two_pos(pv.w2s(c[0]), pv.w2s(c[2]));
         let mv = View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr };
         let clipped = painter.with_clip_rect(vr.intersect(clip));
-        cache.update(model, &mv);
+        cache.update(model, &mv, false);
         Raster::new(&clipped, &mv, style).draw_cache(cache, &[]);
         cache.invalidate();
     }
@@ -334,7 +380,11 @@ pub fn draw_layout_content(app: &mut SmartCadApp, painter: &Painter, pv: &View, 
     let model = app.model_doc.take();
     let mdoc = model.as_ref().unwrap_or(&app.doc);
     let style = Style { lineweight, pdmode: mdoc.header.pdmode, pdsize: mdoc.header.pdsize, light_bg: true, mask: Color32::WHITE };
-    draw_viewports(painter, pv, &paper, mdoc, &mut app.model_cache, clip, style);
+    if app.gpu {
+        draw_viewports_gpu(painter, pv, &paper, mdoc, &mut app.model_cache, (&mut app.model_scene, &mut app.model_scene_key), clip, style, crate::gpu::Slot::PREVIEW);
+    } else {
+        draw_viewports(painter, pv, &paper, mdoc, &mut app.model_cache, clip, style);
+    }
     let visible: Vec<Entity> = paper.into_iter().filter(|e| !matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)).collect();
     Raster::new(&painter.with_clip_rect(clip), pv, style).draw_entities(mdoc, &visible, None);
     app.model_doc = model;

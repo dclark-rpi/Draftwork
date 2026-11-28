@@ -298,71 +298,99 @@ fn handle_input(app: &mut SmartCadApp, ui: &egui::Ui, resp: &egui::Response) {
         }
     }
 
-    let shift = ctx.input(|i| i.modifiers.shift);
     let tol = app.pick_tol();
 
-    // Window selection by dragging.
-    if resp.drag_started_by(PointerButton::Primary) && selecting(app) && app.window_start.is_none() {
-        if let Some(origin) = ctx.input(|i| i.pointer.press_origin()) {
-            let w = app.view.s2w(origin);
-            if app.doc.pick(w, tol).is_none() && grip_at(app, origin).is_none() {
-                app.window_start = Some(w);
+    // Left button: every press and release of the frame is handled, at its own
+    // position (egui's click detection keeps one click per frame and drops the
+    // ones where the mouse moved a few pixels, i.e. fast clicking). A point is
+    // given on the press, as in AutoCAD; in selection the release tells a click
+    // from a window drag.
+    let events: Vec<(Pos2, bool, bool)> = ctx.input(|i| {
+        i.events
+            .iter()
+            .filter_map(|e| match e {
+                Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers } => Some((*pos, *pressed, modifiers.shift)),
+                _ => None,
+            })
+            .collect()
+    });
+    for (pos, pressed, shift) in events {
+        if pressed {
+            if !resp.rect.contains(pos) || ctx.layer_id_at(pos) != Some(resp.layer_id) {
+                continue;
+            }
+            if selecting(app) {
+                app.primary_press = Some(pos);
+            } else {
+                primary_point(app, pos, tol);
+            }
+        } else if let Some(p0) = app.primary_press.take() {
+            if pos.distance(p0) > 4.0 {
+                if let Some(a) = app.window_start {
+                    finish_window(app, a, app.view.s2w(pos), shift);
+                }
+            } else {
+                click_select(app, p0, shift, tol);
             }
         }
     }
-    if resp.drag_stopped_by(PointerButton::Primary) {
-        if let (Some(a), Some(b)) = (app.window_start, app.raw_cursor) {
-            if app.view.w2s(a).distance(app.view.w2s(b)) > 4.0 {
-                finish_window(app, a, b, shift);
-            }
+    // Dragging from an empty point opens the selection window.
+    if let (Some(p0), None, Some(now)) = (app.primary_press, app.window_start, ctx.input(|i| i.pointer.latest_pos())) {
+        let w = app.view.s2w(p0);
+        if now.distance(p0) > 4.0 && selecting(app) && app.doc.pick(w, tol).is_none() && grip_at(app, p0).is_none() {
+            app.window_start = Some(w);
         }
     }
+}
 
-    if resp.clicked_by(PointerButton::Primary) {
-        let Some(raw) = app.raw_cursor else { return };
-        let pt = app.cursor.unwrap_or(raw);
-        if let Some(g) = app.grip {
-            let _ = g;
-            app.finish_grip(pt);
+/// A point given with the left button at screen position `pos` (command input or
+/// grip stretch).
+fn primary_point(app: &mut SmartCadApp, pos: Pos2, tol: f64) {
+    let raw = app.view.s2w(pos);
+    let pt = effective_point(app, raw);
+    if app.grip.is_some() {
+        app.finish_grip(pt);
+        return;
+    }
+    match mode(app) {
+        Some(InputMode::Point | InputMode::Value | InputMode::Angle) => {
+            app.input.clear();
+            app.osnap_override = None;
+            app.engine.point(pt, &mut app.doc, &mut app.selection, tol);
+        }
+        Some(InputMode::Entity) => {
+            app.engine.point(raw, &mut app.doc, &mut app.selection, tol);
+        }
+        _ => {}
+    }
+}
+
+/// A click while selecting: grip, object, or a corner of the selection window.
+fn click_select(app: &mut SmartCadApp, pos: Pos2, shift: bool, tol: f64) {
+    let raw = app.view.s2w(pos);
+    if let Some(a) = app.window_start {
+        finish_window(app, a, raw, shift);
+        return;
+    }
+    if mode(app).is_none() {
+        if let Some((id, index, origin)) = grip_at(app, pos) {
+            app.grip = Some(GripDrag { id, index, origin });
+            app.engine.print("** STRETCH ** Specify stretch point:");
             return;
         }
-        match mode(app) {
-            Some(InputMode::Point | InputMode::Value | InputMode::Angle) => {
-                app.input.clear();
-                app.osnap_override = None;
-                app.engine.point(pt, &mut app.doc, &mut app.selection, tol);
-            }
-            Some(InputMode::Entity) => {
-                app.engine.point(raw, &mut app.doc, &mut app.selection, tol);
-            }
-            Some(InputMode::Text | InputMode::Keyword) => {}
-            Some(InputMode::Selection) | None => {
-                if let Some(a) = app.window_start {
-                    finish_window(app, a, raw, shift);
-                    return;
-                }
-                if mode(app).is_none() {
-                    if let Some((id, index, origin)) = grip_at(app, app.view.w2s(raw)) {
-                        app.grip = Some(GripDrag { id, index, origin });
-                        app.engine.print("** STRETCH ** Specify stretch point:");
-                        return;
-                    }
-                }
-                match app.doc.pick(raw, tol) {
-                    Some(id) => {
-                        if shift {
-                            app.selection.retain(|x| *x != id);
-                        } else if !app.selection.contains(&id) {
-                            app.selection.push(id);
-                            if mode(app).is_some() {
-                                app.engine.print("1 found");
-                            }
-                        }
-                    }
-                    None => app.window_start = Some(raw),
+    }
+    match app.doc.pick(raw, tol) {
+        Some(id) => {
+            if shift {
+                app.selection.retain(|x| *x != id);
+            } else if !app.selection.contains(&id) {
+                app.selection.push(id);
+                if mode(app).is_some() {
+                    app.engine.print("1 found");
                 }
             }
         }
+        None => app.window_start = Some(raw),
     }
 }
 
@@ -430,22 +458,48 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
             draw_grid(app, painter);
         }
     }
-    app.cache.update(&app.doc, &app.view);
-    let raster = Raster::new(
-        painter,
-        &app.view,
-        Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: light, mask: bg },
-    );
+    let t_cache = std::time::Instant::now();
+    app.cache.update(&app.doc, &app.view, app.gpu);
+    let t_cache = t_cache.elapsed();
+    let style = Style { lineweight: app.settings.lineweight, pdmode: app.doc.header.pdmode, pdsize: app.doc.header.pdsize, light_bg: light, mask: bg };
+    // GPU: the geometry is rebuilt only when the cache or the colours change.
+    if app.gpu {
+        let key = crate::gpu::SceneKey { generation: app.cache.generation, lineweight: style.lineweight, light_bg: light, mask: bg };
+        if app.scene_key != Some(key) || app.scene.is_none() {
+            let t = std::time::Instant::now();
+            app.scene = Some(std::sync::Arc::new(crate::gpu::Scene::build(&app.cache, &style)));
+            app.scene_key = Some(key);
+            if app.profile.is_some() {
+                crate::app::profile_note(&format!("rebuild: cache {:.1} ms, scene {:.1} ms", t_cache.as_secs_f64() * 1000.0, t.elapsed().as_secs_f64() * 1000.0));
+            }
+        }
+    }
+    let raster = Raster::new(painter, &app.view, style);
     let grip_entity: Vec<_> = app.grip.map(|g| g.id).into_iter().collect();
-    raster.draw_cache(&app.cache, &[]);
+    match app.scene.as_ref().filter(|_| app.gpu) {
+        Some(scene) => {
+            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, painter.ctx().pixels_per_point()).shape(rect));
+            raster.draw_overlay(&app.cache, &scene.overlay);
+        }
+        None => raster.draw_cache(&app.cache, &[]),
+    }
 
-    // Highlights.
+    // Highlights: the lines on the GPU (cheap even for the whole drawing), the
+    // rest with egui.
+    let scene = app.scene.clone().filter(|_| app.gpu);
+    let highlight = |ids: &[smartcad_core::EntityId], color: Color32, slot: crate::gpu::Slot| {
+        if let Some(s) = &scene {
+            let ranges = s.ranges_of(ids.iter().filter_map(|id| app.cache.entry_of(*id)));
+            painter.add(crate::gpu::Draw::new(s.clone(), &app.view, painter.ctx().pixels_per_point()).highlight(slot, ranges, color, 2.0).shape(rect));
+        }
+        raster.highlight(&app.cache, ids, color, 2.0, scene.is_none());
+    };
     let mut hl = app.selection.clone();
     hl.extend(app.engine.highlighted());
-    raster.highlight(&app.cache, &hl, theme::SELECT_GLOW, 2.0);
+    highlight(&hl, theme::SELECT_GLOW, crate::gpu::Slot::SELECTION);
     if let Some(h) = app.hover {
         if !hl.contains(&h) {
-            raster.highlight(&app.cache, &[h], theme::HOVER_GLOW, 2.0);
+            highlight(&[h], theme::HOVER_GLOW, crate::gpu::Slot::HOVER);
         }
     }
 
@@ -458,7 +512,7 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
                     prev.extend(crate::grips::preview_entities(&app.doc, e, k));
                 }
             }
-            raster.highlight(&app.cache, &grip_entity, theme::SELECT_GLOW, 2.0);
+            highlight(&grip_entity, theme::SELECT_GLOW, crate::gpu::Slot::GRIP);
         }
         raster.draw_entities(&app.doc, &prev, None);
         // Rubber band from the base point.

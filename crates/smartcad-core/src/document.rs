@@ -100,6 +100,17 @@ impl Block {
     }
 }
 
+/// The lazily built spatial index, behind a lock so that a document can be read
+/// from several threads (the renderer builds its display list in parallel).
+#[derive(Debug, Default)]
+struct IndexCell(std::sync::Mutex<Option<crate::spatial::SpatialIndex>>);
+
+impl Clone for IndexCell {
+    fn clone(&self) -> Self {
+        Self(std::sync::Mutex::new(self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()))
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Document {
     pub header: Header,
@@ -118,7 +129,7 @@ pub struct Document {
     /// Incremented on every change: used by the renderer caches.
     revision: u64,
     /// Lazily rebuilt spatial index (see `spatial.rs`).
-    index: std::cell::RefCell<Option<crate::spatial::SpatialIndex>>,
+    index: IndexCell,
     pub file_path: Option<PathBuf>,
     /// Name shown for drawings never saved (e.g. "Drawing2.dxf").
     pub display_name: Option<String>,
@@ -573,12 +584,11 @@ impl Document {
 
     /// Visible entities whose extents intersect `area`.
     pub fn query(&self, area: &BBox) -> Vec<EntityId> {
-        let stale = self.index.borrow().as_ref().is_none_or(|i| i.revision() != self.revision);
-        if stale {
-            let built = crate::spatial::SpatialIndex::build(self);
-            *self.index.borrow_mut() = Some(built);
+        let mut index = self.index.0.lock().unwrap_or_else(|e| e.into_inner());
+        if index.as_ref().is_none_or(|i| i.revision() != self.revision) {
+            *index = Some(crate::spatial::SpatialIndex::build(self));
         }
-        self.index.borrow().as_ref().map(|i| i.query(area)).unwrap_or_default()
+        index.as_ref().map(|i| i.query(area)).unwrap_or_default()
     }
 
     /// Entity closest to the point within the tolerance (topmost objects win).

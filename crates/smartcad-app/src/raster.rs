@@ -13,60 +13,89 @@ use std::collections::HashMap;
 /// Precomputed triangulation of a filled item (world vertices + triangles).
 type FillMesh = (Vec<Point2>, Vec<[u32; 3]>);
 
-struct Cached {
-    id: EntityId,
-    items: Vec<DrawItem>,
+pub(crate) struct Cached {
+    pub(crate) id: EntityId,
+    pub(crate) items: Vec<DrawItem>,
     /// Triangulations of the `Fill` items, parallel to `items`.
-    meshes: Vec<Option<FillMesh>>,
-    bbox: BBox,
+    pub(crate) meshes: Vec<Option<FillMesh>>,
+    pub(crate) bbox: BBox,
 }
 
 /// Display list cache: rebuilt when the document changes or the zoom changes a lot.
 #[derive(Default)]
 pub struct RenderCache {
-    entries: Vec<Cached>,
+    pub(crate) entries: Vec<Cached>,
     index: HashMap<EntityId, usize>,
     revision: u64,
     tol: f64,
     valid: bool,
+    /// Incremented at every rebuild (the GPU scene follows it).
+    pub(crate) generation: u64,
 }
 
 impl RenderCache {
+    /// Index of the entry of an entity.
+    pub fn entry_of(&self, id: EntityId) -> Option<usize> {
+        self.index.get(&id).copied()
+    }
+
     pub fn invalidate(&mut self) {
         self.valid = false;
     }
 
-    pub fn update(&mut self, doc: &Document, view: &View) {
-        // Tolleranza cordale pari a ~0.3 pixel.
+    /// Rebuilds the display list when the document changed or the zoom needs another
+    /// chord tolerance (~0.3 pixel). With `gpu` the geometry is drawn at any zoom by
+    /// the GPU, so it is built twice as fine and rebuilt only after zooming in 4
+    /// times (or out 128 times); otherwise after zooming in 2 or out 4 times.
+    pub fn update(&mut self, doc: &Document, view: &View, gpu: bool) {
         let want_tol = view.px(0.3);
-        let zoom_changed = self.tol <= 0.0 || want_tol < self.tol / 2.0 || want_tol > self.tol * 4.0;
+        let (fine, zoom_in, zoom_out) = if gpu { (0.5, 0.5, 64.0) } else { (1.0, 0.5, 4.0) };
+        let zoom_changed = self.tol <= 0.0 || want_tol < self.tol * zoom_in || want_tol > self.tol * zoom_out;
         if self.valid && self.revision == doc.revision() && !zoom_changed {
             return;
         }
-        self.tol = want_tol;
+        self.tol = want_tol * fine;
         self.revision = doc.revision();
         self.valid = true;
+        self.generation += 1;
         self.entries.clear();
         self.index.clear();
-        let mut items = Vec::new();
-        for e in doc.entities() {
-            items.clear();
-            doc.draw_items(e, self.tol, &mut items);
-            if items.is_empty() {
-                continue;
-            }
-            let bbox = doc.bbox_of(e.id);
-            self.index.insert(e.id, self.entries.len());
-            let meshes = items
-                .iter()
-                .map(|it| match &it.prim {
-                    Prim::Fill { loops } => Some(smartcad_geom::triangulate::triangulate(loops)),
-                    _ => None,
-                })
-                .collect();
-            self.entries.push(Cached { id: e.id, items: std::mem::take(&mut items), meshes, bbox });
+        // The entities are converted in parallel, in chunks kept in drawing order.
+        let ents: Vec<&Entity> = doc.entities().collect();
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16);
+        let chunk = ents.len().div_ceil(threads).max(256);
+        let tol = self.tol;
+        let parts: Vec<Vec<Cached>> = std::thread::scope(|s| {
+            let handles: Vec<_> = ents.chunks(chunk).map(|part| s.spawn(move || build_entries(doc, part, tol))).collect();
+            handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+        });
+        for c in parts.into_iter().flatten() {
+            self.index.insert(c.id, self.entries.len());
+            self.entries.push(c);
         }
     }
+}
+
+/// Display list entries of some entities.
+fn build_entries(doc: &Document, ents: &[&Entity], tol: f64) -> Vec<Cached> {
+    let mut out = Vec::with_capacity(ents.len());
+    let mut items = Vec::new();
+    for e in ents {
+        items.clear();
+        doc.draw_items(e, tol, &mut items);
+        if items.is_empty() {
+            continue;
+        }
+        let meshes = items
+            .iter()
+            .map(|it| match &it.prim {
+                Prim::Fill { loops } => Some(smartcad_geom::triangulate::triangulate(loops)),
+                _ => None,
+            })
+            .collect();
+        out.push(Cached { id: e.id, items: std::mem::take(&mut items), meshes, bbox: doc.bbox_of(e.id) });
+    }
+    out
 }
 
 /// Drawing parameters.
@@ -87,6 +116,15 @@ pub struct Raster<'a> {
     vb: BBox,
 }
 
+/// Screen width of a line in points (lineweight display on: 96 dpi, as AutoCAD).
+pub fn stroke_width(style: &Style, item: &DrawItem) -> f32 {
+    if style.lineweight && item.lineweight_mm > 0.25 {
+        (item.lineweight_mm * 3.78).clamp(1.0, 12.0) as f32
+    } else {
+        1.0
+    }
+}
+
 pub fn color32(c: Rgb, light_bg: bool) -> Color32 {
     // As in AutoCAD: color 7 (white/black) adapts to the background.
     if light_bg && c == Rgb::WHITE {
@@ -105,11 +143,18 @@ impl<'a> Raster<'a> {
     }
 
     fn stroke_width(&self, item: &DrawItem) -> f32 {
-        if self.style.lineweight && item.lineweight_mm > 0.25 {
-            // 96 dpi: 1 mm ≈ 3.78 px, like the AutoCAD LWT display.
-            (item.lineweight_mm * 3.78).clamp(1.0, 12.0) as f32
-        } else {
-            1.0
+        stroke_width(&self.style, item)
+    }
+
+    /// Draws the items the GPU scene leaves to egui (texts, points, infinite
+    /// lines) for the entities in view.
+    pub fn draw_overlay(&self, cache: &RenderCache, items: &[(u32, u32)]) {
+        for &(e, i) in items {
+            let c = &cache.entries[e as usize];
+            let it = &c.items[i as usize];
+            if matches!(it.prim, Prim::Infinite { .. }) || c.bbox.is_empty() || c.bbox.intersects(&self.vb) {
+                self.item(it, None, 0.0);
+            }
         }
     }
 
@@ -144,12 +189,15 @@ impl<'a> Raster<'a> {
         }
     }
 
-    /// Highlights the given entities (selection or hover).
-    pub fn highlight(&self, cache: &RenderCache, ids: &[EntityId], glow: Color32, extra: f32) {
+    /// Highlights the given entities (selection or hover); with `lines` false the
+    /// paths are left out (drawn by the GPU).
+    pub fn highlight(&self, cache: &RenderCache, ids: &[EntityId], glow: Color32, extra: f32, lines: bool) {
         for id in ids {
             if let Some(&i) = cache.index.get(id) {
                 for it in &cache.entries[i].items {
-                    self.item(it, Some(glow), extra);
+                    if lines || !matches!(it.prim, Prim::Path { .. }) {
+                        self.item(it, Some(glow), extra);
+                    }
                 }
             }
         }
