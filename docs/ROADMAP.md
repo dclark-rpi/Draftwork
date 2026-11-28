@@ -55,8 +55,11 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
   text size, fillet radius, point style, insertion units) and dimension style values.
 - ✅ MULTILEADER (leaders, arrowheads, landing and text, drawn as an anonymous block)
-  and ACAD_TABLE (the insert of its "*T" block with lines and cell texts) in the
-  native reader, from AutoCAD 2000 to 2018 files.
+  and ACAD_TABLE in the native reader, from AutoCAD 2000 to 2018 files.
+- ✅ AutoCAD tables (DWG and DXF) become editable SmartCAD tables, rebuilt from
+  their "*T" block: rows and columns from the grid lines, cells from the texts,
+  merged title row, rotation and scale. Other merged cells and cell styles
+  (colours, backgrounds, alignments) are not kept.
 - ✅ Extended data (XDATA) read and written: dimension overrides (DSTYLE), annotative
   data and the SmartCAD table data, so SmartCAD tables stay editable through a DWG.
 - ⏳ WIPEOUT/IMAGE in the reader; native writer of R2004+ files (compressed
@@ -112,7 +115,7 @@ with their viewports.
 ## Next steps ⏳
 1. Non-rectangular (clipped) viewports and layer freeze per viewport.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
-3. ACAD_TABLE objects of AutoCAD as editable SmartCAD tables (today shown as their block).
+3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
 5. GPU rendering (`wgpu`) for drawings with hundreds of thousands of objects.
 6. DWG: native writer of R2004+ files.

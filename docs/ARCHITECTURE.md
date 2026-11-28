@@ -72,7 +72,8 @@ Native reader (`native` module), layered like the format:
 - `objects`: object map, classes and object decoding (data, string and handle
   streams); each object becomes a list of DXF group codes, its extended data
   included. A MULTILEADER becomes the DXF CONTEXT_DATA groups (leaders and text)
-  that the DXF reader draws; an ACAD_TABLE is read as the INSERT of its "*T" block;
+  that the DXF reader draws; an ACAD_TABLE is read as the INSERT of its "*T" block,
+  which the DXF reader turns into an editable table (`Table::from_grid`);
 - `emit`: writes those objects as an in-memory DXF, read by `smartcad-dxf`, so all
   entity conversion logic is shared with DXF import.
 

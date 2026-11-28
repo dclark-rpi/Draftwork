@@ -1,6 +1,7 @@
 //! MULTILEADER and ACAD_TABLE in the native reader. The files of `tests/data` were
 //! made with AutoCAD: two multileaders ("Hello leader" from 10,10 to 40,30 and
 //! "Second") and a 3 x 2 table at 100,0 whose cells read "Cell 1", "Cell 2"...
+//! (title row merged, so "Cell 2" and "Cell 3" are hidden).
 
 use smartcad_core::{Document, EntityKind};
 
@@ -28,6 +29,29 @@ fn texts(doc: &Document, block: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn tables(doc: &Document) -> Vec<smartcad_core::Table> {
+    doc.entities()
+        .filter_map(|e| match &e.kind {
+            EntityKind::Table(t) => Some(t.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The AutoCAD table, read as an editable table: merged title row, a header
+/// row and two data rows of three columns.
+fn check_table(t: &smartcad_core::Table, name: &str, scale: f64, rotation: f64) {
+    assert!((t.insert.x - 100.0).abs() < 1e-9 && t.insert.y.abs() < 1e-9, "{name}: {:?}", t.insert);
+    assert!((t.rotation - rotation).abs() < 1e-9, "{name}: {}", t.rotation);
+    assert!(t.title, "{name}");
+    assert_eq!((t.rows(), t.cols()), (4, 3), "{name}");
+    assert!(t.col_widths.iter().all(|w| (w - 2.5 * scale).abs() < 1e-9), "{name}: {:?}", t.col_widths);
+    assert!((t.text_height - 0.18 * scale).abs() < 1e-9, "{name}");
+    assert_eq!(t.cell(0, 0), "Cell 1");
+    let rows: Vec<Vec<&str>> = (1..4).map(|r| (0..3).map(|c| t.cell(r, c)).collect()).collect();
+    assert_eq!(rows, [["Cell 4", "Cell 5", "Cell 6"], ["Cell 7", "Cell 8", "Cell 9"], ["Cell 10", "Cell 11", "Cell 12"]], "{name}");
+}
+
 fn check(name: &str) {
     let doc = read(name);
     let inserts: Vec<_> = doc
@@ -37,7 +61,7 @@ fn check(name: &str) {
             _ => None,
         })
         .collect();
-    assert_eq!(inserts.len(), 3, "{name}: {inserts:?}");
+    assert_eq!(inserts.len(), 2, "{name}: {inserts:?}");
     assert!(inserts.iter().all(|(_, _, layer)| layer == "0"), "{name}: {inserts:?}");
     // Multileaders: one block each, with the leader polyline and the text.
     let leader = inserts.iter().find(|(b, ..)| texts(&doc, b).iter().any(|t| t.contains("Hello leader")));
@@ -48,10 +72,21 @@ fn check(name: &str) {
     });
     assert_eq!(polyline, Some(vec![(10.0, 10.0), (40.0, 30.0)]), "{name}");
     assert!(inserts.iter().any(|(b, ..)| texts(&doc, b).iter().any(|t| t.contains("Second"))), "{name}");
-    // Table: the insert of its "*T" block, at the table position, with the cells.
-    let (table, at, _) = inserts.iter().find(|(b, ..)| texts(&doc, b).iter().any(|t| t.contains("Cell"))).unwrap_or_else(|| panic!("{name}: no table"));
-    assert_eq!((at.x, at.y), (100.0, 0.0), "{name}");
-    assert_eq!(texts(&doc, table).len(), 10, "{name}: {:?}", texts(&doc, table));
+    let t = tables(&doc);
+    assert_eq!(t.len(), 1, "{name}");
+    check_table(&t[0], name, 1.0, 0.0);
+    // The "*T" block of the table is no longer needed.
+    assert!(!doc.blocks().any(|b| b.name.starts_with("*T")), "{name}");
+}
+
+/// The same table rotated by 30 degrees and scaled by 2 in AutoCAD (which
+/// transforms the drawing of the block, not the insert).
+#[test]
+fn rotated_and_scaled() {
+    let doc = read("table_rotated_2018.dwg");
+    let t = tables(&doc);
+    assert_eq!(t.len(), 1);
+    check_table(&t[0], "table_rotated_2018.dwg", 2.0, 30f64.to_radians());
 }
 
 #[test]

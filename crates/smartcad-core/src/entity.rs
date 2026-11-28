@@ -714,6 +714,120 @@ impl Table {
         v
     }
 
+    /// Rebuilds a table from its drawing (the anonymous "*T" block AutoCAD keeps
+    /// for every table): the horizontal and vertical grid lines give the rows and
+    /// the columns, each text goes to the cell that contains its insertion point.
+    /// The first row is a title when no inner column line crosses it. Texts are
+    /// `(insertion point, MTEXT value, height, rotation)`; the result is in the
+    /// same coordinates, with `insert` at the top-left corner. A rotated table
+    /// (AutoCAD rotates the block drawing, not the insert) takes the direction of
+    /// its texts, or of its longest line with the origin at the top-left corner.
+    /// `None` without a grid.
+    pub fn from_grid(lines: &[[Point2; 2]], texts: &[(Point2, String, f64, f64)]) -> Option<Table> {
+        let angle = Self::grid_angle(lines, texts);
+        let un = |p: &Point2| p.rotate(-angle);
+        let lines: Vec<[Point2; 2]> = lines.iter().map(|[a, b]| [un(a), un(b)]).collect();
+        let texts: Vec<(Point2, String, f64)> = texts.iter().map(|(p, v, h, _)| (un(p), v.clone(), *h)).collect();
+        let mut t = Self::from_axis_grid(&lines, &texts)?;
+        t.insert = t.insert.rotate(angle);
+        t.rotation = angle;
+        Some(t)
+    }
+
+    /// Direction of a table drawing (see [`Table::from_grid`]).
+    fn grid_angle(lines: &[[Point2; 2]], texts: &[(Point2, String, f64, f64)]) -> f64 {
+        use std::f64::consts::FRAC_PI_2;
+        if let Some((_, _, _, r)) = texts.first() {
+            return *r;
+        }
+        let Some([a, b]) = lines.iter().max_by(|x, y| x[0].distance(x[1]).total_cmp(&y[0].distance(y[1]))) else {
+            return 0.0;
+        };
+        let d = *b - *a;
+        let base = d.y.atan2(d.x).rem_euclid(FRAC_PI_2);
+        let base = if base > FRAC_PI_2 / 2.0 { base - FRAC_PI_2 } else { base };
+        if base.abs() < 1e-9 {
+            return 0.0;
+        }
+        // Of the four orientations, the one that puts the origin at the top-left.
+        (0..4)
+            .map(|k| base + k as f64 * FRAC_PI_2)
+            .find(|&ang| {
+                let pts: Vec<Point2> = lines.iter().flatten().map(|p| p.rotate(-ang)).collect();
+                let min_x = pts.iter().map(|p| p.x).fold(f64::MAX, f64::min);
+                let max_y = pts.iter().map(|p| p.y).fold(f64::MIN, f64::max);
+                let tol = 1e-6 * (1.0 + d.length());
+                min_x.abs() <= tol && max_y.abs() <= tol
+            })
+            .unwrap_or(base)
+    }
+
+    /// [`Table::from_grid`] for an unrotated drawing.
+    fn from_axis_grid(lines: &[[Point2; 2]], texts: &[(Point2, String, f64)]) -> Option<Table> {
+        let (mut lo, mut hi) = (Point2::new(f64::MAX, f64::MAX), Point2::new(f64::MIN, f64::MIN));
+        for p in lines.iter().flatten() {
+            lo = Point2::new(lo.x.min(p.x), lo.y.min(p.y));
+            hi = Point2::new(hi.x.max(p.x), hi.y.max(p.y));
+        }
+        let eps = ((hi.x - lo.x).abs() + (hi.y - lo.y).abs()).max(1e-9) * 1e-6;
+        let (mut xs, mut ys) = (vec![], vec![]);
+        let mut verticals: Vec<(f64, f64, f64)> = vec![];
+        for [a, b] in lines {
+            let (dx, dy) = ((b.x - a.x).abs(), (b.y - a.y).abs());
+            if dy <= eps && dx > eps {
+                ys.push(a.y);
+            } else if dx <= eps && dy > eps {
+                xs.push(a.x);
+                verticals.push((a.x, a.y.min(b.y), a.y.max(b.y)));
+            }
+        }
+        let unique = |v: &mut Vec<f64>| {
+            v.sort_by(|a, b| a.total_cmp(b));
+            v.dedup_by(|a, b| (*a - *b).abs() <= eps * 10.0);
+        };
+        unique(&mut xs);
+        unique(&mut ys);
+        ys.reverse(); // top to bottom
+        if xs.len() < 2 || ys.len() < 2 || xs.len() > 1001 || ys.len() > 10001 {
+            return None;
+        }
+        let (rows, cols) = (ys.len() - 1, xs.len() - 1);
+        let mid = (ys[0] + ys[1]) / 2.0;
+        let title = rows > 1
+            && cols > 1
+            && !verticals.iter().any(|(x, y0, y1)| {
+                *x > xs[0] + eps * 10.0 && *x < xs[cols] - eps * 10.0 && *y0 <= mid && *y1 >= mid
+            });
+        let mut cells = vec![String::new(); rows * cols];
+        let mut heights = vec![];
+        for (p, value, h) in texts {
+            let c = (0..cols).find(|&c| p.x < xs[c + 1]).unwrap_or(cols - 1);
+            let r = (0..rows).find(|&r| p.y > ys[r + 1]).unwrap_or(rows - 1);
+            let c = if title && r == 0 { 0 } else { c };
+            if !(title && r == 0) {
+                heights.push(*h);
+            }
+            let text = crate::text::mtext_to_plain(value);
+            let cell = &mut cells[r * cols + c];
+            if !cell.is_empty() {
+                cell.push('\n');
+            }
+            cell.push_str(&text);
+        }
+        heights.sort_by(|a, b| a.total_cmp(b));
+        let row_heights: Vec<f64> = ys.windows(2).map(|w| w[0] - w[1]).collect();
+        let text_height = heights.get(heights.len() / 2).copied().unwrap_or(row_heights[rows - 1] * 0.4);
+        Some(Table {
+            insert: Point2::new(xs[0], ys[0]),
+            rotation: 0.0,
+            row_heights,
+            col_widths: xs.windows(2).map(|w| w[1] - w[0]).collect(),
+            cells,
+            text_height,
+            title,
+        })
+    }
+
     /// Non-empty cell texts with the world point of the cell center.
     pub fn cell_texts(&self) -> Vec<(Point2, String)> {
         let mut out = vec![];
