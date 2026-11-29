@@ -125,9 +125,15 @@ struct Mapping {
 
 impl Mapping {
     fn px(&self, p: Point2) -> POINT {
+        let (x, y) = self.pxf(p);
+        POINT { x: x.round() as i32, y: y.round() as i32 }
+    }
+
+    /// Device position of a sheet point (not rounded).
+    fn pxf(&self, p: Point2) -> (f64, f64) {
         let x = p.x * self.fit / 25.4 * self.dpi_x + self.off_x - self.phys_x;
         let y = (self.sheet_h - p.y) * self.fit / 25.4 * self.dpi_y + self.off_y - self.phys_y;
-        POINT { x: x.round() as i32, y: y.round() as i32 }
+        (x, y)
     }
 
     fn len(&self, mm: f64) -> f64 {
@@ -253,6 +259,51 @@ unsafe fn draw(hdc: HDC, map: &Mapping, op: &Op) {
                 IntersectClipRect(hdc, a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y));
             }
             Op::PopClip => {
+                RestoreDC(hdc, -1);
+            }
+            Op::Image { corners: c, file, clip, fade } => {
+                let Some(px) = crate::images::load(file) else { return };
+                let (w, h) = (px.width() as i32, px.height() as i32);
+                // Top-down 32-bit DIB, composed on the white paper (alpha, fade).
+                let f = (*fade).min(100) as u32;
+                let mut bits: Vec<u8> = Vec::with_capacity((w * h * 4) as usize);
+                for p in px.pixels() {
+                    let a = p.0[3] as u32;
+                    for k in [2, 1, 0] {
+                        let c = (p.0[k] as u32 * a + 255 * (255 - a)) / 255;
+                        bits.push(((c * (100 - f) + 255 * f) / 100) as u8);
+                    }
+                    bits.push(0);
+                }
+                SaveDC(hdc);
+                if let Some(cl) = clip.as_ref().filter(|c| c.len() >= 3) {
+                    let p: Vec<POINT> = cl.iter().map(|q| map.px(*q)).collect();
+                    BeginPath(hdc);
+                    Polygon(hdc, p.as_ptr(), p.len() as i32);
+                    EndPath(hdc);
+                    SelectClipPath(hdc, RGN_AND);
+                }
+                // Pixel (x, y) of the image → device, from its upper-left corner.
+                let (ul, ur, ll) = (map.pxf(c[3]), map.pxf(c[2]), map.pxf(c[0]));
+                let xf = XFORM {
+                    eM11: ((ur.0 - ul.0) / w as f64) as f32,
+                    eM12: ((ur.1 - ul.1) / w as f64) as f32,
+                    eM21: ((ll.0 - ul.0) / h as f64) as f32,
+                    eM22: ((ll.1 - ul.1) / h as f64) as f32,
+                    eDx: ul.0 as f32,
+                    eDy: ul.1 as f32,
+                };
+                SetGraphicsMode(hdc, GM_ADVANCED);
+                SetWorldTransform(hdc, &xf);
+                let mut bmi: BITMAPINFO = std::mem::zeroed();
+                bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+                bmi.bmiHeader.biWidth = w;
+                bmi.bmiHeader.biHeight = -h;
+                bmi.bmiHeader.biPlanes = 1;
+                bmi.bmiHeader.biBitCount = 32;
+                bmi.bmiHeader.biCompression = BI_RGB;
+                SetStretchBltMode(hdc, HALFTONE);
+                StretchDIBits(hdc, 0, 0, w, h, 0, 0, w, h, bits.as_ptr().cast(), &bmi, DIB_RGB_COLORS, SRCCOPY);
                 RestoreDC(hdc, -1);
             }
         }

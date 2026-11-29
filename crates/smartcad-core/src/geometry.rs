@@ -374,6 +374,11 @@ impl EntityKind {
                     m.rotation = readable_angle(t, m.rotation);
                 }
             }
+            EntityKind::Image(im) => {
+                im.insert = t.apply(im.insert);
+                im.u = t.apply_vec(im.u);
+                im.v = t.apply_vec(im.v);
+            }
         }
     }
 
@@ -398,6 +403,12 @@ impl EntityKind {
             EntityKind::Solid(s) => {
                 let p = s.points;
                 points_to_segments(&[p[0], p[1], p[3], p[2], p[0]])
+            }
+            // The frame of the image (or its clipping boundary).
+            EntityKind::Image(im) => {
+                let mut b = im.boundary();
+                b.push(b[0]);
+                points_to_segments(&b)
             }
             EntityKind::XLine(x) => {
                 // Very long finite representation, used for intersections.
@@ -525,6 +536,12 @@ impl EntityKind {
             EntityKind::Insert(i) => out.push((SnapKind::Insertion, i.insert)),
             EntityKind::Solid(s) => {
                 for p in s.points {
+                    out.push((SnapKind::Endpoint, p));
+                }
+            }
+            EntityKind::Image(im) => {
+                out.push((SnapKind::Insertion, im.insert));
+                for p in im.boundary() {
                     out.push((SnapKind::Endpoint, p));
                 }
             }

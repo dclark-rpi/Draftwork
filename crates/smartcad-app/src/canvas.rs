@@ -527,6 +527,7 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     let ppp = painter.ctx().pixels_per_point();
     match app.scene.as_ref().filter(|_| app.gpu) {
         Some(scene) => {
+            raster.draw_images(&app.cache);
             painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(app.hidden.clone()).shape(rect));
             if let Some(d) = &app.delta {
                 painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).shape(rect));

@@ -585,8 +585,10 @@ fn paint_sheet(app: &mut SmartCadApp, dlg: &PlotDialog, painter: &egui::Painter,
         }
         if let Some(s) = app.plot_scene.clone() {
             let ppp = clipped.ctx().pixels_per_point();
+            let raster = Raster::new(&clipped, &view, style);
+            raster.draw_images(&app.cache);
             clipped.add(crate::gpu::Draw::new(s.clone(), &view, ppp).slot(crate::gpu::Slot(crate::gpu::Slot::PREVIEW)).shape(view.rect));
-            Raster::new(&clipped, &view, style).draw_overlay(&app.cache, &app.cache.overlay);
+            raster.draw_overlay(&app.cache, &app.cache.overlay);
         }
     } else {
         Raster::new(&clipped, &view, style).draw_cache(&app.cache, &[]);

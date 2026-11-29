@@ -22,6 +22,9 @@ pub struct ImportReport {
     pub paper_space_skipped: usize,
     /// Anonymous blocks generated while reading (MULTILEADER geometry).
     pub generated_blocks: Vec<smartcad_core::Block>,
+    /// Image definitions of the OBJECTS section (handle → file and size in pixels),
+    /// read before the entities that refer to them.
+    pub image_defs: HashMap<String, (String, f64, f64)>,
 }
 
 impl ImportReport {
@@ -51,6 +54,7 @@ pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
     let mut records: HashMap<String, String> = HashMap::new();
     let mut paper_entities: Vec<Entity> = vec![];
     let mut layouts: Vec<(Layout, String)> = vec![];
+    report.image_defs = image_defs(&pairs);
     let mut i = 0;
     while i < pairs.len() {
         if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
@@ -448,6 +452,7 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
             "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
             "ATTDEF" => Some(read_attdef(rec)),
+            "IMAGE" => read_image(rec, report),
             _ => read_entity(rec),
         };
         match kind {
@@ -1407,6 +1412,54 @@ fn read_mleader(rec: &Rec, report: &mut ImportReport) -> Option<EntityKind> {
     block.entities = ents;
     report.generated_blocks.push(block);
     Some(EntityKind::Insert(Insert::new(&name, Point2::ZERO)))
+}
+
+/// The IMAGEDEF objects (file of the images) by handle.
+fn image_defs(pairs: &[Pair]) -> HashMap<String, (String, f64, f64)> {
+    let Some(start) = pairs.windows(2).position(|w| w[0].is(0, "SECTION") && w[1].code == 2 && w[1].value.trim().eq_ignore_ascii_case("OBJECTS")) else {
+        return HashMap::new();
+    };
+    let body = &pairs[start + 2..];
+    let end = body.iter().position(|p| p.is(0, "ENDSEC")).unwrap_or(body.len());
+    split_records(&body[..end])
+        .iter()
+        .filter(|r| r.kind == "IMAGEDEF")
+        .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), (decode_unicode_escapes(&r.s(1).unwrap_or_default()), r.fd(10, 0.0), r.fd(20, 0.0)))))
+        .collect()
+}
+
+/// IMAGE: a raster image; its file comes from the IMAGEDEF object it refers to.
+fn read_image(rec: &Rec, report: &ImportReport) -> Option<EntityKind> {
+    let def = rec.s(340).and_then(|h| report.image_defs.get(&h.trim().to_uppercase()));
+    let (path, dw, dh) = def.cloned().unwrap_or_default();
+    let (width, height) = (rec.f(13).unwrap_or(dw), rec.f(23).unwrap_or(dh));
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    let raw = points_seq(rec, 14);
+    let mut clip: Vec<Point2> = if rec.i(71).unwrap_or(1) == 1 && raw.len() == 2 {
+        let (a, b) = (raw[0], raw[1]);
+        vec![a, Point2::new(b.x, a.y), b, Point2::new(a.x, b.y)]
+    } else {
+        raw
+    };
+    if clip.len() > 3 && clip.first().zip(clip.last()).is_some_and(|(f, l)| f.approx_eq(*l, 1e-9)) {
+        clip.pop();
+    }
+    Some(EntityKind::Image(Image {
+        insert: rec.pt0(10),
+        u: rec.pt(11).unwrap_or(Vec2::X),
+        v: rec.pt(12).unwrap_or(Vec2::Y),
+        width,
+        height,
+        path,
+        clip,
+        clipping: rec.i(280).unwrap_or(0) != 0,
+        display: rec.i(70).unwrap_or(7) as i32,
+        brightness: rec.i(281).unwrap_or(50).clamp(0, 100) as u8,
+        contrast: rec.i(282).unwrap_or(50).clamp(0, 100) as u8,
+        fade: rec.i(283).unwrap_or(0).clamp(0, 100) as u8,
+    }))
 }
 
 /// WIPEOUT: a mask polygon, stored as a special solid hatch drawn with the background color.

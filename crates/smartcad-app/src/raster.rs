@@ -28,6 +28,7 @@ struct Prepared {
     entries: Vec<Arc<Cached>>,
     index: HashMap<EntityId, usize>,
     overlay: Vec<(u32, u32)>,
+    images: Vec<(u32, u32)>,
 }
 
 impl Prepared {
@@ -35,7 +36,8 @@ impl Prepared {
         let entries: Vec<Arc<Cached>> = entries.into_iter().map(Arc::new).collect();
         let index = entries.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
         let overlay = overlay_of(&entries);
-        Self { entries, index, overlay }
+        let images = images_of(&entries);
+        Self { entries, index, overlay, images }
     }
 }
 
@@ -75,6 +77,8 @@ pub struct RenderCache {
     pub(crate) changed: HashMap<EntityId, u64>,
     /// (entry, item) drawn by egui on the GPU path: texts, points, infinite lines.
     pub(crate) overlay: Vec<(u32, u32)>,
+    /// (entry, item) of the raster images (drawn by egui below the GPU scene).
+    pub(crate) images: Vec<(u32, u32)>,
     pending: Option<Pending>,
 }
 
@@ -103,6 +107,7 @@ impl RenderCache {
                         self.index = prepared.index;
                         self.entries = prepared.entries;
                         self.overlay = prepared.overlay;
+                        self.images = prepared.images;
                         self.generation += 1;
                         self.full_generation += 1;
                         // Freeing the old list takes time: not in the frame.
@@ -180,6 +185,7 @@ impl RenderCache {
             }
             self.generation += 1;
             self.overlay = overlay_of(&self.entries);
+            self.images = images_of(&self.entries);
         } else {
             // Added or removed entities: the list follows the drawing order again.
             let mut old: HashMap<EntityId, Arc<Cached>> = std::mem::take(&mut self.entries).into_iter().map(|c| (c.id, c)).collect();
@@ -212,6 +218,7 @@ impl RenderCache {
         self.index = entries.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
         self.entries = entries;
         self.overlay = overlay_of(&self.entries);
+        self.images = images_of(&self.entries);
         self.generation += 1;
         if full {
             self.full_generation += 1;
@@ -230,6 +237,73 @@ fn overlay_of(entries: &[Arc<Cached>]) -> Vec<(u32, u32)> {
         }
     }
     out
+}
+
+/// The raster images of the list.
+fn images_of(entries: &[Arc<Cached>]) -> Vec<(u32, u32)> {
+    let mut out = vec![];
+    for (e, c) in entries.iter().enumerate() {
+        for (i, it) in c.items.iter().enumerate() {
+            if matches!(it.prim, Prim::Image(_)) {
+                out.push((e as u32, i as u32));
+            }
+        }
+    }
+    out
+}
+
+/// Textures of the image files: decoded in a background thread, then uploaded.
+enum Picture {
+    Loading,
+    Ready(egui::TextureHandle),
+    Missing,
+}
+
+type Pictures = std::sync::Mutex<HashMap<std::path::PathBuf, Picture>>;
+
+fn pictures() -> &'static Pictures {
+    static P: std::sync::OnceLock<Pictures> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Decoded pixels waiting to become textures.
+type Decoded = std::sync::Mutex<Vec<(std::path::PathBuf, Option<smartcad_plot::images::Pixels>)>>;
+
+fn decoded() -> &'static Decoded {
+    static D: std::sync::OnceLock<Decoded> = std::sync::OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+/// The texture of an image file, when it is ready (the first request starts
+/// decoding it in a background thread).
+fn picture(ctx: &egui::Context, file: &std::path::Path) -> Option<egui::TextureHandle> {
+    let mut pics = pictures().lock().ok()?;
+    for (path, px) in decoded().lock().ok()?.drain(..) {
+        let pic = match px {
+            Some(px) => {
+                let img = egui::ColorImage::from_rgba_unmultiplied([px.width() as usize, px.height() as usize], px.as_raw());
+                Picture::Ready(ctx.load_texture(path.to_string_lossy(), img, egui::TextureOptions::LINEAR))
+            }
+            None => Picture::Missing,
+        };
+        pics.insert(path, pic);
+    }
+    match pics.get(file) {
+        Some(Picture::Ready(t)) => Some(t.clone()),
+        Some(_) => None,
+        None => {
+            pics.insert(file.to_path_buf(), Picture::Loading);
+            let (file, ctx) = (file.to_path_buf(), ctx.clone());
+            std::thread::spawn(move || {
+                let px = smartcad_plot::images::load(&file);
+                if let Ok(mut d) = decoded().lock() {
+                    d.push((file, px));
+                }
+                ctx.request_repaint();
+            });
+            None
+        }
+    }
 }
 
 /// Display list entries of some entities, converted in parallel (chunks kept in
@@ -329,6 +403,53 @@ impl<'a> Raster<'a> {
         }
     }
 
+    /// Draws the raster images of the cache that are in view (below the GPU scene).
+    pub fn draw_images(&self, cache: &RenderCache) {
+        for &(e, i) in &cache.images {
+            let c = &cache.entries[e as usize];
+            if c.bbox.is_empty() || c.bbox.intersects(&self.vb) {
+                self.item(&c.items[i as usize], None, 0.0);
+            }
+        }
+    }
+
+    /// A raster image mapped on its corners, clipped to its boundary.
+    fn image(&self, im: &smartcad_core::render::ImagePrim) {
+        let Some(tex) = im.file.as_ref().and_then(|f| picture(self.painter.ctx(), f)) else { return };
+        let [c0, c1, _, c3] = im.corners;
+        let (u, v) = (c1 - c0, c3 - c0);
+        let det = u.cross(v);
+        if det.abs() < 1e-18 {
+            return;
+        }
+        // Texture coordinates of a point: (a, 1 - b) for p = c0 + a u + b v.
+        let uv = |p: Point2| {
+            let d = p - c0;
+            egui::pos2((d.cross(v) / det) as f32, (1.0 - u.cross(d) / det) as f32)
+        };
+        let tint = Color32::from_white_alpha((255.0 * (1.0 - im.fade.min(100) as f32 / 100.0)) as u8);
+        let mut mesh = Mesh::with_texture(tex.id());
+        match &im.clip {
+            Some(clip) if clip.len() >= 3 => {
+                let (verts, tris) = smartcad_geom::triangulate::triangulate(std::slice::from_ref(clip));
+                for p in &verts {
+                    mesh.vertices.push(egui::epaint::Vertex { pos: self.view.w2s(*p), uv: uv(*p), color: tint });
+                }
+                for t in tris {
+                    mesh.add_triangle(t[0], t[1], t[2]);
+                }
+            }
+            _ => {
+                for p in [im.corners[0], im.corners[1], im.corners[2], im.corners[3]] {
+                    mesh.vertices.push(egui::epaint::Vertex { pos: self.view.w2s(p), uv: uv(p), color: tint });
+                }
+                mesh.add_triangle(0, 1, 2);
+                mesh.add_triangle(0, 2, 3);
+            }
+        }
+        self.painter.add(Shape::mesh(mesh));
+    }
+
     /// Draws the whole cache.
     pub fn draw_cache(&self, cache: &RenderCache, skip: &[EntityId]) {
         for c in &cache.entries {
@@ -416,6 +537,12 @@ impl<'a> Raster<'a> {
             Prim::Shx(t) => {
                 for pts in t.paths() {
                     self.path(&pts, false, None, Stroke::new(w, color));
+                }
+            }
+            // The highlight is the frame (a path).
+            Prim::Image(im) => {
+                if over.is_none() {
+                    self.image(im);
                 }
             }
             Prim::Dot { pos } => self.point(*pos, color),

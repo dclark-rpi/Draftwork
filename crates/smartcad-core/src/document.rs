@@ -272,7 +272,8 @@ impl Document {
             index: IndexCell::default(),
             uid: DocUid(self.uid.0),
             changes: ChangeLog::default(),
-            file_path: None,
+            // Kept: image files are found relative to the drawing.
+            file_path: self.file_path.clone(),
             display_name: None,
             modified: self.modified,
         }

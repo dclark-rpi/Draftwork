@@ -37,6 +37,7 @@ fn kind_segments(k: &EntityKind, tol: f64, out: &mut Vec<Seg>) {
         EntityKind::Solid(s) => push_pts(&[s.points[0], s.points[1], s.points[3], s.points[2]], true),
         EntityKind::XLine(_) | EntityKind::Text(_) | EntityKind::AttDef(_) | EntityKind::MText(_) | EntityKind::Hatch(_) | EntityKind::Point(_) => {}
         EntityKind::Leader(l) => push_pts(&l.vertices, false),
+        EntityKind::Image(im) => push_pts(&im.boundary(), true),
         EntityKind::Table(t) => {
             for [a, b] in t.grid_lines() {
                 push_pts(&[a, b], false);

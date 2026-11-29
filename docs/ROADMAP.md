@@ -35,6 +35,11 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   validated with AutoCAD AUDIT.
 - Leaders (MLEADER command) read and written as LEADER + MTEXT; MULTILEADER objects of
   newer files are imported as blocks.
+- **Raster images (IMAGE)**: read and written with their IMAGEDEF objects (AutoCAD
+  AUDIT finds no errors); the file is found as AutoCAD does (stored path, relative
+  to the drawing, or by name in the drawing folder). Drawn on screen below the
+  geometry (decoded in a background thread), in PDF and on printers, with clipping
+  boundary and fade.
 
 ## DWG (`smartcad-dwg`) 🚧
 - ✅ Native reader for AutoCAD 2004, 2007, 2010, 2013 and 2018 files (AC1018–AC1032),

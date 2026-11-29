@@ -50,9 +50,25 @@ pub enum Prim {
     /// Text line of an SHX font: the renderers draw the strokes of its glyphs
     /// ([`ShxText::paths`], or each glyph once on the GPU with [`ShxText::chars`]).
     Shx(Shared<ShxText>),
+    /// Raster image (drawn below the other primitives by the screen renderer).
+    Image(Shared<ImagePrim>),
     Dot { pos: Point2 },
     /// Infinite line or ray: clipped to the view by the renderer.
     Infinite { base: Point2, dir: Vec2, ray: bool },
+}
+
+/// A raster image placed in the drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImagePrim {
+    /// The image file found on disk (`None`: missing, only the frame is drawn).
+    pub file: Option<std::path::PathBuf>,
+    /// Corners of the whole image: lower-left, lower-right, upper-right, upper-left
+    /// (the image is drawn mapped on them).
+    pub corners: [Point2; 4],
+    /// Visible part when clipped.
+    pub clip: Option<Vec<Point2>>,
+    /// Fade 0..100 (blend towards the background).
+    pub fade: u8,
 }
 
 /// A text line with an SHX font, placed as a [`Prim::Text`].
@@ -170,6 +186,22 @@ impl Document {
         crate::shx::font(&st.font)
     }
 
+    /// The file of an image as AutoCAD finds it: the stored path, the path relative
+    /// to the drawing folder, or the file name in the drawing folder.
+    pub fn image_file(&self, path: &str) -> Option<std::path::PathBuf> {
+        let stored = std::path::PathBuf::from(path.trim().replace('\\', std::path::MAIN_SEPARATOR_STR));
+        if stored.is_absolute() && stored.is_file() {
+            return Some(stored);
+        }
+        let dir = self.file_path.as_ref().and_then(|f| f.parent())?;
+        let rel = dir.join(&stored);
+        if rel.is_file() {
+            return Some(rel);
+        }
+        let by_name = dir.join(stored.file_name()?);
+        by_name.is_file().then_some(by_name)
+    }
+
     /// Generates the draw primitives of a model space entity.
     pub fn draw_items(&self, e: &Entity, tol: f64, out: &mut Vec<DrawItem>) {
         let ctx = Inherit {
@@ -273,6 +305,12 @@ impl Document {
             EntityKind::Solid(s) => {
                 let p = s.points;
                 push(Prim::Fill { loops: vec![vec![p[0], p[1], p[3], p[2]]] }, None)
+            }
+            EntityKind::Image(im) => {
+                let clip = im.clipped().then(|| im.boundary());
+                push(Prim::Image(Shared::new(ImagePrim { file: self.image_file(&im.path), corners: im.corners(), clip, fade: im.fade })), None);
+                // The frame (AutoCAD IMAGEFRAME 1: shown and plotted).
+                push(Prim::Path { pts: im.boundary(), closed: true, width: 0.0 }, None);
             }
             // The overall paper space viewport (id 1) is the sheet itself: not drawn.
             EntityKind::Viewport(v) if v.id <= 1 => {}

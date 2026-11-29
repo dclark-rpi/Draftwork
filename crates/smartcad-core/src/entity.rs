@@ -91,6 +91,8 @@ pub enum EntityKind {
     Table(Table),
     /// Attribute definition (in a block definition).
     AttDef(AttDef),
+    /// Raster image (IMAGE) referencing an image file.
+    Image(Image),
 }
 
 impl EntityKind {
@@ -114,6 +116,7 @@ impl EntityKind {
             EntityKind::Leader(_) => "LEADER",
             EntityKind::Table(_) => "TABLE",
             EntityKind::AttDef(_) => "ATTDEF",
+            EntityKind::Image(_) => "IMAGE",
             EntityKind::XLine(x) => {
                 if x.ray {
                     "RAY"
@@ -132,7 +135,7 @@ macro_rules! impl_from_kind {
         })*
     };
 }
-impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table, AttDef);
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table, AttDef, Image);
 
 impl From<PointEnt> for EntityKind {
     fn from(v: PointEnt) -> Self {
@@ -605,6 +608,80 @@ pub struct DimOverrides {
 impl DimOverrides {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// Raster image (AutoCAD IMAGE): an image file placed by its lower-left corner and
+/// the vectors of one pixel along its width and its height.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// Lower-left corner of the image.
+    pub insert: Point2,
+    /// One pixel along the width (the image is `u * width` wide).
+    pub u: Vec2,
+    /// One pixel along the height, upwards.
+    pub v: Vec2,
+    /// Size in pixels.
+    pub width: f64,
+    pub height: f64,
+    /// Image file as stored in the drawing (absolute, or relative to the drawing).
+    pub path: String,
+    /// Clipping polygon in pixel coordinates (pixel centers at integer positions,
+    /// row 0 at the top; the whole image is -0.5..width-0.5 × -0.5..height-0.5).
+    /// Empty: the whole image.
+    pub clip: Vec<Point2>,
+    /// The clipping polygon is used (AutoCAD code 280).
+    pub clipping: bool,
+    /// Display flags (AutoCAD code 70: 1 show, 2 show when not aligned, 4 use
+    /// the clipping boundary, 8 transparency).
+    pub display: i32,
+    pub brightness: u8,
+    pub contrast: u8,
+    pub fade: u8,
+}
+
+impl Image {
+    pub fn new(path: &str, insert: Point2, width: f64, height: f64, pixel: f64) -> Self {
+        Image {
+            insert,
+            u: Vec2::new(pixel, 0.0),
+            v: Vec2::new(0.0, pixel),
+            width,
+            height,
+            path: path.into(),
+            clip: vec![],
+            clipping: false,
+            display: 7,
+            brightness: 50,
+            contrast: 50,
+            fade: 0,
+        }
+    }
+
+    /// A point in pixel coordinates in the drawing.
+    pub fn pixel_to_world(&self, p: Point2) -> Point2 {
+        self.insert + self.u * (p.x + 0.5) + self.v * (self.height - 0.5 - p.y)
+    }
+
+    /// Corners of the whole image: lower-left, lower-right, upper-right, upper-left.
+    pub fn corners(&self) -> [Point2; 4] {
+        let (u, v) = (self.u * self.width, self.v * self.height);
+        [self.insert, self.insert + u, self.insert + u + v, self.insert + v]
+    }
+
+    /// The visible outline in the drawing: the clipping polygon when clipping is
+    /// on, otherwise the corners.
+    pub fn boundary(&self) -> Vec<Point2> {
+        if self.clipped() {
+            self.clip.iter().map(|p| self.pixel_to_world(*p)).collect()
+        } else {
+            self.corners().to_vec()
+        }
+    }
+
+    /// Whether the clipping polygon is used.
+    pub fn clipped(&self) -> bool {
+        self.clipping && self.clip.len() >= 3
     }
 }
 

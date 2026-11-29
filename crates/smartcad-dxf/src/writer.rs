@@ -13,11 +13,23 @@ struct W {
     paper: bool,
     /// Tables and the anonymous block holding their graphics.
     tables: Vec<(Table, String)>,
+    /// Image definitions (one per file): path, size in pixels, handle, reactors.
+    image_defs: Vec<ImageDefOut>,
+    /// Reactors of the images: (reactor handle, image handle).
+    image_reactors: Vec<(u64, u64)>,
+}
+
+struct ImageDefOut {
+    path: String,
+    width: f64,
+    height: f64,
+    handle: u64,
+    reactors: Vec<u64>,
 }
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![] }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![] }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -288,6 +300,16 @@ pub fn write_string(doc: &Document) -> String {
     w.pair(90, 127);
     w.pair(280, 0);
     w.pair(281, 1);
+    // Raster images (as written by AutoCAD).
+    for (name, cpp, flags, entity) in [("IMAGE", "AcDbRasterImage", 127, 1), ("IMAGEDEF", "AcDbRasterImageDef", 0, 0), ("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, 0)] {
+        w.pair(0, "CLASS");
+        w.pair(1, name);
+        w.pair(2, cpp);
+        w.pair(3, "ISM");
+        w.pair(90, flags);
+        w.pair(280, 0);
+        w.pair(281, entity);
+    }
     w.pair(0, "ENDSEC");
     write_tables(&mut w, doc, &block_records, &layouts);
 
@@ -338,7 +360,15 @@ pub fn write_string(doc: &Document) -> String {
     w.h(350, hd::LAYOUT_DICT);
     w.pair(3, "ACAD_PLOTSTYLENAME");
     w.h(350, hd::PLOTSTYLE_DICT);
+    let image_dict = (!w.image_defs.is_empty()).then(|| w.next_handle());
+    if let Some(d) = image_dict {
+        w.pair(3, "ACAD_IMAGE_DICT");
+        w.h(350, d);
+    }
     write_layout_objects(&mut w, doc, &layouts);
+    if let Some(d) = image_dict {
+        write_image_objects(&mut w, d);
+    }
     w.pair(0, "DICTIONARY");
     w.h(5, hd::GROUP_DICT);
     reactors(&mut w, hd::ROOT_DICT);
@@ -847,6 +877,7 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.f(44, m.line_spacing);
         }
         EntityKind::Leader(l) => write_leader(w, e, l, owner),
+        EntityKind::Image(im) => write_image(w, e, im, owner),
         EntityKind::Table(t) => write_table(w, e, t, owner),
         EntityKind::Spline(s) => write_spline(w, e, s, owner),
         EntityKind::Insert(ins) => {
@@ -1178,6 +1209,112 @@ fn write_wipeout(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
     }
 }
 
+/// IMAGE entity; its IMAGEDEF (shared by the images of the same file) and its
+/// reactor are written with the objects.
+fn write_image(w: &mut W, e: &Entity, im: &Image, owner: u64) {
+    let h = entity_head(w, "IMAGE", e, owner);
+    let reactor = w.next_handle();
+    let def = match w.image_defs.iter().position(|d| d.path == im.path) {
+        Some(i) => i,
+        None => {
+            let handle = w.next_handle();
+            w.image_defs.push(ImageDefOut { path: im.path.clone(), width: im.width, height: im.height, handle, reactors: vec![] });
+            w.image_defs.len() - 1
+        }
+    };
+    w.image_defs[def].reactors.push(reactor);
+    let def = w.image_defs[def].handle;
+    w.image_reactors.push((reactor, h));
+    w.pair(100, "AcDbRasterImage");
+    w.pair(90, 0);
+    w.pt(10, im.insert);
+    for (code, v) in [(11, im.u), (12, im.v)] {
+        w.f(code, v.x);
+        w.f(code + 10, v.y);
+        w.f(code + 20, 0.0);
+    }
+    w.f(13, im.width);
+    w.f(23, im.height);
+    w.h(340, def);
+    w.pair(70, im.display);
+    w.pair(280, im.clipping as i32);
+    w.pair(281, im.brightness);
+    w.pair(282, im.contrast);
+    w.pair(283, im.fade);
+    w.h(360, reactor);
+    let whole = [Point2::new(-0.5, -0.5), Point2::new(im.width - 0.5, im.height - 0.5)];
+    if im.clip.len() >= 3 {
+        w.pair(71, 2);
+        w.pair(91, im.clip.len() + 1);
+        for p in im.clip.iter().chain(std::iter::once(&im.clip[0])) {
+            w.f(14, p.x);
+            w.f(24, p.y);
+        }
+    } else {
+        w.pair(71, 1);
+        w.pair(91, 2);
+        for p in whole {
+            w.f(14, p.x);
+            w.f(24, p.y);
+        }
+    }
+}
+
+/// The image dictionary, the image definitions and the reactors of the images.
+fn write_image_objects(w: &mut W, dict: u64) {
+    w.pair(0, "DICTIONARY");
+    w.h(5, dict);
+    reactors(w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    let defs = std::mem::take(&mut w.image_defs);
+    let mut names: Vec<String> = vec![];
+    for d in &defs {
+        // Entry name: the file name without extension, made unique.
+        let stem = d.path.rsplit(['\\', '/']).next().unwrap_or(&d.path);
+        let stem = stem.rsplit_once('.').map_or(stem, |(a, _)| a);
+        let base = if stem.is_empty() { "image".to_string() } else { stem.to_string() };
+        let mut name = base.clone();
+        let mut n = 1;
+        while names.iter().any(|x| x.eq_ignore_ascii_case(&name)) {
+            n += 1;
+            name = format!("{base}{n}");
+        }
+        w.s(3, &name);
+        w.h(350, d.handle);
+        names.push(name);
+    }
+    for d in &defs {
+        w.pair(0, "IMAGEDEF");
+        w.h(5, d.handle);
+        w.pair(102, "{ACAD_REACTORS");
+        w.h(330, dict);
+        for r in &d.reactors {
+            w.h(330, *r);
+        }
+        w.pair(102, "}");
+        w.h(330, dict);
+        w.pair(100, "AcDbRasterImageDef");
+        w.pair(90, 0);
+        w.s(1, &d.path);
+        w.f(10, d.width);
+        w.f(20, d.height);
+        w.f(11, 1.0);
+        w.f(21, 1.0);
+        w.pair(280, 1);
+        w.pair(281, 0);
+    }
+    for (r, image) in std::mem::take(&mut w.image_reactors) {
+        w.pair(0, "IMAGEDEF_REACTOR");
+        w.h(5, r);
+        w.h(330, image);
+        w.pair(100, "AcDbRasterImageDefReactor");
+        w.pair(90, 2);
+        w.h(330, image);
+    }
+}
+
 fn write_hatch(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
     entity_head(w, "HATCH", e, owner);
     w.pair(100, "AcDbHatch");
@@ -1471,6 +1608,26 @@ WIPEOUT
         }
         assert_eq!(d2.layouts[0].name, "Sheet A");
         assert_eq!(d2.layouts[1].name, "Sheet B");
+    }
+
+    #[test]
+    fn images_round_trip() {
+        let mut d = Document::new();
+        let mut im = Image::new("logo.png", Point2::new(5.0, 2.0), 64.0, 32.0, 0.25);
+        im.clip = vec![Point2::new(-0.5, -0.5), Point2::new(40.0, -0.5), Point2::new(20.0, 31.5)];
+        im.clipping = true;
+        im.fade = 30;
+        d.add(Entity::new(im.clone()));
+        // A second image of the same file shares its definition.
+        d.add(Entity::new(Image::new("logo.png", Point2::new(30.0, 2.0), 64.0, 32.0, 0.5)));
+        let s = write_string(&d);
+        assert_eq!(s.matches("  0\nIMAGEDEF\n").count(), 1);
+        assert_eq!(s.matches("  0\nIMAGEDEF_REACTOR\n").count(), 2);
+        let (d2, _) = crate::read_bytes(s.as_bytes()).unwrap();
+        let ims: Vec<&Image> = d2.entities().filter_map(|e| if let EntityKind::Image(i) = &e.kind { Some(i) } else { None }).collect();
+        assert_eq!(ims.len(), 2);
+        assert_eq!(*ims[0], im);
+        assert_eq!(ims[1].path, "logo.png");
     }
 
     #[test]

@@ -1728,6 +1728,8 @@ dependencies = [
  "num-traits 0.2.19",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3357,6 +3359,8 @@ dependencies = [
 name = "smartcad-plot"
 version = "0.1.0"
 dependencies = [
+ "flate2",
+ "image",
  "smartcad-core",
  "smartcad-dxf",
  "smartcad-geom",

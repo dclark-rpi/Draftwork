@@ -346,8 +346,10 @@ pub fn draw_viewports_gpu(
     let ppp = painter.ctx().pixels_per_point();
     for (i, mv) in views.iter().enumerate() {
         let clipped = painter.with_clip_rect(mv.rect.intersect(clip));
+        let raster = Raster::new(&clipped, mv, style);
+        raster.draw_images(cache);
         clipped.add(crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i)).shape(mv.rect));
-        Raster::new(&clipped, mv, style).draw_overlay(cache, &cache.overlay);
+        raster.draw_overlay(cache, &cache.overlay);
     }
 }
 

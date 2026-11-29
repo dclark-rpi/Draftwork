@@ -373,8 +373,8 @@ impl Scene {
                             s.push_run(0, start, s.segs.len());
                         }
                     }
-                    // Points and infinite lines are drawn by egui.
-                    Prim::Dot { .. } | Prim::Infinite { .. } => {}
+                    // Points, infinite lines and images are drawn by egui.
+                    Prim::Dot { .. } | Prim::Infinite { .. } | Prim::Image(_) => {}
                 }
             }
             s.parts.insert(

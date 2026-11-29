@@ -10,6 +10,7 @@ use smartcad_core::{Document, Rgb};
 use smartcad_geom::{BBox, Point2, Vec2};
 use std::fmt::Write as _;
 
+pub mod images;
 #[cfg(windows)]
 pub mod winprint;
 
@@ -285,6 +286,9 @@ pub enum Op {
     /// radians, `wf` the horizontal scale factor.
     /// `font` is the TrueType file of the text style (used by printers; PDF uses Helvetica).
     Text { origin: Point2, angle: f64, size: f64, wf: f64, text: String, color: Rgb, font: Option<String> },
+    /// Raster image mapped on the parallelogram of its corners (lower-left,
+    /// lower-right, upper-right, upper-left), optionally clipped to a polygon.
+    Image { corners: [Point2; 4], file: std::path::PathBuf, clip: Option<Vec<Point2>>, fade: u8 },
     /// Restricts the following operations to a rectangle until `PopClip`.
     PushClip(BBox),
     PopClip,
@@ -367,6 +371,14 @@ impl Collector<'_> {
             Prim::Shx(t) => {
                 for pts in t.paths().into_iter().filter(|p| p.len() >= 2) {
                     self.ops.push(Op::Stroke { pts: self.pts(&pts), closed: false, width: lw, color, dash: None });
+                }
+            }
+            Prim::Image(im) => {
+                if let Some(file) = &im.file {
+                    let c = im.corners;
+                    let corners = [self.p(c[0]), self.p(c[1]), self.p(c[2]), self.p(c[3])];
+                    let clip = im.clip.as_ref().map(|c| self.pts(c));
+                    self.ops.push(Op::Image { corners, file: file.clone(), clip, fade: im.fade });
                 }
             }
             Prim::Dot { pos } => {
@@ -509,8 +521,9 @@ pub fn sheet_layout(doc: &Document, layout: &smartcad_core::entity::Layout, opts
     Sheet { width: pw, height: ph, ops: c.ops, title: doc.title() }
 }
 
-/// PDF content stream of a sheet.
-fn pdf_content(sheet: &Sheet) -> String {
+/// PDF content stream of a sheet and the images it draws (`/Im0`, `/Im1`...).
+fn pdf_content(sheet: &Sheet) -> (String, Vec<(std::path::PathBuf, u8)>) {
+    let mut images: Vec<(std::path::PathBuf, u8)> = vec![];
     let mut s = String::from("1 J 1 j\n");
     let mut color: Option<Rgb> = None;
     let mut width = -1.0;
@@ -587,14 +600,61 @@ fn pdf_content(sheet: &Sheet) -> String {
                 color = None;
                 width = -1.0;
             }
+            Op::Image { corners: c, file, clip, fade } => {
+                let key = (file.clone(), *fade);
+                let n = match images.iter().position(|i| *i == key) {
+                    Some(n) => n,
+                    None => {
+                        images.push(key);
+                        images.len() - 1
+                    }
+                };
+                s.push_str("q\n");
+                if let Some(cl) = clip.as_ref().filter(|c| c.len() >= 3) {
+                    path(&mut s, cl, true);
+                    s.push_str("W n\n");
+                }
+                // The unit square of the image mapped on the corners.
+                let (u, v) = (c[1] - c[0], c[3] - c[0]);
+                let k = PT_PER_MM;
+                let _ = writeln!(s, "{:.4} {:.4} {:.4} {:.4} {:.3} {:.3} cm /Im{n} Do Q", u.x * k, u.y * k, v.x * k, v.y * k, c[0].x * k, c[0].y * k);
+            }
         }
     }
-    s
+    (s, images)
+}
+
+/// Compressed colour, compressed alpha mask (when not opaque), width, height.
+type PdfImage = (Vec<u8>, Option<Vec<u8>>, u32, u32);
+
+/// The PDF image objects of a picture: colour, and the alpha mask when it is not
+/// opaque; `fade` blends the colours towards the white paper.
+fn pdf_image(file: &std::path::Path, fade: u8) -> Option<PdfImage> {
+    let px = images::load(file)?;
+    let (w, h) = (px.width(), px.height());
+    let f = fade.min(100) as u32;
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    let mut alpha = Vec::with_capacity((w * h) as usize);
+    for p in px.pixels() {
+        for c in &p.0[..3] {
+            rgb.push(((*c as u32 * (100 - f) + 255 * f) / 100) as u8);
+        }
+        alpha.push(p.0[3]);
+    }
+    let zip = |data: &[u8]| {
+        use std::io::Write as _;
+        let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let _ = e.write_all(data);
+        e.finish().unwrap_or_default()
+    };
+    let mask = alpha.iter().any(|a| *a < 255).then(|| zip(&alpha));
+    Some((zip(&rgb), mask, w, h))
 }
 
 /// Writes a sheet as a single-page PDF.
 pub fn sheet_pdf(sheet: &Sheet) -> Vec<u8> {
-    write_pdf(sheet.width * PT_PER_MM, sheet.height * PT_PER_MM, &pdf_content(sheet), &sheet.title)
+    let (content, images) = pdf_content(sheet);
+    write_pdf(sheet.width * PT_PER_MM, sheet.height * PT_PER_MM, &content, &images, &sheet.title)
 }
 
 /// Renders the document to a single-page PDF.
@@ -608,22 +668,49 @@ pub fn plot_layout_pdf(doc: &Document, layout: &smartcad_core::entity::Layout, o
 }
 
 
-/// Assembles the PDF file: catalog, pages, page, content stream, Helvetica font, info.
-fn write_pdf(w: f64, h: f64, content: &str, title: &str) -> Vec<u8> {
+/// Assembles the PDF file: catalog, pages, page, content stream, Helvetica font,
+/// info, then the images (each with its alpha mask when it has one).
+fn write_pdf(w: f64, h: f64, content: &str, images: &[(std::path::PathBuf, u8)], title: &str) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut offsets = Vec::new();
     out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-    let objects = [
+    // Image objects from number 7 on.
+    let mut extra: Vec<Vec<u8>> = vec![];
+    let mut refs = String::new();
+    for (n, (file, fade)) in images.iter().enumerate() {
+        let Some((rgb, mask, iw, ih)) = pdf_image(file, *fade) else { continue };
+        let id = 7 + extra.len();
+        let smask = mask.as_ref().map(|_| format!(" /SMask {} 0 R", id + 1)).unwrap_or_default();
+        let mut o = format!("<< /Type /XObject /Subtype /Image /Width {iw} /Height {ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {}{smask} >>\nstream\n", rgb.len()).into_bytes();
+        o.extend_from_slice(&rgb);
+        o.extend_from_slice(b"\nendstream");
+        extra.push(o);
+        if let Some(m) = mask {
+            let mut o = format!("<< /Type /XObject /Subtype /Image /Width {iw} /Height {ih} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n", m.len()).into_bytes();
+            o.extend_from_slice(&m);
+            o.extend_from_slice(b"\nendstream");
+            extra.push(o);
+        }
+        let _ = write!(refs, " /Im{n} {id} 0 R");
+    }
+    let xobjects = if refs.is_empty() { String::new() } else { format!(" /XObject <<{refs} >>") };
+    let objects: Vec<Vec<u8>> = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.3} {h:.3}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.3} {h:.3}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >>{xobjects} >> >>"),
         format!("<< /Length {} >>\nstream\n{}endstream", content.len(), content),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
         format!("<< /Title {} /Producer (SmartCAD) /Creator (SmartCAD) >>", pdf_string(title)),
-    ];
+    ]
+    .into_iter()
+    .map(String::into_bytes)
+    .chain(extra)
+    .collect();
     for (i, o) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", i + 1, o).as_bytes());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(o);
+        out.extend_from_slice(b"\nendobj\n");
     }
     let xref = out.len();
     let mut x = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
