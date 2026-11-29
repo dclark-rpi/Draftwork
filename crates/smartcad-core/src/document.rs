@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use smartcad_geom::{Affine2, BBox, Curve, Point2};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// System variables stored in the drawing (subset of the DXF HEADER).
 #[derive(Clone, Debug, PartialEq)]
@@ -150,8 +151,10 @@ pub struct Document {
     pub dim_styles: Table<crate::dimension::DimStyle>,
     /// Paper space layouts (tabs), in tab order.
     pub layouts: Vec<crate::entity::Layout>,
-    blocks: IndexMap<String, Block>,
-    entities: IndexMap<EntityId, Entity>,
+    /// Blocks and entities are shared: a copy of the document for a background
+    /// thread copies one pointer each, an edit copies only what it changes.
+    blocks: IndexMap<String, Arc<Block>>,
+    entities: IndexMap<EntityId, Arc<Entity>>,
     bboxes: HashMap<EntityId, BBox>,
     next_id: u64,
     history: History,
@@ -326,16 +329,16 @@ impl Document {
     // ---------------------------------------------------------------- blocks
 
     pub fn block(&self, name: &str) -> Option<&Block> {
-        self.blocks.get(&name.to_uppercase())
+        self.blocks.get(&name.to_uppercase()).map(|b| &**b)
     }
 
     pub fn blocks(&self) -> impl Iterator<Item = &Block> {
-        self.blocks.values()
+        self.blocks.values().map(|b| &**b)
     }
 
     /// Removes a block definition.
     pub fn remove_block(&mut self, name: &str) -> Option<Block> {
-        let b = self.blocks.shift_remove(&name.to_uppercase());
+        let b = self.blocks.shift_remove(&name.to_uppercase()).map(Arc::unwrap_or_clone);
         if b.is_some() {
             self.touch();
         }
@@ -412,8 +415,8 @@ impl Document {
             }
         }
         let mut b = self.block(block).cloned().unwrap_or_else(|| Block::new(block, Point2::ZERO));
-        b.entities = paper.entities.values().cloned().collect();
-        self.blocks.insert(block.to_uppercase(), b);
+        b.entities = paper.entities.values().map(|e| (**e).clone()).collect();
+        self.blocks.insert(block.to_uppercase(), Arc::new(b));
         self.recompute_bboxes();
         let modified = self.modified;
         self.touch();
@@ -440,7 +443,7 @@ impl Document {
                 if attrs == ins.attributes {
                     return None;
                 }
-                let mut ne = e.clone();
+                let mut ne = (**e).clone();
                 if let EntityKind::Insert(i) = &mut ne.kind {
                     i.attributes = attrs;
                 }
@@ -473,7 +476,7 @@ impl Document {
     }
 
     pub fn insert_block(&mut self, block: Block) {
-        self.blocks.insert(block.name.to_uppercase(), block);
+        self.blocks.insert(block.name.to_uppercase(), Arc::new(block));
         // Existing INSERTs may change their extents.
         self.recompute_bboxes();
         self.touch();
@@ -482,12 +485,12 @@ impl Document {
     // ---------------------------------------------------------------- entities
 
     pub fn entity(&self, id: EntityId) -> Option<&Entity> {
-        self.entities.get(&id)
+        self.entities.get(&id).map(|e| &**e)
     }
 
     /// Model space entities in draw order.
     pub fn entities(&self) -> impl Iterator<Item = &Entity> {
-        self.entities.values()
+        self.entities.values().map(|e| &**e)
     }
 
     /// Position of an entity in the drawing order.
@@ -512,7 +515,7 @@ impl Document {
         self.bboxes.insert(id, self.compute_bbox(&e));
         let index = self.entities.len();
         self.record(Change::Added { entity: e.clone(), index });
-        self.entities.insert(id, e);
+        self.entities.insert(id, Arc::new(e));
         self.touch_changes(&[Some(id)]);
         id
     }
@@ -520,7 +523,7 @@ impl Document {
     /// Removes an entity.
     pub fn erase(&mut self, id: EntityId) -> Option<Entity> {
         let index = self.entities.get_index_of(&id)?;
-        let e = self.entities.shift_remove(&id)?;
+        let e = Arc::unwrap_or_clone(self.entities.shift_remove(&id)?);
         self.bboxes.remove(&id);
         self.record(Change::Removed { entity: e.clone(), index });
         self.touch_changes(&[Some(id)]);
@@ -530,13 +533,13 @@ impl Document {
     /// Replaces an entity keeping its id and draw order position.
     pub fn replace(&mut self, id: EntityId, mut new: Entity) -> bool {
         new.id = id;
-        let Some(old) = self.entities.get(&id).cloned() else { return false };
+        let Some(old) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };
         if old == new {
             return true;
         }
         self.ensure_layer(&new.layer.clone());
         self.bboxes.insert(id, self.compute_bbox(&new));
-        self.entities.insert(id, new.clone());
+        self.entities.insert(id, Arc::new(new.clone()));
         self.record(Change::Modified { before: old, after: new });
         self.touch_changes(&[Some(id)]);
         true
@@ -544,7 +547,7 @@ impl Document {
 
     /// Modifies an entity through a closure.
     pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
-        let Some(mut e) = self.entities.get(&id).cloned() else { return false };
+        let Some(mut e) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };
         f(&mut e);
         self.replace(id, e)
     }
@@ -884,7 +887,7 @@ impl Document {
                 let id = entity.id;
                 self.bboxes.insert(id, self.compute_bbox(&entity));
                 let idx = index.min(self.entities.len());
-                self.entities.shift_insert(idx, id, entity);
+                self.entities.shift_insert(idx, id, Arc::new(entity));
                 Some(id)
             }
             Change::Removed { entity, .. } => {
@@ -895,7 +898,7 @@ impl Document {
             Change::Modified { after, .. } => {
                 let id = after.id;
                 self.bboxes.insert(id, self.compute_bbox(&after));
-                self.entities.insert(id, after);
+                self.entities.insert(id, Arc::new(after));
                 Some(id)
             }
             Change::Layer { name, after, .. } => {

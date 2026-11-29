@@ -127,7 +127,9 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   everything when the GPU is not available. Edits update only the entities named by
   the document change log (`Document::changes_since`); a zoom needing another chord
   tolerance rebuilds the list in a background thread from `Document::render_snapshot`
-  (the document without its undo history), adopted when ready.
+  (the document without its undo history; entities and blocks are shared `Arc`s, so
+  the copy costs one pointer each), adopted when ready with its index already built;
+  the old list is freed in another thread.
 - `gpu.rs`: GPU drawing (wgpu paint callback). The lines (instanced quads widened in
   the vertex shader, antialiased) and the fills of the display list are uploaded once,
   in coordinates relative to the drawing center; a frame writes only the view uniforms.
@@ -139,7 +141,8 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   The base is rebuilt at once for another document or other colours; after a zoom
   that rebuilt the cache, or when the edits exceed a quarter of the drawing, it is
   rebuilt in a background thread from the shared cache entries while the current
-  base and delta stay on screen. Each pass of a frame (drawing,
+  base and delta stay on screen; that thread also creates its GPU buffers (the wgpu
+  device is shared), so adopting it costs nothing in the frame. Each pass of a frame (drawing,
   highlights, layout viewports, plot preview) has its own uniform slot.
   Texts are glyph quads cut out of the atlas of `glyphs.rs`. SHX texts (`Prim::Shx`,
   one primitive per text line) are strokes: each glyph used is added once to a

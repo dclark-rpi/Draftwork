@@ -814,13 +814,11 @@ impl eframe::App for SmartCadApp {
         if let Some(p) = self.profile.as_mut() {
             // SMARTCAD_PROFILE_EDIT: the largest entity moved by half its size, back and
             // forth every frame (edit cost; a still frame shows it at one place only).
+            if std::env::var_os("SMARTCAD_PROFILE_EDIT").is_some() && p.edit.is_none_or(|(id, _)| self.doc.entity(id).is_none()) {
+                p.edit = self.doc.entities().map(|e| (e.id, self.doc.bbox_of(e.id).width())).filter(|(_, w)| w.is_finite()).max_by(|a, b| a.1.total_cmp(&b.1));
+            }
             if std::env::var_os("SMARTCAD_PROFILE_EDIT").is_some()
-                && let Some((id, w)) = self
-                    .doc
-                    .entities()
-                    .map(|e| (e.id, self.doc.bbox_of(e.id).width()))
-                    .filter(|(_, w)| w.is_finite())
-                    .max_by(|a, b| a.1.total_cmp(&b.1))
+                && let Some((id, w)) = p.edit
             {
                 let dx = if p.frames % 2 == 0 { w / 2.0 } else { -w / 2.0 };
                 self.doc.transform_entities(&[id], &smartcad_geom::Affine2::translation(smartcad_geom::Vec2::new(dx, 0.0)));
@@ -873,6 +871,8 @@ pub struct Profile {
     interval: f64,
     worst: f64,
     reports: u32,
+    /// Entity moved by SMARTCAD_PROFILE_EDIT and its width (chosen once).
+    edit: Option<(smartcad_core::EntityId, f64)>,
 }
 
 impl Profile {
@@ -909,7 +909,7 @@ impl Profile {
                 use std::io::Write;
                 let _ = f.write_all(line.as_bytes());
             }
-            *self = Self { last: self.last, reports: self.reports + 1, ..Default::default() };
+            *self = Self { last: self.last, reports: self.reports + 1, edit: self.edit, ..Default::default() };
             return true;
         }
         false

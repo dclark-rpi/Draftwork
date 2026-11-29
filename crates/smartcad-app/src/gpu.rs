@@ -199,6 +199,8 @@ pub struct Scene {
     parts: HashMap<EntityId, Parts>,
     /// Unique number of the scene: its GPU buffers are uploaded once.
     generation: u64,
+    /// GPU buffers created in advance (background scenes), taken when first drawn.
+    uploaded: std::sync::Mutex<Option<Uploaded>>,
 }
 
 /// A finished background scene: the scene, its key, the cache generation and full
@@ -222,6 +224,9 @@ impl PendingScene {
         std::thread::spawn(move || {
             let t = std::time::Instant::now();
             let scene = Scene::build_entries(&entries, &style);
+            if let Some(device) = DEVICE.get() {
+                *scene.uploaded.lock().unwrap_or_else(|e| e.into_inner()) = Some(Uploaded::new(device, &scene));
+            }
             let _ = tx.send((scene, t.elapsed().as_secs_f64() * 1000.0));
             ctx.request_repaint();
         });
@@ -639,6 +644,36 @@ struct Buffers {
     hidden: usize,
 }
 
+/// The GPU buffers of a scene before they are drawn: created when the scene is first
+/// drawn, or by the thread that built it (the device can be used from any thread),
+/// so that adopting a large background scene costs nothing in the frame.
+struct Uploaded {
+    segs: Option<wgpu::Buffer>,
+    tris: Option<wgpu::Buffer>,
+    texts: Option<wgpu::Buffer>,
+    shx: Option<wgpu::Buffer>,
+    chars: Option<wgpu::Buffer>,
+}
+
+impl Uploaded {
+    fn new(device: &wgpu::Device, s: &Scene) -> Self {
+        let buffer = |label, contents: &[u8], usage| {
+            (!contents.is_empty()).then(|| device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents, usage: usage | wgpu::BufferUsages::COPY_DST }))
+        };
+        let vertex = wgpu::BufferUsages::VERTEX;
+        Self {
+            segs: buffer("smartcad lines", bytemuck::cast_slice(&s.segs), vertex),
+            tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris), vertex),
+            texts: buffer("smartcad texts", bytemuck::cast_slice(&s.texts), vertex),
+            shx: buffer("smartcad shx", bytemuck::cast_slice(&s.shx), vertex),
+            chars: buffer("smartcad shx chars", bytemuck::cast_slice(&s.chars), wgpu::BufferUsages::STORAGE),
+        }
+    }
+}
+
+/// The device of the renderer, for the background threads.
+static DEVICE: std::sync::OnceLock<wgpu::Device> = std::sync::OnceLock::new();
+
 /// Scenes kept on the GPU (drawing, model of the layout viewports, a previous one).
 const KEEP_SCENES: usize = 4;
 
@@ -690,6 +725,7 @@ pub fn init(cc: &eframe::CreationContext<'_>) -> bool {
         return false;
     };
     let device = &rs.device;
+    let _ = DEVICE.set(device.clone());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("smartcad drawing"),
         source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -897,28 +933,15 @@ impl egui_wgpu::CallbackTrait for Draw {
                 {
                     g.scenes.swap_remove(i);
                 }
-                let buffer = |label, contents: &[u8]| {
-                    (!contents.is_empty()).then(|| {
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some(label),
-                            contents,
-                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                        })
-                    })
-                };
+                // Buffers already created by the background thread, or created now.
+                let up = s.uploaded.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_else(|| Uploaded::new(device, s));
                 g.scenes.push(Buffers {
                     generation: s.generation,
-                    segs: buffer("smartcad lines", bytemuck::cast_slice(&s.segs)),
-                    tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris)),
-                    texts: buffer("smartcad texts", bytemuck::cast_slice(&s.texts)),
-                    shx: buffer("smartcad shx", bytemuck::cast_slice(&s.shx)),
-                    chars: (!s.chars.is_empty()).then(|| {
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("smartcad shx chars"),
-                            contents: bytemuck::cast_slice(&s.chars),
-                            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                        })
-                    }),
+                    segs: up.segs,
+                    tris: up.tris,
+                    texts: up.texts,
+                    shx: up.shx,
+                    chars: up.chars,
                     shx_bind: None,
                     runs: s.runs.clone(),
                     last_use: uses,

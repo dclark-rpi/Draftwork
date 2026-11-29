@@ -22,9 +22,26 @@ pub(crate) struct Cached {
     pub(crate) bbox: BBox,
 }
 
+/// A display list ready to be adopted: entries, index and overlay (prepared by the
+/// thread that built it).
+struct Prepared {
+    entries: Vec<Arc<Cached>>,
+    index: HashMap<EntityId, usize>,
+    overlay: Vec<(u32, u32)>,
+}
+
+impl Prepared {
+    fn new(entries: Vec<Cached>) -> Self {
+        let entries: Vec<Arc<Cached>> = entries.into_iter().map(Arc::new).collect();
+        let index = entries.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        let overlay = overlay_of(&entries);
+        Self { entries, index, overlay }
+    }
+}
+
 /// A display list being built in a background thread.
 struct Pending {
-    rx: std::sync::mpsc::Receiver<Vec<Cached>>,
+    rx: std::sync::mpsc::Receiver<Prepared>,
     /// Document, revision and tolerance it is built for.
     uid: u64,
     revision: u64,
@@ -79,10 +96,19 @@ impl RenderCache {
         // A background build finished: adopt it (later edits are applied below).
         if let Some(p) = &self.pending {
             match p.rx.try_recv() {
-                Ok(entries) => {
+                Ok(prepared) => {
                     let p = self.pending.take().expect("pending build");
                     if p.uid == doc.uid() {
-                        self.set_entries(entries, true);
+                        let old = std::mem::take(&mut self.entries);
+                        self.index = prepared.index;
+                        self.entries = prepared.entries;
+                        self.overlay = prepared.overlay;
+                        self.generation += 1;
+                        self.full_generation += 1;
+                        // Freeing the old list takes time: not in the frame.
+                        if old.len() > 1000 {
+                            std::thread::spawn(move || drop(old));
+                        }
                         (self.uid, self.revision, self.tol, self.valid) = (p.uid, p.revision, p.tol, true);
                     }
                 }
@@ -114,7 +140,7 @@ impl RenderCache {
                     let ctx = ctx.clone();
                     std::thread::spawn(move || {
                         let ents: Vec<&Entity> = snapshot.entities().collect();
-                        let _ = tx.send(build_parallel(&snapshot, &ents, tol));
+                        let _ = tx.send(Prepared::new(build_parallel(&snapshot, &ents, tol)));
                         ctx.request_repaint();
                     });
                     self.pending = Some(Pending { rx, uid: doc.uid(), revision: doc.revision(), tol });
@@ -142,7 +168,8 @@ impl RenderCache {
         if changed.is_empty() {
             return;
         }
-        let ents: Vec<&Entity> = doc.entities().filter(|e| changed.contains(&e.id)).collect();
+        // Looked up by id: a walk over the whole drawing would cost more than the edit.
+        let ents: Vec<&Entity> = changed.iter().filter_map(|id| doc.entity(*id)).collect();
         let mut fresh: HashMap<EntityId, Arc<Cached>> = build_parallel(doc, &ents, self.tol).into_iter().map(|c| (c.id, Arc::new(c))).collect();
         // Modified entities that keep their place: replaced in the list.
         let in_place = changed.iter().all(|id| self.index.contains_key(id) && fresh.contains_key(id));

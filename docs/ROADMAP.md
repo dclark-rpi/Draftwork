@@ -88,7 +88,8 @@ in Options; commands and options accepted in both languages.
   the size of the drawing (20,000 entities: 17.9 → 2.8 ms per frame; whole drawing
   selected: 17 → 3.5 ms). The display list is rebuilt in parallel and only after a
   4× zoom in, in a background thread while the previous geometry stays on screen,
-  and so is the GPU base scene (zoom pause with 20,000 SHX texts: 75 → 26 ms);
+  and so are the GPU base scene and its GPU buffers (zoom pause with 20,000 SHX
+  texts: 75 → 12 ms);
   an edit updates only the changed entities (display list, spatial index, and a small
   GPU delta scene drawn over the base where they are hidden): an edit per frame on
   20,000 entities costs 5.5 ms instead of 38. Layout viewports, MSPACE and the plot
