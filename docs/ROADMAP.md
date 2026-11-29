@@ -89,8 +89,9 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ✅ IMAGE (with its IMAGEDEF) and WIPEOUT in the native reader (2000 to 2018) and
   writer; the image handles follow the common entity handles, as in the ODA
   specification (wipeouts written before kept their layer only by chance).
-- ⏳ Native writer of AutoCAD 2007 files (container of its own); thumbnail preview
-  in written files.
+- ✅ Preview image in written DWG files (the model space drawn on black: BMP up to
+  2010, PNG from 2013), shown by AutoCAD and Windows Explorer.
+- ⏳ Native writer of AutoCAD 2007 files (container of its own).
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -165,7 +166,7 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. DWG: thumbnail in written files; xrefs; native writer of AutoCAD 2007 files.
+5. DWG: xrefs; native writer of AutoCAD 2007 files.
 6. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 7. Plugins / scripting (Lua or WASM) and ribbon customization.
 

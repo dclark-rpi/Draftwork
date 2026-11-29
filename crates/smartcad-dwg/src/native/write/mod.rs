@@ -17,6 +17,7 @@ pub mod bitw;
 pub mod dxfin;
 pub mod enc;
 pub mod hdr;
+pub mod preview;
 pub mod r2004;
 pub mod tables;
 
@@ -46,7 +47,10 @@ const ENTITY_KINDS: [&str; 25] = [
 pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
     let text = smartcad_dxf::write_string(doc);
     let dxf = dxfin::parse(&text)?;
-    encode(dxf)
+    let (w, h) = preview::BMP_SIZE;
+    let image = preview::bmp(&preview::render(doc, w, h));
+    let p = build(dxf)?;
+    Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &image))
 }
 
 /// Writes the document as an AutoCAD 2004 DWG (R2004 container, compressed
@@ -69,9 +73,17 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
     let ver = if ver == Ver::R2007 { Ver::R2004 } else { ver };
     let text = smartcad_dxf::write_string(doc);
     let dxf = dxfin::parse(&text)?;
+    // The preview: a BMP up to 2010, a PNG from 2013 (as AutoCAD writes them).
+    let preview = if ver >= Ver::R2013 {
+        let (w, h) = preview::PNG_SIZE;
+        (preview::png(&preview::render(doc, w, h)), true)
+    } else {
+        let (w, h) = preview::BMP_SIZE;
+        (preview::bmp(&preview::render(doc, w, h)), false)
+    };
     bitw::set_version(ver);
     let parts = build(dxf);
-    let file = parts.map(|p| assemble_r2004(&p, ver));
+    let file = parts.map(|p| assemble_r2004(&p, ver, &preview));
     bitw::set_version(Ver::R2000);
     file
 }
@@ -96,13 +108,7 @@ fn table_map(dxf: &Dxf, table: &str) -> HashMap<String, u64> {
 /// Encodes a parsed DXF as an AutoCAD 2000 file.
 pub fn encode(dxf: Dxf) -> Result<Vec<u8>, String> {
     let p = build(dxf)?;
-    Ok(assemble(
-        &p.vars,
-        &p.classes,
-        &p.objects,
-        p.objects.len() as u32,
-        p.metric,
-    ))
+    Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &[]))
 }
 
 /// The encoded contents of a file: header variables, classes, objects by handle.
@@ -472,7 +478,7 @@ fn julian_now() -> (u32, u32) {
 
 /// Lays out an AutoCAD 2004+ file: the sections in the R2004 container (the
 /// encoding version is set).
-fn assemble_r2004(p: &Parts, ver: Ver) -> Vec<u8> {
+fn assemble_r2004(p: &Parts, ver: Ver, preview: &(Vec<u8>, bool)) -> Vec<u8> {
     let new = ver >= Ver::R2010;
     let framed_section = |begin: &[u8; 16], data: &[u8], tail: usize| {
         let mut out = vec![];
@@ -520,7 +526,18 @@ fn assemble_r2004(p: &Parts, ver: Ver) -> Vec<u8> {
         (aux, free, vec![0, 0, p.metric as u8, (p.metric >> 8) as u8])
     };
     use r2004::Section;
-    let sections = vec![
+    let mut sections = vec![];
+    // The preview comes first: its data is then at 0x120, the address its image
+    // list refers to.
+    if !preview.0.is_empty() {
+        sections.push(Section {
+            name: "AcDb:Preview",
+            id: 10,
+            data: preview::section(&preview.0, preview.1, 0x120),
+            compressed: false,
+        });
+    }
+    sections.extend([
         Section {
             name: "AcDb:RevHistory",
             id: 8,
@@ -569,7 +586,7 @@ fn assemble_r2004(p: &Parts, ver: Ver) -> Vec<u8> {
             data: framed_section(&VARS_BEGIN, &p.vars, 0),
             compressed: true,
         },
-    ];
+    ]);
     let info = match ver {
         Ver::R2010 => r2004::FileInfo { magic: *b"AC1024", maintenance: 226, app_version: 33, app_maintenance: 197, codepage: 30 },
         Ver::R2013 => r2004::FileInfo { magic: *b"AC1027", maintenance: 125, app_version: 33, app_maintenance: 197, codepage: 30 },
@@ -785,7 +802,7 @@ fn object_map(locations: &[(u64, u32)]) -> Vec<u8> {
 }
 
 /// Lays out the file.
-fn assemble(vars: &[u8], classes: &[Rec], objects: &BTreeMap<u64, Vec<u8>>, count: u32, metric: u16) -> Vec<u8> {
+fn assemble(vars: &[u8], classes: &[Rec], objects: &BTreeMap<u64, Vec<u8>>, count: u32, metric: u16, image: &[u8]) -> Vec<u8> {
     const RECORDS: usize = 5;
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"AC1015");
@@ -810,12 +827,16 @@ fn assemble(vars: &[u8], classes: &[Rec], objects: &BTreeMap<u64, Vec<u8>>, coun
     framed(&mut out, &CLASSES_BEGIN, &classes_data(classes));
     rec[1] = (a as u32, (out.len() - a) as u32);
     out.extend_from_slice(&0x0DCAu32.to_le_bytes());
-    // Thumbnail: none.
+    // Thumbnail: the preview image (none without one).
     let thumb = out.len() as u32;
-    out.extend_from_slice(&THUMB_BEGIN);
-    out.extend_from_slice(&5u32.to_le_bytes());
-    out.push(0);
-    out.extend_from_slice(&not(&THUMB_BEGIN));
+    if image.is_empty() {
+        out.extend_from_slice(&THUMB_BEGIN);
+        out.extend_from_slice(&5u32.to_le_bytes());
+        out.push(0);
+        out.extend_from_slice(&not(&THUMB_BEGIN));
+    } else {
+        out.extend_from_slice(&preview::section(image, false, thumb));
+    }
     out[0x0D..0x11].copy_from_slice(&thumb.to_le_bytes());
     // Objects, by handle.
     let objects_at = out.len() as u32;

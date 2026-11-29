@@ -13,3 +13,4 @@ smartcad-dxf.workspace = true
 thiserror.workspace = true
 log.workspace = true
 tempfile.workspace = true
+png = "0.18"
