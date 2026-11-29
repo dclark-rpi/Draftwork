@@ -61,7 +61,13 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   (LZ77, masked pages, section and page maps) and the R2004 object encoding (true
   colours, owned object lists, class versions). Validated with AutoCAD 2022 on the
   test drawings like the 2000 writer, images and wipeouts included.
-- ✅ Newer DWG versions through ODA File Converter, LibreDWG or AutoCAD Core Console,
+- ✅ Native writer of AutoCAD 2010, 2013 and 2018 files (AC1024, AC1027, AC1032) in
+  the same container: object types as OT, handle stream size, texts in UTF-16 in a
+  string stream (objects, header variables and classes), the 2007+ header variables
+  and the new fields of the objects (lighting of viewports, MTEXT context data of
+  2018, leaders without box size, layer materials...). Validated with AutoCAD 2022
+  on the test drawings in every version: every file opens with no AUDIT errors.
+- ✅ AutoCAD 2007 files through ODA File Converter, LibreDWG or AutoCAD Core Console,
   when installed (otherwise saved as AutoCAD 2004).
 - ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
   text size, fillet radius, point style, insertion units) and dimension style values.
@@ -83,8 +89,8 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ✅ IMAGE (with its IMAGEDEF) and WIPEOUT in the native reader (2000 to 2018) and
   writer; the image handles follow the common entity handles, as in the ODA
   specification (wipeouts written before kept their layer only by chance).
-- ⏳ Native writer of R2007+ files (2007 container, 2010+ object types, string
-  stream); thumbnail preview in written files.
+- ⏳ Native writer of AutoCAD 2007 files (container of its own); thumbnail preview
+  in written files.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
@@ -159,7 +165,7 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. DWG: native writer of R2007+ files (2010, 2013, 2018 first); thumbnail; xrefs.
+5. DWG: thumbnail in written files; xrefs; native writer of AutoCAD 2007 files.
 6. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 7. Plugins / scripting (Lua or WASM) and ribbon customization.
 

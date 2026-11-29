@@ -16,6 +16,8 @@ pub struct Section {
 
 /// Values of the first 0x80 bytes of the file.
 pub struct FileInfo {
+    /// Version string: AC1018 (2004), AC1024 (2010), AC1027 (2013), AC1032 (2018).
+    pub magic: [u8; 6],
     pub maintenance: u8,
     pub app_version: u8,
     pub app_maintenance: u8,
@@ -356,7 +358,7 @@ pub fn container(info: &FileInfo, sections: &[Section]) -> Vec<u8> {
     out.extend_from_slice(&enc);
     // First 0x100 bytes.
     let find = |name: &str| sections.iter().position(|s| s.name == name).map(|i| first_page_addr[i] + 0x20).unwrap_or(0) as u32;
-    out[..6].copy_from_slice(b"AC1018");
+    out[..6].copy_from_slice(&info.magic);
     out[0x0B] = info.maintenance;
     out[0x0C] = 3;
     out[0x0D..0x11].copy_from_slice(&find("AcDb:Preview").to_le_bytes());
@@ -402,7 +404,7 @@ mod tests {
             Section { name: "AcDb:AcDbObjects", id: 2, data: (0..70000u32).map(|i| (i % 97) as u8).collect(), compressed: true },
             Section { name: "AcDb:Header", id: 1, data: vec![1, 2, 3, 4, 5], compressed: true },
         ];
-        let info = FileInfo { maintenance: 104, app_version: 33, app_maintenance: 197, codepage: 30 };
+        let info = FileInfo { magic: *b"AC1018", maintenance: 104, app_version: 33, app_maintenance: 197, codepage: 30 };
         let file = container(&info, &sections);
         let read = crate::native::container::read_sections(&file).unwrap();
         for s in &sections {

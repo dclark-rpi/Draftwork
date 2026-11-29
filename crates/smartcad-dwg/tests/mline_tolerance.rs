@@ -83,7 +83,9 @@ fn every_version_reads_as_the_dxf_export() {
 #[test]
 fn native_writer_keeps_them() {
     let doc = read("mline_tol_2018.dwg");
-    for bytes in [smartcad_dwg::native::write::write_r2000(&doc), smartcad_dwg::native::write::write_r2004(&doc)] {
+    use smartcad_dwg::native::Ver;
+    for ver in [Ver::R2000, Ver::R2004, Ver::R2010, Ver::R2013, Ver::R2018] {
+        let bytes = smartcad_dwg::native::write::write_version(&doc, ver);
         let (back, _) = smartcad_dwg::native::read_document(&bytes.unwrap()).unwrap();
         same(&back, &doc, "written");
     }

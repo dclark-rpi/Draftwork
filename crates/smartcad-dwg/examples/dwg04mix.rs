@@ -26,6 +26,11 @@ fn main() {
     let sections: Vec<Section> = layout
         .iter()
         .filter_map(|(name, id, compressed)| {
+            // "Name=path": the section data from a raw file.
+            let raw = a[4..].iter().find_map(|x| x.split_once('=').filter(|(n, _)| name.ends_with(*n)).map(|(_, p)| p.to_string()));
+            if let Some(p) = raw {
+                return Some(Section { name, id: *id, data: std::fs::read(p).unwrap(), compressed: *compressed });
+            }
             let from_other = a[4..].iter().any(|x| name.ends_with(x.as_str()));
             let src = if from_other { &so } else { &sb };
             src.get(*name).map(|d| Section {
@@ -37,6 +42,7 @@ fn main() {
         })
         .collect();
     let info = FileInfo {
+        magic: base[..6].try_into().unwrap(),
         maintenance: base[0x0B],
         app_version: base[0x11],
         app_maintenance: base[0x12],

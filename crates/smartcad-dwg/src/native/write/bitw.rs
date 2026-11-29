@@ -7,11 +7,82 @@ pub struct BitW {
     pub buf: Vec<u8>,
     /// Position in bits.
     pub pos: usize,
+    /// R2007+: the string stream the texts of this stream go to.
+    pub strs: Option<Box<BitW>>,
 }
 
 impl BitW {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A data stream whose texts go to a string stream from R2007 (objects, header
+    /// variables and classes).
+    pub fn with_strings() -> Self {
+        Self { strs: r2007().then(|| Box::new(BitW::new())), ..Self::default() }
+    }
+
+    /// Appends the bits of `other`.
+    pub fn append(&mut self, other: &BitW) {
+        for i in 0..other.pos {
+            self.b(other.buf[i / 8] >> (7 - (i % 8)) & 1 == 1);
+        }
+    }
+
+    /// R2007+: appends the string stream, its size and the "has strings" bit
+    /// (read backwards from the end of the data).
+    pub fn close_strings(&mut self) {
+        let Some(s) = self.strs.take() else { return };
+        if s.pos == 0 {
+            self.b(false);
+            return;
+        }
+        self.append(&s);
+        let n = s.pos;
+        if n >= 0x8000 {
+            self.rs((n >> 15) as u16);
+            self.rs((n & 0x7FFF) as u16 | 0x8000);
+        } else {
+            self.rs(n as u16);
+        }
+        self.b(true);
+    }
+
+    /// OT: object type (R2010+), BS before.
+    pub fn ot(&mut self, v: u16) {
+        if !r2010() {
+            self.bs(v as i16);
+        } else if v < 256 {
+            self.bb(0);
+            self.rc(v as u8);
+        } else if (0x1F0..0x1F0 + 256).contains(&v) {
+            self.bb(1);
+            self.rc((v - 0x1F0) as u8);
+        } else {
+            self.bb(2);
+            self.rs(v);
+        }
+    }
+
+    /// BLL: bit long long (3-bit byte count, then the bytes).
+    pub fn bll(&mut self, v: u64) {
+        let n = (8 - v.leading_zeros() as usize / 8).min(7);
+        self.bits(n as u64, 3);
+        for i in 0..n {
+            self.rc((v >> (8 * i)) as u8);
+        }
+    }
+
+    /// TU: BS length in characters, then UTF-16 (R2007+). `\U+XXXX` escapes (how
+    /// the DXF of R2000 writes characters outside its code page) become the
+    /// characters.
+    pub fn tu(&mut self, s: &str) {
+        let s = unescape_unicode(s);
+        let units: Vec<u16> = s.encode_utf16().take(32767).collect();
+        self.bs(units.len() as i16);
+        for u in units {
+            self.rs(u);
+        }
     }
 
     pub fn b(&mut self, v: bool) {
@@ -186,6 +257,13 @@ impl BitW {
     /// T: 8-bit text (R2000). As AutoCAD writes it, the BS length counts a
     /// terminating zero, which follows the characters; an empty string is length 0.
     pub fn t(&mut self, s: &str) {
+        if r2007() {
+            match self.strs.as_mut() {
+                Some(st) => st.tu(s),
+                None => self.tu(s),
+            }
+            return;
+        }
         let mut enc = encode_ansi(s);
         if enc.is_empty() {
             self.bs(0);
@@ -237,19 +315,71 @@ impl BitW {
     }
 }
 
+use crate::native::Ver;
+
 thread_local! {
-    /// The objects are encoded for an AutoCAD 2004 file (otherwise 2000).
-    static R2004: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The version the objects are encoded for.
+    static VERSION: std::cell::Cell<Ver> = const { std::cell::Cell::new(Ver::R2000) };
 }
 
-/// Encodes the following objects for AutoCAD 2004 (`true`) or 2000.
-pub fn set_r2004(on: bool) {
-    R2004.with(|c| c.set(on));
+/// Encodes the following objects for the given version.
+pub fn set_version(v: Ver) {
+    VERSION.with(|c| c.set(v));
 }
 
-/// Whether the objects are encoded for AutoCAD 2004.
+/// The version the objects are encoded for.
+pub fn version() -> Ver {
+    VERSION.with(|c| c.get())
+}
+
+/// AutoCAD 2004 or later.
 pub fn r2004() -> bool {
-    R2004.with(|c| c.get())
+    version() >= Ver::R2004
+}
+
+/// AutoCAD 2007 or later: texts in UTF-16, in a string stream.
+pub fn r2007() -> bool {
+    version() >= Ver::R2007
+}
+
+/// AutoCAD 2010 or later: object types as OT, handle stream size before the type.
+pub fn r2010() -> bool {
+    version() >= Ver::R2010
+}
+
+/// AutoCAD 2013 or later.
+pub fn r2013() -> bool {
+    version() >= Ver::R2013
+}
+
+/// AutoCAD 2018 or later.
+pub fn r2018() -> bool {
+    version() >= Ver::R2018
+}
+
+/// Replaces the `\U+XXXX` escapes with their characters.
+pub fn unescape_unicode(s: &str) -> std::borrow::Cow<'_, str> {
+    if !s.contains("\\U+") {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("\\U+") {
+        out.push_str(&rest[..i]);
+        let hex = rest.get(i + 3..i + 7).unwrap_or("");
+        match u32::from_str_radix(hex, 16).ok().filter(|_| hex.len() == 4).and_then(char::from_u32) {
+            Some(c) => {
+                out.push(c);
+                rest = &rest[i + 7..];
+            }
+            None => {
+                out.push('\\');
+                rest = &rest[i + 1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
 }
 
 /// Text in the Windows-1252 code page of R2000 files; characters outside it are
@@ -332,5 +462,11 @@ mod tests {
         assert_eq!(r.h().map(|h| (h.code, h.value)), Ok((4, 0)));
         assert_eq!((r.mc(), r.umc()), (Ok(-1413), Ok(300)));
         assert_eq!(r.t8().as_deref(), Ok("Città"));
+    }
+
+    #[test]
+    fn unicode_escapes() {
+        assert_eq!(unescape_unicode("Rugosit\\U+00E0 \\U+03A9"), "Rugosità Ω");
+        assert_eq!(unescape_unicode("a\\U+zz b\\"), "a\\U+zz b\\");
     }
 }

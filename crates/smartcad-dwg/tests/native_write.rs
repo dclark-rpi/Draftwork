@@ -10,15 +10,15 @@ const SAMPLE: &str = "0\nSECTION\n2\nENTITIES\n\
 0\nLWPOLYLINE\n8\n0\n90\n3\n70\n1\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n\
 0\nENDSEC\n0\nEOF\n";
 
-/// The document written as AutoCAD 2000 and as AutoCAD 2004, each read back.
+/// The document written in every version the native writer has, each read back.
 fn round_trips(doc: &smartcad_core::Document) -> Vec<smartcad_core::Document> {
-    use smartcad_dwg::native::write::{write_r2000, write_r2004};
-    type Writer = fn(&smartcad_core::Document) -> Result<Vec<u8>, String>;
-    let writers: [(Writer, &[u8]); 2] = [(write_r2000, b"AC1015"), (write_r2004, b"AC1018")];
-    writers
+    use smartcad_dwg::native::Ver;
+    let versions: [(Ver, &[u8]); 5] =
+        [(Ver::R2000, b"AC1015"), (Ver::R2004, b"AC1018"), (Ver::R2010, b"AC1024"), (Ver::R2013, b"AC1027"), (Ver::R2018, b"AC1032")];
+    versions
         .iter()
-        .map(|(write, magic)| {
-            let bytes = write(doc).expect("native writer");
+        .map(|(ver, magic)| {
+            let bytes = smartcad_dwg::native::write::write_version(doc, *ver).expect("native writer");
             assert_eq!(&bytes[..6], *magic);
             smartcad_dwg::native::read_document(&bytes).expect("native reader").0
         })

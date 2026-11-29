@@ -355,28 +355,30 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, Stri
 /// Name of the native writer, as returned by [`write_file`].
 pub const NATIVE_WRITER: &str = "SmartCAD";
 
-/// Writes the document with the native writer: AutoCAD 2000 for
-/// [`DwgVersion::R2000`], AutoCAD 2004 for every other version.
+/// Writes the document with the native writer, in the requested version; AutoCAD
+/// 2007 (which has a container of its own) is written as AutoCAD 2004.
 pub fn write_native(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<DwgVersion> {
-    let (bytes, written) = if version == DwgVersion::R2000 {
-        (native::write::write_r2000(doc), DwgVersion::R2000)
-    } else {
-        (native::write::write_r2004(doc), DwgVersion::R2004)
+    let (ver, written) = match version {
+        DwgVersion::R2000 => (native::Ver::R2000, DwgVersion::R2000),
+        DwgVersion::R2004 | DwgVersion::R2007 => (native::Ver::R2004, DwgVersion::R2004),
+        DwgVersion::R2010 => (native::Ver::R2010, DwgVersion::R2010),
+        DwgVersion::R2013 => (native::Ver::R2013, DwgVersion::R2013),
+        DwgVersion::R2018 => (native::Ver::R2018, DwgVersion::R2018),
     };
-    let bytes = bytes.map_err(|msg| DwgError::Conversion { backend: NATIVE_WRITER.into(), msg })?;
+    let bytes = native::write::write_version(doc, ver)
+        .map_err(|msg| DwgError::Conversion { backend: NATIVE_WRITER.into(), msg })?;
     std::fs::write(path, bytes)?;
     Ok(written)
 }
 
 /// Saves the document as DWG; returns the name of the engine used.
 ///
-/// AutoCAD 2000 and 2004 files are always written natively. A newer version is
-/// written by an external converter when one is installed; without one (or when it
-/// fails) the file is written natively as AutoCAD 2004, which every AutoCAD release
-/// since 2004 opens.
+/// Every version is written natively except AutoCAD 2007, which goes through an
+/// external converter when one is installed; without one (or when it fails) the file
+/// is written natively as AutoCAD 2004, which every AutoCAD release since 2004 opens.
 pub fn write_file(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<String> {
     let path = path.as_ref();
-    let native = matches!(version, DwgVersion::R2000 | DwgVersion::R2004);
+    let native = version != DwgVersion::R2007;
     let backends = if native { Vec::new() } else { available_backends() };
     if !backends.is_empty() {
         let dir = tempfile::tempdir()?;

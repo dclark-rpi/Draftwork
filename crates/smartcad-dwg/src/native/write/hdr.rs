@@ -1,7 +1,7 @@
-//! Header variables of an R2000 DWG, in file order (ODA specification, chapter 9;
-//! the field order follows LibreDWG's `header_variables.spec` for R2000).
+//! Header variables of a DWG, R2000 and later, in file order (ODA specification,
+//! chapter 9; the field order follows LibreDWG's `header_variables.spec`).
 
-use super::bitw::{BitW, r2004};
+use super::bitw::{BitW, r2004, r2007, r2010, r2013};
 use super::dxfin::Rec;
 use std::collections::HashMap;
 
@@ -33,6 +33,11 @@ pub struct HeaderHandles {
     pub dict_plotstylename: u64,
     pub dict_material: u64,
     pub dict_color: u64,
+    /// R2007+: visual styles and the current material.
+    pub dict_visualstyle: u64,
+    pub cmaterial: u64,
+    /// R2013+: REQUIREDVERSIONS.
+    pub required_versions: u64,
     pub paper: u64,
     pub model: u64,
     pub ltype_bylayer: u64,
@@ -71,11 +76,41 @@ fn now() -> (i32, i32) {
     (days, ms)
 }
 
+/// The data stream of the header (with its string stream from R2007) and the handle
+/// stream (R2007+; the handles are in the data before).
+struct Hw {
+    d: BitW,
+    h: BitW,
+}
+
+impl Hw {
+    /// A handle of the header.
+    fn hd(&mut self, code: u8, value: u64) {
+        if r2007() { self.h.h(code, value) } else { self.d.h(code, value) }
+    }
+}
+
+impl std::ops::Deref for Hw {
+    type Target = BitW;
+    fn deref(&self) -> &BitW {
+        &self.d
+    }
+}
+
+impl std::ops::DerefMut for Hw {
+    fn deref_mut(&mut self) -> &mut BitW {
+        &mut self.d
+    }
+}
+
 /// Encodes the header variables (the bit data between the size and the CRC).
 pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     let v = Vars(vars);
-    let mut w = BitW::new();
+    let mut w = Hw { d: BitW::with_strings(), h: BitW::new() };
     let metric = v.i("$MEASUREMENT", 70, 1) != 0;
+    if r2013() {
+        w.bll(h.required_versions); // REQUIREDVERSIONS
+    }
     // Unit conversion ratios and names (fixed values written by AutoCAD).
     w.bd(412148564080.0);
     w.bd(1.0);
@@ -87,7 +122,7 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bl(0);
     w.bl(0);
     if !r2004() {
-        w.h(5, 0); // current VX
+        w.hd(5, 0); // current VX
     }
     w.b(v.b("$DIMASO", true));
     w.b(v.b("$DIMSHO", true));
@@ -180,11 +215,14 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     }
     w.cmc(v.i("$CECOLOR", 62, 256) as i16);
     w.h(0, h.handseed);
-    w.h(5, h.clayer);
-    w.h(5, h.textstyle);
-    w.h(5, h.celtype);
-    w.h(5, h.dimstyle);
-    w.h(5, h.cmlstyle);
+    w.hd(5, h.clayer);
+    w.hd(5, h.textstyle);
+    w.hd(5, h.celtype);
+    if r2007() {
+        w.hd(5, h.cmaterial);
+    }
+    w.hd(5, h.dimstyle);
+    w.hd(5, h.cmlstyle);
     w.bd(v.f("$PSVPSCALE", 40, 0.0));
     // Paper space: insertion base, extents, limits, elevation, UCS.
     w.bd3(v.pt("$PINSBASE", [0.0; 3]));
@@ -218,6 +256,12 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bd(v.f("$DIMDLE", 40, 0.0));
     w.bd(v.f("$DIMTP", 40, 0.0));
     w.bd(v.f("$DIMTM", 40, 0.0));
+    if r2007() {
+        w.bd(v.f("$DIMFXL", 40, 1.0));
+        w.bd(v.f("$DIMJOGANG", 40, 45.0).to_radians());
+        w.bs(v.i("$DIMTFILL", 70, 0) as i16);
+        w.cmc(v.i("$DIMTFILLCLR", 62, 0) as i16);
+    }
     w.b(v.b("$DIMTOL", false));
     w.b(v.b("$DIMLIM", false));
     w.b(v.b("$DIMTIH", !metric));
@@ -227,6 +271,9 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bs(v.i("$DIMTAD", 70, if metric { 1 } else { 0 }) as i16);
     w.bs(v.i("$DIMZIN", 70, if metric { 8 } else { 0 }) as i16);
     w.bs(v.i("$DIMAZIN", 70, 0) as i16);
+    if r2007() {
+        w.bs(v.i("$DIMARCSYM", 70, 0) as i16);
+    }
     w.bd(v.f("$DIMTXT", 40, if metric { 2.5 } else { 0.18 }));
     w.bd(v.f("$DIMCEN", 40, if metric { 2.5 } else { 0.09 }));
     w.bd(v.f("$DIMTSZ", 40, 0.0));
@@ -264,38 +311,59 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bs(v.i("$DIMALTTZ", 70, 0) as i16);
     w.b(v.b("$DIMUPT", false));
     w.bs(v.i("$DIMATFIT", 70, 3) as i16);
-    w.h(5, h.dimtxsty);
+    if r2007() {
+        w.b(v.b("$DIMFXLON", false));
+    }
+    if r2010() {
+        w.b(v.b("$DIMTXTDIRECTION", false));
+        w.bd(v.f("$DIMALTMZF", 40, 100.0));
+        w.t(&v.s("$DIMALTMZS", 1));
+        w.bd(v.f("$DIMMZF", 40, 100.0));
+        w.t(&v.s("$DIMMZS", 1));
+    }
+    w.hd(5, h.dimtxsty);
     for _ in 0..4 {
-        w.h(5, 0); // DIMLDRBLK, DIMBLK, DIMBLK1, DIMBLK2
+        w.hd(5, 0); // DIMLDRBLK, DIMBLK, DIMBLK1, DIMBLK2
+    }
+    if r2007() {
+        for _ in 0..3 {
+            w.hd(5, 0); // DIMLTYPE, DIMLTEX1, DIMLTEX2
+        }
     }
     w.bs(v.i("$DIMLWD", 70, -2) as i16);
     w.bs(v.i("$DIMLWE", 70, -2) as i16);
     // Tables and dictionaries.
-    w.h(3, h.block_control);
-    w.h(3, h.layer_control);
-    w.h(3, h.style_control);
-    w.h(3, h.ltype_control);
-    w.h(3, h.view_control);
-    w.h(3, h.ucs_control);
-    w.h(3, h.vport_control);
-    w.h(3, h.appid_control);
-    w.h(3, h.dimstyle_control);
+    w.hd(3, h.block_control);
+    w.hd(3, h.layer_control);
+    w.hd(3, h.style_control);
+    w.hd(3, h.ltype_control);
+    w.hd(3, h.view_control);
+    w.hd(3, h.ucs_control);
+    w.hd(3, h.vport_control);
+    w.hd(3, h.appid_control);
+    w.hd(3, h.dimstyle_control);
     if !r2004() {
-        w.h(3, h.vx_control);
+        w.hd(3, h.vx_control);
     }
-    w.h(5, h.dict_group);
-    w.h(5, h.dict_mlinestyle);
-    w.h(3, h.dict_named);
+    w.hd(5, h.dict_group);
+    w.hd(5, h.dict_mlinestyle);
+    w.hd(3, h.dict_named);
     w.bs(v.i("$TSTACKALIGN", 70, 1) as i16);
     w.bs(v.i("$TSTACKSIZE", 70, 70) as i16);
     w.t(&v.s("$HYPERLINKBASE", 1));
     w.t(&v.s("$STYLESHEET", 1));
-    w.h(5, h.dict_layout);
-    w.h(5, h.dict_plotsettings);
-    w.h(5, h.dict_plotstylename);
+    w.hd(5, h.dict_layout);
+    w.hd(5, h.dict_plotsettings);
+    w.hd(5, h.dict_plotstylename);
     if r2004() {
-        w.h(5, h.dict_material);
-        w.h(5, h.dict_color);
+        w.hd(5, h.dict_material);
+        w.hd(5, h.dict_color);
+    }
+    if r2007() {
+        w.hd(5, h.dict_visualstyle);
+    }
+    if r2013() {
+        w.hd(5, 0); // unknown dictionary
     }
     // Flags: current lineweight (ByLayer = 29), lineweight display, XEDIT.
     let celweight = super::enc::lw_index(v.i("$CELWEIGHT", 370, -1)) as i32;
@@ -322,28 +390,76 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
         w.rc(0); // INTERSECTIONDISPLAY
         w.t(""); // PROJECTNAME
     }
-    w.h(5, h.paper);
-    w.h(5, h.model);
-    w.h(5, h.ltype_bylayer);
-    w.h(5, h.ltype_byblock);
-    w.h(5, h.ltype_continuous);
-    for _ in 0..4 {
-        w.bs(0); // unknown R14+ values
+    w.hd(5, h.paper);
+    w.hd(5, h.model);
+    w.hd(5, h.ltype_bylayer);
+    w.hd(5, h.ltype_byblock);
+    w.hd(5, h.ltype_continuous);
+    if r2007() {
+        r2007_vars(&mut w);
+    } else {
+        for _ in 0..4 {
+            w.bs(0); // unknown R14+ values
+        }
+    }
+    if r2007() {
+        let Hw { d, h } = w;
+        return super::with_bitsize(d, &h);
     }
     w.align();
-    w.buf.truncate(w.byte_len());
-    w.buf
+    let n = w.byte_len();
+    w.d.buf.truncate(n);
+    w.d.buf
+}
+
+/// The R2007+ variables (camera, solids history, lofting, geographic location,
+/// lights, interference and shadows) with AutoCAD's default values.
+fn r2007_vars(w: &mut Hw) {
+    w.b(false); // CAMERADISPLAY
+    w.bl(0);
+    w.bl(10);
+    w.bd(1.0);
+    w.bd(2.0); // STEPSPERSEC
+    w.bd(6.0); // STEPSIZE
+    w.bd(2.0); // 3DDWFPREC
+    w.bd(50.0); // LENSLENGTH
+    w.bd(0.0); // CAMERAHEIGHT
+    w.rc(0); // SOLIDHIST
+    w.rc(1); // SHOWHIST
+    w.bd(0.25); // PSOLWIDTH
+    w.bd(4.0); // PSOLHEIGHT
+    w.bd(std::f64::consts::FRAC_PI_2); // LOFTANG1
+    w.bd(std::f64::consts::FRAC_PI_2); // LOFTANG2
+    w.bd(0.0); // LOFTMAG1
+    w.bd(0.0); // LOFTMAG2
+    w.bs(7); // LOFTPARAM
+    w.rc(1); // LOFTNORMALS
+    w.bd(37.795); // LATITUDE
+    w.bd(-122.394); // LONGITUDE
+    w.bd(0.0); // NORTHDIRECTION
+    w.bl(-8000); // TIMEZONE
+    w.rc(1); // LIGHTGLYPHDISPLAY
+    w.rc(1); // TILEMODELIGHTSYNCH
+    w.rc(2); // DWFFRAME
+    w.rc(0); // DGNFRAME
+    w.b(true); // REALWORLDSCALE
+    w.cmc(1); // INTERFERECOLOR
+    w.hd(5, 0); // INTERFEREOBJVS
+    w.hd(5, 0); // INTERFEREVPVS
+    w.hd(5, 0); // DRAGVS
+    w.rc(0); // CSHADOW
+    w.bd(0.0); // SHADOWPLANELOCATION
 }
 
 /// UCS origin and axes (world) and the R2000 orthographic UCS fields.
-fn ucs(w: &mut BitW) {
+fn ucs(w: &mut Hw) {
     w.bd3([0.0, 0.0, 0.0]);
     w.bd3([1.0, 0.0, 0.0]);
     w.bd3([0.0, 1.0, 0.0]);
-    w.h(5, 0); // UCSNAME
-    w.h(5, 0); // UCSORTHOREF
+    w.hd(5, 0); // UCSNAME
+    w.hd(5, 0); // UCSORTHOREF
     w.bs(0); // UCSORTHOVIEW
-    w.h(5, 0); // UCSBASE
+    w.hd(5, 0); // UCSBASE
     for _ in 0..6 {
         w.bd3([0.0, 0.0, 0.0]); // origins of the orthographic UCSs
     }

@@ -1,8 +1,8 @@
-//! Encoding of the objects of an R2000 (AC1015) DWG from the DXF records written by
-//! SmartCAD (ODA specification, chapter 20). Every object keeps the handle of its DXF
-//! record.
+//! Encoding of the objects of a DWG (R2000, with the differences of the later
+//! versions) from the DXF records written by SmartCAD (ODA specification, chapter
+//! 20). Every object keeps the handle of its DXF record.
 
-use super::bitw::{BitW, crc8, r2004};
+use super::bitw::{BitW, crc8, r2004, r2007, r2010, r2013, r2018};
 use super::dxfin::Rec;
 use std::collections::HashMap;
 
@@ -28,6 +28,8 @@ pub struct Ctx {
     pub placeholder: u64,
     /// Registered applications (extended data).
     pub appids: HashMap<String, u64>,
+    /// R2007+: the "Global" material of the layers.
+    pub material_global: u64,
 }
 
 impl Ctx {
@@ -68,10 +70,12 @@ pub fn start(typ: u16, handle: u64) -> Obj {
 
 /// Starts an object with its extended data: (application handle, data bytes).
 pub fn start_eed(typ: u16, handle: u64, eed: &[(u64, Vec<u8>)]) -> Obj {
-    let mut d = BitW::new();
-    d.bs(typ as i16);
+    let mut d = BitW::with_strings();
+    d.ot(typ);
     let size_pos = d.pos;
-    d.rl(0);
+    if !r2010() {
+        d.rl(0); // size in bits, patched by `finish` (R2010+: the handle stream size)
+    }
     d.h(0, handle);
     for (app, data) in eed {
         d.bs(data.len() as i16);
@@ -110,6 +114,15 @@ pub fn eed(r: &Rec, ctx: &Ctx) -> Vec<(u64, Vec<u8>)> {
             continue;
         };
         match code {
+            1000 if r2007() => {
+                // R2007+: length in characters, then UTF-16.
+                let units: Vec<u16> = super::bitw::unescape_unicode(v).encode_utf16().take(255).collect();
+                buf.push(0);
+                buf.extend_from_slice(&(units.len() as u16).to_le_bytes());
+                for u in units {
+                    buf.extend_from_slice(&u.to_le_bytes());
+                }
+            }
             1000 => {
                 let mut s = super::bitw::encode_ansi(v);
                 s.truncate(255);
@@ -189,16 +202,21 @@ fn patch_rl(w: &mut BitW, pos: usize, v: u32) {
     }
 }
 
-/// Completes an object: size of the data in bits, handles, size (MS) and CRC.
+/// Completes an object: string stream (R2007+), size of the data in bits, handles,
+/// size (MS), handle stream size (R2010+) and CRC.
 pub fn finish(mut o: Obj) -> Vec<u8> {
+    o.d.close_strings();
     let endbit = o.d.pos;
-    patch_rl(&mut o.d, o.size_pos, endbit as u32);
-    for i in 0..o.h.pos {
-        o.d.b(o.h.buf[i / 8] >> (7 - (i % 8)) & 1 == 1);
+    if !r2010() {
+        patch_rl(&mut o.d, o.size_pos, endbit as u32);
     }
+    o.d.append(&o.h);
     o.d.align();
     let mut out = BitW::new();
     out.ms(o.d.buf.len() as u32);
+    if r2010() {
+        out.umc((o.d.buf.len() * 8 - endbit) as u64);
+    }
     out.bytes(&o.d.buf);
     let crc = crc8(0xC0C1, &out.buf);
     out.rs(crc);
@@ -210,6 +228,9 @@ pub fn object_common(o: &mut Obj, owner: u64, reactors: &[u64]) {
     o.d.bl(reactors.len() as i32);
     if r2004() {
         o.d.b(true); // no extension dictionary
+    }
+    if r2013() {
+        o.d.b(false); // no binary data storage
     }
     o.h.h(4, owner);
     for r in reactors {
@@ -243,9 +264,13 @@ pub fn table_entry(o: &mut Obj, r: &Rec) {
 pub fn table_entry_named(o: &mut Obj, r: &Rec, name: &str) {
     object_common(o, r.owner(), &[]);
     o.d.t(name);
-    o.d.b(true); // referenced (AutoCAD sets it on every entry it writes)
-    o.d.bs(0); // xref index + 1
-    o.d.b(r.i(70, 0) & 16 != 0);
+    if r2007() {
+        o.d.bs(0); // xref flags
+    } else {
+        o.d.b(true); // referenced (AutoCAD sets it on every entry it writes)
+        o.d.bs(0); // xref index + 1
+        o.d.b(r.i(70, 0) & 16 != 0);
+    }
     o.h.h(5, 0); // xref block
 }
 
@@ -275,6 +300,9 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.bl(0); // reactors
     if r2004() {
         o.d.b(true); // no extension dictionary
+        if r2013() {
+            o.d.b(false); // no binary data storage
+        }
         o.d.enc(r.i(62, 256) as i16, r.has(420).then(|| r.i(420, 0) as u32));
     } else {
         o.d.b(false); // explicit previous / next links
@@ -295,6 +323,15 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     };
     o.d.bb(lt_flag);
     o.d.bb(0); // plot style by layer
+    if r2007() {
+        o.d.bb(0); // material by layer
+        o.d.rc(0); // shadows: casts and receives
+    }
+    if r2010() {
+        for _ in 0..3 {
+            o.d.b(false); // no full / face / edge visual style
+        }
+    }
     o.d.bs(r.i(60, 0) as i16);
     o.d.rc(lw_index(r.i(370, -1)));
     if entmode == 0 {
@@ -443,10 +480,22 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
         }
         "ATTRIB" | "ATTDEF" => {
             text_data(&mut o, r, 74);
+            if r2010() {
+                o.d.rc(0); // class version
+            }
+            if r2018() {
+                o.d.rc(1); // single line
+            }
             o.d.t(&r.s(2));
             o.d.bs(r.i(73, 0) as i16);
             o.d.rc(r.i(70, 0) as u8);
+            if r2007() {
+                o.d.b(false); // lock position
+            }
             if r.kind == "ATTDEF" {
+                if r2010() {
+                    o.d.rc(0); // class version
+                }
                 o.d.t(&r.s(3));
             }
             o.h.h(5, ctx.style(&r.s(7)));
@@ -548,6 +597,9 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
             o.d.bd3(ext(r));
             o.d.bd3(r.pt_or(11, [1.0, 0.0, 0.0]));
             o.d.bd(r.f(41, 0.0));
+            if r2007() {
+                o.d.bd(r.f(46, 0.0)); // defined height
+            }
             o.d.bd(r.f(40, 2.5));
             o.d.bs(r.i(71, 1) as i16);
             o.d.bs(r.i(72, 1) as i16);
@@ -562,7 +614,26 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
             if r2004() {
                 o.d.bl(0); // no background
             }
+            if r2018() {
+                // Not annotative, then the text's own context data as AutoCAD 2018
+                // writes it: version 4, default, direction, insertion point, size,
+                // extents (the other order), no columns.
+                o.d.b(true);
+                o.d.bs(4);
+                o.d.b(true);
+                o.d.bl(1);
+                o.d.bd3(r.pt_or(11, [1.0, 0.0, 0.0]));
+                o.d.bd3(r.pt(10));
+                o.d.bd(r.f(41, 0.0));
+                o.d.bd(r.f(46, 0.0));
+                o.d.bd(r.f(43, 0.0));
+                o.d.bd(r.f(42, 0.0));
+                o.d.bs(0);
+            }
             o.h.h(5, ctx.style(&r.s(7)));
+            if r2018() {
+                o.h.h(5, 0); // application of the annotation context
+            }
         }
         "LWPOLYLINE" => lwpolyline(&mut o, r),
         "HATCH" => hatch(&mut o, r),
@@ -617,6 +688,16 @@ fn spline(o: &mut Obj, r: &Rec) {
     let fit = points(r, 11);
     let scenario = if ctrl.is_empty() && !fit.is_empty() { 2 } else { 1 };
     o.d.bl(scenario);
+    if r2013() {
+        // Spline flags (method: fit points or control points), knot parameterization.
+        if scenario == 2 {
+            o.d.bl(1);
+            o.d.bl(0);
+        } else {
+            o.d.bl(0);
+            o.d.bl(15);
+        }
+    }
     o.d.bl(r.i(71, 3) as i32);
     if scenario == 2 {
         o.d.bd(r.f(44, 0.0));
@@ -888,6 +969,9 @@ fn hatch(o: &mut Obj, r: &Rec) {
 fn dimension(o: &mut Obj, r: &Rec, typ: u16, ctx: &Ctx) {
     let flags70 = r.i(70, 0);
     let mid = r.pt(11);
+    if r2010() {
+        o.d.rc(0); // class version
+    }
     o.d.bd3(ext(r));
     o.d.rd2(mid[0], mid[1]);
     o.d.bd(mid[2]);
@@ -908,6 +992,11 @@ fn dimension(o: &mut Obj, r: &Rec, typ: u16, ctx: &Ctx) {
     o.d.bs(r.i(72, 1) as i16);
     o.d.bd(r.f(41, 1.0));
     o.d.bd(r.f(42, 0.0));
+    if r2007() {
+        o.d.b(false); // unknown
+        o.d.b(false); // first arrow flipped
+        o.d.b(false); // second arrow flipped
+    }
     let p12 = r.pt(12);
     o.d.rd2(p12[0], p12[1]);
     match typ {
@@ -969,8 +1058,10 @@ fn leader(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.bd3(r.pt_or(211, [1.0, 0.0, 0.0]));
     o.d.bd3(r.pt(212));
     o.d.bd3(r.pt(213)); // end point projection
-    o.d.bd(r.f(40, 0.0));
-    o.d.bd(r.f(41, 0.0));
+    if !r2010() {
+        o.d.bd(r.f(40, 0.0)); // box height and width (not in R2010+)
+        o.d.bd(r.f(41, 0.0));
+    }
     o.d.b(r.i(74, 0) != 0);
     o.d.b(r.i(71, 1) != 0);
     o.d.bs(0);
@@ -1001,6 +1092,9 @@ fn viewport(o: &mut Obj, r: &Rec) {
     let gs = r.pt_or(15, [10.0, 10.0, 0.0]);
     o.d.rd2(gs[0], gs[1]);
     o.d.bs(r.i(72, 1000) as i16);
+    if r2007() {
+        o.d.bs(r.i(61, 5) as i16); // major grid lines
+    }
     o.d.bl(0); // frozen layers
     o.d.bl(r.i(90, 32864) as i32);
     o.d.t(&r.s(1));
@@ -1015,12 +1109,34 @@ fn viewport(o: &mut Obj, r: &Rec) {
     if r2004() {
         o.d.bs(0); // shade plot mode
     }
+    if r2007() {
+        lighting(&mut o.d);
+    }
     o.h.h(4, 0); // clip boundary
     if !r2004() {
         o.h.h(5, 0); // viewport entity header
     }
     o.h.h(5, 0); // named UCS
     o.h.h(5, 0); // base UCS
+    if r2007() {
+        o.h.h(4, 0); // background
+        o.h.h(5, 0); // visual style
+        o.h.h(4, 0); // shade plot
+        o.h.h(3, 0); // sun
+    }
+}
+
+/// R2007+ lighting of viewports: default lights, one distant light, brightness,
+/// contrast and the ambient colour.
+pub fn lighting(d: &mut BitW) {
+    d.b(true);
+    d.rc(1);
+    d.bd(0.0);
+    d.bd(0.0);
+    // Ambient colour: RGB 51, 51, 51.
+    d.bs(0);
+    d.bl(0xC233_3333u32 as i32);
+    d.rc(0);
 }
 
 /// MLINE: the vertices with the parameters of their lines, as in the DXF record.
@@ -1075,6 +1191,9 @@ fn wipeout(o: &mut Obj, r: &Rec) {
     o.d.rc(r.i(281, 50) as u8);
     o.d.rc(r.i(282, 50) as u8);
     o.d.rc(r.i(283, 0) as u8);
+    if r2010() {
+        o.d.b(r.i(290, 0) != 0); // clip outside
+    }
     let mut verts: Vec<[f64; 3]> = points(r, 14);
     let typ = r.i(71, 2);
     // A DWG keeps the clipping polygon open (the DXF repeats the first vertex).

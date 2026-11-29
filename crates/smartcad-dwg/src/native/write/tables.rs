@@ -1,7 +1,7 @@
 //! Table objects (controls and entries), block headers, dictionaries and layouts of
-//! an R2000 DWG (ODA specification, chapter 20.4).
+//! a DWG, R2000 and later (ODA specification, chapter 20.4).
 
-use super::bitw::r2004;
+use super::bitw::{r2004, r2007, r2010, r2013, r2018};
 use super::dxfin::Rec;
 use super::enc::{Ctx, finish, lw_index, object_common, reactors, start, table_entry, table_entry_named};
 
@@ -51,8 +51,14 @@ pub fn layer(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     o.d.bs(flags);
     o.d.cmc(color.unsigned_abs().clamp(1, 255) as i16);
     o.h.h(5, ctx.placeholder);
+    if r2007() {
+        o.h.h(5, ctx.material_global);
+    }
     let lt = ctx.ltype(&r.s(6));
     o.h.h(5, if lt != 0 { lt } else { ctx.ltype_continuous });
+    if r2013() {
+        o.h.h(5, 0); // unknown
+    }
     finish(o)
 }
 
@@ -74,7 +80,9 @@ pub fn ltype(r: &Rec) -> Vec<u8> {
         o.d.bs(0);
         o.h.h(5, 0); // shape file of the dash
     }
-    o.d.bytes(&[0u8; 256]); // text area of complex linetypes
+    if !r2007() {
+        o.d.bytes(&[0u8; 256]); // text area of complex linetypes
+    }
     finish(o)
 }
 
@@ -110,11 +118,20 @@ pub fn dimstyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     for (code, def) in [(40, 1.0), (41, 0.18), (42, 0.0625), (43, 0.38), (44, 0.18), (45, 0.0), (46, 0.0), (47, 0.0), (48, 0.0)] {
         d.bd(r.f(code, def));
     }
+    if r2007() {
+        d.bd(1.0); // DIMFXL
+        d.bd(std::f64::consts::FRAC_PI_4); // DIMJOGANG
+        d.bs(0); // DIMTFILL
+        d.cmc(0); // DIMTFILLCLR
+    }
     for (code, def) in [(71, 0), (72, 0), (73, 1), (74, 1), (75, 0), (76, 0)] {
         d.b(r.i(code, def) != 0);
     }
     for (code, def) in [(77, 0), (78, 0), (79, 0)] {
         d.bs(r.i(code, def) as i16);
+    }
+    if r2007() {
+        d.bs(0); // DIMARCSYM
     }
     for (code, def) in [(140, 0.18), (141, 0.09), (142, 0.0), (143, 25.4), (144, 1.0), (145, 0.0), (146, 1.0), (147, 0.09), (148, 0.0)] {
         d.bd(r.f(code, def));
@@ -137,6 +154,16 @@ pub fn dimstyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     }
     d.b(r.i(288, 0) != 0);
     d.bs(r.i(289, 3) as i16);
+    if r2007() {
+        d.b(false); // DIMFXLON
+    }
+    if r2010() {
+        d.b(false); // DIMTXTDIRECTION
+        d.bd(100.0); // DIMALTMZF
+        d.t(""); // DIMALTMZS
+        d.bd(100.0); // DIMMZF
+        d.t(""); // DIMMZS
+    }
     d.bs(r.i(371, -2) as i16);
     d.bs(r.i(372, -2) as i16);
     d.b(false);
@@ -144,6 +171,11 @@ pub fn dimstyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     o.h.h(5, txsty);
     for _ in 0..4 {
         o.h.h(5, 0); // arrow blocks: default
+    }
+    if r2007() {
+        for _ in 0..3 {
+            o.h.h(5, 0); // DIMLTYPE, DIMLTEX1, DIMLTEX2
+        }
     }
     finish(o)
 }
@@ -165,6 +197,9 @@ pub fn vport(r: &Rec) -> Vec<u8> {
     d.bd(r.f(44, 0.0));
     d.bits(r.i(71, 0) as u64 & 0xF, 4);
     d.rc(r.i(281, 0) as u8);
+    if r2007() {
+        super::enc::lighting(d);
+    }
     let ll = r.pt(10);
     d.rd2(ll[0], ll[1]);
     let ur = r.pt_or(11, [1.0, 1.0, 0.0]);
@@ -191,6 +226,13 @@ pub fn vport(r: &Rec) -> Vec<u8> {
     d.bd3(r.pt_or(112, [0.0, 1.0, 0.0]));
     d.bd(r.f(146, 0.0));
     d.bs(r.i(79, 0) as i16);
+    if r2007() {
+        d.bs(r.i(60, 3) as i16); // grid flags
+        d.bs(r.i(61, 5) as i16); // major grid lines
+        o.h.h(4, 0); // background
+        o.h.h(5, 0); // visual style
+        o.h.h(3, 0); // sun
+    }
     o.h.h(5, 0); // named UCS
     o.h.h(5, 0); // base UCS
     finish(o)
@@ -232,6 +274,11 @@ pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
     o.d.rc(0); // no insert handles
     o.d.t(&info.description);
     o.d.bl(0); // no preview
+    if r2007() {
+        o.d.bs(0); // insertion units
+        o.d.b(true); // explodable
+        o.d.rc(0); // any scaling
+    }
     o.h.h(3, info.block);
     if r2004() {
         for e in &info.entities {
@@ -268,7 +315,7 @@ pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
 }
 
 /// A multiline style (the DWG flag bits differ from the DXF ones).
-pub fn mlinestyle(r: &Rec) -> Vec<u8> {
+pub fn mlinestyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     let mut o = start(73, r.handle());
     object_common(&mut o, r.owner(), &reactors(r));
     o.d.t(&r.s(2));
@@ -301,8 +348,13 @@ pub fn mlinestyle(r: &Rec) -> Vec<u8> {
     for (offset, color, lt) in elements {
         o.d.bd(offset);
         o.d.cmc(color as i16);
-        // Linetype index: BYLAYER and BYBLOCK (other linetypes are written BYLAYER).
-        o.d.bs(if lt.eq_ignore_ascii_case("BYBLOCK") { 32766 } else { 32767 });
+        // Linetype index: BYLAYER and BYBLOCK (other linetypes are written BYLAYER);
+        // a linetype handle from R2018.
+        if r2018() {
+            o.h.h(5, if lt.eq_ignore_ascii_case("BYBLOCK") { ctx.ltype_byblock } else { ctx.ltype_bylayer });
+        } else {
+            o.d.bs(if lt.eq_ignore_ascii_case("BYBLOCK") { 32766 } else { 32767 });
+        }
     }
     finish(o)
 }
@@ -386,6 +438,9 @@ pub fn layout(r: &Rec, typ: u16) -> Vec<u8> {
         d.bl(0); // viewports listed: none (AutoCAD finds them); a BL, as AutoCAD writes it
         o.h.h(5, 0); // plot view
     }
+    if r2007() {
+        o.h.h(4, 0); // visual style
+    }
     o.h.h(4, lay.h(330)); // block record of the layout
     o.h.h(4, lay.h(331)); // last active viewport
     o.h.h(5, 0); // base UCS
@@ -394,7 +449,7 @@ pub fn layout(r: &Rec, typ: u16) -> Vec<u8> {
 }
 
 /// The "Standard" multiline style (AutoCAD expects one in ACAD_MLINESTYLE).
-pub fn mlinestyle_standard(handle: u64, owner: u64) -> Vec<u8> {
+pub fn mlinestyle_standard(handle: u64, owner: u64, bylayer: u64) -> Vec<u8> {
     let mut o = start(73, handle);
     object_common(&mut o, owner, &[owner]);
     o.d.t("Standard");
@@ -407,7 +462,11 @@ pub fn mlinestyle_standard(handle: u64, owner: u64) -> Vec<u8> {
     for offset in [0.5, -0.5] {
         o.d.bd(offset);
         o.d.cmc(256);
-        o.d.bs(32767); // linetype BYLAYER
+        if r2018() {
+            o.h.h(5, bylayer);
+        } else {
+            o.d.bs(32767); // linetype BYLAYER
+        }
     }
     finish(o)
 }

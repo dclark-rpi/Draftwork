@@ -96,11 +96,16 @@ Native reader (`native` module), layered like the format:
   thread-local switch in `bitw`) and go into the paged container of `r2004`
   (LZ77 compression, masked data pages, section and page maps, CRC32 header), with
   the AuxHeader, ObjFreeSpace and RevHistory sections AutoCAD requires.
+  AutoCAD 2010, 2013 and 2018 files go into the same container; their objects
+  start with the handle stream size and an OT type, and a `BitW` made by
+  `with_strings` sends its texts (UTF-16) to a string stream that `finish` (objects)
+  or `with_bitsize` (header variables, classes) appends after the data. The
+  version being encoded is a thread-local set by `write_version`.
 
 `read_file` uses the native reader first and falls back to the `DwgBackend`
 implementations (ODA File Converter, LibreDWG, AutoCAD Core Console). `write_file`
-writes AutoCAD 2000 and 2004 natively; a newer version goes through a backend when
-one is installed, otherwise the file is written natively as AutoCAD 2004. The `dwgdump`,
+writes AutoCAD 2000, 2004, 2010, 2013 and 2018 natively; AutoCAD 2007 goes through a
+backend when one is installed, otherwise the file is written natively as AutoCAD 2004. The `dwgdump`,
 `dwgtypes` and `dwgwrite` examples help diagnose files.
 
 ## smartcad-plot

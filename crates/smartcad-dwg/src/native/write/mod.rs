@@ -9,6 +9,9 @@
 //! file header + section locators | header variables | classes | thumbnail
 //! | objects | object map | free space | template
 //! ```
+//!
+//! AutoCAD 2004, 2010, 2013 and 2018 files hold the same objects in their own
+//! encoding, in the paged and compressed container of [`r2004`].
 
 pub mod bitw;
 pub mod dxfin;
@@ -17,6 +20,7 @@ pub mod hdr;
 pub mod r2004;
 pub mod tables;
 
+use crate::native::Ver;
 use bitw::{BitW, crc8};
 use dxfin::{Dxf, Rec};
 use enc::Ctx;
@@ -48,12 +52,28 @@ pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
 /// Writes the document as an AutoCAD 2004 DWG (R2004 container, compressed
 /// sections, objects in their 2004 form).
 pub fn write_r2004(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
+    write_version(doc, Ver::R2004)
+}
+
+/// Writes the document as an AutoCAD 2018 DWG.
+pub fn write_r2018(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
+    write_version(doc, Ver::R2018)
+}
+
+/// Writes the document in the given version (2000, 2004, 2010, 2013 or 2018; 2007
+/// is written as 2004).
+pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>, String> {
+    if ver == Ver::R2000 {
+        return write_r2000(doc);
+    }
+    let ver = if ver == Ver::R2007 { Ver::R2004 } else { ver };
     let text = smartcad_dxf::write_string(doc);
     let dxf = dxfin::parse(&text)?;
-    bitw::set_r2004(true);
+    bitw::set_version(ver);
     let parts = build(dxf);
-    bitw::set_r2004(false);
-    Ok(assemble_r2004(&parts?))
+    let file = parts.map(|p| assemble_r2004(&p, ver));
+    bitw::set_version(Ver::R2000);
+    file
 }
 
 /// Free handles above the DXF's handle seed.
@@ -326,7 +346,7 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
             hh.dict_mlinestyle,
             tables::dictionary_new(hh.dict_mlinestyle, root, &[("Standard", hh.cmlstyle)]),
         );
-        objects.insert(hh.cmlstyle, tables::mlinestyle_standard(hh.cmlstyle, hh.dict_mlinestyle));
+        objects.insert(hh.cmlstyle, tables::mlinestyle_standard(hh.cmlstyle, hh.dict_mlinestyle, ctx.ltype_bylayer));
         add_root(&mut dxf, "ACAD_MLINESTYLE", hh.dict_mlinestyle);
     }
     // The current multiline style: STANDARD of the drawing.
@@ -340,11 +360,13 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
     }
     // R2004 files name the dictionaries of the materials and of the colours in the
     // header (empty ones are enough).
+    // R2007+ ones name the visual styles too.
     if bitw::r2004() {
-        for (name, field) in [
-            ("ACAD_MATERIAL", &mut hh.dict_material),
-            ("ACAD_COLOR", &mut hh.dict_color),
-        ] {
+        let mut dicts = vec![("ACAD_MATERIAL", &mut hh.dict_material), ("ACAD_COLOR", &mut hh.dict_color)];
+        if bitw::r2007() {
+            dicts.push(("ACAD_VISUALSTYLE", &mut hh.dict_visualstyle));
+        }
+        for (name, field) in dicts {
             *field = item(&dxf, name);
             if *field == 0 {
                 *field = next.take();
@@ -370,7 +392,7 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
             ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
             ("LAYOUT", Some(c)) => tables::layout(r, c),
             ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
-            ("MLINESTYLE", _) => tables::mlinestyle(r),
+            ("MLINESTYLE", _) => tables::mlinestyle(r, &ctx),
             ("IMAGEDEF_REACTOR", Some(c)) => tables::imagedef_reactor(r, c),
             (kind, _) => {
                 log::warn!("DWG writer: object {kind} not written");
@@ -448,11 +470,17 @@ fn julian_now() -> (u32, u32) {
     )
 }
 
-/// Lays out an AutoCAD 2004 file: the sections in the R2004 container.
-fn assemble_r2004(p: &Parts) -> Vec<u8> {
+/// Lays out an AutoCAD 2004+ file: the sections in the R2004 container (the
+/// encoding version is set).
+fn assemble_r2004(p: &Parts, ver: Ver) -> Vec<u8> {
+    let new = ver >= Ver::R2010;
     let framed_section = |begin: &[u8; 16], data: &[u8], tail: usize| {
         let mut out = vec![];
-        framed(&mut out, begin, data);
+        if ver >= Ver::R2007 {
+            framed_2007(&mut out, begin, data, ver >= Ver::R2010);
+        } else {
+            framed(&mut out, begin, data);
+        }
         out.extend(std::iter::repeat_n(0u8, tail));
         out
     };
@@ -470,17 +498,27 @@ fn assemble_r2004(p: &Parts) -> Vec<u8> {
         .chain(ms.to_le_bytes().iter())
         .copied()
         .collect();
-    // Auxiliary header as AutoCAD 2004 writes it, with the dates and the handle seed.
-    let mut aux = AUX_HEADER.to_vec();
-    aux[63..71].copy_from_slice(&date);
-    aux[71..79].copy_from_slice(&date);
-    aux[79..83].copy_from_slice(&(p.handseed.min(0x7FFF_FFFF) as u32).to_le_bytes());
-    let mut free = OBJ_FREE_SPACE.to_vec();
-    free[8..16].copy_from_slice(&date);
-    let template: Vec<u8> = [0u16, p.metric]
-        .iter()
-        .flat_map(|v| v.to_le_bytes())
-        .collect();
+    // Auxiliary header as AutoCAD writes it, with the dates and the handle seed.
+    let seed = (p.handseed.min(0x7FFF_FFFF) as u32).to_le_bytes();
+    let (aux, free, template) = if new {
+        let (mut aux, at) = if ver >= Ver::R2018 { (AUX_HEADER_2018.to_vec(), 69) } else { (AUX_HEADER_2010.to_vec(), 63) };
+        aux[at..at + 8].copy_from_slice(&date);
+        aux[at + 8..at + 16].copy_from_slice(&date);
+        aux[at + 16..at + 20].copy_from_slice(&seed);
+        let mut free = OBJ_FREE_SPACE_2010.to_vec();
+        free[8..12].copy_from_slice(&(p.objects.len() as u32).to_le_bytes());
+        free[16..24].copy_from_slice(&date);
+        // Empty description (one character, the terminating zero), measurement.
+        (aux, free, vec![1, 0, 0, 0, p.metric as u8, (p.metric >> 8) as u8])
+    } else {
+        let mut aux = AUX_HEADER.to_vec();
+        aux[63..71].copy_from_slice(&date);
+        aux[71..79].copy_from_slice(&date);
+        aux[79..83].copy_from_slice(&seed);
+        let mut free = OBJ_FREE_SPACE.to_vec();
+        free[8..16].copy_from_slice(&date);
+        (aux, free, vec![0, 0, p.metric as u8, (p.metric >> 8) as u8])
+    };
     use r2004::Section;
     let sections = vec![
         Section {
@@ -516,7 +554,7 @@ fn assemble_r2004(p: &Parts) -> Vec<u8> {
         Section {
             name: "AcDb:Classes",
             id: 3,
-            data: framed_section(&CLASSES_BEGIN, &classes_data_r2004(&p.classes), 8),
+            data: framed_section(&CLASSES_BEGIN, &classes_data_r2004(&p.classes, ver), 8),
             compressed: true,
         },
         Section {
@@ -532,11 +570,11 @@ fn assemble_r2004(p: &Parts) -> Vec<u8> {
             compressed: true,
         },
     ];
-    let info = r2004::FileInfo {
-        maintenance: 104,
-        app_version: 33,
-        app_maintenance: 197,
-        codepage: 30,
+    let info = match ver {
+        Ver::R2010 => r2004::FileInfo { magic: *b"AC1024", maintenance: 226, app_version: 33, app_maintenance: 197, codepage: 30 },
+        Ver::R2013 => r2004::FileInfo { magic: *b"AC1027", maintenance: 125, app_version: 33, app_maintenance: 197, codepage: 30 },
+        Ver::R2018 => r2004::FileInfo { magic: *b"AC1032", maintenance: 0, app_version: 33, app_maintenance: 0, codepage: 30 },
+        _ => r2004::FileInfo { magic: *b"AC1018", maintenance: 104, app_version: 33, app_maintenance: 197, codepage: 30 },
     };
     r2004::container(&info, &sections)
 }
@@ -561,6 +599,42 @@ const OBJ_FREE_SPACE: [u8; 53] = [
     0xff, 0x00, 0x00, 0x00, 0x00,
 ];
 
+/// AcDb:AuxHeader of an AutoCAD 2010 and 2013 file (dates at 63 and 71, handle
+/// seed at 79).
+const AUX_HEADER_2010: [u8; 123] = [
+    0x00, 0x77, 0x01, 0x21, 0x00, 0xc5, 0x00, 0x02, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x02,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0x00, 0x0f, 0x00, 0x17, 0x00, 0x0f, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0xbe,
+    0x8e, 0x25, 0x00, 0x30, 0xf6, 0x11, 0x04, 0xbe, 0x8e, 0x25, 0x00, 0xd0, 0x05, 0x12, 0x04, 0x09,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
+/// AcDb:AuxHeader of an AutoCAD 2018 file (dates at 69 and 77, handle seed at 85).
+const AUX_HEADER_2018: [u8; 129] = [
+    0x00, 0x77, 0x01, 0x21, 0x00, 0xc5, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
+    0xff, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x17,
+    0x00, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00,
+    0x00, 0x01, 0x00, 0x01, 0x00, 0xbe, 0x8e, 0x25, 0x00, 0xd0, 0x5f, 0x03, 0x04, 0xbe, 0x8e, 0x25,
+    0x00, 0xb0, 0x8e, 0x03, 0x04, 0x70, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00,
+];
+
+/// AcDb:ObjFreeSpace of an AutoCAD 2010+ file (object count at 8, date at 16).
+const OBJ_FREE_SPACE_2010: [u8; 89] = [
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5f, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xbe, 0x8e, 0x25, 0x00, 0xb0, 0x8e, 0x03, 0x04, 0x04, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
 /// AcDb:RevHistory of an AutoCAD 2004 file.
 const REV_HISTORY: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
 
@@ -569,8 +643,8 @@ const WIPEOUT_APP: &str = "WipeOut|Product Desc: Object Enabler for WipeOut enti
 
 /// The class section data of an AutoCAD 2004 file: the highest class number, then
 /// every class with its R2004 fields.
-fn classes_data_r2004(classes: &[Rec]) -> Vec<u8> {
-    let mut w = BitW::new();
+fn classes_data_r2004(classes: &[Rec], ver: Ver) -> Vec<u8> {
+    let mut w = BitW::with_strings();
     w.bs(499 + classes.len() as i16);
     w.rc(0);
     w.rc(0);
@@ -606,8 +680,23 @@ fn classes_data_r2004(classes: &[Rec]) -> Vec<u8> {
         w.bl(0);
         w.bl(0);
     }
+    if ver >= Ver::R2007 {
+        return with_bitsize(w, &BitW::new());
+    }
     w.align();
     w.buf
+}
+
+/// R2007+ section data: the size in bits of the data (with its string stream),
+/// counted from this size field, then the data and the handle stream.
+pub(crate) fn with_bitsize(mut data: BitW, handles: &BitW) -> Vec<u8> {
+    data.close_strings();
+    let mut out = BitW::new();
+    out.rl(32 + data.pos as u32);
+    out.append(&data);
+    out.append(handles);
+    out.align();
+    out.buf
 }
 
 /// Every handle used by the DXF.
@@ -637,6 +726,21 @@ fn framed(out: &mut Vec<u8>, begin: &[u8; 16], data: &[u8]) {
     out.extend_from_slice(begin);
     let start = out.len();
     out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(data);
+    let crc = crc8(0xC0C1, &out[start..]);
+    out.extend_from_slice(&crc.to_le_bytes());
+    out.extend_from_slice(&not(begin));
+}
+
+/// R2007+ sentinel-framed section: begin sentinel, RL size, RL high size (R2010+
+/// files of the maintenance versions written here), data, CRC, end sentinel.
+fn framed_2007(out: &mut Vec<u8>, begin: &[u8; 16], data: &[u8], hi: bool) {
+    out.extend_from_slice(begin);
+    let start = out.len();
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    if hi {
+        out.extend_from_slice(&0u32.to_le_bytes());
+    }
     out.extend_from_slice(data);
     let crc = crc8(0xC0C1, &out[start..]);
     out.extend_from_slice(&crc.to_le_bytes());

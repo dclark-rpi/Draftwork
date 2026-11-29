@@ -1,5 +1,5 @@
 //! Converts a DXF (or DWG) file to an AutoCAD 2000 DWG with the native writer
-//! (AutoCAD 2004 when `SMARTCAD_DWG_2004` is set).
+//! (another version with `SMARTCAD_DWG_VERSION` = 2004, 2010, 2013 or 2018).
 //!
 //! ```sh
 //! cargo run -p smartcad-dwg --example dwgwrite -- drawing.dxf out.dwg [internal.dxf]
@@ -14,12 +14,16 @@ fn main() {
     } else {
         smartcad_dxf::read_file(&input).expect("read DXF").0
     };
-    let bytes = if std::env::var_os("SMARTCAD_DWG_2004").is_some() {
-        smartcad_dwg::native::write::write_r2004(&doc)
-    } else {
-        smartcad_dwg::native::write::write_r2000(&doc)
-    }
-    .expect("native writer");
+    use smartcad_dwg::native::Ver;
+    let ver = match std::env::var("SMARTCAD_DWG_VERSION").as_deref() {
+        Ok("2004") => Ver::R2004,
+        Ok("2010") => Ver::R2010,
+        Ok("2013") => Ver::R2013,
+        Ok("2018") => Ver::R2018,
+        _ if std::env::var_os("SMARTCAD_DWG_2004").is_some() => Ver::R2004,
+        _ => Ver::R2000,
+    };
+    let bytes = smartcad_dwg::native::write::write_version(&doc, ver).expect("native writer");
     std::fs::write(&out, &bytes).expect("write");
     println!("{out}: {} bytes", bytes.len());
     if let Some(dxf) = args.next() {
