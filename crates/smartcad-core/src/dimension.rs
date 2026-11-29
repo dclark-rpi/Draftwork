@@ -34,6 +34,187 @@ impl ArrowKind {
     }
 }
 
+/// Format of the linear measurements (DIMLUNIT / DIMALTU).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum LinearUnit {
+    /// 1.2500E+01
+    Scientific,
+    /// 12.50
+    #[default]
+    Decimal,
+    /// Feet and decimal inches: 1'-0.50"
+    Engineering,
+    /// Feet and fractional inches: 1'-0 1/2"
+    Architectural,
+    /// 12 1/2
+    Fractional,
+    /// Decimal with the Windows settings (written as decimal).
+    Windows,
+}
+
+impl LinearUnit {
+    pub const ALL: [LinearUnit; 5] = [LinearUnit::Scientific, LinearUnit::Decimal, LinearUnit::Engineering, LinearUnit::Architectural, LinearUnit::Fractional];
+
+    /// DXF / DWG value (DIMLUNIT, DIMALTU).
+    pub fn code(self) -> i64 {
+        match self {
+            LinearUnit::Scientific => 1,
+            LinearUnit::Decimal => 2,
+            LinearUnit::Engineering => 3,
+            LinearUnit::Architectural => 4,
+            LinearUnit::Fractional => 5,
+            LinearUnit::Windows => 6,
+        }
+    }
+
+    pub fn from_code(c: i64) -> Self {
+        match c {
+            1 => LinearUnit::Scientific,
+            3 => LinearUnit::Engineering,
+            4 => LinearUnit::Architectural,
+            5 => LinearUnit::Fractional,
+            6 => LinearUnit::Windows,
+            _ => LinearUnit::Decimal,
+        }
+    }
+
+    /// Name in the current language.
+    pub fn label(self) -> &'static str {
+        smartcad_i18n::tr(match self {
+            LinearUnit::Scientific => "Scientific",
+            LinearUnit::Decimal | LinearUnit::Windows => "Decimal",
+            LinearUnit::Engineering => "Engineering",
+            LinearUnit::Architectural => "Architectural",
+            LinearUnit::Fractional => "Fractional",
+        })
+    }
+
+    /// Precision shown by a number of decimals: fractions use 1/2^n.
+    pub fn uses_fractions(self) -> bool {
+        matches!(self, LinearUnit::Architectural | LinearUnit::Fractional)
+    }
+}
+
+/// Format of the angular measurements (DIMAUNIT).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum AngleUnit {
+    /// 45.5°
+    #[default]
+    Degrees,
+    /// 45°30'
+    DegMinSec,
+    /// 50.6g
+    Gradians,
+    /// 0.79r
+    Radians,
+}
+
+impl AngleUnit {
+    pub const ALL: [AngleUnit; 4] = [AngleUnit::Degrees, AngleUnit::DegMinSec, AngleUnit::Gradians, AngleUnit::Radians];
+
+    pub fn code(self) -> i64 {
+        match self {
+            AngleUnit::Degrees => 0,
+            AngleUnit::DegMinSec => 1,
+            AngleUnit::Gradians => 2,
+            AngleUnit::Radians => 3,
+        }
+    }
+
+    pub fn from_code(c: i64) -> Self {
+        match c {
+            1 => AngleUnit::DegMinSec,
+            2 => AngleUnit::Gradians,
+            3 => AngleUnit::Radians,
+            _ => AngleUnit::Degrees,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        smartcad_i18n::tr(match self {
+            AngleUnit::Degrees => "Decimal degrees",
+            AngleUnit::DegMinSec => "Degrees minutes seconds",
+            AngleUnit::Gradians => "Gradians",
+            AngleUnit::Radians => "Radians",
+        })
+    }
+}
+
+/// A number with `decimals` decimals, the zero suppression of DIMZIN (4: leading,
+/// 8: trailing zeros) and the decimal separator.
+fn decimal(v: f64, decimals: usize, zin: u8, sep: char) -> String {
+    let mut s = format!("{:.*}", decimals.min(12), v);
+    if zin & 8 != 0 && s.contains('.') {
+        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+    }
+    if zin & 4 != 0 {
+        if let Some(r) = s.strip_prefix("0.") {
+            s = format!(".{r}");
+        } else if let Some(r) = s.strip_prefix("-0.") {
+            s = format!("-.{r}");
+        }
+    }
+    if s == "-0" || s.chars().all(|c| c == '-' || c == '0' || c == '.') && s.starts_with('-') {
+        s.remove(0);
+    }
+    s.replace('.', &sep.to_string())
+}
+
+/// `v` as a whole number and a fraction with denominator 2^`precision` (reduced):
+/// "12", "12 1/2", "1/4".
+fn fraction(v: f64, precision: usize) -> String {
+    let den = 1i64 << precision.min(8);
+    let total = (v.abs() * den as f64).round() as i64;
+    let (whole, mut num) = (total / den, total % den);
+    let mut d = den;
+    while num != 0 && num % 2 == 0 {
+        num /= 2;
+        d /= 2;
+    }
+    let sign = if v < 0.0 && total != 0 { "-" } else { "" };
+    match (whole, num) {
+        (w, 0) => format!("{sign}{w}"),
+        (0, n) => format!("{sign}{n}/{d}"),
+        (w, n) => format!("{sign}{w} {n}/{d}"),
+    }
+}
+
+/// A length in inches as feet and inches ("2'-3 1/2\""), the inches as a fraction
+/// (architectural) or a decimal (engineering), with the feet/inches zero suppression
+/// of DIMZIN (bits 0 and 1).
+fn feet_inches(v: f64, decimals: usize, zin: u8, sep: char, frac: bool) -> String {
+    let neg = v < 0.0;
+    let a = v.abs();
+    // Rounded to the precision first, so that 11.999" becomes 1'.
+    let step = if frac { 1.0 / (1u64 << decimals.min(8)) as f64 } else { 10f64.powi(-(decimals.min(12) as i32)) };
+    let a = (a / step).round() * step;
+    let mut feet = (a / 12.0).floor();
+    let mut inches = a - feet * 12.0;
+    if inches > 12.0 - step / 2.0 {
+        feet += 1.0;
+        inches = 0.0;
+    }
+    let inch_text = if frac { fraction(inches, decimals) } else { decimal(inches, decimals, zin & 12, sep) };
+    let zero_inches = inches.abs() < step / 2.0;
+    let mode = zin & 3;
+    let show_feet = feet != 0.0 || mode == 1 || mode == 2;
+    let show_inches = !zero_inches || mode == 1 || mode == 3 || feet == 0.0;
+    let mut s = String::new();
+    if neg {
+        s.push('-');
+    }
+    if show_feet {
+        s.push_str(&format!("{}'", feet as i64));
+        if show_inches {
+            s.push('-');
+        }
+    }
+    if show_inches {
+        s.push_str(&format!("{inch_text}\""));
+    }
+    s
+}
+
 /// Dimension style (subset of the AutoCAD DIMSTYLE variables).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DimStyle {
@@ -76,6 +257,38 @@ pub struct DimStyle {
     /// DIMTP / DIMTM: upper and lower tolerance (equal values = symmetric ±).
     pub tol_plus: f64,
     pub tol_minus: f64,
+    /// DIMLIM: limits (measurement + DIMTP above, - DIMTM below) instead of the
+    /// measurement.
+    pub limits: bool,
+    /// DIMTDEC: decimals of the tolerances.
+    pub tol_decimals: usize,
+    /// DIMTFAC: height of the tolerance and limit texts / DIMTXT.
+    pub tol_height: f64,
+    /// DIMLUNIT: format of the linear measurements.
+    pub unit: LinearUnit,
+    /// DIMFRAC: stacking of the fractions (kept; they are written inline).
+    pub fraction_format: i64,
+    /// DIMZIN: zero suppression (bits 0-1 feet/inches, 4 leading, 8 trailing).
+    pub zero_suppression: u8,
+    /// DIMLFAC: scale factor of the linear measurements.
+    pub linear_factor: f64,
+    /// DIMRND: rounding of the linear measurements (0 = none).
+    pub round_off: f64,
+    /// DIMAUNIT and DIMADEC: format and decimals of the angles (`None`: DIMDEC).
+    pub angle_unit: AngleUnit,
+    pub angle_decimals: Option<usize>,
+    /// DIMALT: alternate units shown after the measurement, in brackets.
+    pub alt_units: bool,
+    /// DIMALTF: alternate units per drawing unit (25.4 for inches to mm).
+    pub alt_factor: f64,
+    /// DIMALTD, DIMALTU, DIMALTZ, DIMALTRND: decimals, format, zero suppression and
+    /// rounding of the alternate units.
+    pub alt_decimals: usize,
+    pub alt_unit: LinearUnit,
+    pub alt_zero_suppression: u8,
+    pub alt_round_off: f64,
+    /// DIMAPOST: suffix of the alternate units (or a pattern with "[]").
+    pub alt_suffix: String,
 }
 
 impl DimStyle {
@@ -104,22 +317,104 @@ impl DimStyle {
             tolerance: false,
             tol_plus: 0.1,
             tol_minus: 0.1,
+            limits: false,
+            tol_decimals: 2,
+            tol_height: 1.0,
+            unit: LinearUnit::Decimal,
+            fraction_format: 0,
+            zero_suppression: 8,
+            linear_factor: 1.0,
+            round_off: 0.0,
+            angle_unit: AngleUnit::Degrees,
+            angle_decimals: None,
+            alt_units: false,
+            alt_factor: 0.0394,
+            alt_decimals: 3,
+            alt_unit: LinearUnit::Decimal,
+            alt_zero_suppression: 0,
+            alt_round_off: 0.0,
+            alt_suffix: String::new(),
         }
     }
 
-    /// Number with the style precision and separator, without suffix.
+    /// A tolerance value (DIMTDEC, trailing zeros suppressed), without suffix.
     pub fn format_plain(&self, v: f64) -> String {
-        let s = format!("{:.*}", self.decimals, v);
-        let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-        s.replace('.', &self.decimal_separator.to_string())
+        decimal(v, self.tol_decimals, self.zero_suppression | 8, self.decimal_separator)
     }
 
-    /// Formats a measurement with the style precision (trailing zeros suppressed).
+    /// A number in `unit` with `decimals` (fractions: 1/2^decimals), rounded to
+    /// `round` (0 = no rounding).
+    pub fn format_number(&self, v: f64, unit: LinearUnit, decimals: usize, zin: u8, round: f64) -> String {
+        let v = if round > 0.0 { (v / round).round() * round } else { v };
+        let sep = self.decimal_separator;
+        match unit {
+            LinearUnit::Decimal | LinearUnit::Windows => decimal(v, decimals, zin, sep),
+            LinearUnit::Scientific => {
+                if v == 0.0 {
+                    return format!("{}E+00", decimal(0.0, decimals, zin, sep));
+                }
+                let mut exp = v.abs().log10().floor() as i32;
+                let mut m = v / 10f64.powi(exp);
+                // The mantissa rounded to the precision may reach 10.
+                if decimal(m.abs(), decimals, 0, '.').starts_with("10") {
+                    exp += 1;
+                    m = v / 10f64.powi(exp);
+                }
+                format!("{}E{}{:02}", decimal(m, decimals, zin, sep), if exp < 0 { '-' } else { '+' }, exp.abs())
+            }
+            LinearUnit::Engineering => feet_inches(v, decimals, zin, sep, false),
+            LinearUnit::Architectural => feet_inches(v, decimals, zin, sep, true),
+            LinearUnit::Fractional => fraction(v, decimals),
+        }
+    }
+
+    /// The measurement in the primary units, with the DIMPOST prefix/suffix ("<>"
+    /// stands for the number).
+    fn primary(&self, v: f64) -> String {
+        let n = self.format_number(v * self.linear_factor, self.unit, self.decimals, self.zero_suppression, self.round_off);
+        if self.suffix.contains("<>") { self.suffix.replace("<>", &n) } else { format!("{n}{}", self.suffix) }
+    }
+
+    /// The measurement in the alternate units, in brackets ("[]" in DIMAPOST stands
+    /// for the number).
+    fn alternate(&self, v: f64) -> String {
+        let n = self.format_number(v * self.linear_factor * self.alt_factor, self.alt_unit, self.alt_decimals, self.alt_zero_suppression, self.alt_round_off);
+        let n = if self.alt_suffix.contains("[]") { self.alt_suffix.replace("[]", &n) } else { format!("{n}{}", self.alt_suffix) };
+        format!("[{n}]")
+    }
+
+    /// Text of a linear measurement: primary units, then the alternate ones.
     pub fn format(&self, v: f64) -> String {
-        let s = format!("{:.*}", self.decimals, v);
-        let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-        let s = if s == "-0" { "0".to_string() } else { s };
-        format!("{}{}", s.replace('.', &self.decimal_separator.to_string()), self.suffix)
+        if self.alt_units { format!("{} {}", self.primary(v), self.alternate(v)) } else { self.primary(v) }
+    }
+
+    /// Text of an angle given in degrees (DIMAUNIT, DIMADEC).
+    pub fn format_angle(&self, deg: f64) -> String {
+        let dec = self.angle_decimals.unwrap_or(self.decimals);
+        let (zin, sep) = (self.zero_suppression | 8, self.decimal_separator);
+        match self.angle_unit {
+            AngleUnit::Degrees => format!("{}°", decimal(deg, dec, zin, sep)),
+            AngleUnit::Gradians => format!("{}g", decimal(deg * 400.0 / 360.0, dec, zin, sep)),
+            AngleUnit::Radians => format!("{}r", decimal(deg.to_radians(), dec, zin, sep)),
+            AngleUnit::DegMinSec => {
+                // Precision 0: degrees; 1-2: minutes; 3-4: seconds; more: decimal seconds.
+                let total_s = (deg.abs() * 3600.0 * 10f64.powi(dec.saturating_sub(4) as i32)).round() / 10f64.powi(dec.saturating_sub(4) as i32);
+                let sign = if deg < 0.0 { "-" } else { "" };
+                match dec {
+                    0 => format!("{sign}{}°", (deg.abs()).round()),
+                    1 | 2 => {
+                        let m = (deg.abs() * 60.0).round() as i64;
+                        format!("{sign}{}°{}'", m / 60, m % 60)
+                    }
+                    _ => {
+                        let d = (total_s / 3600.0).floor();
+                        let m = ((total_s - d * 3600.0) / 60.0).floor();
+                        let s = total_s - d * 3600.0 - m * 60.0;
+                        format!("{sign}{}°{}'{}\"", d, m, decimal(s, dec.saturating_sub(4), 8, sep))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -157,6 +452,8 @@ fn readable(a: f64) -> f64 {
 struct Builder<'a> {
     st: &'a DimStyle,
     out: Vec<Entity>,
+    /// The linear measurement of the text being written (for the limits).
+    measure: Option<f64>,
 }
 
 impl Builder<'_> {
@@ -228,6 +525,24 @@ impl Builder<'_> {
         let up = dir.perp();
         let centered = centered_ok && !self.st.text_above;
         let (base, v_align) = if centered { (at, VAlign::Middle) } else { (at + up * (self.st.text_gap * self.s()), VAlign::Bottom) };
+        let push = |out: &mut Vec<Entity>, at: Point2, th: f64, s: String, h_align: HAlign, color: Color| {
+            let mut t = Text::new(at, th, &s);
+            t.rotation = a;
+            t.h_align = h_align;
+            t.v_align = VAlign::Middle;
+            t.align_point = Some(at);
+            t.style = self.st.text_style.clone();
+            out.push(Entity::new(t).with_color(color));
+        };
+        if let Some(m) = self.measure.filter(|_| self.st.limits) {
+            // Limits: the largest value above the smallest one.
+            let th = h * self.st.tol_height;
+            let mid = if centered { base } else { base + up * (th * 1.15) };
+            let (hi, lo) = (self.st.format(m + self.st.tol_plus), self.st.format(m - self.st.tol_minus));
+            push(&mut self.out, mid + up * (th * 0.65), th, hi, HAlign::Center, self.st.text_color);
+            push(&mut self.out, mid - up * (th * 0.65), th, lo, HAlign::Center, self.st.text_color);
+            return;
+        }
         let mut t = Text::new(base, h, value);
         t.rotation = a;
         t.h_align = HAlign::Center;
@@ -240,21 +555,12 @@ impl Builder<'_> {
             let half = self.text_width(value) / 2.0 + h * 0.15;
             let mid_y = if centered { 0.0 } else { h / 2.0 };
             let origin = base + dir * half + up * mid_y;
-            let push = |out: &mut Vec<Entity>, at: Point2, th: f64, s: String, color: Color| {
-                let mut t = Text::new(at, th, &s);
-                t.rotation = a;
-                t.h_align = HAlign::Left;
-                t.v_align = VAlign::Middle;
-                t.align_point = Some(at);
-                t.style = self.st.text_style.clone();
-                out.push(Entity::new(t).with_color(color));
-            };
             if (self.st.tol_plus - self.st.tol_minus).abs() < 1e-12 {
-                push(&mut self.out, origin, h, format!("±{}", self.st.format_plain(self.st.tol_plus)), self.st.text_color);
+                push(&mut self.out, origin, h, format!("±{}", self.st.format_plain(self.st.tol_plus)), HAlign::Left, self.st.text_color);
             } else {
-                let th = h * 0.7;
-                push(&mut self.out, origin + up * (th * 0.65), th, format!("+{}", self.st.format_plain(self.st.tol_plus)), self.st.text_color);
-                push(&mut self.out, origin - up * (th * 0.65), th, format!("-{}", self.st.format_plain(self.st.tol_minus)), self.st.text_color);
+                let th = h * self.st.tol_height;
+                push(&mut self.out, origin + up * (th * 0.65), th, format!("+{}", self.st.format_plain(self.st.tol_plus)), HAlign::Left, self.st.text_color);
+                push(&mut self.out, origin - up * (th * 0.65), th, format!("-{}", self.st.format_plain(self.st.tol_minus)), HAlign::Left, self.st.text_color);
             }
         }
     }
@@ -262,7 +568,7 @@ impl Builder<'_> {
 
 /// Builds the geometry of a dimension.
 pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimBuild {
-    let mut b = Builder { st, out: vec![] };
+    let mut b = Builder { st, out: vec![], measure: None };
     let s = b.s();
     let (measurement, text, text_point) = match *geom {
         DimGeom::Linear { p1, p2, line_point, angle, .. } => {
@@ -286,6 +592,7 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
             let mid = q1.midpoint(q2);
             let value = (p2 - p1).dot(d).abs();
             let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            b.measure = text_override.is_none().then_some(value);
             // Centered text: the dimension line is interrupted around it (when it fits).
             let gap = b.text_width(&txt) / 2.0 + st.text_gap * s;
             if !st.text_above && m > 2.0 * gap + 1e-9 {
@@ -341,7 +648,7 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
             b.arrow(p_start, -Vec2::from_angle(a1 + FRAC_PI_2));
             b.arrow(p_end, Vec2::from_angle(a2 + FRAC_PI_2));
             let deg = rad_to_deg(sweep);
-            let txt = text_override.map(str::to_string).unwrap_or_else(|| format!("{}°", st.format(deg).trim_end_matches(&st.suffix)));
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format_angle(deg));
             let mid_a = a1 + sweep / 2.0;
             let tp = vertex.polar(mid_a, r);
             b.text(tp, mid_a - FRAC_PI_2, &txt, false);
@@ -528,6 +835,87 @@ mod tests {
         let st = DimStyle::iso25("ISO-25");
         assert_eq!(st.format(25.0), "25");
         assert_eq!(st.format(12.345), "12,35");
+    }
+
+    #[test]
+    fn unit_formats() {
+        let mut st = DimStyle::iso25("T");
+        st.decimal_separator = '.';
+        st.zero_suppression = 0;
+        st.decimals = 2;
+        assert_eq!(st.format(12.5), "12.50");
+        st.zero_suppression = 4;
+        assert_eq!(st.format(0.5), ".50");
+        st.unit = LinearUnit::Scientific;
+        st.zero_suppression = 0;
+        assert_eq!(st.format(1250.0), "1.25E+03");
+        assert_eq!(st.format(0.0125), "1.25E-02");
+        // Architectural: 1/16" precision (4), feet and inches.
+        st.unit = LinearUnit::Architectural;
+        st.decimals = 4;
+        assert_eq!(st.format(27.5), "2'-3 1/2\"");
+        assert_eq!(st.format(24.0), "2'");
+        assert_eq!(st.format(3.25), "3 1/4\"");
+        st.zero_suppression = 1;
+        assert_eq!(st.format(24.0), "2'-0\"");
+        assert_eq!(st.format(3.25), "0'-3 1/4\"");
+        // 11.999" rounds up to a whole foot.
+        assert_eq!(st.format(23.999), "2'-0\"");
+        st.zero_suppression = 0;
+        st.unit = LinearUnit::Engineering;
+        st.decimals = 2;
+        assert_eq!(st.format(27.5), "2'-3.50\"");
+        st.unit = LinearUnit::Fractional;
+        st.decimals = 3;
+        assert_eq!(st.format(12.375), "12 3/8");
+        assert_eq!(st.format(0.5), "1/2");
+        // Scale factor, rounding, prefix and suffix.
+        st.unit = LinearUnit::Decimal;
+        st.zero_suppression = 8;
+        st.linear_factor = 2.0;
+        st.round_off = 0.5;
+        st.suffix = "L=<> mm".into();
+        assert_eq!(st.format(10.2), "L=20.5 mm");
+    }
+
+    #[test]
+    fn alternate_units_angles_and_limits() {
+        let mut st = DimStyle::iso25("T");
+        st.alt_units = true;
+        st.alt_factor = 1.0 / 25.4;
+        st.alt_decimals = 2;
+        assert_eq!(st.format(25.4), "25,4 [1,00]");
+        st.alt_suffix = "[]\"".into();
+        assert_eq!(st.format(50.8), "50,8 [2,00\"]");
+        st.alt_units = false;
+        st.angle_decimals = Some(0);
+        assert_eq!(st.format_angle(37.5), "38°");
+        st.angle_unit = AngleUnit::DegMinSec;
+        st.angle_decimals = Some(2);
+        assert_eq!(st.format_angle(37.5), "37°30'");
+        st.angle_decimals = Some(4);
+        assert_eq!(st.format_angle(37.5125), "37°30'45\"");
+        st.angle_unit = AngleUnit::Gradians;
+        st.angle_decimals = Some(1);
+        assert_eq!(st.format_angle(90.0), "100g");
+        // Limits: two texts, the largest above.
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let mut st = DimStyle::iso25("L");
+        st.limits = true;
+        st.tol_plus = 0.2;
+        st.tol_minus = 0.1;
+        let texts: Vec<(String, f64)> = build(&st, &g, None)
+            .entities
+            .iter()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some((t.value.clone(), t.insert.y)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts.len(), 2);
+        assert_eq!(texts[0].0, "100,2");
+        assert_eq!(texts[1].0, "99,9");
+        assert!(texts[0].1 > texts[1].1);
     }
 
     #[test]

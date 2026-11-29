@@ -115,3 +115,42 @@ fn images_and_wipeouts_round_trip() {
         assert!((x.u - y.u).length() < 1e-12 && (x.v - y.v).length() < 1e-12 && x.insert.approx_eq(y.insert, 1e-12));
     }
 }
+
+/// Unit formats, limits and alternate units of a dimension style survive DXF and
+/// every DWG version.
+#[test]
+fn dimension_style_units_round_trip() {
+    use smartcad_core::{AngleUnit, DimStyle, LinearUnit};
+    let mut doc = smartcad_core::Document::new();
+    let mut st = DimStyle::iso25("ARCH");
+    st.unit = LinearUnit::Architectural;
+    st.decimals = 4;
+    st.zero_suppression = 3;
+    st.linear_factor = 2.0;
+    st.limits = true;
+    st.tol_decimals = 3;
+    st.tol_height = 0.7;
+    st.angle_unit = AngleUnit::DegMinSec;
+    st.angle_decimals = Some(2);
+    st.alt_units = true;
+    st.alt_factor = 25.4;
+    st.alt_decimals = 1;
+    st.alt_suffix = " mm".into();
+    st.suffix = "L=<>".into();
+    doc.dim_styles.insert(st.clone());
+    let check = |d: &smartcad_core::Document, what: &str| {
+        let s = d.dim_styles.get("ARCH").unwrap_or_else(|| panic!("{what}: no style"));
+        assert_eq!(
+            (s.unit, s.decimals, s.zero_suppression, s.linear_factor, s.limits, s.tol_decimals, s.angle_unit, s.angle_decimals),
+            (st.unit, st.decimals, st.zero_suppression, st.linear_factor, st.limits, st.tol_decimals, st.angle_unit, st.angle_decimals),
+            "{what}"
+        );
+        assert_eq!((s.alt_units, s.alt_factor, s.alt_decimals, s.alt_suffix.as_str(), s.suffix.as_str()), (true, 25.4, 1, " mm", "L=<>"), "{what}");
+        assert!((s.tol_height - 0.7).abs() < 1e-12, "{what}");
+    };
+    let (back, _) = smartcad_dxf::read_bytes(smartcad_dxf::write_string(&doc).as_bytes()).unwrap();
+    check(&back, "dxf");
+    for (i, back) in round_trips(&doc).iter().enumerate() {
+        check(back, &format!("dwg {i}"));
+    }
+}

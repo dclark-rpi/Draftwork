@@ -643,6 +643,28 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
             w.pair(71, if d.tolerance { 1 } else { 0 });
             w.f(47, d.tol_plus);
             w.f(48, d.tol_minus);
+            w.pair(72, if d.limits { 1 } else { 0 });
+            w.pair(272, d.tol_decimals);
+            w.f(146, d.tol_height);
+            w.pair(277, d.unit.code());
+            w.pair(276, d.fraction_format);
+            w.pair(78, d.zero_suppression);
+            w.f(144, d.linear_factor);
+            w.f(45, d.round_off);
+            w.pair(275, d.angle_unit.code());
+            w.pair(179, d.angle_decimals.unwrap_or(d.decimals));
+            w.pair(170, if d.alt_units { 1 } else { 0 });
+            w.f(143, d.alt_factor);
+            w.pair(171, d.alt_decimals);
+            w.pair(273, d.alt_unit.code());
+            w.pair(285, d.alt_zero_suppression);
+            w.f(148, d.alt_round_off);
+            if !d.suffix.is_empty() {
+                w.s(3, &d.suffix);
+            }
+            if !d.alt_suffix.is_empty() {
+                w.s(4, &d.alt_suffix);
+            }
             if let Some((_, sh)) = style_handles.iter().find(|(n, _)| *n == d.text_style.to_uppercase()) {
                 w.h(340, *sh);
             }

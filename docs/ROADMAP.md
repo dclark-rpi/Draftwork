@@ -149,7 +149,11 @@ Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM and EXTEND
 (rectangular, polar, path), STRETCH, JOIN, LENGTHEN, ALIGN, MATCHPROP.
 
 Dimensions: **DIMLINEAR, DIMALIGNED, DIMRADIUS, DIMDIAMETER, DIMANGULAR, DIMCONTINUE,
-DIMBASELINE**, DIMSTYLE.
+DIMBASELINE**, DIMSTYLE. Dimension styles with the AutoCAD unit formats (scientific,
+decimal, engineering, architectural, fractional), zero suppression, measurement
+scale factor, rounding, prefix/suffix, angle formats (degrees, d/m/s, gradians,
+radians), tolerances (symmetric, deviation, limits) and alternate units, kept in
+DXF and DWG.
 
 Blocks: **BLOCK, INSERT** (dialog with thumbnails), **WBLOCK**, PURGE; **block editor**
 (BEDIT, BSAVE, BCLOSE); **attribute definitions** (ATTDEF) asked when inserting, edited
@@ -165,12 +169,11 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-1. Dimension unit formats (architectural, fractional), limits and alternate units.
-2. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
-3. Read-only dynamic blocks; multiline attributes.
-4. DWG: xrefs; native writer of AutoCAD 2007 files.
-5. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
-6. Plugins / scripting (Lua or WASM) and ribbon customization.
+1. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
+2. Read-only dynamic blocks; multiline attributes.
+3. DWG: xrefs; native writer of AutoCAD 2007 files.
+4. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
+5. Plugins / scripting (Lua or WASM) and ribbon customization.
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.

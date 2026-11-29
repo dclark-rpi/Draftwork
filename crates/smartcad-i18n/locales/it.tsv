@@ -1214,3 +1214,31 @@ str	The file contains objects that SmartCAD does not keep:	Il file contiene ogge
 str	Saving over the file removes them. Save with another name to keep the original.	Salvando sopra il file andranno persi. Salva con un altro nome per conservare l'originale.
 str	Overwrite	Sovrascrivi
 str	Not saved (not supported by SmartCAD): {}	Non salvati (non supportati da SmartCAD): {}
+str	Alternate units	Unità alternative
+str	Unit format	Formato unità
+str	Scientific	Scientifico
+str	Decimal	Decimale
+str	Engineering	Ingegneristico
+str	Architectural	Architettonico
+str	Fractional	Frazionario
+str	Decimal degrees	Gradi decimali
+str	Degrees minutes seconds	Gradi/minuti/secondi
+str	Gradians	Gradienti
+str	Radians	Radianti
+str	Measurement scale factor	Fattore di scala misure
+str	Round off	Arrotondamento
+str	Prefix / suffix (<> = measurement)	Prefisso / suffisso (<> = misura)
+str	Angles	Angoli
+str	Angle precision	Precisione angoli
+str	Display alternate units	Mostra unità alternative
+str	Multiplier for alternate units	Moltiplicatore unità alternative
+str	Suffix ([] = alternate measurement)	Suffisso ([] = misura alternativa)
+str	Method	Metodo
+str	Symmetric / deviation	Simmetrica / deviazione
+str	Limits	Limiti
+str	Scaling for height	Scala altezza
+str	Zero suppression	Soppressione zeri
+str	0 feet	0 piedi
+str	0 inches	0 pollici
+str	Leading	Iniziali
+str	Trailing	Finali

@@ -114,7 +114,7 @@ pub fn parse(text: &str) -> Result<Dxf, String> {
         let Some(v) = lines.next() else { break };
         let code: i32 = c.trim().parse().map_err(|_| format!("invalid group code {c:?}"))?;
         // Text values keep their spaces; numbers are trimmed.
-        let v = if matches!(code, 1..=3) { v.to_string() } else { v.trim().to_string() };
+        let v = if matches!(code, 1..=4) { v.to_string() } else { v.trim().to_string() };
         pairs.push((code, v));
     }
     let mut dxf = Dxf::default();

@@ -351,6 +351,25 @@ fn read_tables(pairs: &[Pair], doc: &mut Document, records: &mut HashMap<String,
                 d.tolerance = rec.i(71).unwrap_or(0) != 0;
                 d.tol_plus = rec.fd(47, 0.0);
                 d.tol_minus = rec.fd(48, 0.0);
+                // Units, limits, alternate units, prefix and suffix.
+                d.limits = rec.i(72).unwrap_or(0) != 0;
+                d.tol_decimals = rec.i(272).unwrap_or(d.tol_decimals as i64).clamp(0, 8) as usize;
+                d.tol_height = rec.fd(146, d.tol_height);
+                d.unit = smartcad_core::LinearUnit::from_code(rec.i(277).unwrap_or(2));
+                d.fraction_format = rec.i(276).unwrap_or(0);
+                d.zero_suppression = rec.i(78).unwrap_or(d.zero_suppression as i64).clamp(0, 15) as u8;
+                d.linear_factor = rec.fd(144, 1.0);
+                d.round_off = rec.fd(45, 0.0);
+                d.angle_unit = smartcad_core::AngleUnit::from_code(rec.i(275).unwrap_or(0));
+                d.angle_decimals = rec.i(179).filter(|v| *v >= 0).map(|v| v.min(8) as usize);
+                d.alt_units = rec.i(170).unwrap_or(0) != 0;
+                d.alt_factor = rec.fd(143, d.alt_factor);
+                d.alt_decimals = rec.i(171).unwrap_or(d.alt_decimals as i64).clamp(0, 8) as usize;
+                d.alt_unit = smartcad_core::LinearUnit::from_code(rec.i(273).unwrap_or(2));
+                d.alt_zero_suppression = rec.i(285).unwrap_or(0).clamp(0, 15) as u8;
+                d.alt_round_off = rec.fd(148, 0.0);
+                d.suffix = decode_unicode_escapes(&rec.s(3).unwrap_or_default());
+                d.alt_suffix = decode_unicode_escapes(&rec.s(4).unwrap_or_default());
                 if let Some(name) = rec.s(340).and_then(|h| style_handles.get(&h.trim().to_uppercase()).cloned()) {
                     d.text_style = name;
                 }

@@ -1774,8 +1774,14 @@ impl<'a> Decoder<'a> {
                 obj.s(4, big);
             }
             "DIMSTYLE" => {
-                o.tv()?; // DIMPOST
-                o.tv()?; // DIMAPOST
+                let post = o.tv()?;
+                let apost = o.tv()?;
+                if !post.is_empty() {
+                    obj.s(3, post);
+                }
+                if !apost.is_empty() {
+                    obj.s(4, apost);
+                }
                 let bd = |o: &mut O, obj: &mut Obj, code: i32| -> R<()> {
                     let v = o.d.bd()?;
                     obj.f(code, v);
@@ -1804,17 +1810,25 @@ impl<'a> Decoder<'a> {
                 for code in [140, 141, 142, 143, 144, 145, 146, 147, 148] {
                     bd(o, obj, code)?; // DIMTXT ... DIMALTRND
                 }
-                o.d.b()?; // DIMALT
-                o.d.bs()?; // DIMALTD
+                let alt = o.d.b()?;
+                obj.i(170, alt as i64);
+                let altd = o.d.bs()?;
+                obj.i(171, altd as i64);
                 for _ in 0..4 {
                     o.d.b()?; // DIMTOFL, DIMSAH, DIMTIX, DIMSOXD
                 }
                 for _ in 0..3 {
                     o.cmc()?; // DIMCLRD, DIMCLRE, DIMCLRT
                 }
-                for code in [179, 271, 272, 273, 274, 275, 276, 277, 278] {
+                for code in [179, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280] {
                     let v = o.d.bs()?;
-                    obj.i(code, v as i64); // DIMADEC ... DIMDSEP
+                    obj.i(code, v as i64); // DIMADEC ... DIMJUST
+                }
+                o.d.b()?; // DIMSD1
+                o.d.b()?; // DIMSD2
+                for code in [283, 284, 285, 286] {
+                    let v = o.d.bs()?;
+                    obj.i(code, v as i64); // DIMTOLJ, DIMTZIN, DIMALTZ, DIMALTTZ
                 }
                 // The text style is the first handle after the common ones.
                 let style = o.href()?;

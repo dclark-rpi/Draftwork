@@ -20,7 +20,7 @@ pub mod text;
 pub mod tolerance;
 
 pub use color::{Color, Rgb};
-pub use dimension::{ArrowKind, DimGeom, DimStyle};
+pub use dimension::{AngleUnit, ArrowKind, DimGeom, DimStyle, LinearUnit};
 pub use document::{Block, Document, Header};
 pub use entity::*;
 pub use geometry::SnapKind;

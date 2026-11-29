@@ -1324,6 +1324,59 @@ fn pending_label(p: &Pending) -> &'static str {
 
 // ------------------------------------------------------------------ dimension styles
 
+/// Combo of the linear unit formats (a grid row).
+fn unit_combo(ui: &mut Ui, id: &str, unit: &mut smartcad_core::LinearUnit) {
+    ui.label(t!("Unit format"));
+    ComboBox::from_id_salt(id).selected_text(unit.label()).show_ui(ui, |ui| {
+        for u in smartcad_core::LinearUnit::ALL {
+            ui.selectable_value(unit, u, u.label());
+        }
+    });
+    ui.end_row();
+}
+
+/// Precision row: decimals, or the smallest fraction (1/2^n) of the fractional formats.
+fn precision_row(ui: &mut Ui, unit: smartcad_core::LinearUnit, decimals: &mut usize) {
+    ui.label(t!("Precision"));
+    if unit.uses_fractions() {
+        ComboBox::from_id_salt(("dim_frac", unit.code())).selected_text(format!("1/{}", 1u32 << (*decimals).min(8))).show_ui(ui, |ui| {
+            for n in 0..=8usize {
+                ui.selectable_value(decimals, n, format!("1/{}", 1u32 << n));
+            }
+        });
+    } else {
+        ui.add(DragValue::new(decimals).range(0..=8));
+    }
+    ui.end_row();
+}
+
+/// Zero suppression row (DIMZIN): leading and trailing zeros, or zero feet and
+/// inches for the feet-and-inches formats.
+fn zeros_row(ui: &mut Ui, unit: smartcad_core::LinearUnit, zin: &mut u8) {
+    ui.label(t!("Zero suppression"));
+    ui.horizontal(|ui| {
+        if matches!(unit, smartcad_core::LinearUnit::Architectural | smartcad_core::LinearUnit::Engineering) {
+            // Bits 0-1: 0 suppress both, 1 show both, 2 show feet, 3 show inches.
+            let (mut feet, mut inches) = (matches!(*zin & 3, 1 | 2), matches!(*zin & 3, 1 | 3));
+            ui.checkbox(&mut feet, t!("0 feet"));
+            ui.checkbox(&mut inches, t!("0 inches"));
+            let mode = match (feet, inches) {
+                (false, false) => 0,
+                (true, true) => 1,
+                (true, false) => 2,
+                (false, true) => 3,
+            };
+            *zin = (*zin & !3) | mode;
+        } else {
+            let (mut lead, mut trail) = (*zin & 4 != 0, *zin & 8 != 0);
+            ui.checkbox(&mut lead, t!("Leading"));
+            ui.checkbox(&mut trail, t!("Trailing"));
+            *zin = (*zin & 3) | if lead { 4 } else { 0 } | if trail { 8 } else { 0 };
+        }
+    });
+    ui.end_row();
+}
+
 /// Dimension style manager: list of styles on the left, properties on the right.
 /// Sample part with linear, aligned and diameter dimensions drawn with `st`
 /// (sizes multiplied by the overall scale, as they would appear in the drawing).
@@ -1415,7 +1468,7 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
             let tab_id = Id::NULL.with("dimstyle_tab");
             let mut tab: usize = ui.data_mut(|d| d.get_temp(tab_id)).unwrap_or(0);
             ui.horizontal(|ui| {
-                for (i, name) in ["Lines and arrows", "Text", "Fit", "Units", "Tolerances"].iter().enumerate() {
+                for (i, name) in ["Lines and arrows", "Text", "Fit", "Units", "Alternate units", "Tolerances"].iter().enumerate() {
                     if ui.selectable_label(tab == i, t!(name)).clicked() {
                         tab = i;
                     }
@@ -1484,29 +1537,82 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                         ui.end_row();
                     }
                     3 => {
-                        ui.label(t!("Precision"));
-                        ui.add(DragValue::new(&mut st.decimals).range(0..=8));
-                        ui.end_row();
+                        // Primary units: format, precision, zeros, scale, rounding,
+                        // prefix/suffix (DIMLUNIT, DIMDEC, DIMZIN, DIMLFAC, DIMRND, DIMPOST).
+                        unit_combo(ui, "dim_lunit", &mut st.unit);
+                        precision_row(ui, st.unit, &mut st.decimals);
                         ui.label(t!("Decimal separator"));
                         ui.horizontal(|ui| {
                             ui.radio_value(&mut st.decimal_separator, ',', t!("Comma"));
                             ui.radio_value(&mut st.decimal_separator, '.', t!("Period"));
                         });
                         ui.end_row();
-                        ui.label(t!("Suffix"));
-                        ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(80.0));
+                        zeros_row(ui, st.unit, &mut st.zero_suppression);
+                        num(ui, "Measurement scale factor", &mut st.linear_factor);
+                        num(ui, "Round off", &mut st.round_off);
+                        ui.label(t!("Prefix / suffix (<> = measurement)"));
+                        ui.add(egui::TextEdit::singleline(&mut st.suffix).desired_width(120.0));
+                        ui.end_row();
+                        ui.label(t!("Angles"));
+                        ComboBox::from_id_salt("dim_aunit").selected_text(st.angle_unit.label()).show_ui(ui, |ui| {
+                            for u in smartcad_core::AngleUnit::ALL {
+                                ui.selectable_value(&mut st.angle_unit, u, u.label());
+                            }
+                        });
+                        ui.end_row();
+                        ui.label(t!("Angle precision"));
+                        let mut adec = st.angle_decimals.unwrap_or(st.decimals);
+                        if ui.add(DragValue::new(&mut adec).range(0..=8)).changed() {
+                            st.angle_decimals = Some(adec);
+                        }
                         ui.end_row();
                     }
+                    4 => {
+                        // Alternate units (DIMALT, DIMALTF, DIMALTU, DIMALTD, DIMALTZ, DIMALTRND, DIMAPOST).
+                        ui.label(t!("Display alternate units"));
+                        ui.checkbox(&mut st.alt_units, "");
+                        ui.end_row();
+                        ui.add_enabled_ui(st.alt_units, |ui| {
+                            ui.label(t!("Multiplier for alternate units"));
+                        });
+                        ui.add_enabled(st.alt_units, DragValue::new(&mut st.alt_factor).speed(0.01).range(0.0..=1e6).max_decimals(6));
+                        ui.end_row();
+                        if st.alt_units {
+                            unit_combo(ui, "dim_altu", &mut st.alt_unit);
+                            precision_row(ui, st.alt_unit, &mut st.alt_decimals);
+                            zeros_row(ui, st.alt_unit, &mut st.alt_zero_suppression);
+                            num(ui, "Round off", &mut st.alt_round_off);
+                            ui.label(t!("Suffix ([] = alternate measurement)"));
+                            ui.add(egui::TextEdit::singleline(&mut st.alt_suffix).desired_width(120.0));
+                            ui.end_row();
+                        }
+                    }
                     _ => {
-                        // Tolerances (DIMTOL, DIMTP, DIMTM).
-                        ui.label(t!("Tolerances"));
-                        ui.checkbox(&mut st.tolerance, t!("Show (equal values = ±)"));
+                        // Tolerances: none, symmetric/deviation (DIMTOL) or limits (DIMLIM).
+                        ui.label(t!("Method"));
+                        let mut method = if st.limits { 2 } else if st.tolerance { 1 } else { 0 };
+                        ComboBox::from_id_salt("dim_tolm")
+                            .selected_text(t!(["None", "Symmetric / deviation", "Limits"][method]))
+                            .show_ui(ui, |ui| {
+                                for (i, n) in ["None", "Symmetric / deviation", "Limits"].iter().enumerate() {
+                                    ui.selectable_value(&mut method, i, t!(n));
+                                }
+                            });
+                        st.tolerance = method == 1;
+                        st.limits = method == 2;
                         ui.end_row();
-                        ui.add_enabled_ui(st.tolerance, |ui| ui.label(t!("Upper value")));
-                        ui.add_enabled(st.tolerance, DragValue::new(&mut st.tol_plus).speed(0.01).range(0.0..=1e6).max_decimals(4));
+                        let on = method != 0;
+                        ui.add_enabled_ui(on, |ui| ui.label(t!("Upper value")));
+                        ui.add_enabled(on, DragValue::new(&mut st.tol_plus).speed(0.01).range(0.0..=1e6).max_decimals(4));
                         ui.end_row();
-                        ui.add_enabled_ui(st.tolerance, |ui| ui.label(t!("Lower value")));
-                        ui.add_enabled(st.tolerance, DragValue::new(&mut st.tol_minus).speed(0.01).range(0.0..=1e6).max_decimals(4));
+                        ui.add_enabled_ui(on, |ui| ui.label(t!("Lower value")));
+                        ui.add_enabled(on, DragValue::new(&mut st.tol_minus).speed(0.01).range(0.0..=1e6).max_decimals(4));
+                        ui.end_row();
+                        ui.add_enabled_ui(on, |ui| ui.label(t!("Precision")));
+                        ui.add_enabled(on, DragValue::new(&mut st.tol_decimals).range(0..=8));
+                        ui.end_row();
+                        ui.add_enabled_ui(on, |ui| ui.label(t!("Scaling for height")));
+                        ui.add_enabled(on, DragValue::new(&mut st.tol_height).speed(0.01).range(0.1..=4.0).max_decimals(2));
                         ui.end_row();
                     }
                 }
