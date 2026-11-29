@@ -68,6 +68,9 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   (colours, backgrounds, alignments) are not kept.
 - ✅ Extended data (XDATA) read and written: dimension overrides (DSTYLE), annotative
   data and the SmartCAD table data, so SmartCAD tables stay editable through a DWG.
+- ✅ No silent loss: the objects of an opened file that SmartCAD does not keep
+  (e.g. 3D solids) are remembered, saving over that file asks first (Save As is
+  proposed) and the command line lists what was not written.
 - ✅ IMAGE (with its IMAGEDEF) and WIPEOUT in the native reader (2000 to 2018) and
   writer; the image handles follow the common entity handles, as in the ODA
   specification (wipeouts written before kept their layer only by chance).

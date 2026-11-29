@@ -148,7 +148,7 @@ pub fn read_document(
     if stats.decoded == 0 {
         return Err("no object could be decoded".into());
     }
-    let (doc, mut report) = smartcad_dxf::read_bytes(dxf.as_bytes()).map_err(|e| e.to_string())?;
+    let (mut doc, mut report) = smartcad_dxf::read_bytes(dxf.as_bytes()).map_err(|e| e.to_string())?;
     for (k, v) in stats.skipped_entities {
         *report.unsupported.entry(k).or_default() += v;
     }
@@ -163,5 +163,6 @@ pub fn read_document(
             .entry(smartcad_i18n::t!("undecodable objects").to_string())
             .or_default() += stats.failed;
     }
+    doc.dropped = report.unsupported.clone();
     Ok((doc, report))
 }

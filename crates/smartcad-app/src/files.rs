@@ -69,6 +69,20 @@ pub fn open_async(path: PathBuf) -> Job {
     })
 }
 
+/// "Type ×count" list of the objects of the opened file that SmartCAD does not keep.
+pub fn dropped_list(doc: &Document) -> String {
+    doc.dropped.iter().map(|(k, n)| format!("{k} ×{n}")).collect::<Vec<_>>().join(", ")
+}
+
+/// After a save: the objects of the opened file that were not written (the saved
+/// file never has them, so they are forgotten).
+pub fn report_dropped(app: &mut SmartCadApp) {
+    if !app.doc.dropped.is_empty() {
+        app.engine.print(tf!("Not saved (not supported by SmartCAD): {}", dropped_list(&app.doc)));
+        app.doc.dropped.clear();
+    }
+}
+
 /// Saves the document (asking for a name if `save_as` or if it has no path yet).
 pub fn save(app: &mut SmartCadApp, save_as: bool) {
     if app.job.is_some() {
@@ -96,6 +110,12 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
             p
         }
     };
+    // Saving over a file with objects SmartCAD does not keep: asked first.
+    if app.doc.file_path.as_ref() == Some(&path) && !app.doc.dropped.is_empty() && !app.lossy_ok {
+        app.lossy_prompt = true;
+        return;
+    }
+    app.lossy_ok = false;
     if is_dwg(&path) {
         // The whole drawing, with the paper space being edited stored back.
         let doc = app.full_document().into_owned();
@@ -112,6 +132,7 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
                 app.engine.print(tf!("Saved {}", path.display()));
                 app.doc.file_path = Some(path);
                 app.doc.modified = false;
+                report_dropped(app);
                 if let Some(p) = app.after_save.take() {
                     app.do_pending(p);
                 }

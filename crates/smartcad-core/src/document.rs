@@ -169,6 +169,9 @@ pub struct Document {
     /// Name shown for drawings never saved (e.g. "Drawing2.dxf").
     pub display_name: Option<String>,
     pub modified: bool,
+    /// Objects of the opened file that SmartCAD does not keep (type → count):
+    /// saving over the file removes them from it.
+    pub dropped: std::collections::BTreeMap<String, usize>,
 }
 
 impl Default for Document {
@@ -210,6 +213,7 @@ impl Document {
             file_path: None,
             display_name: None,
             modified: false,
+            dropped: Default::default(),
         }
     }
 
@@ -276,6 +280,7 @@ impl Document {
             file_path: self.file_path.clone(),
             display_name: None,
             modified: self.modified,
+            dropped: Default::default(),
         }
     }
 

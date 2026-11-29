@@ -94,6 +94,7 @@ pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
     report.layers = doc.layers.len();
     // Layers referenced by entities but not defined are already created by `add`.
     doc.clear_history();
+    doc.dropped = report.unsupported.clone();
     Ok((doc, report))
 }
 

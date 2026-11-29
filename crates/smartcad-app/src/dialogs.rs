@@ -824,12 +824,88 @@ pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     if let Some(p) = app.pending.clone() {
         save_prompt(app, ctx, p);
     }
+    if app.lossy_prompt {
+        lossy_prompt(app, ctx);
+    }
+}
+
+/// Asked before saving over a file with objects SmartCAD does not keep.
+fn lossy_prompt(app: &mut SmartCadApp, ctx: &Context) {
+    let mut choice: Option<u8> = None;
+    ctx.input(|i| {
+        if i.key_pressed(egui::Key::Enter) {
+            choice = Some(0);
+        } else if i.key_pressed(egui::Key::Escape) {
+            choice = Some(2);
+        }
+    });
+    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::same(0)).corner_radius(8.0);
+    egui::Modal::new(Id::NULL.with("lossy_prompt")).frame(frame).show(ctx, |ui| {
+        ui.set_width(480.0);
+        let c = theme::ui(app.settings.theme);
+        egui::Frame::NONE.fill(c.title).corner_radius(egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
+                crate::icons::paint(ui.painter(), r, "app", c.dark);
+                ui.label(RichText::new(t!("SmartCAD")).strong().size(14.0));
+            });
+        });
+        egui::Frame::NONE.inner_margin(egui::Margin { left: 18, right: 18, top: 16, bottom: 8 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 20.0, Color32::from_rgb(230, 160, 40));
+                ui.painter().text(r.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, "!", egui::FontId::proportional(26.0), Color32::WHITE);
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(app.doc.title()).size(14.5).strong().color(theme::ACCENT));
+                    ui.label(RichText::new(t!("The file contains objects that SmartCAD does not keep:")).size(13.0));
+                    ui.label(RichText::new(crate::files::dropped_list(&app.doc)).size(13.0).strong());
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(t!("Saving over the file removes them. Save with another name to keep the original.")).size(12.5).color(c.text_dim));
+                });
+            });
+        });
+        ui.add_space(6.0);
+        egui::Frame::NONE.fill(c.panel.gamma_multiply(0.92)).corner_radius(egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if dialog_button(ui, "Cancel", false).clicked() {
+                    choice = Some(2);
+                }
+                if dialog_button(ui, "Overwrite", false).clicked() {
+                    choice = Some(1);
+                }
+                if dialog_button(ui, "Save As...", true).clicked() {
+                    choice = Some(0);
+                }
+            });
+        });
+    });
+    match choice {
+        Some(0) => {
+            app.lossy_prompt = false;
+            files::save(app, true);
+        }
+        Some(1) => {
+            app.lossy_prompt = false;
+            app.lossy_ok = true;
+            files::save(app, false);
+        }
+        Some(_) => {
+            app.lossy_prompt = false;
+            app.after_save = None;
+        }
+        None => {}
+    }
 }
 
 /// Styled dialog button; `primary` uses the accent color.
 pub fn dialog_button(ui: &mut Ui, label: &str, primary: bool) -> egui::Response {
     let label = t!(label);
-    let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 30.0), Sense::click());
+    // At least 96 points, wider for long labels.
+    let text_w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), egui::FontId::proportional(13.5), Color32::WHITE).size().x);
+    let (rect, resp) = ui.allocate_exact_size(vec2((text_w + 28.0).max(96.0), 30.0), Sense::click());
     let v = ui.visuals();
     let (fill, text) = if primary {
         let base = theme::ACCENT;

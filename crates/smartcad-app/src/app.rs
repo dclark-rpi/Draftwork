@@ -126,6 +126,10 @@ pub struct SmartCadApp {
     pub pending: Option<Pending>,
     /// Action to run once saving has finished.
     pub after_save: Option<Pending>,
+    /// "Objects will be lost" dialog shown before saving over a file with objects
+    /// SmartCAD does not keep, and the answer that allows it.
+    pub lossy_prompt: bool,
+    pub lossy_ok: bool,
     pub job: Option<Job>,
     pub zoom_extents_pending: bool,
     pub keymap: crate::keys::KeyMap,
@@ -233,6 +237,8 @@ impl SmartCadApp {
             grip: None,
             pending: None,
             after_save: None,
+            lossy_prompt: false,
+            lossy_ok: false,
             job: None,
             zoom_extents_pending: false,
             keymap,
@@ -719,6 +725,7 @@ impl SmartCadApp {
                 self.doc.file_path = Some(path);
                 self.doc.modified = false;
                 self.engine.print(how);
+                crate::files::report_dropped(self);
                 if let Some(p) = self.after_save.take() {
                     self.do_pending(p);
                 }
