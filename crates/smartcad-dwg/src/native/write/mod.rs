@@ -14,6 +14,7 @@ pub mod bitw;
 pub mod dxfin;
 pub mod enc;
 pub mod hdr;
+pub mod r2004;
 pub mod tables;
 
 use bitw::{BitW, crc8};
