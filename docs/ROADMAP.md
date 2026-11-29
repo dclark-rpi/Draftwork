@@ -169,11 +169,37 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-1. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
-2. Read-only dynamic blocks; multiline attributes.
-3. DWG: xrefs; native writer of AutoCAD 2007 files.
-4. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
-5. Plugins / scripting (Lua or WASM) and ribbon customization.
+Ordered by priority: first what an AutoCAD user looks for every day, then what
+drawings from other offices need, then output, files, interface and automation.
+
+1. **Everyday editing commands**: PEDIT (join, vertices, width), SPLINEDIT,
+   HATCHEDIT, in-place editing of TEXT and MTEXT, AREA (add / subtract),
+   MEASURE and DIVIDE, GROUP, DRAWORDER, OVERKILL, BOUNDARY and REGION, FIND and
+   replace in texts, SELECTSIMILAR, COPYBASE and paste to original coordinates,
+   RENAME, SKETCH.
+2. **Layer tools**: LAYISO / LAYUNISO, LAYMRG, LAYDEL.
+3. **External references**: XATTACH and the references palette (xrefs drawn,
+   reloaded, bound); IMAGEATTACH and PDFATTACH (underlays) from the commands.
+4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,
+   DIMBREAK, DIMSPACE, CENTERMARK and CENTERLINE; associative dimensions
+   (following the dimensioned objects); per-dimension unit overrides and stacked
+   fractions; FIELD in texts (date, file name, area...).
+5. **AutoCAD tables**: merged cells and cell styles; writing tables back as
+   ACAD_TABLE.
+6. **Blocks**: read-only dynamic blocks; multiline attributes; layers frozen in a
+   viewport also inside blocks.
+7. **Precision drawing**: UCS (moved and rotated, with its icon), UNITS and
+   LIMITS.
+8. **Output**: raster output (PNG), named page setups, editable plot style tables
+   (CTB/STB), PUBLISH of several layouts, TrueType fonts embedded in PDF; preview
+   image of the active layout in written DWG files.
+9. **Files**: RECOVER and AUDIT of damaged drawings, DWGPROPS, ETRANSMIT; native
+   writer of AutoCAD 2007 files and native reader of R13/R14 files.
+10. **Interface**: tool palettes and DesignCenter (blocks from other drawings),
+    selection cycling, quick properties on hover, saved workspaces, ribbon
+    customization.
+11. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
+    WASM).
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.
