@@ -257,6 +257,46 @@ pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
     finish(o)
 }
 
+/// A multiline style (the DWG flag bits differ from the DXF ones).
+pub fn mlinestyle(r: &Rec) -> Vec<u8> {
+    let mut o = start(73, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    o.d.t(&r.s(2));
+    o.d.t(&r.s(3));
+    let f = r.i(70, 0);
+    let swap = |f: i64, a: i64, b: i64| (f & !(a | b)) | if f & a != 0 { b } else { 0 } | if f & b != 0 { a } else { 0 };
+    o.d.bs(swap(swap(swap(f, 1, 2), 32, 64), 512, 1024) as i16);
+    // The values before the elements, then (49, 62, 6) per element.
+    let mut fill = 256;
+    let mut elements: Vec<(f64, i64, String)> = vec![];
+    for (c, v) in &r.pairs {
+        match *c {
+            49 => elements.push((v.trim().parse().unwrap_or(0.0), 256, "BYLAYER".into())),
+            62 => match elements.last_mut() {
+                Some(e) => e.1 = v.trim().parse().unwrap_or(256),
+                None => fill = v.trim().parse().unwrap_or(256),
+            },
+            6 => {
+                if let Some(e) = elements.last_mut() {
+                    e.2 = v.trim().to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+    o.d.cmc(fill as i16);
+    o.d.bd(r.f(51, 90.0).to_radians());
+    o.d.bd(r.f(52, 90.0).to_radians());
+    o.d.rc(elements.len() as u8);
+    for (offset, color, lt) in elements {
+        o.d.bd(offset);
+        o.d.cmc(color as i16);
+        // Linetype index: BYLAYER and BYBLOCK (other linetypes are written BYLAYER).
+        o.d.bs(if lt.eq_ignore_ascii_case("BYBLOCK") { 32766 } else { 32767 });
+    }
+    finish(o)
+}
+
 /// The file of raster images (IMAGEDEF).
 pub fn imagedef(r: &Rec, typ: u16) -> Vec<u8> {
     let mut o = start(typ, r.handle());

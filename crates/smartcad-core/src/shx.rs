@@ -299,10 +299,11 @@ impl Interp {
                         i += 1;
                         n
                     };
-                    if draw {
-                        if let Some(sub) = font.shapes.get(&num) {
-                            self.run(font, sub);
-                        }
+                    // A subshape is a shape: it starts with the pen down (gdt.shx draws
+                    // the stroke of the diameter symbol this way).
+                    if draw && let Some(sub) = font.shapes.get(&num) {
+                        self.pen = true;
+                        self.run(font, sub);
                     }
                 }
                 8 => {
@@ -404,18 +405,36 @@ fn search_paths() -> &'static RwLock<Vec<PathBuf>> {
     P.get_or_init(|| RwLock::new(default_paths()))
 }
 
-/// Font folders of the AutoCAD installations and the SmartCAD user font folder.
+/// Font folders of the AutoCAD installations (Fonts, and Support where AutoCAD
+/// keeps gdt.shx, simplex.shx...) and the SmartCAD user font folder.
 fn default_paths() -> Vec<PathBuf> {
     let mut v = vec![];
-    if let Some(appdata) = std::env::var_os("APPDATA") {
-        v.push(PathBuf::from(appdata).join("SmartCAD").join("fonts"));
+    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
+    if let Some(a) = &appdata {
+        v.push(a.join("SmartCAD").join("fonts"));
     }
+    let subdirs = |dir: &std::path::Path| -> Vec<PathBuf> {
+        let mut d: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
+        d.sort();
+        d.reverse();
+        d
+    };
     for root in [r"C:\Program Files\Autodesk", r"C:\Program Files (x86)\Autodesk"] {
-        if let Ok(rd) = std::fs::read_dir(root) {
-            let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path().join("Fonts")).filter(|p| p.is_dir()).collect();
-            dirs.sort();
-            dirs.reverse();
-            v.extend(dirs);
+        for install in subdirs(std::path::Path::new(root)) {
+            v.extend([install.join("Fonts"), install.join("UserDataCache").join("Support")].into_iter().filter(|p| p.is_dir()));
+        }
+    }
+    // %APPDATA%\Autodesk\AutoCAD 20xx\Rxx.x\<language>\Support
+    if let Some(a) = &appdata {
+        for product in subdirs(&a.join("Autodesk")) {
+            for release in subdirs(&product) {
+                for lang in subdirs(&release) {
+                    let support = lang.join("Support");
+                    if support.is_dir() {
+                        v.push(support);
+                    }
+                }
+            }
         }
     }
     v

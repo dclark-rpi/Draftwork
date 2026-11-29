@@ -17,6 +17,8 @@ struct W {
     image_defs: Vec<ImageDefOut>,
     /// Reactors of the images: (reactor handle, image handle).
     image_reactors: Vec<(u64, u64)>,
+    /// Multiline styles (STANDARD first) and their handles.
+    mline_styles: Vec<(MLineStyle, u64)>,
 }
 
 struct ImageDefOut {
@@ -29,7 +31,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![] }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![] }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -365,10 +367,14 @@ pub fn write_string(doc: &Document) -> String {
         w.pair(3, "ACAD_IMAGE_DICT");
         w.h(350, d);
     }
+    let mline_dict = w.next_handle();
+    w.pair(3, "ACAD_MLINESTYLE");
+    w.h(350, mline_dict);
     write_layout_objects(&mut w, doc, &layouts);
     if let Some(d) = image_dict {
         write_image_objects(&mut w, d);
     }
+    write_mline_styles(&mut w, mline_dict);
     w.pair(0, "DICTIONARY");
     w.h(5, hd::GROUP_DICT);
     reactors(&mut w, hd::ROOT_DICT);
@@ -878,6 +884,23 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
         }
         EntityKind::Leader(l) => write_leader(w, e, l, owner),
         EntityKind::Image(im) => write_image(w, e, im, owner),
+        EntityKind::MLine(ml) => write_mline(w, e, ml, owner),
+        EntityKind::Tolerance(t) => {
+            entity_head(w, "TOLERANCE", e, owner);
+            w.pair(100, "AcDbFcf");
+            w.s(3, &t.style);
+            w.pt(10, t.insert);
+            // DXF caret notation for the control characters (line breaks).
+            let text: String = t.text.chars().flat_map(|c| match c {
+                '^' => vec!['^', ' '],
+                c if (c as u32) < 32 => vec!['^', (c as u8 + b'@') as char],
+                c => vec![c],
+            }).collect();
+            w.s(1, &text);
+            w.f(11, t.direction.x);
+            w.f(21, t.direction.y);
+            w.f(31, 0.0);
+        }
         EntityKind::Table(t) => write_table(w, e, t, owner),
         EntityKind::Spline(s) => write_spline(w, e, s, owner),
         EntityKind::Insert(ins) => {
@@ -1206,6 +1229,103 @@ fn write_wipeout(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
     for p in pts.iter().chain(std::iter::once(&pts[0])) {
         w.f(14, (p.x - bb.min.x) / side - 0.5);
         w.f(24, 0.5 - (p.y - bb.min.y) / side);
+    }
+}
+
+/// Handle of a multiline style (written with the objects).
+fn mline_style_handle(w: &mut W, st: &MLineStyle) -> u64 {
+    if w.mline_styles.is_empty() {
+        let h = w.next_handle();
+        w.mline_styles.push((MLineStyle::standard(), h));
+    }
+    if let Some((_, h)) = w.mline_styles.iter().find(|(s, _)| s.name.eq_ignore_ascii_case(&st.name)) {
+        return *h;
+    }
+    let h = w.next_handle();
+    w.mline_styles.push((st.clone(), h));
+    h
+}
+
+/// MLINE entity (its style is written with the objects).
+fn write_mline(w: &mut W, e: &Entity, ml: &MLine, owner: u64) {
+    entity_head(w, "MLINE", e, owner);
+    let style = mline_style_handle(w, &ml.style);
+    w.pair(100, "AcDbMline");
+    w.s(2, &ml.style.name);
+    w.h(340, style);
+    w.f(40, ml.scale);
+    w.pair(70, ml.justification);
+    w.pair(71, 1 | if ml.closed { 2 } else { 0 } | if ml.suppress_start { 4 } else { 0 } | if ml.suppress_end { 8 } else { 0 });
+    w.pair(72, ml.vertices.len());
+    let count = ml.vertices.first().map_or(0, |v| v.params.len());
+    w.pair(73, count);
+    w.pt(10, ml.vertices.first().map_or(Point2::ZERO, |v| v.pos));
+    w.f(210, 0.0);
+    w.f(220, 0.0);
+    w.f(230, 1.0);
+    for v in &ml.vertices {
+        w.pt(11, v.pos);
+        for (code, d) in [(12, v.dir), (13, v.miter)] {
+            w.f(code, d.x);
+            w.f(code + 10, d.y);
+            w.f(code + 20, 0.0);
+        }
+        for e in 0..count {
+            let p = v.params.get(e).map_or(&[][..], |p| p.as_slice());
+            w.pair(74, p.len());
+            for x in p {
+                w.f(41, *x);
+            }
+            let f = v.fills.get(e).map_or(&[][..], |p| p.as_slice());
+            w.pair(75, f.len());
+            for x in f {
+                w.f(42, *x);
+            }
+        }
+    }
+}
+
+/// The multiline style dictionary (STANDARD always) and the styles used.
+fn write_mline_styles(w: &mut W, dict: u64) {
+    if w.mline_styles.is_empty() {
+        let h = w.next_handle();
+        w.mline_styles.push((MLineStyle::standard(), h));
+    }
+    let styles = std::mem::take(&mut w.mline_styles);
+    w.pair(0, "DICTIONARY");
+    w.h(5, dict);
+    reactors(w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    for (s, h) in &styles {
+        w.s(3, &s.name);
+        w.h(350, *h);
+    }
+    let color = |w: &mut W, c: &Color| match c {
+        Color::ByLayer => w.pair(62, 256),
+        Color::ByBlock => w.pair(62, 0),
+        Color::Aci(a) => w.pair(62, a),
+        Color::True(rgb) => w.pair(62, smartcad_core::color::rgb_to_nearest_aci(*rgb)),
+    };
+    for (s, h) in &styles {
+        w.pair(0, "MLINESTYLE");
+        w.h(5, *h);
+        reactors(w, dict);
+        w.h(330, dict);
+        w.pair(100, "AcDbMlineStyle");
+        w.s(2, &s.name);
+        w.pair(70, s.flags);
+        w.s(3, &s.description);
+        color(w, &s.fill);
+        w.f(51, s.start_angle.to_degrees());
+        w.f(52, s.end_angle.to_degrees());
+        w.pair(71, s.elements.len());
+        for el in &s.elements {
+            w.f(49, el.offset);
+            color(w, &el.color);
+            w.s(6, &el.linetype);
+        }
     }
 }
 

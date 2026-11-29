@@ -611,7 +611,7 @@ impl Document {
         match k {
             EntityKind::Text(t) | EntityKind::AttDef(crate::entity::AttDef { text: t, .. }) => BBox::from_points(self.text_frame(t).corners()),
             EntityKind::MText(m) => BBox::from_points(self.mtext_frame(m).corners()),
-            EntityKind::Leader(_) => self.kind_pick_curves(k).iter().fold(BBox::EMPTY, |b, c| b.union(&c.bbox())),
+            EntityKind::Leader(_) | EntityKind::Tolerance(_) => self.kind_pick_curves(k).iter().fold(BBox::EMPTY, |b, c| b.union(&c.bbox())),
             _ => k.local_bbox(),
         }
     }
@@ -629,6 +629,7 @@ impl Document {
                 }
                 v
             }
+            EntityKind::Tolerance(t) => self.tolerance_layout(t).lines.iter().map(|l| Curve::Segment { a: l[0], b: l[1] }).collect(),
             _ => k.pick_curves(),
         }
     }

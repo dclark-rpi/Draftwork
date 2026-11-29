@@ -415,6 +415,8 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
         "LWPOLYLINE" => 77,
         "HATCH" => 78,
         "WIPEOUT" | "IMAGE" => *ctx.classes.get(r.kind.as_str())?,
+        "TOLERANCE" => 46,
+        "MLINE" => 47,
         _ => return None,
     };
     let mut o = start_eed(typ, handle, &extended);
@@ -542,6 +544,34 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
         "VIEWPORT" => viewport(&mut o, r),
         // Image entities: their image definition and its reactor after the common
         // entity handles (null for a wipeout, which has no image).
+        "MLINE" => {
+            mline(&mut o, r);
+            o.h.h(5, r.h(340));
+        }
+        "TOLERANCE" => {
+            o.d.bd3(r.pt(10));
+            o.d.bd3(r.pt(11));
+            o.d.bd3([0.0, 0.0, 1.0]);
+            // DXF caret notation back to the characters.
+            let raw = r.s(1);
+            let mut text = String::new();
+            let mut it = raw.chars().peekable();
+            while let Some(c) = it.next() {
+                match (c, it.peek()) {
+                    ('^', Some(' ')) => {
+                        it.next();
+                        text.push('^');
+                    }
+                    ('^', Some(&n)) if n.is_ascii_uppercase() || n == '@' => {
+                        it.next();
+                        text.push(((n as u8) - b'@') as char);
+                    }
+                    _ => text.push(c),
+                }
+            }
+            o.d.t(&text);
+            o.h.h(5, ctx.dimstyle(&r.s(3)));
+        }
         "WIPEOUT" | "IMAGE" => {
             wipeout(&mut o, r);
             o.h.h(5, r.h(340));
@@ -948,6 +978,46 @@ fn viewport(o: &mut Obj, r: &Rec) {
     o.h.h(5, 0); // viewport entity header
     o.h.h(5, 0); // named UCS
     o.h.h(5, 0); // base UCS
+}
+
+/// MLINE: the vertices with the parameters of their lines, as in the DXF record.
+fn mline(o: &mut Obj, r: &Rec) {
+    o.d.bd(r.f(40, 1.0));
+    o.d.rc(r.i(70, 0) as u8);
+    o.d.bd3(r.pt(10));
+    o.d.bd3([0.0, 0.0, 1.0]);
+    o.d.bs(r.i(71, 1) as i16);
+    let lines = r.i(73, 2);
+    o.d.rc(lines as u8);
+    o.d.bs(r.i(72, 0) as i16);
+    let p = &r.pairs;
+    let f = |k: usize| p.get(k).and_then(|(_, v)| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+    let Some(mut k) = p.iter().position(|(c, _)| *c == 11) else { return };
+    while k < p.len() && p[k].0 == 11 {
+        for j in 0..3 {
+            o.d.bd3([f(k + 3 * j), f(k + 3 * j + 1), f(k + 3 * j + 2)]);
+        }
+        k += 9;
+        for _ in 0..lines {
+            for (count, value) in [(74, 41), (75, 42)] {
+                let mut vals = vec![];
+                if p.get(k).is_some_and(|(c, _)| *c == count) {
+                    let n: usize = p[k].1.trim().parse().unwrap_or(0);
+                    k += 1;
+                    for _ in 0..n {
+                        if p.get(k).is_some_and(|(c, _)| *c == value) {
+                            vals.push(f(k));
+                            k += 1;
+                        }
+                    }
+                }
+                o.d.bs(vals.len() as i16);
+                for v in vals {
+                    o.d.bd(v);
+                }
+            }
+        }
+    }
 }
 
 fn wipeout(o: &mut Obj, r: &Rec) {

@@ -17,6 +17,7 @@ pub mod snap;
 pub mod spatial;
 pub mod style;
 pub mod text;
+pub mod tolerance;
 
 pub use color::{Color, Rgb};
 pub use dimension::{ArrowKind, DimGeom, DimStyle};

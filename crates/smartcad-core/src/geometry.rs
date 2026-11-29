@@ -379,6 +379,23 @@ impl EntityKind {
                 im.u = t.apply_vec(im.u);
                 im.v = t.apply_vec(im.v);
             }
+            EntityKind::Tolerance(tl) => {
+                tl.insert = t.apply(tl.insert);
+                tl.direction = t.apply_vec(tl.direction).normalize();
+            }
+            EntityKind::MLine(ml) => {
+                ml.scale *= s;
+                for v in &mut ml.vertices {
+                    v.pos = t.apply(v.pos);
+                    v.dir = t.apply_vec(v.dir).normalize();
+                    v.miter = t.apply_vec(v.miter).normalize();
+                    for p in v.params.iter_mut().chain(v.fills.iter_mut()) {
+                        for d in p.iter_mut() {
+                            *d *= s;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -404,6 +421,9 @@ impl EntityKind {
                 let p = s.points;
                 points_to_segments(&[p[0], p[1], p[3], p[2], p[0]])
             }
+            EntityKind::MLine(ml) => ml.element_paths().iter().flatten().flat_map(|p| points_to_segments(p)).collect(),
+            // Sized by the dimension style: see `Document::kind_pick_curves`.
+            EntityKind::Tolerance(_) => vec![],
             // The frame of the image (or its clipping boundary).
             EntityKind::Image(im) => {
                 let mut b = im.boundary();
@@ -539,6 +559,14 @@ impl EntityKind {
                     out.push((SnapKind::Endpoint, p));
                 }
             }
+            EntityKind::Tolerance(t) => out.push((SnapKind::Insertion, t.insert)),
+            EntityKind::MLine(ml) => {
+                for i in 0..ml.vertices.len() {
+                    for e in 0..ml.vertices[i].params.len() {
+                        out.push((SnapKind::Endpoint, ml.element_point(i, e)));
+                    }
+                }
+            }
             EntityKind::Image(im) => {
                 out.push((SnapKind::Insertion, im.insert));
                 for p in im.boundary() {
@@ -582,6 +610,7 @@ impl EntityKind {
             EntityKind::MText(m) => BBox::from_points(mtext_frame(m).corners()),
             EntityKind::Point(p) => BBox::new(p.pos, p.pos),
             EntityKind::Insert(i) => BBox::new(i.insert, i.insert),
+            EntityKind::Tolerance(t) => BBox::new(t.insert, t.insert),
             EntityKind::Dimension(d) => BBox::from_points([
                 d.definition_point,
                 d.text_mid_point,

@@ -174,7 +174,7 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) 
 
     out.pair(0, "SECTION");
     out.pair(2, "OBJECTS");
-    for o in objs.iter().filter(|o| o.kind == "LAYOUT" || o.kind == "IMAGEDEF") {
+    for o in objs.iter().filter(|o| o.kind == "LAYOUT" || o.kind == "IMAGEDEF" || o.kind == "MLINESTYLE") {
         out.pair(0, &o.kind);
         write_codes(&mut out, o, &name);
     }

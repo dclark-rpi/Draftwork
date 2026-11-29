@@ -405,8 +405,6 @@ pub fn skipped_entity_name(typ: u16, classes: &HashMap<u16, Class>) -> Option<St
             38 => "3DSOLID",
             39 => "BODY",
             43 => "OLEFRAME",
-            46 => "TOLERANCE",
-            47 => "MLINE",
             74 => "OLE2FRAME",
             t if t >= 500 => {
                 let c = classes.get(&t)?;
@@ -522,6 +520,9 @@ impl<'a> Decoder<'a> {
             41 => "XLINE",
             44 => "MTEXT",
             45 => "LEADER",
+            46 => "TOLERANCE",
+            47 => "MLINE",
+            73 => "MLINESTYLE",
             48 => "BLOCK_CONTROL",
             49 => "BLOCK_HEADER",
             51 => "LAYER",
@@ -549,7 +550,7 @@ impl<'a> Decoder<'a> {
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE"
         );
         let mut obj = Obj {
             handle,
@@ -1290,6 +1291,20 @@ impl<'a> Decoder<'a> {
             "HATCH" => self.hatch(o, obj, c)?,
             "DIMENSION" => self.dimension(o, obj, typ, c)?,
             "IMAGE" | "WIPEOUT" => self.image(o, obj, c)?,
+            "MLINE" => self.mline(o, obj, c)?,
+            "TOLERANCE" => {
+                let ins = o.d.bd3()?;
+                let xdir = o.d.bd3()?;
+                o.d.bd3()?; // extrusion
+                let text = o.tv()?;
+                self.entity_handles(o, obj, c)?;
+                let style = o.href()?;
+                obj.pt(10, ins);
+                obj.pt(11, xdir);
+                // DXF caret notation: line breaks as "^J", a caret as "^ ".
+                obj.s(1, text.replace('^', "^ ").replace("\r\n", "^J").replace(['\n', '\r'], "^J"));
+                obj.push(3, V::Name(style));
+            }
             // Arc length and jogged radius dimensions: shown through their block, which is
             // the last handle (the type-specific data is not needed).
             "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
@@ -1302,6 +1317,48 @@ impl<'a> Decoder<'a> {
             }
             _ => {}
         }
+        Ok(())
+    }
+
+    /// MLINE: scale, justification, base point, then for every vertex its position,
+    /// direction, miter and the parameters of every line of the style.
+    fn mline(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
+        obj.f(40, o.d.bd()?);
+        obj.i(70, o.d.rc()? as i64);
+        let base = o.d.bd3()?;
+        let ext = o.d.bd3()?;
+        let flags = o.d.bs()?;
+        let lines = o.d.rc()? as i64;
+        let verts = o.d.bs()?;
+        if verts < 0 {
+            return Err(Eof);
+        }
+        obj.i(71, flags as i64);
+        obj.i(72, verts as i64);
+        obj.i(73, lines);
+        obj.pt(10, base);
+        obj.extrusion(ext);
+        let count = |n: i16| if (0..10_000).contains(&n) { Ok(n as usize) } else { Err(Eof) };
+        for _ in 0..verts {
+            obj.pt(11, o.d.bd3()?);
+            obj.pt(12, o.d.bd3()?);
+            obj.pt(13, o.d.bd3()?);
+            for _ in 0..lines {
+                let n = count(o.d.bs()?)?;
+                obj.i(74, n as i64);
+                for _ in 0..n {
+                    obj.f(41, o.d.bd()?);
+                }
+                let n = count(o.d.bs()?)?;
+                obj.i(75, n as i64);
+                for _ in 0..n {
+                    obj.f(42, o.d.bd()?);
+                }
+            }
+        }
+        self.entity_handles(o, obj, c)?;
+        let style = o.href()?;
+        obj.push(340, V::H(style));
         Ok(())
     }
 
@@ -1764,6 +1821,38 @@ impl<'a> Decoder<'a> {
                     o.d.bd()?;
                     o.d.bs()?;
                     obj.f(49, dash);
+                }
+            }
+            // Multiline style: the DWG flag bits differ from the DXF ones.
+            "MLINESTYLE" => {
+                let name = o.tv()?;
+                let desc = o.tv()?;
+                let f = o.d.bs()? as i64;
+                let swap = |f: i64, a: i64, b: i64| (f & !(a | b)) | if f & a != 0 { b } else { 0 } | if f & b != 0 { a } else { 0 };
+                let flags = swap(swap(swap(f, 1, 2), 32, 64), 512, 1024);
+                let fill = o.cmc()?;
+                let (a0, a1) = (o.d.bd()?, o.d.bd()?);
+                let n = o.d.rc()?;
+                obj.s(2, name);
+                obj.i(70, flags);
+                obj.s(3, desc);
+                obj.i(62, fill.index as i64);
+                obj.f(51, a0.to_degrees());
+                obj.f(52, a1.to_degrees());
+                obj.i(71, n as i64);
+                for _ in 0..n {
+                    obj.f(49, o.d.bd()?);
+                    obj.i(62, o.cmc()?.index as i64);
+                    if ver >= Ver::R2018 {
+                        let lt = o.href()?;
+                        obj.push(6, V::Name(lt));
+                    } else {
+                        let lt = match o.d.bs()? {
+                            32766 => "BYBLOCK",
+                            _ => "BYLAYER",
+                        };
+                        obj.s(6, lt.into());
+                    }
                 }
             }
             // The file of the images that refer to it.

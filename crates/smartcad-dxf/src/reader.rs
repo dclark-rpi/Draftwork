@@ -25,6 +25,8 @@ pub struct ImportReport {
     /// Image definitions of the OBJECTS section (handle → file and size in pixels),
     /// read before the entities that refer to them.
     pub image_defs: HashMap<String, (String, f64, f64)>,
+    /// Multiline styles of the OBJECTS section by handle.
+    pub mline_styles: HashMap<String, MLineStyle>,
 }
 
 impl ImportReport {
@@ -55,6 +57,7 @@ pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
     let mut paper_entities: Vec<Entity> = vec![];
     let mut layouts: Vec<(Layout, String)> = vec![];
     report.image_defs = image_defs(&pairs);
+    report.mline_styles = mline_styles(&pairs);
     let mut i = 0;
     while i < pairs.len() {
         if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
@@ -454,6 +457,8 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
             "ATTDEF" => Some(read_attdef(rec)),
             "IMAGE" => read_image(rec, report),
+            "MLINE" => read_mline(rec, report),
+            "TOLERANCE" => read_tolerance(rec),
             _ => read_entity(rec),
         };
         match kind {
@@ -1415,14 +1420,150 @@ fn read_mleader(rec: &Rec, report: &mut ImportReport) -> Option<EntityKind> {
     Some(EntityKind::Insert(Insert::new(&name, Point2::ZERO)))
 }
 
-/// The IMAGEDEF objects (file of the images) by handle.
-fn image_defs(pairs: &[Pair]) -> HashMap<String, (String, f64, f64)> {
+/// The records of the OBJECTS section.
+fn object_records(pairs: &[Pair]) -> Vec<Rec<'_>> {
     let Some(start) = pairs.windows(2).position(|w| w[0].is(0, "SECTION") && w[1].code == 2 && w[1].value.trim().eq_ignore_ascii_case("OBJECTS")) else {
-        return HashMap::new();
+        return vec![];
     };
     let body = &pairs[start + 2..];
     let end = body.iter().position(|p| p.is(0, "ENDSEC")).unwrap_or(body.len());
     split_records(&body[..end])
+}
+
+/// The MLINESTYLE objects by handle.
+fn mline_styles(pairs: &[Pair]) -> HashMap<String, MLineStyle> {
+    let mut out = HashMap::new();
+    for r in object_records(pairs).iter().filter(|r| r.kind == "MLINESTYLE") {
+        let Some(h) = r.s(5) else { continue };
+        let mut st = MLineStyle { elements: vec![], ..MLineStyle::standard() };
+        // The values before the elements, then one (49, 62, 6) group per element.
+        let mut el: Option<MLineElement> = None;
+        let mut fill_seen = false;
+        for p in r.pairs {
+            match p.code {
+                2 => st.name = decode_unicode_escapes(&p.value).trim().to_string(),
+                3 => st.description = decode_unicode_escapes(&p.value),
+                70 => st.flags = p.i() as i32,
+                51 => st.start_angle = p.f().to_radians(),
+                52 => st.end_angle = p.f().to_radians(),
+                49 => {
+                    if let Some(e) = el.take() {
+                        st.elements.push(e);
+                    }
+                    el = Some(MLineElement { offset: p.f(), color: Color::ByLayer, linetype: "BYLAYER".into() });
+                }
+                62 => {
+                    let c = match p.i() {
+                        256 => Color::ByLayer,
+                        0 => Color::ByBlock,
+                        v => Color::Aci(v.unsigned_abs().clamp(1, 255) as u8),
+                    };
+                    match el.as_mut() {
+                        Some(e) => e.color = c,
+                        None if !fill_seen => {
+                            st.fill = c;
+                            fill_seen = true;
+                        }
+                        None => {}
+                    }
+                }
+                6 => {
+                    if let Some(e) = el.as_mut() {
+                        e.linetype = p.value.trim().to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(e) = el {
+            st.elements.push(e);
+        }
+        out.insert(h.trim().to_uppercase(), st);
+    }
+    out
+}
+
+/// TOLERANCE: insertion, direction, text (DXF caret notation: "^J" is a line
+/// break, "^ " a caret) and dimension style.
+fn read_tolerance(rec: &Rec) -> Option<EntityKind> {
+    let raw = decode_unicode_escapes(&rec.s(1)?);
+    let mut text = String::new();
+    let mut it = raw.chars().peekable();
+    while let Some(c) = it.next() {
+        match (c, it.peek()) {
+            ('^', Some(' ')) => {
+                it.next();
+                text.push('^');
+            }
+            ('^', Some(&n)) if n.is_ascii_uppercase() || n == '@' => {
+                it.next();
+                text.push(((n as u8) - b'@') as char);
+            }
+            _ => text.push(c),
+        }
+    }
+    let direction = rec.pt(11).filter(|d| d.length() > 1e-12).unwrap_or(Vec2::X).normalize();
+    Some(EntityKind::Tolerance(Tolerance { insert: rec.pt0(10), direction, text, style: rec.s(3).map(|s| s.trim().to_string()).unwrap_or_else(|| "Standard".into()) }))
+}
+
+/// MLINE: style (from its MLINESTYLE), then the vertices with their element parameters.
+fn read_mline(rec: &Rec, report: &ImportReport) -> Option<EntityKind> {
+    let style = rec
+        .s(340)
+        .and_then(|h| report.mline_styles.get(&h.trim().to_uppercase()))
+        .cloned()
+        .unwrap_or_else(|| MLineStyle { name: rec.s(2).map(|s| s.trim().to_string()).unwrap_or_else(|| "STANDARD".into()), ..MLineStyle::standard() });
+    let flags = rec.i(71).unwrap_or(1);
+    let count = rec.i(73).unwrap_or(style.elements.len() as i64).max(0) as usize;
+    let mut vertices: Vec<MLineVertex> = vec![];
+    let ps = rec.pairs;
+    let mut k = ps.iter().position(|p| p.code == 11)?;
+    let f = |k: usize| ps.get(k).map(|p| p.f()).unwrap_or(0.0);
+    while k < ps.len() && ps[k].code == 11 {
+        // 11/21/31 vertex, 12/22/32 direction, 13/23/33 miter.
+        let pos = Point2::new(f(k), f(k + 1));
+        let dir = Vec2::new(f(k + 3), f(k + 4));
+        let miter = Vec2::new(f(k + 6), f(k + 7));
+        k += 9;
+        let mut params = vec![];
+        let mut fills = vec![];
+        for _ in 0..count {
+            let take = |code_n: i32, code_v: i32, k: &mut usize| -> Vec<f64> {
+                let mut v = vec![];
+                if ps.get(*k).is_some_and(|p| p.code == code_n) {
+                    let n = ps[*k].i().max(0) as usize;
+                    *k += 1;
+                    for _ in 0..n {
+                        if ps.get(*k).is_some_and(|p| p.code == code_v) {
+                            v.push(ps[*k].f());
+                            *k += 1;
+                        }
+                    }
+                }
+                v
+            };
+            params.push(take(74, 41, &mut k));
+            fills.push(take(75, 42, &mut k));
+        }
+        vertices.push(MLineVertex { pos, dir, miter, params, fills });
+    }
+    if vertices.len() < 2 {
+        return None;
+    }
+    Some(EntityKind::MLine(MLine {
+        style,
+        scale: rec.f(40).unwrap_or(1.0),
+        justification: rec.i(70).unwrap_or(0) as i32,
+        closed: flags & 2 != 0,
+        suppress_start: flags & 4 != 0,
+        suppress_end: flags & 8 != 0,
+        vertices,
+    }))
+}
+
+/// The IMAGEDEF objects (file of the images) by handle.
+fn image_defs(pairs: &[Pair]) -> HashMap<String, (String, f64, f64)> {
+    object_records(pairs)
         .iter()
         .filter(|r| r.kind == "IMAGEDEF")
         .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), (decode_unicode_escapes(&r.s(1).unwrap_or_default()), r.fd(10, 0.0), r.fd(20, 0.0)))))

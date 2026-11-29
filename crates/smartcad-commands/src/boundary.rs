@@ -38,6 +38,12 @@ fn kind_segments(k: &EntityKind, tol: f64, out: &mut Vec<Seg>) {
         EntityKind::XLine(_) | EntityKind::Text(_) | EntityKind::AttDef(_) | EntityKind::MText(_) | EntityKind::Hatch(_) | EntityKind::Point(_) => {}
         EntityKind::Leader(l) => push_pts(&l.vertices, false),
         EntityKind::Image(im) => push_pts(&im.boundary(), true),
+        EntityKind::MLine(ml) => {
+            for p in ml.element_paths().iter().flatten() {
+                push_pts(p, false);
+            }
+        }
+        EntityKind::Tolerance(_) => {}
         EntityKind::Table(t) => {
             for [a, b] in t.grid_lines() {
                 push_pts(&[a, b], false);

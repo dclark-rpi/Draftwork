@@ -93,6 +93,10 @@ pub enum EntityKind {
     AttDef(AttDef),
     /// Raster image (IMAGE) referencing an image file.
     Image(Image),
+    /// Multiline (MLINE): parallel lines along a path.
+    MLine(MLine),
+    /// Geometric tolerance (TOLERANCE, feature control frame).
+    Tolerance(Tolerance),
 }
 
 impl EntityKind {
@@ -117,6 +121,8 @@ impl EntityKind {
             EntityKind::Table(_) => "TABLE",
             EntityKind::AttDef(_) => "ATTDEF",
             EntityKind::Image(_) => "IMAGE",
+            EntityKind::MLine(_) => "MLINE",
+            EntityKind::Tolerance(_) => "TOLERANCE",
             EntityKind::XLine(x) => {
                 if x.ray {
                     "RAY"
@@ -135,7 +141,7 @@ macro_rules! impl_from_kind {
         })*
     };
 }
-impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table, AttDef, Image);
+impl_from_kind!(Line, Circle, Arc, Ellipse, Polyline, Text, MText, Spline, Insert, Hatch, Solid, Dimension, XLine, Viewport, Leader, Table, AttDef, Image, MLine, Tolerance);
 
 impl From<PointEnt> for EntityKind {
     fn from(v: PointEnt) -> Self {
@@ -608,6 +614,161 @@ pub struct DimOverrides {
 impl DimOverrides {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// Geometric tolerance (AutoCAD TOLERANCE): compartments separated by `%%v`, GDT
+/// symbols as `{\Fgdt;x}`, rows separated by line breaks; sized by its dimension
+/// style (see `tolerance.rs`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tolerance {
+    /// Middle of the left side of the first row.
+    pub insert: Point2,
+    /// Direction of the rows (unit).
+    pub direction: Vec2,
+    pub text: String,
+    /// Dimension style.
+    pub style: String,
+}
+
+/// A line of a multiline style.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MLineElement {
+    /// Offset from the multiline path (scaled by the multiline scale).
+    pub offset: f64,
+    pub color: Color,
+    /// Linetype name ("BYLAYER", "BYBLOCK" or a linetype of the drawing).
+    pub linetype: String,
+}
+
+/// Multiline style (AutoCAD MLINESTYLE), kept with each multiline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MLineStyle {
+    pub name: String,
+    pub description: String,
+    /// DXF flags: 1 fill, 2 joints shown, 16 start line, 32 start inner arcs,
+    /// 64 start round, 256 end line, 512 end inner arcs, 1024 end round.
+    pub flags: i32,
+    pub fill: Color,
+    /// Angles of the end lines (radians, 90° = square).
+    pub start_angle: f64,
+    pub end_angle: f64,
+    pub elements: Vec<MLineElement>,
+}
+
+impl MLineStyle {
+    /// AutoCAD's STANDARD style: two lines 1 apart, square ends off.
+    pub fn standard() -> Self {
+        let el = |offset| MLineElement { offset, color: Color::ByLayer, linetype: "BYLAYER".into() };
+        MLineStyle {
+            name: "STANDARD".into(),
+            description: String::new(),
+            flags: 0,
+            fill: Color::ByLayer,
+            start_angle: std::f64::consts::FRAC_PI_2,
+            end_angle: std::f64::consts::FRAC_PI_2,
+            elements: vec![el(0.5), el(-0.5)],
+        }
+    }
+}
+
+/// A vertex of a multiline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MLineVertex {
+    pub pos: Point2,
+    /// Direction of the segment that starts here (unit).
+    pub dir: Vec2,
+    /// Direction along which the element lines are placed at this vertex (unit).
+    pub miter: Vec2,
+    /// For each element: distance along the miter, then the distances along the
+    /// segment where its pieces start and end (breaks).
+    pub params: Vec<Vec<f64>>,
+    /// For each element: area fill parameters (kept as read).
+    pub fills: Vec<Vec<f64>>,
+}
+
+/// Multiline (AutoCAD MLINE): the lines of its style along a path.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MLine {
+    pub style: MLineStyle,
+    pub scale: f64,
+    /// 0 top, 1 zero, 2 bottom.
+    pub justification: i32,
+    pub closed: bool,
+    pub suppress_start: bool,
+    pub suppress_end: bool,
+    pub vertices: Vec<MLineVertex>,
+}
+
+impl MLine {
+    /// Point of element `e` at vertex `i`.
+    pub fn element_point(&self, i: usize, e: usize) -> Point2 {
+        let v = &self.vertices[i];
+        let d = v.params.get(e).and_then(|p| p.first()).copied().unwrap_or(0.0);
+        v.pos + v.miter * d
+    }
+
+    /// The lines of each element: polylines, broken where the element has gaps.
+    pub fn element_paths(&self) -> Vec<Vec<Vec<Point2>>> {
+        let n = self.vertices.len();
+        let segs = if self.closed { n } else { n.saturating_sub(1) };
+        let count = self.vertices.first().map_or(0, |v| v.params.len());
+        let mut out = vec![];
+        for e in 0..count {
+            let mut pieces: Vec<Vec<Point2>> = vec![];
+            let mut cur: Vec<Point2> = vec![];
+            for i in 0..segs {
+                let j = (i + 1) % n;
+                let (a, b) = (self.element_point(i, e), self.element_point(j, e));
+                let dir = self.vertices[i].dir;
+                let len = (b - a).length();
+                let breaks: &[f64] = self.vertices[i].params.get(e).map_or(&[], |p| if p.len() > 1 { &p[1..] } else { &[] });
+                let whole = breaks.len() <= 1 && breaks.first().is_none_or(|d| d.abs() < 1e-12);
+                if whole {
+                    if cur.is_empty() {
+                        cur.push(a);
+                    }
+                    cur.push(b);
+                    continue;
+                }
+                // Pieces [d0, d1], [d2, d3]... along the segment; an odd last one runs to its end.
+                if cur.len() > 1 {
+                    pieces.push(std::mem::take(&mut cur));
+                }
+                cur.clear();
+                let mut k = 0;
+                while k < breaks.len() {
+                    let s = breaks[k].clamp(0.0, len);
+                    let t = breaks.get(k + 1).copied().unwrap_or(len).clamp(0.0, len);
+                    if t > s + 1e-12 {
+                        let piece = vec![a + dir * s, a + dir * t];
+                        if k + 1 >= breaks.len() {
+                            // Runs to the end of the segment: may continue on the next one.
+                            cur = piece;
+                        } else {
+                            pieces.push(piece);
+                        }
+                    }
+                    k += 2;
+                }
+            }
+            if cur.len() > 1 {
+                pieces.push(cur);
+            }
+            out.push(pieces);
+        }
+        out
+    }
+
+    /// The two outermost elements (smallest and largest offset).
+    pub fn outer_elements(&self) -> Option<(usize, usize)> {
+        let els = &self.style.elements;
+        let count = self.vertices.first().map_or(0, |v| v.params.len()).min(els.len().max(1));
+        if count == 0 {
+            return None;
+        }
+        let by = |f: fn(f64, f64) -> bool| (0..count).reduce(|a, b| if f(els.get(b).map_or(0.0, |x| x.offset), els.get(a).map_or(0.0, |x| x.offset)) { b } else { a });
+        Some((by(|x, y| x < y)?, by(|x, y| x > y)?))
     }
 }
 

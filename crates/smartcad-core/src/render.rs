@@ -173,7 +173,7 @@ const MAX_HATCH_LINES: usize = 20_000;
 
 impl Document {
     /// TrueType font file of a text style (lower case), if any.
-    fn ttf_of(&self, style: &str) -> Option<Shared<str>> {
+    pub(crate) fn ttf_of(&self, style: &str) -> Option<Shared<str>> {
         let st = self.text_styles.get(style).or_else(|| self.text_styles.get("Standard"))?;
         let f = st.font.trim().to_lowercase();
         let f = f.rsplit(['\\', '/']).next().unwrap_or(&f).to_string();
@@ -305,6 +305,93 @@ impl Document {
             EntityKind::Solid(s) => {
                 let p = s.points;
                 push(Prim::Fill { loops: vec![vec![p[0], p[1], p[3], p[2]]] }, None)
+            }
+            EntityKind::Tolerance(t) => {
+                drop(push);
+                let st = self.dim_styles.get(&t.style).cloned().unwrap_or_else(|| self.current_dim_style());
+                let c = |c: &Color| match c {
+                    Color::ByLayer | Color::ByBlock => color,
+                    c => c.rgb(),
+                };
+                let (line_c, text_c) = (c(&st.line_color), c(&st.text_color));
+                let lay = self.tolerance_layout(t);
+                for l in lay.lines {
+                    out.push(DrawItem { color: line_c, pattern: None, lineweight_mm: lineweight.mm(), prim: Prim::Path { pts: l.to_vec(), closed: false, width: 0.0 } });
+                }
+                for p in lay.texts {
+                    out.push(DrawItem { color: text_c, pattern: None, lineweight_mm: lineweight.mm(), prim: p });
+                }
+            }
+            EntityKind::MLine(ml) => {
+                drop(push);
+                let item = |prim: Prim, color: Rgb, pattern: Option<Shared<Vec<f64>>>| DrawItem { color, pattern, lineweight_mm: lineweight.mm(), prim };
+                let el_color = |c: &Color| match c {
+                    Color::ByLayer | Color::ByBlock => color,
+                    c => c.rgb(),
+                };
+                let paths = ml.element_paths();
+                let ends = ml.outer_elements();
+                let last = ml.vertices.len().saturating_sub(1);
+                // Fill between the outer lines, below them.
+                if ml.style.flags & 1 != 0
+                    && let Some((a, b)) = ends
+                    && ml.vertices.len() > 1
+                {
+                    let mut ring: Vec<Point2> = (0..=last).map(|i| ml.element_point(i, a)).collect();
+                    ring.extend((0..=last).rev().map(|i| ml.element_point(i, b)));
+                    out.push(item(Prim::Fill { loops: vec![ring] }, el_color(&ml.style.fill), None));
+                }
+                for (e, pieces) in paths.into_iter().enumerate() {
+                    let el = ml.style.elements.get(e);
+                    let c = el.map_or(color, |x| el_color(&x.color));
+                    let lt = el.map(|x| x.linetype.as_str()).unwrap_or("BYLAYER");
+                    let pat = if lt.eq_ignore_ascii_case("BYLAYER") || lt.eq_ignore_ascii_case("BYBLOCK") {
+                        pattern.clone()
+                    } else {
+                        self.linetypes.get(lt).filter(|l| !l.is_continuous()).map(|l| {
+                            let s = self.header.ltscale * ltscale;
+                            Shared::new(l.pattern.iter().map(|v| v * s).collect::<Vec<_>>())
+                        })
+                    };
+                    for p in pieces {
+                        out.push(item(Prim::Path { pts: p, closed: false, width: 0.0 }, c, pat.clone()));
+                    }
+                }
+                // Ends and joints.
+                if let Some((a, b)) = ends.filter(|_| ml.vertices.len() > 1) {
+                    let f = ml.style.flags;
+                    let mut lines: Vec<Vec<Point2>> = vec![];
+                    if f & 2 != 0 {
+                        let inner = if ml.closed { 0..=last } else { 1..=last.saturating_sub(1) };
+                        for i in inner.filter(|i| *i <= last && !(!ml.closed && (*i == 0 || *i == last))) {
+                            lines.push(vec![ml.element_point(i, a), ml.element_point(i, b)]);
+                        }
+                    }
+                    if !ml.closed {
+                        for (i, line, round, suppressed, outward) in [(0, 16, 64, ml.suppress_start, -1.0), (last, 256, 1024, ml.suppress_end, 1.0)] {
+                            if suppressed {
+                                continue;
+                            }
+                            let (p, q) = (ml.element_point(i, a), ml.element_point(i, b));
+                            if f & line != 0 {
+                                lines.push(vec![p, q]);
+                            }
+                            if f & round != 0 {
+                                // Half circle from one outer line to the other, outwards.
+                                let c = p.midpoint(q);
+                                let r = p.distance(c);
+                                let out_dir = ml.vertices[i].dir * outward;
+                                let a0 = (p - c).angle();
+                                let sweep = if (p - c).cross(out_dir) > 0.0 { std::f64::consts::PI } else { -std::f64::consts::PI };
+                                let n = 24;
+                                lines.push((0..=n).map(|k| c + Vec2::from_angle(a0 + sweep * k as f64 / n as f64) * r).collect());
+                            }
+                        }
+                    }
+                    for l in lines {
+                        out.push(item(Prim::Path { pts: l, closed: false, width: 0.0 }, color, None));
+                    }
+                }
             }
             EntityKind::Image(im) => {
                 let clip = im.clipped().then(|| im.boundary());

@@ -31,9 +31,10 @@ fn not(s: &[u8; 16]) -> [u8; 16] {
 }
 
 /// Entity types with an encoder (see [`enc::entity`]).
-const ENTITY_KINDS: [&str; 23] = [
+const ENTITY_KINDS: [&str; 25] = [
     "TEXT", "ATTRIB", "ATTDEF", "INSERT", "ARC", "CIRCLE", "LINE", "DIMENSION", "POINT", "SOLID", "VIEWPORT",
-    "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "IMAGE", "SEQEND", "BLOCK",
+    "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "IMAGE", "MLINE", "TOLERANCE",
+    "SEQEND", "BLOCK",
 ];
 
 /// Writes the document as an AutoCAD 2000 DWG.
@@ -290,6 +291,10 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
         objects.insert(hh.cmlstyle, tables::mlinestyle_standard(hh.cmlstyle, hh.dict_mlinestyle));
         add_root(&mut dxf, "ACAD_MLINESTYLE", hh.dict_mlinestyle);
     }
+    // The current multiline style: STANDARD of the drawing.
+    if hh.cmlstyle == 0 {
+        hh.cmlstyle = dxf.objects.iter().find(|r| r.kind == "MLINESTYLE" && r.s(2).eq_ignore_ascii_case("STANDARD")).map(Rec::handle).unwrap_or(0);
+    }
     if hh.dict_plotsettings == 0 {
         hh.dict_plotsettings = next.take();
         objects.insert(hh.dict_plotsettings, tables::dictionary_new(hh.dict_plotsettings, root, &[]));
@@ -304,6 +309,7 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
             ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
             ("LAYOUT", Some(c)) => tables::layout(r, c),
             ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
+            ("MLINESTYLE", _) => tables::mlinestyle(r),
             ("IMAGEDEF_REACTOR", Some(c)) => tables::imagedef_reactor(r, c),
             (kind, _) => {
                 log::warn!("DWG writer: object {kind} not written");
