@@ -195,10 +195,22 @@ drawings from other offices need, then output, files, interface and automation.
    image of the active layout in written DWG files.
 9. **Files**: RECOVER and AUDIT of damaged drawings, DWGPROPS, ETRANSMIT; native
    writer of AutoCAD 2007 files and native reader of R13/R14 files.
-10. **Interface**: tool palettes and DesignCenter (blocks from other drawings),
+10. **Cross-platform (Windows, Linux, macOS)**: continuous builds and tests on the
+    three systems; settings, shortcuts, crash log and automatic saves in each
+    system's folders (today `%APPDATA%`, with `HOME` as a fallback); printing on
+    Linux and macOS (today Windows printers only, PDF everywhere); system fonts
+    found on every system (the PDF writer looks in the Windows folder); free SHX
+    fonts shipped with SmartCAD (txt, simplex, romans, isocp, gdt...) for drawings
+    opened where AutoCAD is not installed; the external DWG converters looked for
+    on Linux and macOS too; menus, shortcuts (Cmd on macOS), file dialogs and
+    high-DPI screens checked on each system.
+11. **Release**: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
+    DWG and DXF file associations with the preview image, automatic updates, user
+    guide and help (F1), more interface languages.
+12. **Interface**: tool palettes and DesignCenter (blocks from other drawings),
     selection cycling, quick properties on hover, saved workspaces, ribbon
     customization.
-11. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
+13. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
     WASM).
 
 ## Architectural principles
