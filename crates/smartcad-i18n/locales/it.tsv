@@ -828,10 +828,8 @@ str	Text color	Colore testo
 str	Suffix	Suffisso
 str	Example: {}	Esempio: {}
 str	Existing dimensions with this style are updated automatically.	Le quote esistenti con questo stile vengono aggiornate automaticamente.
-str	SmartCAD {} — 2D CAD compatible with DXF/DWG	SmartCAD {} — CAD 2D compatibile DXF/DWG
 str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: lettura nativa; installare ODA File Converter per salvare i DWG.
 str	DWG: native reading, saving through {}	DWG: lettura nativa, salvataggio tramite {}
-str	Type a command (e.g. L, C, PL, TR) or F1 for the command list.	Digitare un comando (es. L, C, PL, TR) oppure F1 per l'elenco dei comandi.
 str	Command: *Cancel*	Comando: *Annulla*
 str	Nothing to plot.	Niente da stampare.
 str	New drawing: {}	Nuovo disegno: {}
@@ -1187,8 +1185,6 @@ str	Edits the model through a viewport of the layout	Modifica il modello attrave
 str	Back to the paper space of the layout	Torna allo spazio carta del layout
 cmd	MSPACE	MSPAZIO	
 cmd	PSPACE	PSPAZIO	
-str	DWG: native reading and saving (AutoCAD 2000 files).	DWG: lettura e salvataggio nativi (file AutoCAD 2000).
-str	DWG: native reading and saving; newer versions through {}	DWG: lettura e salvataggio nativi; versioni più recenti tramite {}
 str	AutoCAD 2000 DWG files are written by SmartCAD itself. Newer versions need a converter; without one the file is saved as AutoCAD 2000.	I DWG AutoCAD 2000 sono scritti da SmartCAD stesso. Le versioni più recenti richiedono un convertitore; senza, il file viene salvato come AutoCAD 2000.
 str	None (not needed): DWG files are opened and saved natively.	Nessuno (non necessario): i DWG vengono aperti e salvati in modo nativo.
 str	native	nativo

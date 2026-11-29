@@ -258,15 +258,7 @@ impl SmartCadApp {
             native_titlebar: settings_native,
             last_title: String::new(),
         };
-        app.engine.print(tf!("SmartCAD {} — 2D CAD compatible with DXF/DWG", env!("CARGO_PKG_VERSION")));
-        let backends: Vec<String> = smartcad_dwg::available_backends().iter().map(|b| b.name().to_string()).collect();
-        if backends.is_empty() {
-            app.engine.print("DWG: native reading and saving (AutoCAD 2000 files).");
-        } else {
-            app.engine.print(tf!("DWG: native reading and saving; newer versions through {}", backends.join(", ")));
-        }
         app.doc.display_name = Some(t!("Drawing1.dxf").into());
-        app.engine.print("Type a command (e.g. L, C, PL, TR) or F1 for the command list.");
         if let Some(f) = file {
             app.job = Some(files::open_async(f));
         }
