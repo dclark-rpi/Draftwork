@@ -45,6 +45,17 @@ pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
     encode(dxf)
 }
 
+/// Writes the document as an AutoCAD 2004 DWG (R2004 container, compressed
+/// sections, objects in their 2004 form).
+pub fn write_r2004(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
+    let text = smartcad_dxf::write_string(doc);
+    let dxf = dxfin::parse(&text)?;
+    bitw::set_r2004(true);
+    let parts = build(dxf);
+    bitw::set_r2004(false);
+    Ok(assemble_r2004(&parts?))
+}
+
 /// Free handles above the DXF's handle seed.
 struct Handles(u64);
 
@@ -62,8 +73,29 @@ fn table_map(dxf: &Dxf, table: &str) -> HashMap<String, u64> {
         .unwrap_or_default()
 }
 
-/// Encodes a parsed DXF.
-pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
+/// Encodes a parsed DXF as an AutoCAD 2000 file.
+pub fn encode(dxf: Dxf) -> Result<Vec<u8>, String> {
+    let p = build(dxf)?;
+    Ok(assemble(
+        &p.vars,
+        &p.classes,
+        &p.objects,
+        p.objects.len() as u32,
+        p.metric,
+    ))
+}
+
+/// The encoded contents of a file: header variables, classes, objects by handle.
+struct Parts {
+    vars: Vec<u8>,
+    classes: Vec<Rec>,
+    objects: BTreeMap<u64, Vec<u8>>,
+    metric: u16,
+    handseed: u64,
+}
+
+/// Encodes the objects and the header variables of a parsed DXF.
+fn build(mut dxf: Dxf) -> Result<Parts, String> {
     let max_handle = all_handles(&dxf).max().unwrap_or(0);
     let seed = dxf.header.get("$HANDSEED").map(|r| r.h(5)).unwrap_or(0).max(max_handle + 1);
     let mut next = Handles(seed);
@@ -96,7 +128,7 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
     // attributes of the inserts apart.
     let mut owned: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
     let mut infos: HashMap<u64, tables::BlockInfo> = HashMap::new();
-    let mut attribs: HashMap<u64, (u64, u64, u64)> = HashMap::new();
+    let mut attribs: enc::Attribs = HashMap::new();
     let mut entity_recs: Vec<Rec> = Vec::new();
     let mut skipped: BTreeMap<String, usize> = BTreeMap::new();
     {
@@ -118,6 +150,7 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
                             flags: r.i(70, 0),
                             base: r.pt(10),
                             description: r.s(4),
+                            entities: vec![],
                         },
                     );
                     entity_recs.push(r);
@@ -137,9 +170,9 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
                 }
                 "SEQEND" => {
                     if let Some((ins, list)) = insert.take()
-                        && let (Some(first), Some(last)) = (list.first(), list.last())
+                        && !list.is_empty()
                     {
-                        attribs.insert(ins, (*first, *last, r.handle()));
+                        attribs.insert(ins, (list.clone(), r.handle()));
                         for (i, h) in list.iter().enumerate() {
                             let prev = if i > 0 { list[i - 1] } else { 0 };
                             let nxt = list.get(i + 1).copied().unwrap_or(0);
@@ -166,6 +199,7 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
         if let Some(info) = infos.get_mut(owner) {
             info.first = list.first().copied().unwrap_or(0);
             info.last = list.last().copied().unwrap_or(0);
+            info.entities = list.clone();
         }
     }
     if !skipped.is_empty() {
@@ -243,8 +277,11 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
             _ => {}
         }
     }
-    hh.vx_control = next.take();
-    objects.insert(hh.vx_control, tables::control(70, hh.vx_control, &[], &[]));
+    // The VX control object exists before R2004 only.
+    if !bitw::r2004() {
+        hh.vx_control = next.take();
+        objects.insert(hh.vx_control, tables::control(70, hh.vx_control, &[], &[]));
+    }
     for (field, typ) in [(&mut hh.view_control, 60u16), (&mut hh.ucs_control, 62)] {
         if *field == 0 {
             *field = next.take();
@@ -294,7 +331,27 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
     }
     // The current multiline style: STANDARD of the drawing.
     if hh.cmlstyle == 0 {
-        hh.cmlstyle = dxf.objects.iter().find(|r| r.kind == "MLINESTYLE" && r.s(2).eq_ignore_ascii_case("STANDARD")).map(Rec::handle).unwrap_or(0);
+        hh.cmlstyle = dxf
+            .objects
+            .iter()
+            .find(|r| r.kind == "MLINESTYLE" && r.s(2).eq_ignore_ascii_case("STANDARD"))
+            .map(Rec::handle)
+            .unwrap_or(0);
+    }
+    // R2004 files name the dictionaries of the materials and of the colours in the
+    // header (empty ones are enough).
+    if bitw::r2004() {
+        for (name, field) in [
+            ("ACAD_MATERIAL", &mut hh.dict_material),
+            ("ACAD_COLOR", &mut hh.dict_color),
+        ] {
+            *field = item(&dxf, name);
+            if *field == 0 {
+                *field = next.take();
+                objects.insert(*field, tables::dictionary_new(*field, root, &[]));
+                add_root(&mut dxf, name, *field);
+            }
+        }
     }
     if hh.dict_plotsettings == 0 {
         hh.dict_plotsettings = next.take();
@@ -307,6 +364,9 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
         let bytes = match (r.kind.as_str(), class) {
             ("DICTIONARY", _) => tables::dictionary(r, 42),
             ("ACDBDICTIONARYWDFLT", Some(c)) => tables::dictionary(r, c),
+            // R2004 gives these objects fixed types (80 and 82).
+            ("ACDBPLACEHOLDER", _) if bitw::r2004() => tables::placeholder(r, 80),
+            ("LAYOUT", _) if bitw::r2004() => tables::layout(r, 82),
             ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
             ("LAYOUT", Some(c)) => tables::layout(r, c),
             ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
@@ -351,8 +411,203 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
     hh.ltype_continuous = ctx.ltype_continuous;
     let metric = dxf.header.get("$MEASUREMENT").map(|r| r.i(70, 1)).unwrap_or(1);
     let vars = hdr::header_vars(&dxf.header, &hh);
+    // Number of objects of every class (R2004 class data).
+    let mut counts: HashMap<String, i64> = HashMap::new();
+    for r in dxf
+        .blocks
+        .iter()
+        .chain(dxf.entities.iter())
+        .chain(dxf.objects.iter())
+    {
+        *counts.entry(r.kind.to_uppercase()).or_default() += 1;
+    }
+    let mut classes = dxf.classes;
+    for c in &mut classes {
+        let n = counts.get(&c.s(1).to_uppercase()).copied().unwrap_or(0);
+        c.pairs.retain(|(code, _)| *code != 91);
+        c.pairs.push((91, n.to_string()));
+    }
+    Ok(Parts {
+        vars,
+        classes,
+        objects,
+        metric: metric as u16,
+        handseed: hh.handseed,
+    })
+}
 
-    Ok(assemble(&vars, &dxf.classes, &objects, objects.len() as u32, metric as u16))
+/// Julian day and milliseconds of the current time.
+fn julian_now() -> (u32, u32) {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (
+        2_440_588 + (secs / 86_400) as u32,
+        ((secs % 86_400) * 1000) as u32,
+    )
+}
+
+/// Lays out an AutoCAD 2004 file: the sections in the R2004 container.
+fn assemble_r2004(p: &Parts) -> Vec<u8> {
+    let framed_section = |begin: &[u8; 16], data: &[u8], tail: usize| {
+        let mut out = vec![];
+        framed(&mut out, begin, data);
+        out.extend(std::iter::repeat_n(0u8, tail));
+        out
+    };
+    // Objects: offsets from the start of the section, after its 0x0DCA marker.
+    let mut objects = 0x0DCAu32.to_le_bytes().to_vec();
+    let mut locations = Vec::with_capacity(p.objects.len());
+    for (h, bytes) in &p.objects {
+        locations.push((*h, objects.len() as u32));
+        objects.extend_from_slice(bytes);
+    }
+    let (day, ms) = julian_now();
+    let date: Vec<u8> = day
+        .to_le_bytes()
+        .iter()
+        .chain(ms.to_le_bytes().iter())
+        .copied()
+        .collect();
+    // Auxiliary header as AutoCAD 2004 writes it, with the dates and the handle seed.
+    let mut aux = AUX_HEADER.to_vec();
+    aux[63..71].copy_from_slice(&date);
+    aux[71..79].copy_from_slice(&date);
+    aux[79..83].copy_from_slice(&(p.handseed.min(0x7FFF_FFFF) as u32).to_le_bytes());
+    let mut free = OBJ_FREE_SPACE.to_vec();
+    free[8..16].copy_from_slice(&date);
+    let template: Vec<u8> = [0u16, p.metric]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    use r2004::Section;
+    let sections = vec![
+        Section {
+            name: "AcDb:RevHistory",
+            id: 8,
+            data: REV_HISTORY.to_vec(),
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:AcDbObjects",
+            id: 7,
+            data: objects,
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:ObjFreeSpace",
+            id: 6,
+            data: free,
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:Template",
+            id: 5,
+            data: template,
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:Handles",
+            id: 4,
+            data: object_map(&locations),
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:Classes",
+            id: 3,
+            data: framed_section(&CLASSES_BEGIN, &classes_data_r2004(&p.classes), 8),
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:AuxHeader",
+            id: 2,
+            data: aux,
+            compressed: true,
+        },
+        Section {
+            name: "AcDb:Header",
+            id: 1,
+            data: framed_section(&VARS_BEGIN, &p.vars, 0),
+            compressed: true,
+        },
+    ];
+    let info = r2004::FileInfo {
+        maintenance: 104,
+        app_version: 33,
+        app_maintenance: 197,
+        codepage: 30,
+    };
+    r2004::container(&info, &sections)
+}
+
+/// AcDb:AuxHeader of an AutoCAD 2004 file (dates at 63 and 71, handle seed at 79).
+const AUX_HEADER: [u8; 123] = [
+    0x00, 0x77, 0x01, 0x21, 0x00, 0xc5, 0x00, 0x05, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0x00, 0xc5, 0x00, 0x21, 0x00, 0xc5, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x05, 0x00, 0xbe, 0x8e,
+    0x25, 0x00, 0xc0, 0x23, 0xce, 0x02, 0xbe, 0x8e, 0x25, 0x00, 0x48, 0x37, 0xce, 0x02, 0xb6, 0x0f,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
+/// AcDb:ObjFreeSpace of an AutoCAD 2004 file (date at 8).
+const OBJ_FREE_SPACE: [u8; 53] = [
+    0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0xbe, 0x8e, 0x25, 0x00, 0x48, 0x37, 0xce, 0x02,
+    0x00, 0x00, 0x00, 0x00, 0x04, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
+    0xff, 0x00, 0x00, 0x00, 0x00,
+];
+
+/// AcDb:RevHistory of an AutoCAD 2004 file.
+const REV_HISTORY: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+
+/// The application name AutoCAD 2004 files give the WIPEOUT class.
+const WIPEOUT_APP: &str = "WipeOut|Product Desc: Object Enabler for WipeOut entity | Company: Autodesk, Inc. | WEB Address: www.autodesk.com";
+
+/// The class section data of an AutoCAD 2004 file: the highest class number, then
+/// every class with its R2004 fields.
+fn classes_data_r2004(classes: &[Rec]) -> Vec<u8> {
+    let mut w = BitW::new();
+    w.bs(499 + classes.len() as i16);
+    w.rc(0);
+    w.rc(0);
+    w.b(true);
+    for (i, c) in classes.iter().enumerate() {
+        // Proxy flags and object version as AutoCAD 2004 files have them (AutoCAD
+        // reads the objects of a class with another version as proxies).
+        let (flags, version, maintenance) = match c.s(1).to_uppercase().as_str() {
+            "ACDBDICTIONARYWDFLT" => (0, 22, 42),
+            "WIPEOUT" => (0x87F, 33, 197),
+            "IMAGE" => (0x87F, 20, 0),
+            "IMAGEDEF" => (0, 20, 0),
+            "IMAGEDEF_REACTOR" => (1, 20, 0),
+            "LAYOUT" => (0, 20, 0),
+            "ACDBPLACEHOLDER" => (0, 20, 0),
+            _ => (c.i(90, 0), 20, 0),
+        };
+        w.bs(500 + i as i16);
+        w.bs(flags as i16);
+        let app = c.s(3);
+        w.t(if c.s(1).eq_ignore_ascii_case("WIPEOUT") {
+            WIPEOUT_APP
+        } else {
+            &app
+        });
+        w.t(&c.s(2));
+        w.t(&c.s(1));
+        w.b(c.i(280, 0) != 0);
+        w.bs(if c.i(281, 0) != 0 { 0x1F2 } else { 0x1F3 });
+        w.bl(c.i(91, 0) as i32);
+        w.bs(version);
+        w.bs(maintenance);
+        w.bl(0);
+        w.bl(0);
+    }
+    w.align();
+    w.buf
 }
 
 /// Every handle used by the DXF.

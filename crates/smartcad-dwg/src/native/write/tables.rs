@@ -1,6 +1,7 @@
 //! Table objects (controls and entries), block headers, dictionaries and layouts of
 //! an R2000 DWG (ODA specification, chapter 20.4).
 
+use super::bitw::r2004;
 use super::dxfin::Rec;
 use super::enc::{Ctx, finish, lw_index, object_common, reactors, start, table_entry, table_entry_named};
 
@@ -201,6 +202,8 @@ pub struct BlockInfo {
     pub endblk: u64,
     pub first: u64,
     pub last: u64,
+    /// Every entity of the block (R2004 lists them).
+    pub entities: Vec<u64>,
     pub flags: i64,
     pub base: [f64; 3],
     pub description: String,
@@ -221,13 +224,20 @@ pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
     o.d.b(xref);
     o.d.b(overlaid);
     o.d.b(false); // loaded
+    if r2004() {
+        o.d.bl(info.entities.len() as i32);
+    }
     o.d.bd3(info.base);
     o.d.t("");
     o.d.rc(0); // no insert handles
     o.d.t(&info.description);
     o.d.bl(0); // no preview
     o.h.h(3, info.block);
-    if !xref && !overlaid {
+    if r2004() {
+        for e in &info.entities {
+            o.h.h(3, *e);
+        }
+    } else if !xref && !overlaid {
         o.h.h(4, info.first);
         o.h.h(4, info.last);
     }
@@ -343,13 +353,20 @@ pub fn layout(r: &Rec, typ: u16) -> Vec<u8> {
     d.bs(ps.i(74, 5) as i16);
     d.bd2(ps.f(48, 0.0), ps.f(49, 0.0));
     d.bd2(ps.f(140, 0.0), ps.f(141, 0.0));
-    d.t(&ps.s(6));
+    if !r2004() {
+        d.t(&ps.s(6)); // plot view name (a handle from R2004)
+    }
     d.bd(ps.f(142, 1.0));
     d.bd(ps.f(143, 1.0));
     d.t(&ps.s(7));
     d.bs(ps.i(75, 0) as i16);
     d.bd(ps.f(147, 1.0));
     d.bd2(ps.f(148, 0.0), ps.f(149, 0.0));
+    if r2004() {
+        d.bs(0); // shade plot mode
+        d.bs(2); // shade plot resolution
+        d.bs(300); // shade plot DPI
+    }
     d.t(&lay.s(1));
     d.bl(lay.i(71, 0) as i32);
     d.bs(lay.i(70, 1) as i16);
@@ -365,6 +382,10 @@ pub fn layout(r: &Rec, typ: u16) -> Vec<u8> {
     d.bs(lay.i(76, 0) as i16);
     d.bd3(lay.pt(14));
     d.bd3(lay.pt(15));
+    if r2004() {
+        d.bl(0); // viewports listed: none (AutoCAD finds them); a BL, as AutoCAD writes it
+        o.h.h(5, 0); // plot view
+    }
     o.h.h(4, lay.h(330)); // block record of the layout
     o.h.h(4, lay.h(331)); // last active viewport
     o.h.h(5, 0); // base UCS

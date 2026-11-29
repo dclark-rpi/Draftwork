@@ -197,9 +197,32 @@ impl BitW {
         self.rc(0);
     }
 
-    /// CMC (R2000): colour index.
+    /// CMC: colour index (R2000), or index 0, the colour as RGB with its kind in
+    /// the high byte, and no names (R2004).
     pub fn cmc(&mut self, index: i16) {
-        self.bs(index);
+        if !r2004() {
+            self.bs(index);
+            return;
+        }
+        self.bs(0);
+        let rgb: u32 = match index {
+            256 => 0xC000_0000,
+            0 => 0xC100_0000,
+            i => 0xC300_0000 | (i.clamp(1, 255) as u32),
+        };
+        self.bl(rgb as i32);
+        self.rc(0);
+    }
+
+    /// ENC: entity colour; R2004 adds the true colour (`rgb`) after the flags.
+    pub fn enc(&mut self, index: i16, rgb: Option<u32>) {
+        match rgb.filter(|_| r2004()) {
+            Some(rgb) => {
+                self.bs((0x8000u16 | (index.clamp(0, 256) as u16)) as i16);
+                self.bl((0xC200_0000 | (rgb & 0xFF_FFFF)) as i32);
+            }
+            None => self.bs(index),
+        }
     }
 
     /// Pads to the next byte boundary.
@@ -212,6 +235,21 @@ impl BitW {
     pub fn byte_len(&self) -> usize {
         self.pos.div_ceil(8)
     }
+}
+
+thread_local! {
+    /// The objects are encoded for an AutoCAD 2004 file (otherwise 2000).
+    static R2004: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Encodes the following objects for AutoCAD 2004 (`true`) or 2000.
+pub fn set_r2004(on: bool) {
+    R2004.with(|c| c.set(on));
+}
+
+/// Whether the objects are encoded for AutoCAD 2004.
+pub fn r2004() -> bool {
+    R2004.with(|c| c.get())
 }
 
 /// Text in the Windows-1252 code page of R2000 files; characters outside it are

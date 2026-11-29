@@ -92,11 +92,15 @@ Native reader (`native` module), layered like the format:
   section locators, header variables, classes, thumbnail, objects sorted by handle,
   object map, free space and template. R2000 files have no container, so the reader
   takes the sections from the same locator records (`r2000_sections`).
+  AutoCAD 2004 (AC1018) files use the same objects with the R2004 encoding (a
+  thread-local switch in `bitw`) and go into the paged container of `r2004`
+  (LZ77 compression, masked data pages, section and page maps, CRC32 header), with
+  the AuxHeader, ObjFreeSpace and RevHistory sections AutoCAD requires.
 
 `read_file` uses the native reader first and falls back to the `DwgBackend`
 implementations (ODA File Converter, LibreDWG, AutoCAD Core Console). `write_file`
-writes AutoCAD 2000 natively; a newer version goes through a backend when one is
-installed, otherwise the file is written natively as AutoCAD 2000. The `dwgdump`,
+writes AutoCAD 2000 and 2004 natively; a newer version goes through a backend when
+one is installed, otherwise the file is written natively as AutoCAD 2004. The `dwgdump`,
 `dwgtypes` and `dwgwrite` examples help diagnose files.
 
 ## smartcad-plot

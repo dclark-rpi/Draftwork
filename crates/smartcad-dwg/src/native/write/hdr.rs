@@ -1,7 +1,7 @@
 //! Header variables of an R2000 DWG, in file order (ODA specification, chapter 9;
 //! the field order follows LibreDWG's `header_variables.spec` for R2000).
 
-use super::bitw::BitW;
+use super::bitw::{BitW, r2004};
 use super::dxfin::Rec;
 use std::collections::HashMap;
 
@@ -31,6 +31,8 @@ pub struct HeaderHandles {
     pub dict_layout: u64,
     pub dict_plotsettings: u64,
     pub dict_plotstylename: u64,
+    pub dict_material: u64,
+    pub dict_color: u64,
     pub paper: u64,
     pub model: u64,
     pub ltype_bylayer: u64,
@@ -84,7 +86,9 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     }
     w.bl(0);
     w.bl(0);
-    w.h(5, 0); // current VX
+    if !r2004() {
+        w.h(5, 0); // current VX
+    }
     w.b(v.b("$DIMASO", true));
     w.b(v.b("$DIMSHO", true));
     w.b(v.b("$PLINEGEN", false));
@@ -94,6 +98,9 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.b(v.b("$QTEXTMODE", false));
     w.b(v.b("$PSLTSCALE", true));
     w.b(v.b("$LIMCHECK", false));
+    if r2004() {
+        w.b(false); // undocumented
+    }
     w.b(v.b("$USRTIMER", true));
     w.b(v.b("$SKPOLY", false));
     w.b(v.b("$ANGDIR", false));
@@ -113,6 +120,12 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bs(v.i("$AUPREC", 70, 0) as i16);
     w.bs(v.i("$ATTMODE", 70, 1) as i16);
     w.bs(v.i("$PDMODE", 70, 0) as i16);
+    if r2004() {
+        // Unknown values, as AutoCAD 2004 writes them.
+        for v in [0x3030_3030, 0x1D00_0000, 0x4D30_3030] {
+            w.bl(v);
+        }
+    }
     for _ in 0..5 {
         w.bs(0); // USERI1..5
     }
@@ -154,6 +167,11 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
         // TDUCREATE, TDUUPDATE
         w.bl(days);
         w.bl(ms);
+    }
+    if r2004() {
+        for v in [0x4D30_3030, 0x1D00_0000, 0x3030_3030] {
+            w.bl(v); // unknown, as AutoCAD 2004 writes them
+        }
     }
     for _ in 0..2 {
         // TDINDWG, TDUSRTIMER
@@ -262,7 +280,9 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.h(3, h.vport_control);
     w.h(3, h.appid_control);
     w.h(3, h.dimstyle_control);
-    w.h(3, h.vx_control);
+    if !r2004() {
+        w.h(3, h.vx_control);
+    }
     w.h(5, h.dict_group);
     w.h(5, h.dict_mlinestyle);
     w.h(3, h.dict_named);
@@ -273,6 +293,10 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.h(5, h.dict_layout);
     w.h(5, h.dict_plotsettings);
     w.h(5, h.dict_plotstylename);
+    if r2004() {
+        w.h(5, h.dict_material);
+        w.h(5, h.dict_color);
+    }
     // Flags: current lineweight (ByLayer = 29), lineweight display, XEDIT.
     let celweight = super::enc::lw_index(v.i("$CELWEIGHT", 370, -1)) as i32;
     let mut flags = celweight & 0x1F;
@@ -286,6 +310,18 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     w.bs(0); // CEPSNTYPE: by layer
     w.t(&guid(h.handseed ^ 0x5341_4D52));
     w.t(&guid(h.handseed.wrapping_mul(2_654_435_761)));
+    if r2004() {
+        // SORTENTS, INDEXCTL, HIDETEXT, XCLIPFRAME, DIMASSOC, HALOGAP as AutoCAD
+        // 2004 writes them.
+        for v in [127, 0, 0, 2, 1, 0] {
+            w.rc(v);
+        }
+        w.bs(257); // OBSCUREDCOLOR
+        w.bs(257); // INTERSECTIONCOLOR
+        w.rc(0); // OBSCUREDLTYPE
+        w.rc(0); // INTERSECTIONDISPLAY
+        w.t(""); // PROJECTNAME
+    }
     w.h(5, h.paper);
     w.h(5, h.model);
     w.h(5, h.ltype_bylayer);

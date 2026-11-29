@@ -419,7 +419,7 @@ fn page_body(app: &mut SmartCadApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
                         }
                     });
                 });
-                hint(ui, c, "AutoCAD 2000 DWG files are written by SmartCAD itself. Newer versions need a converter; without one the file is saved as AutoCAD 2000.");
+                hint(ui, c, "AutoCAD 2000 and 2004 DWG files are written by SmartCAD itself. Newer versions need a converter; without one the file is saved as AutoCAD 2004.");
                 hint(ui, c, "DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.");
                 row(ui, "Automatic save every", |ui| {
                     ui.add(DragValue::new(&mut s.autosave_minutes).range(0..=120).suffix(" min"));

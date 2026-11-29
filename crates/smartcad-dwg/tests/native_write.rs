@@ -10,34 +10,43 @@ const SAMPLE: &str = "0\nSECTION\n2\nENTITIES\n\
 0\nLWPOLYLINE\n8\n0\n90\n3\n70\n1\n10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n\
 0\nENDSEC\n0\nEOF\n";
 
-fn round_trip(doc: &smartcad_core::Document) -> smartcad_core::Document {
-    let bytes = smartcad_dwg::native::write::write_r2000(doc).expect("native writer");
-    assert_eq!(&bytes[..6], b"AC1015");
-    let (back, _) = smartcad_dwg::native::read_document(&bytes).expect("native reader");
-    back
+/// The document written as AutoCAD 2000 and as AutoCAD 2004, each read back.
+fn round_trips(doc: &smartcad_core::Document) -> Vec<smartcad_core::Document> {
+    use smartcad_dwg::native::write::{write_r2000, write_r2004};
+    type Writer = fn(&smartcad_core::Document) -> Result<Vec<u8>, String>;
+    let writers: [(Writer, &[u8]); 2] = [(write_r2000, b"AC1015"), (write_r2004, b"AC1018")];
+    writers
+        .iter()
+        .map(|(write, magic)| {
+            let bytes = write(doc).expect("native writer");
+            assert_eq!(&bytes[..6], *magic);
+            smartcad_dwg::native::read_document(&bytes).expect("native reader").0
+        })
+        .collect()
 }
 
 #[test]
 fn written_dwg_reads_back() {
     let (doc, _) = smartcad_dxf::read_bytes(SAMPLE.as_bytes()).unwrap();
     assert_eq!(doc.entity_count(), 5);
-    let back = round_trip(&doc);
-    assert_eq!(back.entity_count(), doc.entity_count());
-    let kinds = |d: &smartcad_core::Document| {
-        let mut v: Vec<&str> = d.entities().map(|e| e.kind.type_name()).collect();
-        v.sort();
-        v
-    };
-    assert_eq!(kinds(&back), kinds(&doc));
-    assert!(back.layers.contains("WALLS"));
-    // Entity handles (previous / next links) are read before the layer.
-    let circle = back.entities().find(|e| e.kind.type_name() == "CIRCLE").unwrap();
-    assert_eq!(circle.layer, "WALLS");
-    assert!(back.entities().filter(|e| e.kind.type_name() != "CIRCLE").all(|e| e.layer == "0"));
-    let a: Vec<_> = doc.entities().map(|e| doc.bbox_of(e.id)).collect();
-    let b: Vec<_> = back.entities().map(|e| back.bbox_of(e.id)).collect();
-    for (x, y) in a.iter().zip(&b) {
-        assert!((x.min.x - y.min.x).abs() < 1e-9 && (x.max.y - y.max.y).abs() < 1e-9, "{x:?} {y:?}");
+    for back in round_trips(&doc) {
+        assert_eq!(back.entity_count(), doc.entity_count());
+        let kinds = |d: &smartcad_core::Document| {
+            let mut v: Vec<&str> = d.entities().map(|e| e.kind.type_name()).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(kinds(&back), kinds(&doc));
+        assert!(back.layers.contains("WALLS"));
+        // Entity handles (previous / next links) are read before the layer.
+        let circle = back.entities().find(|e| e.kind.type_name() == "CIRCLE").unwrap();
+        assert_eq!(circle.layer, "WALLS");
+        assert!(back.entities().filter(|e| e.kind.type_name() != "CIRCLE").all(|e| e.layer == "0"));
+        let a: Vec<_> = doc.entities().map(|e| doc.bbox_of(e.id)).collect();
+        let b: Vec<_> = back.entities().map(|e| back.bbox_of(e.id)).collect();
+        for (x, y) in a.iter().zip(&b) {
+            assert!((x.min.x - y.min.x).abs() < 1e-9 && (x.max.y - y.max.y).abs() < 1e-9, "{x:?} {y:?}");
+        }
     }
 }
 
@@ -57,8 +66,9 @@ fn local_samples_round_trip() {
             "dwg" => smartcad_dwg::read_file(&path).unwrap().0,
             _ => continue,
         };
-        let back = round_trip(&doc);
-        assert_eq!(back.entity_count(), doc.entity_count(), "{}", path.display());
+        for back in round_trips(&doc) {
+            assert_eq!(back.entity_count(), doc.entity_count(), "{}", path.display());
+        }
     }
 }
 
@@ -74,32 +84,34 @@ fn table_keeps_its_cells() {
     }
     let e = doc.new_entity(t.clone());
     doc.add(e);
-    let back = round_trip(&doc);
-    let tables: Vec<&Table> = back
-        .entities()
-        .filter_map(|e| match &e.kind {
-            EntityKind::Table(t) => Some(t),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(tables.len(), 1, "{:?}", back.entities().map(|e| e.kind.type_name()).collect::<Vec<_>>());
-    assert_eq!(tables[0].cells, t.cells);
-    assert_eq!(tables[0].insert, t.insert);
+    for back in round_trips(&doc) {
+        let tables: Vec<&Table> = back
+            .entities()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Table(t) => Some(t),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tables.len(), 1, "{:?}", back.entities().map(|e| e.kind.type_name()).collect::<Vec<_>>());
+        assert_eq!(tables[0].cells, t.cells);
+        assert_eq!(tables[0].insert, t.insert);
+    }
 }
 
 #[test]
 fn images_and_wipeouts_round_trip() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/image_2018.dwg");
     let (doc, _) = smartcad_dwg::native::read_document(&std::fs::read(path).unwrap()).unwrap();
-    let back = round_trip(&doc);
-    let pick = |d: &smartcad_core::Document, kind: &str| -> Vec<(String, smartcad_core::EntityKind)> {
-        d.entities().filter(|e| e.kind.type_name() == kind).map(|e| (e.layer.clone(), e.kind.clone())).collect()
-    };
-    assert_eq!(pick(&back, "HATCH"), pick(&doc, "HATCH"));
-    let (a, b) = (pick(&doc, "IMAGE"), pick(&back, "IMAGE"));
-    assert_eq!((a.len(), b.len()), (1, 1));
-    let (smartcad_core::EntityKind::Image(x), smartcad_core::EntityKind::Image(y)) = (&a[0].1, &b[0].1) else { panic!() };
-    assert_eq!(a[0].0, b[0].0);
-    assert_eq!((&x.path, x.width, x.height, &x.clip, x.clipping, x.fade), (&y.path, y.width, y.height, &y.clip, y.clipping, y.fade));
-    assert!((x.u - y.u).length() < 1e-12 && (x.v - y.v).length() < 1e-12 && x.insert.approx_eq(y.insert, 1e-12));
+    for back in round_trips(&doc) {
+        let pick = |d: &smartcad_core::Document, kind: &str| -> Vec<(String, smartcad_core::EntityKind)> {
+            d.entities().filter(|e| e.kind.type_name() == kind).map(|e| (e.layer.clone(), e.kind.clone())).collect()
+        };
+        assert_eq!(pick(&back, "HATCH"), pick(&doc, "HATCH"));
+        let (a, b) = (pick(&doc, "IMAGE"), pick(&back, "IMAGE"));
+        assert_eq!((a.len(), b.len()), (1, 1));
+        let (smartcad_core::EntityKind::Image(x), smartcad_core::EntityKind::Image(y)) = (&a[0].1, &b[0].1) else { panic!() };
+        assert_eq!(a[0].0, b[0].0);
+        assert_eq!((&x.path, x.width, x.height, &x.clip, x.clipping, x.fade), (&y.path, y.width, y.height, &y.clip, y.clipping, y.fade));
+        assert!((x.u - y.u).length() < 1e-12 && (x.v - y.v).length() < 1e-12 && x.insert.approx_eq(y.insert, 1e-12));
+    }
 }

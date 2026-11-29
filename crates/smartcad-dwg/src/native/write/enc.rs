@@ -2,7 +2,7 @@
 //! SmartCAD (ODA specification, chapter 20). Every object keeps the handle of its DXF
 //! record.
 
-use super::bitw::{BitW, crc8};
+use super::bitw::{BitW, crc8, r2004};
 use super::dxfin::Rec;
 use std::collections::HashMap;
 
@@ -208,11 +208,16 @@ pub fn finish(mut o: Obj) -> Vec<u8> {
 /// Common part of non-entity objects: reactors and owner.
 pub fn object_common(o: &mut Obj, owner: u64, reactors: &[u64]) {
     o.d.bl(reactors.len() as i32);
+    if r2004() {
+        o.d.b(true); // no extension dictionary
+    }
     o.h.h(4, owner);
     for r in reactors {
         o.h.h(4, *r);
     }
-    o.h.h(3, 0); // no extension dictionary
+    if !r2004() {
+        o.h.h(3, 0); // no extension dictionary
+    }
 }
 
 /// Reactors of a DXF object (`{ACAD_REACTORS` group).
@@ -268,8 +273,13 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.b(false); // no graphic
     o.d.bb(entmode);
     o.d.bl(0); // reactors
-    o.d.b(false); // explicit previous / next links
-    o.d.cmc(r.i(62, 256) as i16);
+    if r2004() {
+        o.d.b(true); // no extension dictionary
+        o.d.enc(r.i(62, 256) as i16, r.has(420).then(|| r.i(420, 0) as u32));
+    } else {
+        o.d.b(false); // explicit previous / next links
+        o.d.cmc(r.i(62, 256) as i16);
+    }
     o.d.bd(r.f(48, 1.0));
     let lt = r.s(6);
     let lt_flag: u8 = if lt.is_empty() || lt.eq_ignore_ascii_case("ByLayer") {
@@ -290,10 +300,12 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     if entmode == 0 {
         o.h.h(4, owner);
     }
-    o.h.h(3, 0); // no extension dictionary
-    let (prev, next) = ctx.links.get(&r.handle()).copied().unwrap_or((0, 0));
-    o.h.h(4, prev);
-    o.h.h(4, next);
+    if !r2004() {
+        o.h.h(3, 0); // no extension dictionary
+        let (prev, next) = ctx.links.get(&r.handle()).copied().unwrap_or((0, 0));
+        o.h.h(4, prev);
+        o.h.h(4, next);
+    }
     o.h.h(5, ctx.layer(&r.s(8)));
     if lt_flag == 3 {
         o.h.h(5, ctx.ltype(&lt));
@@ -373,7 +385,10 @@ fn text_data(o: &mut Obj, r: &Rec, vcode: i32) {
 }
 
 /// Encodes an entity record; `None` for types without an encoder.
-pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Option<Vec<u8>> {
+/// The attributes of the inserts that have some, and their SEQEND.
+pub type Attribs = HashMap<u64, (Vec<u64>, u64)>;
+
+pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
     let extended = eed(r, ctx);
     let r = &r.without_xdata();
     let handle = r.handle();
@@ -451,8 +466,11 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
             }
             o.d.bd(r.f(50, 0.0).to_radians());
             o.d.bd3(ext(r));
-            let att = attribs.get(&handle).copied();
+            let att = attribs.get(&handle);
             o.d.b(att.is_some());
+            if let Some((list, _)) = att.filter(|_| r2004()) {
+                o.d.bl(list.len() as i32);
+            }
             if typ == 8 {
                 o.d.bs(r.i(70, 1) as i16);
                 o.d.bs(r.i(71, 1) as i16);
@@ -460,10 +478,16 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
                 o.d.bd(r.f(45, 0.0));
             }
             o.h.h(5, ctx.block(&r.s(2)));
-            if let Some((first, last, seqend)) = att {
-                o.h.h(4, first);
-                o.h.h(4, last);
-                o.h.h(3, seqend);
+            if let Some((list, seqend)) = att {
+                if r2004() {
+                    for a in list {
+                        o.h.h(3, *a);
+                    }
+                } else {
+                    o.h.h(4, list.first().copied().unwrap_or(0));
+                    o.h.h(4, list.last().copied().unwrap_or(0));
+                }
+                o.h.h(3, *seqend);
             }
         }
         "ARC" | "CIRCLE" => {
@@ -535,6 +559,9 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
             o.d.bs(r.i(73, 1) as i16);
             o.d.bd(r.f(44, 1.0));
             o.d.b(false);
+            if r2004() {
+                o.d.bl(0); // no background
+            }
             o.h.h(5, ctx.style(&r.s(7)));
         }
         "LWPOLYLINE" => lwpolyline(&mut o, r),
@@ -750,6 +777,17 @@ fn hatch(o: &mut Obj, r: &Rec) {
     let p = &r.pairs;
     let num = |v: &str| v.parse::<f64>().unwrap_or(0.0);
     let solid = r.i(70, 0) == 1;
+    if r2004() {
+        // No gradient: flag, reserved, angle, shift, single colour, tint, colours, name.
+        o.d.bl(0);
+        o.d.bl(0);
+        o.d.bd(0.0);
+        o.d.bd(0.0);
+        o.d.bl(0);
+        o.d.bd(0.0);
+        o.d.bl(0);
+        o.d.t("");
+    }
     o.d.bd(r.f(30, 0.0));
     o.d.bd3(ext(r));
     o.d.t(&r.s(2));
@@ -974,8 +1012,13 @@ fn viewport(o: &mut Obj, r: &Rec) {
     o.d.bd3(r.pt_or(112, [0.0, 1.0, 0.0]));
     o.d.bd(r.f(146, 0.0));
     o.d.bs(r.i(79, 0) as i16);
+    if r2004() {
+        o.d.bs(0); // shade plot mode
+    }
     o.h.h(4, 0); // clip boundary
-    o.h.h(5, 0); // viewport entity header
+    if !r2004() {
+        o.h.h(5, 0); // viewport entity header
+    }
     o.h.h(5, 0); // named UCS
     o.h.h(5, 0); // base UCS
 }

@@ -1,4 +1,5 @@
-//! Converts a DXF (or DWG) file to an AutoCAD 2000 DWG with the native writer.
+//! Converts a DXF (or DWG) file to an AutoCAD 2000 DWG with the native writer
+//! (AutoCAD 2004 when `SMARTCAD_DWG_2004` is set).
 //!
 //! ```sh
 //! cargo run -p smartcad-dwg --example dwgwrite -- drawing.dxf out.dwg [internal.dxf]
@@ -13,7 +14,12 @@ fn main() {
     } else {
         smartcad_dxf::read_file(&input).expect("read DXF").0
     };
-    let bytes = smartcad_dwg::native::write::write_r2000(&doc).expect("native writer");
+    let bytes = if std::env::var_os("SMARTCAD_DWG_2004").is_some() {
+        smartcad_dwg::native::write::write_r2004(&doc)
+    } else {
+        smartcad_dwg::native::write::write_r2000(&doc)
+    }
+    .expect("native writer");
     std::fs::write(&out, &bytes).expect("write");
     println!("{out}: {} bytes", bytes.len());
     if let Some(dxf) = args.next() {

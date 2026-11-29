@@ -353,24 +353,31 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, Stri
 }
 
 /// Name of the native writer, as returned by [`write_file`].
-pub const NATIVE_WRITER: &str = "SmartCAD (AutoCAD 2000)";
+pub const NATIVE_WRITER: &str = "SmartCAD";
 
-/// Writes the document as an AutoCAD 2000 DWG with the native writer.
-pub fn write_native(doc: &Document, path: impl AsRef<Path>) -> Result<()> {
-    let bytes = native::write::write_r2000(doc)
-        .map_err(|msg| DwgError::Conversion { backend: NATIVE_WRITER.into(), msg })?;
+/// Writes the document with the native writer: AutoCAD 2000 for
+/// [`DwgVersion::R2000`], AutoCAD 2004 for every other version.
+pub fn write_native(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<DwgVersion> {
+    let (bytes, written) = if version == DwgVersion::R2000 {
+        (native::write::write_r2000(doc), DwgVersion::R2000)
+    } else {
+        (native::write::write_r2004(doc), DwgVersion::R2004)
+    };
+    let bytes = bytes.map_err(|msg| DwgError::Conversion { backend: NATIVE_WRITER.into(), msg })?;
     std::fs::write(path, bytes)?;
-    Ok(())
+    Ok(written)
 }
 
 /// Saves the document as DWG; returns the name of the engine used.
 ///
-/// AutoCAD 2000 files are always written natively. A newer version is written by
-/// an external converter when one is installed; without one (or when it fails) the
-/// file is written natively as AutoCAD 2000, which every AutoCAD release opens.
+/// AutoCAD 2000 and 2004 files are always written natively. A newer version is
+/// written by an external converter when one is installed; without one (or when it
+/// fails) the file is written natively as AutoCAD 2004, which every AutoCAD release
+/// since 2004 opens.
 pub fn write_file(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -> Result<String> {
     let path = path.as_ref();
-    let backends = if version == DwgVersion::R2000 { Vec::new() } else { available_backends() };
+    let native = matches!(version, DwgVersion::R2000 | DwgVersion::R2004);
+    let backends = if native { Vec::new() } else { available_backends() };
     if !backends.is_empty() {
         let dir = tempfile::tempdir()?;
         let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -387,8 +394,8 @@ pub fn write_file(doc: &Document, path: impl AsRef<Path>, version: DwgVersion) -
             }
         }
     }
-    write_native(doc, path)?;
-    Ok(NATIVE_WRITER.to_string())
+    let written = write_native(doc, path, version)?;
+    Ok(format!("{NATIVE_WRITER} (AutoCAD {})", written.year()))
 }
 
 #[cfg(test)]

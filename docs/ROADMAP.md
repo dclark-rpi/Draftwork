@@ -57,8 +57,12 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   all the entities SmartCAD creates. Validated with AutoCAD 2022 on the test drawings:
   every file opens, AUDIT finds no errors, and AutoCAD's DXF export has the same
   entities, coordinates, layers, styles and layouts.
+- ✅ Native writer of AutoCAD 2004 files (AC1018): the compressed paged container
+  (LZ77, masked pages, section and page maps) and the R2004 object encoding (true
+  colours, owned object lists, class versions). Validated with AutoCAD 2022 on the
+  test drawings like the 2000 writer, images and wipeouts included.
 - ✅ Newer DWG versions through ODA File Converter, LibreDWG or AutoCAD Core Console,
-  when installed (otherwise saved as AutoCAD 2000).
+  when installed (otherwise saved as AutoCAD 2004).
 - ✅ Header variables (current layer, text and dimension style, linetype, LTSCALE,
   text size, fillet radius, point style, insertion units) and dimension style values.
 - ✅ MULTILEADER (leaders, arrowheads, landing and text, drawn as an anonymous block)
@@ -79,8 +83,8 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ✅ IMAGE (with its IMAGEDEF) and WIPEOUT in the native reader (2000 to 2018) and
   writer; the image handles follow the common entity handles, as in the ODA
   specification (wipeouts written before kept their layer only by chance).
-- ⏳ Native writer of R2004+ files (compressed container); thumbnail preview in
-  written files.
+- ⏳ Native writer of R2007+ files (2007 container, 2010+ object types, string
+  stream); thumbnail preview in written files.
 
 ## Localization (`smartcad-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
