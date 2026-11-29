@@ -864,6 +864,8 @@ str	Clean screen	Pulisci schermo
 str	Processing...	Elaborazione in corso...
 str	{} objects  |  {} selected	{} oggetti  |  {} selezionati
 str	📜 Text Window (F2)	📜 Finestra di testo (F2)
+str	Text Window (F2)	Finestra di testo (F2)
+str	Tab runs it	Tab lo esegue
 str	Type {}	Digitare {}
 str	Shift	Maiusc
 word	SHIFT	MAIUSC

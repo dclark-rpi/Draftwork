@@ -23,7 +23,7 @@ fn hover_fill(ui: &Ui, rect: Rect, resp: &egui::Response, c: &theme::Ui) {
 fn icon_button(ui: &mut Ui, icon: &str, tip: &str, c: &theme::Ui) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(ITEM, ITEM), Sense::click());
     hover_fill(ui, rect, &resp, c);
-    icons::paint(ui.painter(), rect.shrink(6.0), icon, true);
+    icons::paint(ui.painter(), rect.shrink(4.0), icon, true);
     resp.on_hover_text(tip).clicked()
 }
 
