@@ -540,13 +540,16 @@ impl<'a> Decoder<'a> {
                 Some("ACAD_TABLE") => "ACAD_TABLE",
                 Some("ARC_DIMENSION") => "ARC_DIMENSION",
                 Some("LARGE_RADIAL_DIMENSION") => "LARGE_RADIAL_DIMENSION",
+                Some("IMAGE") => "IMAGE",
+                Some("WIPEOUT") => "WIPEOUT",
+                Some("IMAGEDEF") => "IMAGEDEF",
                 _ => return Ok(None),
             },
             _ => return Ok(None),
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF"
         );
         let mut obj = Obj {
             handle,
@@ -1286,6 +1289,7 @@ impl<'a> Decoder<'a> {
             }
             "HATCH" => self.hatch(o, obj, c)?,
             "DIMENSION" => self.dimension(o, obj, typ, c)?,
+            "IMAGE" | "WIPEOUT" => self.image(o, obj, c)?,
             // Arc length and jogged radius dimensions: shown through their block, which is
             // the last handle (the type-specific data is not needed).
             "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
@@ -1297,6 +1301,46 @@ impl<'a> Decoder<'a> {
                 obj.kind = "ARC_DIMENSION".into();
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    /// IMAGE and WIPEOUT (a wipeout is an image without a file): placement in pixel
+    /// vectors, display values and the clipping boundary in pixel coordinates.
+    fn image(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
+        obj.i(90, o.d.bl()? as i64);
+        obj.pt(10, o.d.bd3()?);
+        obj.pt(11, o.d.bd3()?);
+        obj.pt(12, o.d.bd3()?);
+        obj.pt2(13, o.d.rd2()?);
+        let display = o.d.bs()?;
+        let clipping = o.d.b()?;
+        let values = [o.d.rc()?, o.d.rc()?, o.d.rc()?];
+        if self.ver >= Ver::R2010 {
+            o.d.b()?; // clip mode (inside / outside)
+        }
+        let typ = o.d.bs()?;
+        let n = if typ == 1 { 2 } else { o.d.bl()? };
+        if !(0..100_000).contains(&n) {
+            return Err(Eof);
+        }
+        let mut pts = Vec::with_capacity(n as usize);
+        for _ in 0..n {
+            pts.push(o.d.rd2()?);
+        }
+        self.entity_handles(o, obj, c)?;
+        let def = o.href()?;
+        o.href()?; // image definition reactor
+        obj.push(340, V::H(def));
+        obj.i(70, display as i64);
+        obj.i(280, clipping as i64);
+        for (code, v) in [281, 282, 283].into_iter().zip(values) {
+            obj.i(code, v as i64);
+        }
+        obj.i(71, typ as i64);
+        obj.i(91, pts.len() as i64);
+        for p in pts {
+            obj.pt2(14, p);
         }
         Ok(())
     }
@@ -1721,6 +1765,14 @@ impl<'a> Decoder<'a> {
                     o.d.bs()?;
                     obj.f(49, dash);
                 }
+            }
+            // The file of the images that refer to it.
+            "IMAGEDEF" => {
+                o.d.bl()?;
+                let size = o.d.rd2()?;
+                let path = o.tv()?;
+                obj.s(1, path);
+                obj.pt2(10, size);
             }
             "LAYOUT" => {
                 o.tv()?;

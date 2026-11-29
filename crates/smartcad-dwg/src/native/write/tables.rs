@@ -257,6 +257,27 @@ pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
     finish(o)
 }
 
+/// The file of raster images (IMAGEDEF).
+pub fn imagedef(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    o.d.bl(r.i(90, 0) as i32);
+    o.d.rd2(r.f(10, 0.0), r.f(20, 0.0));
+    o.d.t(&r.s(1));
+    o.d.b(r.i(280, 1) != 0);
+    o.d.rc(r.i(281, 0) as u8);
+    o.d.rd2(r.f(11, 1.0), r.f(21, 1.0));
+    finish(o)
+}
+
+/// The link of an image to its definition (IMAGEDEF_REACTOR, owned by the image).
+pub fn imagedef_reactor(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    o.d.bl(r.i(90, 2) as i32);
+    finish(o)
+}
+
 pub fn placeholder(r: &Rec, typ: u16) -> Vec<u8> {
     let mut o = start(typ, r.handle());
     object_common(&mut o, r.owner(), &reactors(r));

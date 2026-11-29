@@ -86,3 +86,20 @@ fn table_keeps_its_cells() {
     assert_eq!(tables[0].cells, t.cells);
     assert_eq!(tables[0].insert, t.insert);
 }
+
+#[test]
+fn images_and_wipeouts_round_trip() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/image_2018.dwg");
+    let (doc, _) = smartcad_dwg::native::read_document(&std::fs::read(path).unwrap()).unwrap();
+    let back = round_trip(&doc);
+    let pick = |d: &smartcad_core::Document, kind: &str| -> Vec<(String, smartcad_core::EntityKind)> {
+        d.entities().filter(|e| e.kind.type_name() == kind).map(|e| (e.layer.clone(), e.kind.clone())).collect()
+    };
+    assert_eq!(pick(&back, "HATCH"), pick(&doc, "HATCH"));
+    let (a, b) = (pick(&doc, "IMAGE"), pick(&back, "IMAGE"));
+    assert_eq!((a.len(), b.len()), (1, 1));
+    let (smartcad_core::EntityKind::Image(x), smartcad_core::EntityKind::Image(y)) = (&a[0].1, &b[0].1) else { panic!() };
+    assert_eq!(a[0].0, b[0].0);
+    assert_eq!((&x.path, x.width, x.height, &x.clip, x.clipping, x.fade), (&y.path, y.width, y.height, &y.clip, y.clipping, y.fade));
+    assert!((x.u - y.u).length() < 1e-12 && (x.v - y.v).length() < 1e-12 && x.insert.approx_eq(y.insert, 1e-12));
+}

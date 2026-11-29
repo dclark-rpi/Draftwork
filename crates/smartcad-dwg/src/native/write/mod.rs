@@ -31,9 +31,9 @@ fn not(s: &[u8; 16]) -> [u8; 16] {
 }
 
 /// Entity types with an encoder (see [`enc::entity`]).
-const ENTITY_KINDS: [&str; 22] = [
+const ENTITY_KINDS: [&str; 23] = [
     "TEXT", "ATTRIB", "ATTDEF", "INSERT", "ARC", "CIRCLE", "LINE", "DIMENSION", "POINT", "SOLID", "VIEWPORT",
-    "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "SEQEND", "BLOCK",
+    "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "IMAGE", "SEQEND", "BLOCK",
 ];
 
 /// Writes the document as an AutoCAD 2000 DWG.
@@ -303,6 +303,8 @@ pub fn encode(mut dxf: Dxf) -> Result<Vec<u8>, String> {
             ("ACDBDICTIONARYWDFLT", Some(c)) => tables::dictionary(r, c),
             ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
             ("LAYOUT", Some(c)) => tables::layout(r, c),
+            ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
+            ("IMAGEDEF_REACTOR", Some(c)) => tables::imagedef_reactor(r, c),
             (kind, _) => {
                 log::warn!("DWG writer: object {kind} not written");
                 continue;

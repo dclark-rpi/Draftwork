@@ -414,16 +414,10 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
         "LEADER" => 45,
         "LWPOLYLINE" => 77,
         "HATCH" => 78,
-        "WIPEOUT" => *ctx.classes.get("WIPEOUT")?,
+        "WIPEOUT" | "IMAGE" => *ctx.classes.get(r.kind.as_str())?,
         _ => return None,
     };
     let mut o = start_eed(typ, handle, &extended);
-    if r.kind == "WIPEOUT" {
-        // Image entities write their image definition and its reactor before the
-        // common entity handles (null: a wipeout has no image).
-        o.h.h(5, 0);
-        o.h.h(3, 0);
-    }
     entity_common(&mut o, r, ctx);
     match r.kind.as_str() {
         "TEXT" => {
@@ -546,7 +540,13 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &HashMap<u64, (u64, u64, u64)>) -> Op
         "DIMENSION" => dimension(&mut o, r, typ, ctx),
         "LEADER" => leader(&mut o, r, ctx),
         "VIEWPORT" => viewport(&mut o, r),
-        "WIPEOUT" => wipeout(&mut o, r),
+        // Image entities: their image definition and its reactor after the common
+        // entity handles (null for a wipeout, which has no image).
+        "WIPEOUT" | "IMAGE" => {
+            wipeout(&mut o, r);
+            o.h.h(5, r.h(340));
+            o.h.h(3, r.h(360));
+        }
         _ => {}
     }
     Some(finish(o))
@@ -962,8 +962,12 @@ fn wipeout(o: &mut Obj, r: &Rec) {
     o.d.rc(r.i(281, 50) as u8);
     o.d.rc(r.i(282, 50) as u8);
     o.d.rc(r.i(283, 0) as u8);
-    let verts: Vec<[f64; 3]> = points(r, 14);
+    let mut verts: Vec<[f64; 3]> = points(r, 14);
     let typ = r.i(71, 2);
+    // A DWG keeps the clipping polygon open (the DXF repeats the first vertex).
+    if typ != 1 && verts.len() > 3 && verts.first() == verts.last() {
+        verts.pop();
+    }
     o.d.bs(typ as i16);
     if typ != 1 {
         o.d.bl(verts.len() as i32);
