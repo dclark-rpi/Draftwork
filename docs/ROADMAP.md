@@ -159,7 +159,7 @@ with their viewports.
 2. Dimension unit formats (architectural, fractional), limits and alternate units.
 3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
 4. Read-only dynamic blocks; multiline attributes.
-5. DWG: native writer of R2004+ files.
+5. DWG: native writer of R2007+ files (2010, 2013, 2018 first); thumbnail; xrefs.
 6. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
 7. Plugins / scripting (Lua or WASM) and ribbon customization.
 
