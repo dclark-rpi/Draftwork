@@ -1130,7 +1130,7 @@ impl Table {
 }
 
 /// Paper space viewport (DXF VIEWPORT): a window on the paper showing part of the model.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Viewport {
     /// Center on the paper (paper units).
     pub center: Point2,
@@ -1142,9 +1142,50 @@ pub struct Viewport {
     pub view_height: f64,
     /// Viewport id: 1 is the paper space "viewport" itself and is not drawn.
     pub id: i32,
+    /// Clipping boundary on the paper: the viewport shows the model inside this
+    /// polygon only (and is drawn as it), instead of its rectangle.
+    pub clip: Option<Vec<Point2>>,
+    /// Layers frozen in this viewport only (names).
+    pub frozen_layers: Vec<String>,
 }
 
 impl Viewport {
+    /// The outline of the viewport on the paper: the clipping polygon, or the rectangle.
+    pub fn outline(&self) -> Vec<Point2> {
+        match &self.clip {
+            Some(c) if c.len() >= 3 => c.clone(),
+            _ => self.corners().to_vec(),
+        }
+    }
+
+    /// Clips the viewport to `poly` (paper coordinates): its rectangle becomes the
+    /// polygon's extents and the model stays where it is on the paper. `None` removes
+    /// the clipping (the rectangle stays).
+    pub fn set_clip(&mut self, poly: Option<Vec<Point2>>) {
+        let Some(poly) = poly.filter(|p| p.len() >= 3) else {
+            self.clip = None;
+            return;
+        };
+        let (mut lo, mut hi) = (poly[0], poly[0]);
+        for p in &poly {
+            lo = Point2::new(lo.x.min(p.x), lo.y.min(p.y));
+            hi = Point2::new(hi.x.max(p.x), hi.y.max(p.y));
+        }
+        let s = self.scale();
+        let c = Point2::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
+        self.view_center = self.view_center + (c - self.center) / s;
+        self.center = c;
+        self.width = hi.x - lo.x;
+        self.height = hi.y - lo.y;
+        self.view_height = self.height / s;
+        self.clip = Some(poly);
+    }
+
+    /// Whether `layer` is frozen in this viewport.
+    pub fn is_frozen(&self, layer: &str) -> bool {
+        self.frozen_layers.iter().any(|l| l.eq_ignore_ascii_case(layer))
+    }
+
     /// Model → paper scale factor.
     pub fn scale(&self) -> f64 {
         if self.view_height.abs() > 1e-12 { self.height / self.view_height } else { 1.0 }

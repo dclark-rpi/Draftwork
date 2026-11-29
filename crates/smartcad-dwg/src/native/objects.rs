@@ -1085,12 +1085,31 @@ impl<'a> Decoder<'a> {
                     o.d.bd()?;
                 }
                 let vc = o.d.rd2()?;
+                for _ in 0..3 {
+                    o.d.rd2()?; // snap base, snap and grid spacing
+                }
+                o.d.bs()?; // circle zoom
+                if ver >= Ver::R2007 {
+                    o.d.bs()?; // major grid lines
+                }
+                let frozen = o.d.bl()?;
+                let status = o.d.bl()?;
                 obj.pt(10, center);
                 obj.f(40, w);
                 obj.f(41, h);
                 obj.pt2(12, vc);
                 obj.f(45, vh);
+                obj.i(90, status as i64);
                 self.entity_handles(o, obj, c)?;
+                // Layers frozen in the viewport, then the clipping boundary.
+                for _ in 0..frozen.clamp(0, 1 << 16) {
+                    let layer = o.href()?;
+                    obj.push(331, V::H(layer));
+                }
+                let clip = o.href()?;
+                if clip != 0 {
+                    obj.push(340, V::H(clip));
+                }
             }
             "ELLIPSE" => {
                 obj.pt(10, o.d.bd3()?);

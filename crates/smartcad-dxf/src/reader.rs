@@ -27,6 +27,8 @@ pub struct ImportReport {
     pub image_defs: HashMap<String, (String, f64, f64)>,
     /// Multiline styles of the OBJECTS section by handle.
     pub mline_styles: HashMap<String, MLineStyle>,
+    /// Layer names by handle (layers frozen in a viewport, code 331).
+    pub layer_handles: HashMap<String, String>,
 }
 
 impl ImportReport {
@@ -58,6 +60,11 @@ pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
     let mut layouts: Vec<(Layout, String)> = vec![];
     report.image_defs = image_defs(&pairs);
     report.mline_styles = mline_styles(&pairs);
+    report.layer_handles = split_records(&pairs)
+        .iter()
+        .filter(|r| r.kind == "LAYER")
+        .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), decode_unicode_escapes(&r.s(2)?))))
+        .collect();
     let mut i = 0;
     while i < pairs.len() {
         if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
@@ -422,6 +429,9 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
     // (handle, annotation handle) of every entity read, to join LEADERs and their MTEXT.
     let mut links: Vec<(Option<String>, Option<String>)> = Vec::new();
     let mut paper_links: Vec<(Option<String>, Option<String>)> = Vec::new();
+    // Clipping boundary handles of the viewports (code 340 with the clip flag).
+    let mut clips: Vec<Option<String>> = Vec::new();
+    let mut paper_clips: Vec<Option<String>> = Vec::new();
     let mut i = 0;
     while i < recs.len() {
         let rec = &recs[i];
@@ -462,16 +472,28 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             _ => read_entity(rec),
         };
         match kind {
-            Some(k) => {
+            Some(mut k) => {
                 let link = (rec.s(5).map(|h| h.trim().to_uppercase()), rec.s(340).filter(|_| rec.kind == "LEADER").map(|h| h.trim().to_uppercase()));
+                let mut clip = None;
+                if let EntityKind::Viewport(v) = &mut k {
+                    clip = rec.s(340).filter(|_| rec.i(90).unwrap_or(0) & 0x10000 != 0).map(|h| h.trim().to_uppercase());
+                    v.frozen_layers = rec
+                        .pairs
+                        .iter()
+                        .filter(|p| p.code == 331)
+                        .filter_map(|p| report.layer_handles.get(&p.value.trim().to_uppercase()).cloned())
+                        .collect();
+                }
                 let e = common_props(rec, k);
                 if paper {
                     report.paper_space_skipped += 1;
                     paper_out.push(e);
                     paper_links.push(link);
+                    paper_clips.push(clip);
                 } else {
                     out.push(e);
                     links.push(link);
+                    clips.push(clip);
                 }
             }
             None => {
@@ -479,9 +501,36 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             }
         }
     }
+    join_viewport_clips(&mut out, &mut links, &clips);
+    join_viewport_clips(&mut paper_out, &mut paper_links, &paper_clips);
     join_leader_texts(&mut out, &links);
     join_leader_texts(&mut paper_out, &paper_links);
     (out, paper_out)
+}
+
+/// Moves the clipping boundary of each clipped viewport into the viewport (as its
+/// polygon); the boundary entity is dropped, the viewport is drawn as it.
+fn join_viewport_clips(list: &mut Vec<Entity>, links: &mut Vec<(Option<String>, Option<String>)>, clips: &[Option<String>]) {
+    let index: HashMap<String, usize> = links.iter().enumerate().filter_map(|(i, (h, _))| h.clone().map(|h| (h, i))).collect();
+    let mut taken = vec![false; list.len()];
+    for (i, clip) in clips.iter().enumerate() {
+        let Some(j) = clip.as_ref().and_then(|h| index.get(h)).copied() else { continue };
+        let Some(poly) = smartcad_core::geometry::closed_outline(&list[j].kind, 0.01) else { continue };
+        if let EntityKind::Viewport(v) = &mut list[i].kind {
+            v.clip = Some(poly);
+            taken[j] = true;
+        }
+    }
+    let mut k = 0;
+    list.retain(|_| {
+        k += 1;
+        !taken[k - 1]
+    });
+    let mut k = 0;
+    links.retain(|_| {
+        k += 1;
+        !taken[k - 1]
+    });
 }
 
 /// Table written by SmartCAD: INSERT with `SMARTCAD` / `TABLE` xdata.
@@ -609,6 +658,7 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
             view_center: rec.pt0(12),
             view_height: rec.fd(45, 1.0),
             id: rec.i(69).unwrap_or(2) as i32,
+            ..Default::default()
         }),
         "XLINE" | "RAY" => EntityKind::XLine(XLine {
             base: rec.pt0(10),

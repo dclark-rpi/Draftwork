@@ -258,6 +258,13 @@ unsafe fn draw(hdc: HDC, map: &Mapping, op: &Op) {
                 let b = map.px(Point2::new(r.max.x, r.min.y));
                 IntersectClipRect(hdc, a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y));
             }
+            Op::PushClipPolygon(pts) => {
+                SaveDC(hdc);
+                let px: Vec<POINT> = pts.iter().map(|p| map.px(*p)).collect();
+                let rgn = CreatePolygonRgn(px.as_ptr(), px.len() as i32, ALTERNATE);
+                ExtSelectClipRgn(hdc, rgn, RGN_AND);
+                DeleteObject(rgn);
+            }
             Op::PopClip => {
                 RestoreDC(hdc, -1);
             }

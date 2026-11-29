@@ -103,6 +103,9 @@ in Options; commands and options accepted in both languages.
 - **Drawing tabs** (several open files), **Model/Layout** tabs with paper space editing,
   MVIEW viewports with scale, new/rename/delete layouts and sheet size; **MSPACE / PSPACE**:
   the model is edited through a viewport (zoom and pan change the viewport's view).
+- **Clipped viewports** (MVIEW Polygonal / Object, VPCLIP) and **layers frozen per
+  viewport** (VPLAYER), shown on screen, plotted and kept in DXF and DWG (clipping
+  boundary and frozen layers of AutoCAD's viewports are read and written).
 - Command line with clickable options and completion, status bar with icons.
 - Context menus (right click, Shift+right click for temporary snaps).
 - Properties palette, Layer manager, Dimension style manager, Options (light/dark theme,
@@ -162,13 +165,12 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-1. Non-rectangular (clipped) viewports and layer freeze per viewport.
-2. Dimension unit formats (architectural, fractional), limits and alternate units.
-3. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
-4. Read-only dynamic blocks; multiline attributes.
-5. DWG: xrefs; native writer of AutoCAD 2007 files.
-6. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
-7. Plugins / scripting (Lua or WASM) and ribbon customization.
+1. Dimension unit formats (architectural, fractional), limits and alternate units.
+2. Merged cells and cell styles of AutoCAD tables; writing tables back as ACAD_TABLE.
+3. Read-only dynamic blocks; multiline attributes.
+4. DWG: xrefs; native writer of AutoCAD 2007 files.
+5. Raster output (PNG) and named page setups; TrueType fonts embedded in PDF.
+6. Plugins / scripting (Lua or WASM) and ribbon customization.
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.

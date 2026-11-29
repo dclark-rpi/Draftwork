@@ -291,6 +291,8 @@ pub enum Op {
     Image { corners: [Point2; 4], file: std::path::PathBuf, clip: Option<Vec<Point2>>, fade: u8 },
     /// Restricts the following operations to a rectangle until `PopClip`.
     PushClip(BBox),
+    /// Restricts the following operations to a polygon until `PopClip`.
+    PushClipPolygon(Vec<Point2>),
     PopClip,
 }
 
@@ -487,9 +489,13 @@ pub fn sheet_layout(doc: &Document, layout: &smartcad_core::entity::Layout, opts
             if vp.id <= 1 || vp.width <= 0.0 || vp.height <= 0.0 {
                 continue;
             }
-            // Model seen through the viewport, clipped to its frame.
+            // Model seen through the viewport, clipped to its frame (or to its
+            // clipping polygon).
             let corners = vp.corners();
-            c.ops.push(Op::PushClip(BBox::new(c.p(corners[0]), c.p(corners[2]))));
+            match vp.clip.as_ref().filter(|p| p.len() >= 3) {
+                Some(poly) => c.ops.push(Op::PushClipPolygon(c.pts(poly))),
+                None => c.ops.push(Op::PushClip(BBox::new(c.p(corners[0]), c.p(corners[2])))),
+            }
             c.pre = vp.model_to_paper();
             c.k = vp.scale();
             let half = smartcad_geom::Vec2::new(vp.width, vp.height) / (2.0 * vp.scale());
@@ -497,7 +503,7 @@ pub fn sheet_layout(doc: &Document, layout: &smartcad_core::entity::Layout, opts
             let tol = 0.05 / vp.scale().max(1e-12);
             for id in doc.query(&model_area) {
                 let Some(me) = doc.entity(id) else { continue };
-                if !doc.layer_or_default(&me.layer).plot {
+                if !doc.layer_or_default(&me.layer).plot || vp.is_frozen(&me.layer) {
                     continue;
                 }
                 items.clear();
@@ -593,6 +599,11 @@ fn pdf_content(sheet: &Sheet) -> (String, Vec<(std::path::PathBuf, u8)>) {
                     r.width() * PT_PER_MM,
                     r.height() * PT_PER_MM
                 );
+            }
+            Op::PushClipPolygon(pts) => {
+                s.push_str("q ");
+                path(&mut s, pts, true);
+                s.push_str("W n\n");
             }
             Op::PopClip => {
                 // Q restores the graphics state saved by q.
@@ -778,7 +789,7 @@ mod tests {
         let st = PlotSettings::new(d.extents());
         let sheet = sheet_model(&d, &st);
         assert_eq!((sheet.width, sheet.height), (420.0, 297.0));
-        let push = sheet.ops.iter().filter(|o| matches!(o, Op::PushClip(_))).count();
+        let push = sheet.ops.iter().filter(|o| matches!(o, Op::PushClip(_) | Op::PushClipPolygon(_))).count();
         let pop = sheet.ops.iter().filter(|o| matches!(o, Op::PopClip)).count();
         assert_eq!((push, pop), (1, 1));
         assert!(sheet.ops.iter().any(|o| matches!(o, Op::Text { text, .. } if text.starts_with("Dimension"))));

@@ -563,13 +563,63 @@ mod tests {
 
 // ------------------------------------------------------------------ MVIEW
 
-/// MVIEW: creates a layout viewport showing the model extents (paper space only).
+/// MVIEW: creates a layout viewport showing the model extents (paper space only):
+/// rectangular, polygonal or clipped by a closed object.
 #[derive(Default)]
 pub struct MviewCmd {
     first: Option<Point2>,
+    /// Vertices of a polygonal viewport (`Some` while they are given).
+    poly: Option<Vec<Point2>>,
+    /// Waiting for the object that becomes the boundary.
+    object: bool,
+}
+
+/// The next vertex of a clipping polygon, or its end.
+fn polygon_input(poly: &mut Vec<Point2>, input: Input) -> Option<Option<Vec<Point2>>> {
+    match input {
+        Input::Point(p) => {
+            poly.push(p);
+            None
+        }
+        Input::Keyword(_) | Input::Enter if poly.len() >= 3 => Some(Some(std::mem::take(poly))),
+        _ => Some(None),
+    }
+}
+
+fn polygon_prompt(poly: &[Point2]) -> Step {
+    match poly.last() {
+        None => Step::Prompt(Prompt::point("Specify start point")),
+        Some(p) if poly.len() < 3 => Step::Prompt(Prompt::point("Specify next point").with_base(*p)),
+        Some(p) => Step::Prompt(Prompt::point("Specify next point or <close>").with_base(*p).keywords(&[("Close", "C")])),
+    }
+}
+
+/// The closed outline of a paper space object picked as a clipping boundary.
+fn boundary_of(ctx: &mut Ctx, id: EntityId) -> Option<Vec<Point2>> {
+    let e = ctx.doc.entity(id)?;
+    let poly = smartcad_core::geometry::closed_outline(&e.kind, 0.05);
+    if poly.is_none() {
+        ctx.print("The object must be a closed polyline, a circle, an ellipse or a spline.");
+    }
+    poly
 }
 
 impl MviewCmd {
+    /// A viewport clipped by `poly`, framing the model as a rectangular one would.
+    fn create_clipped(ctx: &mut Ctx, poly: Vec<Point2>) -> Step {
+        let b = BBox::from_points(poly.iter().copied());
+        Self::create(ctx, b.min, b.max);
+        let last = ctx.doc.entities().last().map(|e| e.id);
+        if let Some(id) = last {
+            ctx.doc.modify(id, |e| {
+                if let EntityKind::Viewport(v) = &mut e.kind {
+                    v.set_clip(Some(poly));
+                }
+            });
+        }
+        Step::Done
+    }
+
     fn create(ctx: &mut Ctx, a: Point2, b: Point2) -> Step {
         let Some(info) = ctx.vars.paper else { return Step::Done };
         let r = BBox::new(a, b);
@@ -591,7 +641,7 @@ impl MviewCmd {
             .unwrap_or(1)
             .max(1)
             + 1;
-        let vp = Viewport { center: r.center(), width: r.width(), height: r.height(), view_center: ext.center(), view_height: r.height() / scale, id };
+        let vp = Viewport { center: r.center(), width: r.width(), height: r.height(), view_center: ext.center(), view_height: r.height() / scale, id, ..Default::default() };
         ctx.doc.add(ctx.doc.new_entity(vp));
         ctx.print(smartcad_i18n::tf!("Viewport created (scale 1:{}).", format!("{:.4}", 1.0 / scale).trim_end_matches('0').trim_end_matches('.')));
         Step::Done
@@ -604,11 +654,33 @@ impl Command for MviewCmd {
             ctx.print("MVIEW works in a layout: select a layout tab first.");
             return Step::Done;
         }
-        Step::Prompt(Prompt::point("Specify corner of viewport").keywords(&[("Fit", "F")]))
+        Step::Prompt(Prompt::point("Specify corner of viewport").keywords(&[("Fit", "F"), ("Polygonal", "P"), ("Object", "O")]))
     }
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Some(poly) = self.poly.as_mut() {
+            return match polygon_input(poly, input) {
+                None => polygon_prompt(poly),
+                Some(Some(p)) => Self::create_clipped(ctx, p),
+                Some(None) => Step::Done,
+            };
+        }
+        if self.object {
+            let Input::Entity(id, _) = input else { return Step::Done };
+            let Some(poly) = boundary_of(ctx, id) else { return Step::Done };
+            // The object becomes the viewport's boundary.
+            ctx.doc.erase(id);
+            return Self::create_clipped(ctx, poly);
+        }
         match (self.first, input) {
+            (None, Input::Keyword(k)) if k == "P" => {
+                self.poly = Some(vec![]);
+                polygon_prompt(&[])
+            }
+            (None, Input::Keyword(k)) if k == "O" => {
+                self.object = true;
+                Step::Prompt(Prompt::entity("Select object to clip viewport"))
+            }
             (_, Input::Keyword(_)) => {
                 let Some(info) = ctx.vars.paper else { return Step::Done };
                 // Fit: the printable area of the sheet (10 mm margins).
@@ -625,6 +697,191 @@ impl Command for MviewCmd {
     }
 
     fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        if let Some(poly) = self.poly.as_ref().filter(|p| !p.is_empty()) {
+            return vec![polygon_ghost(poly, cursor)];
+        }
         self.first.map(|a| vec![crate::draw::ghost(crate::draw::rectangle(a, cursor))]).unwrap_or_default()
+    }
+}
+
+/// The polygon being given, closed through the cursor.
+fn polygon_ghost(poly: &[Point2], cursor: Point2) -> Entity {
+    let mut pts = poly.to_vec();
+    pts.push(cursor);
+    crate::draw::ghost(EntityKind::Polyline(Polyline::from_points(&pts, true)))
+}
+
+// ------------------------------------------------------------------ VPCLIP
+
+/// VPCLIP: clips a viewport by a closed object or a polygon, or removes its clipping.
+#[derive(Default)]
+pub struct VpclipCmd {
+    viewport: Option<EntityId>,
+    poly: Option<Vec<Point2>>,
+}
+
+impl VpclipCmd {
+    fn apply(&self, ctx: &mut Ctx, poly: Option<Vec<Point2>>) -> Step {
+        let Some(id) = self.viewport else { return Step::Done };
+        let removed = poly.is_none();
+        ctx.doc.modify(id, |e| {
+            if let EntityKind::Viewport(v) = &mut e.kind {
+                v.set_clip(poly);
+            }
+        });
+        ctx.print(if removed { "Viewport clipping removed." } else { "Viewport clipped." });
+        Step::Done
+    }
+}
+
+impl Command for VpclipCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.vars.paper.is_none() {
+            ctx.print("VPCLIP works in a layout: select a layout tab first.");
+            return Step::Done;
+        }
+        Step::Prompt(Prompt::entity("Select viewport to clip"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Some(poly) = self.poly.as_mut() {
+            return match polygon_input(poly, input) {
+                None => polygon_prompt(poly),
+                Some(p @ Some(_)) => self.apply(ctx, p),
+                Some(None) => Step::Done,
+            };
+        }
+        let Some(_) = self.viewport else {
+            let Input::Entity(id, _) = input else { return Step::Done };
+            if !matches!(ctx.doc.entity(id).map(|e| &e.kind), Some(EntityKind::Viewport(v)) if v.id > 1) {
+                ctx.print("The object is not a viewport.");
+                return Step::Done;
+            }
+            self.viewport = Some(id);
+            return Step::Prompt(Prompt::entity("Select clipping object or").keywords(&[("Polygonal", "P"), ("Delete", "D")]));
+        };
+        match input {
+            Input::Keyword(k) if k == "P" => {
+                self.poly = Some(vec![]);
+                polygon_prompt(&[])
+            }
+            Input::Keyword(k) if k == "D" => self.apply(ctx, None),
+            Input::Entity(id, _) if Some(id) != self.viewport => {
+                let Some(poly) = boundary_of(ctx, id) else { return Step::Done };
+                ctx.doc.erase(id);
+                self.apply(ctx, Some(poly))
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.poly.as_ref().filter(|p| !p.is_empty()).map(|p| vec![polygon_ghost(p, cursor)]).unwrap_or_default()
+    }
+}
+
+// ------------------------------------------------------------------ VPLAYER
+
+/// VPLAYER: freezes or thaws layers in some viewports only.
+#[derive(Default)]
+pub struct VplayerCmd {
+    /// "F" freeze, "T" thaw, "R" reset (thaw all the layers).
+    op: Option<String>,
+    /// Layer names (wildcards * and ?) given.
+    layers: Vec<String>,
+    ids: Vec<EntityId>,
+}
+
+/// Whether `name` matches a layer pattern (`*` any text, `?` one character).
+fn layer_matches(pattern: &str, name: &str) -> bool {
+    fn m(p: &[char], n: &[char]) -> bool {
+        match (p.first(), n.first()) {
+            (None, None) => true,
+            (Some('*'), _) => m(&p[1..], n) || (!n.is_empty() && m(p, &n[1..])),
+            (Some('?'), Some(_)) => m(&p[1..], &n[1..]),
+            (Some(a), Some(b)) => a.to_lowercase().eq(b.to_lowercase()) && m(&p[1..], &n[1..]),
+            _ => false,
+        }
+    }
+    let (p, n): (Vec<char>, Vec<char>) = (pattern.trim().chars().collect(), name.chars().collect());
+    m(&p, &n)
+}
+
+impl VplayerCmd {
+    fn apply(&mut self, ctx: &mut Ctx, ids: Vec<EntityId>) -> Step {
+        let names: Vec<String> = ctx.doc.layers.iter().map(|l| l.name.clone()).collect();
+        let chosen: Vec<String> = names.into_iter().filter(|n| self.layers.iter().any(|p| layer_matches(p, n))).collect();
+        let op = self.op.clone().unwrap_or_default();
+        let mut count = 0;
+        for id in ids {
+            let is_vp = matches!(ctx.doc.entity(id).map(|e| &e.kind), Some(EntityKind::Viewport(v)) if v.id > 1);
+            if !is_vp {
+                continue;
+            }
+            count += 1;
+            let chosen = chosen.clone();
+            let op = op.clone();
+            ctx.doc.modify(id, |e| {
+                let EntityKind::Viewport(v) = &mut e.kind else { return };
+                match op.as_str() {
+                    "F" => {
+                        for l in chosen {
+                            if !v.is_frozen(&l) {
+                                v.frozen_layers.push(l);
+                            }
+                        }
+                    }
+                    "T" => v.frozen_layers.retain(|f| !chosen.iter().any(|c| c.eq_ignore_ascii_case(f))),
+                    _ => v.frozen_layers.clear(),
+                }
+            });
+        }
+        ctx.print(smartcad_i18n::tf!("{} viewports changed.", count));
+        Step::Done
+    }
+
+    fn viewports_prompt() -> Step {
+        Step::Prompt(Prompt::select("Select viewports").keywords(&[("All", "A")]))
+    }
+}
+
+impl Command for VplayerCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.vars.paper.is_none() {
+            ctx.print("VPLAYER works in a layout: select a layout tab first.");
+            return Step::Done;
+        }
+        Step::Prompt(Prompt::new("Enter an option", InputMode::Keyword).keywords(&[("Freeze", "F"), ("Thaw", "T"), ("Reset", "R")]))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (&self.op, input) {
+            (None, Input::Keyword(k)) => {
+                let reset = k == "R";
+                self.op = Some(k);
+                if reset {
+                    self.layers = vec!["*".into()];
+                    return Self::viewports_prompt();
+                }
+                Step::Prompt(Prompt::text("Enter layer names (separated by commas, * and ? allowed)"))
+            }
+            (Some(_), Input::Text(t)) if self.layers.is_empty() => {
+                self.layers = t.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                if self.layers.is_empty() {
+                    return Step::Done;
+                }
+                Self::viewports_prompt()
+            }
+            (Some(_), Input::Keyword(k)) if k == "A" => {
+                let all: Vec<EntityId> = ctx.doc.entities().map(|e| e.id).collect();
+                self.apply(ctx, all)
+            }
+            (Some(_), Input::SelectionDone) => {
+                self.ids = ctx.take_selection();
+                let ids = std::mem::take(&mut self.ids);
+                self.apply(ctx, ids)
+            }
+            _ => Step::Done,
+        }
     }
 }

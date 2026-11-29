@@ -119,6 +119,10 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) 
                     out.pair(340, &format!("{l:X}"));
                 }
             } else {
+                if kind == "LAYER" {
+                    // Viewports refer to their frozen layers by handle.
+                    out.pair(5, &format!("{:X}", o.handle));
+                }
                 write_codes(&mut out, o, &name);
             }
         }

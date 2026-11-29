@@ -1095,7 +1095,8 @@ fn viewport(o: &mut Obj, r: &Rec) {
     if r2007() {
         o.d.bs(r.i(61, 5) as i16); // major grid lines
     }
-    o.d.bl(0); // frozen layers
+    let frozen: Vec<u64> = r.all(331).filter_map(|v| u64::from_str_radix(v.trim(), 16).ok()).collect();
+    o.d.bl(frozen.len() as i32);
     o.d.bl(r.i(90, 32864) as i32);
     o.d.t(&r.s(1));
     o.d.rc(r.i(281, 0) as u8);
@@ -1112,7 +1113,10 @@ fn viewport(o: &mut Obj, r: &Rec) {
     if r2007() {
         lighting(&mut o.d);
     }
-    o.h.h(4, 0); // clip boundary
+    for l in &frozen {
+        o.h.h(5, *l);
+    }
+    o.h.h(4, r.h(340)); // clipping boundary
     if !r2004() {
         o.h.h(5, 0); // viewport entity header
     }

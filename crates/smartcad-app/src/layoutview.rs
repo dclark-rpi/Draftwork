@@ -9,9 +9,9 @@
 use crate::app::SmartCadApp;
 use crate::raster::{Raster, RenderCache, Style};
 use crate::view::View;
-use egui::{Color32, Painter, Rect, RichText, Stroke, Ui, vec2};
-use smartcad_core::entity::Layout;
-use smartcad_core::{Document, Entity, EntityKind};
+use egui::{Color32, Painter, Rect, RichText, Stroke, Ui, pos2, vec2};
+use smartcad_core::entity::{Layout, Viewport};
+use smartcad_core::{Document, Entity, EntityId, EntityKind};
 use smartcad_geom::{BBox, Point2};
 use std::borrow::Cow;
 
@@ -319,6 +319,69 @@ fn viewport_view(pv: &View, e: &Entity) -> Option<View> {
     Some(View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr })
 }
 
+/// Entities of the model on the layers frozen in `v`, sorted.
+pub fn frozen_ids(model: &Document, v: &Viewport) -> Vec<EntityId> {
+    if v.frozen_layers.is_empty() {
+        return vec![];
+    }
+    let mut ids: Vec<EntityId> = model.entities().filter(|e| v.is_frozen(&e.layer)).map(|e| e.id).collect();
+    ids.sort();
+    ids
+}
+
+/// The overlay items of the cache, without those of the entities in `skip` (sorted).
+pub fn overlay_except(cache: &RenderCache, skip: &[EntityId]) -> Vec<(u32, u32)> {
+    if skip.is_empty() {
+        return cache.overlay.clone();
+    }
+    cache.overlay.iter().filter(|(e, _)| skip.binary_search(&cache.entries[*e as usize].id).is_err()).copied().collect()
+}
+
+/// Screen rectangle around the outline of a viewport (its clipping polygon or its
+/// rectangle).
+pub fn outline_rect(pv: &View, v: &Viewport) -> Rect {
+    let pts: Vec<egui::Pos2> = v.outline().iter().map(|p| pv.w2s(*p)).collect();
+    Rect::from_points(&pts)
+}
+
+/// Fills a polygon given in screen points (any shape: triangulated).
+pub fn fill_polygon(painter: &Painter, pts: &[egui::Pos2], color: Color32) {
+    let ring: Vec<Point2> = pts.iter().map(|p| Point2::new(p.x as f64, p.y as f64)).collect();
+    fill_rings(painter, &[ring], color);
+}
+
+fn fill_rings(painter: &Painter, rings: &[Vec<Point2>], color: Color32) {
+    let (verts, tris) = smartcad_geom::triangulate::triangulate(rings);
+    let mut mesh = egui::epaint::Mesh::default();
+    for v in &verts {
+        mesh.colored_vertex(pos2(v.x as f32, v.y as f32), color);
+    }
+    for t in &tris {
+        mesh.add_triangle(t[0], t[1], t[2]);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// Covers with `color` the part of the viewport's outline rectangle that is outside
+/// its clipping polygon (the model drawn there is hidden). Nothing for rectangular
+/// viewports.
+pub fn mask_outside_clip(painter: &Painter, pv: &View, v: &Viewport, clip: Rect, color: Color32) {
+    let Some(poly) = v.clip.as_ref().filter(|c| c.len() >= 3) else { return };
+    let a = outline_rect(pv, v).expand(2.0).intersect(clip);
+    if !a.is_positive() {
+        return;
+    }
+    let outer = vec![Point2::new(a.min.x as f64, a.min.y as f64), Point2::new(a.max.x as f64, a.min.y as f64), Point2::new(a.max.x as f64, a.max.y as f64), Point2::new(a.min.x as f64, a.max.y as f64)];
+    let inner: Vec<Point2> = poly
+        .iter()
+        .map(|p| {
+            let s = pv.w2s(*p);
+            Point2::new(s.x as f64, s.y as f64)
+        })
+        .collect();
+    fill_rings(&painter.with_clip_rect(a), &[outer, inner], color);
+}
+
 /// [`draw_viewports`] on the GPU: the model is built once (at the scale of the most
 /// enlarged viewport) and every viewport draws it with its own view.
 #[allow(clippy::too_many_arguments)]
@@ -333,8 +396,16 @@ pub fn draw_viewports_gpu(
     style: Style,
     slot_base: usize,
 ) {
-    let views: Vec<View> = entities.iter().filter_map(|e| viewport_view(pv, e)).collect();
-    let Some(finest) = views.iter().max_by(|a, b| a.scale.total_cmp(&b.scale)) else { return };
+    let mut vps: Vec<(View, &Viewport)> = entities
+        .iter()
+        .filter_map(|e| match &e.kind {
+            EntityKind::Viewport(vp) => Some((viewport_view(pv, e)?, vp)),
+            _ => None,
+        })
+        .collect();
+    // Clipped viewports first: their masks then never hide the other viewports.
+    vps.sort_by_key(|(_, vp)| vp.clip.is_none());
+    let Some(finest) = vps.iter().map(|(v, _)| v).max_by(|a, b| a.scale.total_cmp(&b.scale)) else { return };
     cache.update(model, finest, Some(painter.ctx()));
     // The model seen through viewports changes rarely: the scene follows every change.
     let key = crate::gpu::SceneKey { generation: cache.generation, lineweight: style.lineweight, light_bg: style.light_bg, mask: style.mask };
@@ -344,17 +415,27 @@ pub fn draw_viewports_gpu(
     }
     let Some(s) = scene.0.clone() else { return };
     let ppp = painter.ctx().pixels_per_point();
-    for (i, mv) in views.iter().enumerate() {
-        let clipped = painter.with_clip_rect(mv.rect.intersect(clip));
+    for (i, (mv, vp)) in vps.iter().enumerate() {
+        let area = outline_rect(pv, vp);
+        let clipped = painter.with_clip_rect(area.intersect(clip));
         let raster = Raster::new(&clipped, mv, style);
-        raster.draw_images(cache);
-        clipped.add(crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i)).shape(mv.rect));
-        raster.draw_overlay(cache, &cache.overlay);
+        let frozen = frozen_ids(model, vp);
+        raster.draw_images(cache, &frozen);
+        let mut draw = crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i));
+        if !frozen.is_empty() {
+            draw = draw.hide(std::sync::Arc::new(s.parts_of(&frozen)));
+        }
+        clipped.add(draw.shape(area));
+        raster.draw_overlay(cache, &overlay_except(cache, &frozen));
+        mask_outside_clip(painter, pv, vp, clip, style.mask);
     }
 }
 
 /// Draws the model seen through the viewports among `entities`.
 pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: &Document, cache: &mut RenderCache, clip: Rect, style: Style) {
+    // Clipped viewports first (see `draw_viewports_gpu`).
+    let mut entities: Vec<&Entity> = entities.iter().collect();
+    entities.sort_by_key(|e| !matches!(&e.kind, EntityKind::Viewport(v) if v.clip.is_some()));
     for e in entities {
         let EntityKind::Viewport(vp) = &e.kind else { continue };
         if vp.id <= 1 || vp.width <= 0.0 || vp.height <= 0.0 {
@@ -363,10 +444,11 @@ pub fn draw_viewports(painter: &Painter, pv: &View, entities: &[Entity], model: 
         let c = vp.corners();
         let vr = Rect::from_two_pos(pv.w2s(c[0]), pv.w2s(c[2]));
         let mv = View { center: vp.view_center, scale: pv.scale * vp.scale(), rect: vr };
-        let clipped = painter.with_clip_rect(vr.intersect(clip));
+        let clipped = painter.with_clip_rect(outline_rect(pv, vp).intersect(clip));
         cache.update(model, &mv, None);
-        Raster::new(&clipped, &mv, style).draw_cache(cache, &[]);
+        Raster::new(&clipped, &mv, style).draw_cache(cache, &frozen_ids(model, vp));
         cache.invalidate();
+        mask_outside_clip(painter, pv, vp, clip, style.mask);
     }
 }
 

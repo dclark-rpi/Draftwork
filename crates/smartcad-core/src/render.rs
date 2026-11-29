@@ -401,10 +401,7 @@ impl Document {
             }
             // The overall paper space viewport (id 1) is the sheet itself: not drawn.
             EntityKind::Viewport(v) if v.id <= 1 => {}
-            EntityKind::Viewport(v) => {
-                let c = v.corners();
-                push(Prim::Path { pts: c.to_vec(), closed: true, width: 0.0 }, None)
-            }
+            EntityKind::Viewport(v) => push(Prim::Path { pts: v.outline(), closed: true, width: 0.0 }, None),
             EntityKind::XLine(x) => {
                 push(Prim::Infinite { base: x.base, dir: x.direction, ray: x.ray }, pattern)
             }

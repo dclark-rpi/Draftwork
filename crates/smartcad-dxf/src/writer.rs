@@ -19,6 +19,8 @@ struct W {
     image_reactors: Vec<(u64, u64)>,
     /// Multiline styles (STANDARD first) and their handles.
     mline_styles: Vec<(MLineStyle, u64)>,
+    /// Layer handles by upper-case name (layers frozen in viewports).
+    layer_handles: std::collections::HashMap<String, u64>,
 }
 
 struct ImageDefOut {
@@ -31,7 +33,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![] }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default() }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -132,7 +134,7 @@ fn plan_layouts(w: &mut W, doc: &Document) -> LayoutsOut {
             if !entities.iter().any(|e| matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)) {
                 let (pw, ph) = (layout.paper_width, layout.paper_height);
                 let c = Point2::new(pw / 2.0, ph / 2.0);
-                let overall = Viewport { center: c, width: pw, height: ph, view_center: c, view_height: ph, id: 1 };
+                let overall = Viewport { center: c, width: pw, height: ph, view_center: c, view_height: ph, id: 1, ..Default::default() };
                 entities.insert(0, Entity::new(overall));
             }
             PaperOut { layout, block, record, handle: w.next_handle(), active: is_active, entities }
@@ -541,7 +543,8 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     let layers: Vec<_> = doc.layers.iter().collect();
     table_start(w, "LAYER", hd::LAYER_TABLE, layers.len());
     for l in layers {
-        record_start(w, "LAYER", hd::LAYER_TABLE, "AcDbLayerTableRecord");
+        let lh = record_start(w, "LAYER", hd::LAYER_TABLE, "AcDbLayerTableRecord");
+        w.layer_handles.insert(l.name.to_uppercase(), lh);
         w.s(2, &l.name);
         let flags = (l.frozen as i32) | ((l.locked as i32) << 2);
         w.pair(70, flags);
@@ -1029,6 +1032,19 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             }
         }
         EntityKind::Viewport(v) => {
+            // A clipped viewport: its boundary is a closed polyline it refers to.
+            let clip = v.clip.as_ref().filter(|c| c.len() >= 3).map(|c| {
+                let h = entity_head(w, "LWPOLYLINE", e, owner);
+                w.pair(100, "AcDbPolyline");
+                w.pair(90, c.len());
+                w.pair(70, 1);
+                w.f(43, 0.0);
+                for p in c {
+                    w.f(10, p.x);
+                    w.f(20, p.y);
+                }
+                h
+            });
             entity_head(w, "VIEWPORT", e, owner);
             w.pair(100, "AcDbViewport");
             w.pt(10, v.center);
@@ -1057,7 +1073,15 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.f(50, 0.0);
             w.f(51, 0.0);
             w.pair(72, 1000);
-            w.pair(90, 32864);
+            for l in &v.frozen_layers {
+                if let Some(h) = w.layer_handles.get(&l.to_uppercase()).copied() {
+                    w.h(331, h);
+                }
+            }
+            w.pair(90, 32864 | if clip.is_some() { 0x10000 } else { 0 });
+            if let Some(h) = clip {
+                w.h(340, h);
+            }
             w.pair(1, "");
             w.pair(281, 0);
             w.pair(71, 1);
@@ -1705,7 +1729,7 @@ WIPEOUT
         let mut d = sample();
         let mut paper = |block: &str, text: &str| {
             let mut b = Block::new(block, Point2::ZERO);
-            b.entities.push(Entity::new(Viewport { center: Point2::new(100.0, 80.0), width: 150.0, height: 100.0, view_center: Point2::new(5.0, 5.0), view_height: 50.0, id: 2 }));
+            b.entities.push(Entity::new(Viewport { center: Point2::new(100.0, 80.0), width: 150.0, height: 100.0, view_center: Point2::new(5.0, 5.0), view_height: 50.0, id: 2, ..Default::default() }));
             b.entities.push(Entity::new(Text::new(Point2::new(10.0, 10.0), 3.5, text)));
             d.insert_block(b);
         };

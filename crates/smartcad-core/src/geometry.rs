@@ -71,6 +71,22 @@ pub fn polyline_curves(pl: &Polyline) -> Vec<Curve> {
 }
 
 /// Points of an ellipse (or elliptical arc).
+/// The outline of a closed curve entity as a polygon (clipping boundaries of
+/// viewports): polylines, circles, ellipses and splines.
+pub fn closed_outline(kind: &EntityKind, tol: f64) -> Option<Vec<Point2>> {
+    let mut pts = match kind {
+        EntityKind::Polyline(p) => polyline_points(p, tol),
+        EntityKind::Circle(c) => smartcad_geom::tessellate_arc(c.center, c.radius, 0.0, TAU, tol),
+        EntityKind::Ellipse(e) => ellipse_points(e, tol),
+        EntityKind::Spline(s) => spline_points(s),
+        _ => return None,
+    };
+    while pts.len() > 3 && pts.first().zip(pts.last()).is_some_and(|(a, b)| a.approx_eq(*b, 1e-9)) {
+        pts.pop();
+    }
+    (pts.len() >= 3).then_some(pts)
+}
+
 pub fn ellipse_points(e: &Ellipse, tol: f64) -> Vec<Point2> {
     let sweep = if e.is_full() { TAU } else { ccw_sweep(e.start_param, e.end_param) };
     let n = arc_segments(e.major_axis.length(), sweep, tol).max(8);
@@ -350,6 +366,9 @@ impl EntityKind {
                 v.center = t.apply(v.center);
                 v.width *= s;
                 v.height *= s;
+                if let Some(c) = &mut v.clip {
+                    c.iter_mut().for_each(|p| *p = t.apply(*p));
+                }
             }
             EntityKind::Table(tb) => {
                 tb.insert = t.apply(tb.insert);
@@ -440,8 +459,9 @@ impl EntityKind {
             EntityKind::Leader(l) => points_to_segments(&l.vertices),
             EntityKind::Table(t) => t.grid_lines().into_iter().map(|[a, b]| Curve::Segment { a, b }).collect(),
             EntityKind::Viewport(v) => {
-                let c = v.corners();
-                points_to_segments(&[c[0], c[1], c[2], c[3], c[0]])
+                let mut c = v.outline();
+                c.push(c[0]);
+                points_to_segments(&c)
             }
             EntityKind::Point(_)
             | EntityKind::Text(_)
@@ -581,7 +601,7 @@ impl EntityKind {
             EntityKind::XLine(x) => out.push((SnapKind::Endpoint, x.base)),
             EntityKind::Viewport(v) if v.id <= 1 => {}
             EntityKind::Viewport(v) => {
-                for c in v.corners() {
+                for c in v.outline() {
                     out.push((SnapKind::Endpoint, c));
                 }
             }

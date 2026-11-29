@@ -77,6 +77,8 @@ pub fn default_registry() -> Registry {
         cmd!("CAL", [], "Command line calculator", CalCmd),
         cmd!("QSELECT", [], "Quick selection by object type and property", RequestCmd(Request::QuickSelect)),
         cmd!("MVIEW", ["MV"], "Creates a layout viewport", MviewCmd::default()),
+        cmd!("VPCLIP", [], "Clips a layout viewport by an object or a polygon", VpclipCmd::default()),
+        cmd!("VPLAYER", [], "Freezes or thaws layers in layout viewports", VplayerCmd::default()),
         cmd!("DIMSCALE", ["DIMSCA"], "Overall scale of the current dimension style", DimVarCmd(DimVar::Scale)),
         cmd!("DIMTXT", [], "Text height of the current dimension style", DimVarCmd(DimVar::TextHeight)),
         cmd!("DIMASZ", [], "Arrow size of the current dimension style", DimVarCmd(DimVar::ArrowSize)),
@@ -474,7 +476,7 @@ mod tests {
         h.type_("10,10");
         h.type_("210,110");
         let vp = h.d.entities().find_map(|e| match &e.kind {
-            EntityKind::Viewport(v) => Some(*v),
+            EntityKind::Viewport(v) => Some(v.clone()),
             _ => None,
         });
         let vp = vp.expect("viewport created");
@@ -483,6 +485,75 @@ mod tests {
         assert!(vp.view_center.approx_eq(Point2::new(500.0, 250.0), 1e-9));
         // 200 mm wide for 1000 units: 1:5 with the 5% margin.
         assert!((vp.scale() - 0.2 * 0.95).abs() < 1e-9);
+    }
+
+    fn paper(h: &mut H) {
+        h.e.vars.paper = Some(crate::PaperInfo { width: 420.0, height: 297.0, model_extents: smartcad_geom::BBox::new(Point2::ZERO, Point2::new(1000.0, 500.0)) });
+    }
+
+    fn viewport(h: &H) -> (smartcad_core::EntityId, smartcad_core::Viewport) {
+        h.d.entities()
+            .find_map(|e| match &e.kind {
+                EntityKind::Viewport(v) => Some((e.id, v.clone())),
+                _ => None,
+            })
+            .expect("viewport")
+    }
+
+    #[test]
+    fn mview_polygonal() {
+        let mut h = H::new();
+        paper(&mut h);
+        for t in ["MVIEW", "P", "10,10", "110,10", "60,90", "C"] {
+            h.type_(t);
+        }
+        let (_, vp) = viewport(&h);
+        assert_eq!(vp.clip.as_ref().map(|c| c.len()), Some(3));
+        assert!(vp.center.approx_eq(Point2::new(60.0, 50.0), 1e-9));
+        assert!((vp.width - 100.0).abs() < 1e-9 && (vp.height - 80.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn vpclip_keeps_the_model_in_place() {
+        let mut h = H::new();
+        paper(&mut h);
+        for t in ["MVIEW", "10,10", "410,290", "CIRCLE", "300,150", "50"] {
+            h.type_(t);
+        }
+        let (id, before) = viewport(&h);
+        let at = |v: &smartcad_core::Viewport| v.view_center + (Point2::new(300.0, 150.0) - v.center) / v.scale();
+        h.type_("VPCLIP");
+        h.click(10.0, 100.0);
+        h.click(350.0, 150.0);
+        let after = match &h.d.entity(id).unwrap().kind {
+            EntityKind::Viewport(v) => v.clone(),
+            _ => panic!(),
+        };
+        assert!(after.clip.is_some(), "{:?}", h.e.history);
+        // The circle became the boundary; the model point under (300, 150) is the same.
+        assert!(!h.d.entities().any(|e| matches!(e.kind, EntityKind::Circle(_))));
+        assert!(at(&before).approx_eq(at(&after), 1e-6));
+        assert!((after.width - 100.0).abs() < 0.1);
+        h.type_("VPCLIP");
+        h.click(350.0, 150.0);
+        h.type_("D");
+        assert!(viewport(&h).1.clip.is_none());
+    }
+
+    #[test]
+    fn vplayer_freezes_and_thaws() {
+        let mut h = H::new();
+        paper(&mut h);
+        h.d.ensure_layer("MASKS");
+        h.d.ensure_layer("TEXTS");
+        for t in ["MVIEW", "10,10", "210,110", "VPLAYER", "F", "mask*", "A"] {
+            h.type_(t);
+        }
+        assert_eq!(viewport(&h).1.frozen_layers, ["MASKS"]);
+        for t in ["VPLAYER", "T", "masks", "A"] {
+            h.type_(t);
+        }
+        assert!(viewport(&h).1.frozen_layers.is_empty());
     }
 
     #[test]

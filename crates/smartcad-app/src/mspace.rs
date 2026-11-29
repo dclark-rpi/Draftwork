@@ -26,6 +26,11 @@ pub struct MSpace {
 }
 
 impl MSpace {
+    /// The viewport being edited.
+    pub fn active_viewport(&self) -> Option<Viewport> {
+        self.viewport()
+    }
+
     fn viewport(&self) -> Option<Viewport> {
         match self.paper.entity(self.viewport).map(|e| &e.kind) {
             Some(EntityKind::Viewport(v)) => Some(v.clone()),
@@ -33,11 +38,10 @@ impl MSpace {
         }
     }
 
-    /// Screen rectangle of the active viewport.
+    /// Screen rectangle of the active viewport (around its clipping polygon, if any).
     pub fn screen_rect(&self) -> Option<Rect> {
         let v = self.viewport()?;
-        let c = v.corners();
-        Some(Rect::from_two_pos(self.paper_view.w2s(c[0]), self.paper_view.w2s(c[2])))
+        Some(crate::layoutview::outline_rect(&self.paper_view, &v))
     }
 }
 
@@ -77,9 +81,9 @@ impl SmartCadApp {
         }
         let vps = model_viewports(&self.doc);
         let pick = match at {
-            Some(p) => vps.iter().rev().find(|(_, v)| {
-                let c = v.corners();
-                BBox::from_points(c).contains_point(p)
+            Some(p) => vps.iter().rev().find(|(_, v)| match &v.clip {
+                Some(poly) if poly.len() >= 3 => smartcad_core::document::point_in_polygon(p, poly),
+                _ => BBox::from_points(v.corners()).contains_point(p),
             }),
             None => vps.first(),
         };
@@ -196,9 +200,10 @@ pub fn draw_background(app: &mut SmartCadApp, painter: &Painter) {
     Raster::new(&faded, &pv, style).draw_entities(&ms.paper, &paper, None);
     painter.rect_filled(rect, 0.0, Color32::from_white_alpha(70));
     // The active viewport: white inside, thick accent frame.
-    if let Some(vr) = ms.screen_rect() {
-        painter.rect_filled(vr, 0.0, Color32::WHITE);
-        painter.rect_stroke(vr, 0.0, Stroke::new(2.0, crate::theme::ACCENT), egui::StrokeKind::Outside);
+    if let Some(v) = ms.viewport() {
+        let pts: Vec<egui::Pos2> = v.outline().iter().map(|p| pv.w2s(*p)).collect();
+        crate::layoutview::fill_polygon(painter, &pts, Color32::WHITE);
+        painter.add(egui::Shape::closed_line(pts, Stroke::new(2.0, crate::theme::ACCENT)));
     }
 }
 
@@ -209,7 +214,7 @@ mod tests {
 
     #[test]
     fn derived_view_puts_the_viewport_centre_under_its_frame() {
-        let v = Viewport { center: Point2::new(100.0, 80.0), width: 160.0, height: 100.0, view_center: Point2::new(500.0, 250.0), view_height: 400.0, id: 2 };
+        let v = Viewport { center: Point2::new(100.0, 80.0), width: 160.0, height: 100.0, view_center: Point2::new(500.0, 250.0), view_height: 400.0, id: 2, ..Default::default() };
         let paper_view = View { center: Point2::new(210.0, 148.5), scale: 2.0, rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 700.0)) };
         let mv = derived_view(&v, &paper_view, paper_view.rect);
         // The model point shown at the viewport's centre is its view centre.

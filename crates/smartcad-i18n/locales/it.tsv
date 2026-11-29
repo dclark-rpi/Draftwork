@@ -977,6 +977,26 @@ kw	Fit	Adatta	A
 str	Invalid viewport size.	Dimensione della finestra non valida.
 str	Viewport created (scale 1:{}).	Finestra creata (scala 1:{}).
 str	MVIEW works in a layout: select a layout tab first.	MVISTA funziona in un layout: selezionare prima una scheda di layout.
+cmd	VPCLIP	CLIPFIN	
+cmd	VPLAYER	LAYERFIN	
+str	Clips a layout viewport by an object or a polygon	Ritaglia una finestra di layout con un oggetto o un poligono
+str	Freezes or thaws layers in layout viewports	Congela o scongela layer nelle finestre di layout
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	L'oggetto deve essere una polilinea chiusa, un cerchio, un'ellisse o una spline.
+str	Select object to clip viewport	Selezionare oggetto per ritagliare la finestra
+str	Viewport clipping removed.	Ritaglio della finestra rimosso.
+str	Viewport clipped.	Finestra ritagliata.
+str	VPCLIP works in a layout: select a layout tab first.	CLIPFIN funziona in un layout: selezionare prima una scheda di layout.
+str	VPLAYER works in a layout: select a layout tab first.	LAYERFIN funziona in un layout: selezionare prima una scheda di layout.
+str	Select viewport to clip	Selezionare la finestra da ritagliare
+str	The object is not a viewport.	L'oggetto non è una finestra.
+str	Select clipping object or	Selezionare l'oggetto di ritaglio o
+str	{} viewports changed.	{} finestre modificate.
+str	Select viewports	Selezionare le finestre
+str	Enter layer names (separated by commas, * and ? allowed)	Digitare i nomi dei layer (separati da virgole, * e ? ammessi)
+kw	Delete	Elimina	E
+kw	Freeze	Congela	C
+kw	Thaw	Scongela	S
+kw	Reset	Ripristina	R
 str	Layout "{}" created.	Layout "{}" creato.
 str	Layout "{}" deleted.	Layout "{}" eliminato.
 str	Invalid or already existing layout name.	Nome di layout non valido o già esistente.

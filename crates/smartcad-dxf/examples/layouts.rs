@@ -31,7 +31,7 @@ fn main() {
     d.add(Entity::new(ins));
     for (block, text, vp_w, vp_h) in [("*Paper_Space", "Sheet A", 380.0, 250.0), ("*Paper_Space0", "Sheet B", 180.0, 250.0)] {
         let mut b = Block::new(block, Point2::ZERO);
-        b.entities.push(Entity::new(Viewport { center: Point2::new(20.0 + vp_w / 2.0, 20.0 + vp_h / 2.0), width: vp_w, height: vp_h, view_center: Point2::new(50.0, 25.0), view_height: 80.0, id: 2 }));
+        b.entities.push(Entity::new(Viewport { center: Point2::new(20.0 + vp_w / 2.0, 20.0 + vp_h / 2.0), width: vp_w, height: vp_h, view_center: Point2::new(50.0, 25.0), view_height: 80.0, id: 2, ..Default::default() }));
         b.entities.push(Entity::new(Text::new(Point2::new(20.0, 10.0), 3.5, text)));
         d.insert_block(b);
     }

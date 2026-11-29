@@ -523,18 +523,32 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
         }
     }
     let raster = Raster::new(painter, &app.view, style);
+    // Layers frozen in the active viewport (sorted ids of their entities).
+    let frozen = app.mspace.as_ref().and_then(|m| m.active_viewport()).map(|v| crate::layoutview::frozen_ids(&app.doc, &v)).unwrap_or_default();
     let grip_entity: Vec<_> = app.grip.map(|g| g.id).into_iter().collect();
     let ppp = painter.ctx().pixels_per_point();
     match app.scene.as_ref().filter(|_| app.gpu) {
         Some(scene) => {
-            raster.draw_images(&app.cache);
-            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(app.hidden.clone()).shape(rect));
+            raster.draw_images(&app.cache, &frozen);
+            // Layers frozen in the active viewport are hidden too.
+            let hidden = if frozen.is_empty() {
+                app.hidden.clone()
+            } else {
+                let mut h = (*app.hidden).clone();
+                h.extend(scene.parts_of(&frozen));
+                std::sync::Arc::new(h)
+            };
+            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(hidden).shape(rect));
             if let Some(d) = &app.delta {
                 painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).shape(rect));
             }
-            raster.draw_overlay(&app.cache, &app.cache.overlay);
+            raster.draw_overlay(&app.cache, &crate::layoutview::overlay_except(&app.cache, &frozen));
         }
-        None => raster.draw_cache(&app.cache, &[]),
+        None => raster.draw_cache(&app.cache, &frozen),
+    }
+    // A clipped active viewport: the model outside its polygon is covered by the sheet.
+    if let Some((ms, vp)) = app.mspace.as_ref().and_then(|m| Some((m, m.active_viewport()?))) {
+        crate::layoutview::mask_outside_clip(painter, &ms.paper_view, &vp, rect, Color32::WHITE);
     }
 
     // Highlights: the lines on the GPU (cheap even for the whole drawing), the

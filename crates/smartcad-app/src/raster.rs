@@ -403,10 +403,14 @@ impl<'a> Raster<'a> {
         }
     }
 
-    /// Draws the raster images of the cache that are in view (below the GPU scene).
-    pub fn draw_images(&self, cache: &RenderCache) {
+    /// Draws the raster images of the cache that are in view (below the GPU scene),
+    /// except those of the entities in `skip` (sorted).
+    pub fn draw_images(&self, cache: &RenderCache, skip: &[EntityId]) {
         for &(e, i) in &cache.images {
             let c = &cache.entries[e as usize];
+            if skip.binary_search(&c.id).is_ok() {
+                continue;
+            }
             if c.bbox.is_empty() || c.bbox.intersects(&self.vb) {
                 self.item(&c.items[i as usize], None, 0.0);
             }
@@ -450,13 +454,13 @@ impl<'a> Raster<'a> {
         self.painter.add(Shape::mesh(mesh));
     }
 
-    /// Draws the whole cache.
+    /// Draws the whole cache, except the entities in `skip` (sorted).
     pub fn draw_cache(&self, cache: &RenderCache, skip: &[EntityId]) {
         for c in &cache.entries {
             if !c.bbox.is_empty() && !c.bbox.intersects(&self.vb) && !c.items.iter().any(|i| matches!(i.prim, Prim::Infinite { .. })) {
                 continue;
             }
-            if skip.contains(&c.id) {
+            if skip.binary_search(&c.id).is_ok() {
                 continue;
             }
             // Level of detail: sub-pixel entities become a dot (or are skipped).
