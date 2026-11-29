@@ -43,8 +43,40 @@ const MAX_DASHES: usize = 20_000;
 struct Seg {
     a: [f32; 2],
     b: [f32; 2],
+    /// The points before `a` and after `b` in the polyline (`a` and `b` themselves
+    /// at its ends): the ends of the quad are cut along the bisectors, so that
+    /// the segments of a polyline meet edge to edge, without overlapping (their
+    /// antialiased edges would add up into brighter dots) nor gaps.
+    prev: [f32; 2],
+    next: [f32; 2],
     color: [u8; 4],
     width: [f32; 2],
+}
+
+/// Adds the segments of a polyline (repeated points dropped; closed: the last
+/// segment goes back to the first point).
+fn push_line(segs: &mut Vec<Seg>, pts: impl Iterator<Item = [f32; 2]>, closed: bool, color: [u8; 4], width: [f32; 2]) {
+    let mut p: Vec<[f32; 2]> = Vec::new();
+    for q in pts {
+        if p.last() != Some(&q) {
+            p.push(q);
+        }
+    }
+    if closed && p.len() > 2 && p.first() == p.last() {
+        p.pop();
+    }
+    let n = p.len();
+    if n < 2 {
+        return;
+    }
+    let closed = closed && n > 2;
+    let count = if closed { n } else { n - 1 };
+    for i in 0..count {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        let prev = if i > 0 { p[i - 1] } else if closed { p[n - 1] } else { a };
+        let next = if i + 2 < n || closed { p[(i + 2) % n] } else { b };
+        segs.push(Seg { a, b, prev, next, color, width });
+    }
 }
 
 /// A glyph: quad (lower-left corner and sides, relative to the scene origin) and
@@ -101,7 +133,7 @@ impl ShxLib {
         }
         let start = self.segs.len() as u32;
         for st in &g.strokes {
-            for k in st.windows(2) {
+            for k in st.windows(2).filter(|k| k[0] != k[1]) {
                 self.segs.push([k[0].x as f32, k[0].y as f32, k[1].x as f32, k[1].y as f32]);
             }
         }
@@ -294,22 +326,15 @@ impl Scene {
                                     if d.len() == 2 && d[0] == d[1] {
                                         // A dot of the linetype.
                                         let p = rel(&d[0]);
-                                        s.segs.push(Seg { a: p, b: p, color, width: [w[0] * 1.2, 0.0] });
+                                        s.segs.push(Seg { a: p, b: p, prev: p, next: p, color, width: [w[0] * 1.2, 0.0] });
                                     } else {
-                                        for k in d.windows(2) {
-                                            s.segs.push(Seg { a: rel(&k[0]), b: rel(&k[1]), color, width: w });
-                                        }
+                                        push_line(&mut s.segs, d.iter().map(rel), false, color, w);
                                     }
                                 }
                             }
-                            None => {
-                                for k in pts.windows(2) {
-                                    s.segs.push(Seg { a: rel(&k[0]), b: rel(&k[1]), color, width: w });
-                                }
-                                if *closed && pts.len() > 2 {
-                                    s.segs.push(Seg { a: rel(&pts[pts.len() - 1]), b: rel(&pts[0]), color, width: w });
-                                }
-                            }
+                            // Zero length segments (a circle repeats its first point, a
+                            // closed polyline may too) would be drawn as dots: dropped.
+                            None => push_line(&mut s.segs, pts.iter().map(rel), *closed, color, w),
                         }
                         s.push_run(0, start, s.segs.len());
                     }
@@ -366,9 +391,7 @@ impl Scene {
                         } else {
                             let start = s.segs.len();
                             for pts in t.paths() {
-                                for k in pts.windows(2) {
-                                    s.segs.push(Seg { a: rel(&k[0]), b: rel(&k[1]), color, width: [width, 0.0] });
-                                }
+                                push_line(&mut s.segs, pts.iter().map(rel), false, color, [width, 0.0]);
                             }
                             s.push_run(0, start, s.segs.len());
                         }
@@ -489,8 +512,9 @@ struct SegOut {
 @vertex
 fn vs_seg(@builtin(vertex_index) vi: u32,
           @location(0) a: vec2<f32>, @location(1) b: vec2<f32>,
-          @location(2) color: vec4<f32>, @location(3) w: vec2<f32>) -> SegOut {
-    return seg_vertex(vi, a, b, color, w);
+          @location(2) prev: vec2<f32>, @location(3) next: vec2<f32>,
+          @location(4) color: vec4<f32>, @location(5) w: vec2<f32>) -> SegOut {
+    return seg_vertex(vi, a, b, prev, next, color, w);
 }
 
 struct ShxChar {
@@ -511,10 +535,22 @@ fn vs_shx(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @loc
     let s = shx_segs[c.glyph + ii - c.first];
     let a = c.o + c.ax * s.x + c.ay * s.y;
     let b = c.o + c.ax * s.z + c.ay * s.w;
-    return seg_vertex(vi, a, b, unpack4x8unorm(c.color), vec2<f32>(c.width, 0.0));
+    return seg_vertex(vi, a, b, a, b, unpack4x8unorm(c.color), vec2<f32>(c.width, 0.0));
 }
 
-fn seg_vertex(vi: u32, a: vec2<f32>, b: vec2<f32>, color: vec4<f32>, w: vec2<f32>) -> SegOut {
+// Offset of a corner at a joint: along the bisector of the two normals, as far as
+// to stay `reach` from both lines (limited for very sharp turns).
+fn miter(n: vec2<f32>, other: vec2<f32>, reach: f32) -> vec2<f32> {
+    var m = n + other;
+    let ml = length(m);
+    if (ml < 0.001) {
+        return n * reach;
+    }
+    m = m / ml;
+    return m * reach / max(dot(m, n), 0.25);
+}
+
+fn seg_vertex(vi: u32, a: vec2<f32>, b: vec2<f32>, prev: vec2<f32>, next: vec2<f32>, color: vec4<f32>, w: vec2<f32>) -> SegOut {
     let sa = to_pt(a);
     let sb = to_pt(b);
     var dir = sb - sa;
@@ -528,17 +564,29 @@ fn seg_vertex(vi: u32, a: vec2<f32>, b: vec2<f32>, color: vec4<f32>, w: vec2<f32
     let width = max(w.x, w.y * u.scale) + u.extra;
     let half = width * 0.5;
     let reach = half + u.feather;
-    // Thick lines get square caps so that the segments of a polyline join.
-    var ext = u.feather;
+    // Thin lines end exactly at their end points: extended, the antialiased edges
+    // of two segments of a polyline or circle would overlap at every joint and
+    // show as brighter dots. Thick lines get square caps so that the segments join.
+    var ext = 0.0;
     if (width > 1.5 || len < 0.000001) {
         ext = reach;
     }
     let side = select(-1.0, 1.0, (vi & 1u) == 1u);
-    var p = sa - dir * ext;
+    var p = sa - dir * ext + n * side * reach;
     if ((vi & 2u) == 2u) {
-        p = sb + dir * ext;
+        p = sb + dir * ext + n * side * reach;
+        let dn = to_pt(next) - sb;
+        if (length(dn) > 0.000001 && len > 0.000001) {
+            let d1 = normalize(dn);
+            p = sb + miter(n, vec2<f32>(-d1.y, d1.x), reach) * side;
+        }
+    } else {
+        let dp = sa - to_pt(prev);
+        if (length(dp) > 0.000001 && len > 0.000001) {
+            let d0 = normalize(dp);
+            p = sa + miter(n, vec2<f32>(-d0.y, d0.x), reach) * side;
+        }
     }
-    p = p + n * side * reach;
     var o: SegOut;
     o.pos = to_clip(p);
     o.color = color;
@@ -782,7 +830,7 @@ pub fn init(cc: &eframe::CreationContext<'_>) -> bool {
             cache: None,
         })
     };
-    let seg_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Unorm8x4, 3 => Float32x2];
+    let seg_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Unorm8x4, 5 => Float32x2];
     let seg_pipe = pipeline(
         "vs_seg",
         "fs_seg",
