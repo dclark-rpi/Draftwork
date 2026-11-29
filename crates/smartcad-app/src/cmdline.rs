@@ -10,15 +10,13 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
         .resizable(false)
         .frame(Frame::NONE.fill(c.panel).inner_margin(Margin::symmetric(8, 4)))
         .show(ui, |ui| {
-            // Recent history.
+            // Recent history: only the lines there are (no empty space when there
+            // are none), up to the lines set in the options.
             let n = app.settings.cmdline_lines;
             let hist = &app.engine.history;
             let start = hist.len().saturating_sub(n);
             for line in &hist[start..] {
                 ui.label(RichText::new(line).size(12.5).color(c.text_dim).monospace());
-            }
-            for _ in hist.len()..n {
-                ui.label(RichText::new(" ").size(12.5).monospace());
             }
             Frame::NONE.fill(c.input_bg).inner_margin(Margin::symmetric(6, 3)).corner_radius(2.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
