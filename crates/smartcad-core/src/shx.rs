@@ -149,7 +149,8 @@ impl ShxFont {
             self.ensure(&mut cache, c as u32);
         }
         let q = cache.get('?' as u32).and_then(|g| g.as_deref());
-        let glyphs: Vec<Option<&Glyph>> = text.chars().map(|c| cache.get(c as u32).and_then(|g| g.as_deref()).or(q)).collect();
+        // A missing space only advances (it is not a missing character to show).
+        let glyphs: Vec<Option<&Glyph>> = text.chars().map(|c| cache.get(c as u32).and_then(|g| g.as_deref()).or(if c.is_whitespace() { None } else { q })).collect();
         f(&glyphs)
     }
 
@@ -497,7 +498,7 @@ pub fn layout(font: &ShxFont, text: &str, height: f64, width_factor: f64) -> (Ve
     let mut x = 0.0;
     let mut out = vec![];
     for c in text.chars() {
-        let g = font.glyph(c).or_else(|| font.glyph('?'));
+        let g = font.glyph(c).or_else(|| if c.is_whitespace() { None } else { font.glyph('?') });
         if let Some(g) = g {
             for st in &g.strokes {
                 out.push(st.iter().map(|p| Point2::new(x + p.x * s * width_factor, p.y * s)).collect());

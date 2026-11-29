@@ -575,14 +575,17 @@ fn seg_vertex(vi: u32, a: vec2<f32>, b: vec2<f32>, prev: vec2<f32>, next: vec2<f
     var p = sa - dir * ext + n * side * reach;
     if ((vi & 2u) == 2u) {
         p = sb + dir * ext + n * side * reach;
+        // A joint only when the next point is another point: compared as stored
+        // (the same point transformed twice may differ in the last bits, and a
+        // direction taken from that noise would collapse the quad).
         let dn = to_pt(next) - sb;
-        if (length(dn) > 0.000001 && len > 0.000001) {
+        if (any(next != b) && length(dn) > 0.01 && len > 0.000001) {
             let d1 = normalize(dn);
             p = sb + miter(n, vec2<f32>(-d1.y, d1.x), reach) * side;
         }
     } else {
         let dp = sa - to_pt(prev);
-        if (length(dp) > 0.000001 && len > 0.000001) {
+        if (any(prev != a) && length(dp) > 0.01 && len > 0.000001) {
             let d0 = normalize(dp);
             p = sa + miter(n, vec2<f32>(-d0.y, d0.x), reach) * side;
         }
