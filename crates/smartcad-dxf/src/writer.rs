@@ -3,7 +3,7 @@
 use crate::encoding::encode_text;
 use smartcad_core::entity::*;
 use smartcad_core::{Block, Color, Document, LineWeight};
-use smartcad_geom::{Affine2, Point2, ccw_sweep, rad_to_deg};
+use smartcad_geom::{Point2, ccw_sweep, rad_to_deg};
 use std::fmt::Write as _;
 
 struct W {
@@ -253,30 +253,27 @@ pub fn write_string_apart(doc: &Document) -> (String, PolyVertices) {
 
 fn write(doc: &Document, mut w: W) -> W {
     let doc = &*doc.without_xref_contents();
+    let doc = &*doc.with_baked_dimensions();
 
     // Blocks to write: user blocks + dimensions (with transforms applied).
     let mut blocks: Vec<Block> = doc.blocks().cloned().collect();
-    let mut dim_blocks: Vec<(EntityId, String)> = Vec::new();
-    let mut anon = 0;
-    for e in doc.entities() {
-        if let EntityKind::Dimension(d) = &e.kind {
-            if d.block_transform != Affine2::IDENTITY {
-                if let Some(b) = doc.block(&d.block) {
-                    anon += 1;
-                    let name = format!("*D{}", 9000 + anon);
-                    let mut nb = Block::new(&name, b.base);
-                    nb.entities = b.entities.iter().map(|x| x.transformed(&d.block_transform)).collect();
-                    blocks.push(nb);
-                    dim_blocks.push((e.id, name));
-                }
-            }
-        }
-    }
     // Tables: graphics in an anonymous block (AutoCAD shows them as a block), the
     // data in SMARTCAD xdata of the INSERT. Table blocks of a previous save that are
     // no longer used are dropped.
-    let used = doc.used_blocks();
-    blocks.retain(|b| !(b.name.to_uppercase().starts_with("*T") && !used.contains(&b.name.to_uppercase())));
+    // So are the blocks of dimensions that were drawn again or erased.
+    let used: std::collections::HashSet<String> = doc
+        .entities()
+        .chain(doc.blocks().flat_map(|b| b.entities.iter()))
+        .filter_map(|e| match &e.kind {
+            EntityKind::Insert(i) => Some(i.block.to_uppercase()),
+            EntityKind::Dimension(d) => Some(d.block.to_uppercase()),
+            _ => None,
+        })
+        .collect();
+    blocks.retain(|b| {
+        let n = b.name.to_uppercase();
+        !(n.starts_with("*T") || n.starts_with("*D")) || used.contains(&n)
+    });
     let all_tables = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter())).filter_map(|e| match &e.kind {
         EntityKind::Table(t) => Some(t.clone()),
         _ => None,
@@ -343,16 +340,16 @@ fn write(doc: &Document, mut w: W) -> W {
     // its entities go to the ENTITIES section), then the user blocks.
     w.pair(0, "SECTION");
     w.pair(2, "BLOCKS");
-    write_block_def(&mut w, "*Model_Space", Point2::ZERO, hd::MODEL_RECORD, &[], doc, &dim_blocks);
+    write_block_def(&mut w, "*Model_Space", Point2::ZERO, hd::MODEL_RECORD, &[], doc);
     for l in &layouts.paper {
         w.paper = true;
         let ents: &[Entity] = if l.active { &[] } else { &l.entities };
-        write_block_def(&mut w, &l.block, Point2::ZERO, l.record, ents, doc, &dim_blocks);
+        write_block_def(&mut w, &l.block, Point2::ZERO, l.record, ents, doc);
         w.paper = false;
     }
     for (name, rec_h) in &block_records {
         let b = blocks.iter().find(|b| &b.name == name).unwrap();
-        write_block_def(&mut w, &b.name, b.base, *rec_h, &b.entities, doc, &dim_blocks);
+        write_block_def(&mut w, &b.name, b.base, *rec_h, &b.entities, doc);
     }
     w.pair(0, "ENDSEC");
 
@@ -372,14 +369,14 @@ fn write(doc: &Document, mut w: W) -> W {
         }
     }
     for e in doc.entities() {
-        write_entity(&mut w, e, hd::MODEL_RECORD, &dim_blocks);
+        write_entity(&mut w, e, hd::MODEL_RECORD);
     }
     w.group_of.clear();
     // Paper space of the active layout.
     if let Some(l) = layouts.paper.iter().find(|l| l.active) {
         w.paper = true;
         for e in &l.entities {
-            write_entity(&mut w, e, hd::PAPER_RECORD, &dim_blocks);
+            write_entity(&mut w, e, hd::PAPER_RECORD);
         }
         w.paper = false;
     }
@@ -766,7 +763,6 @@ fn write_block_def(
     record: u64,
     entities: &[Entity],
     doc: &Document,
-    dim_blocks: &[(EntityId, String)],
 ) {
     let xref = doc.block(name).and_then(|b| b.xref.as_ref());
     let h = w.next_handle();
@@ -790,7 +786,7 @@ fn write_block_def(
     w.s(3, name);
     w.s(1, xref.map_or("", |x| x.path.as_str()));
     for e in entities {
-        write_entity(w, e, record, dim_blocks);
+        write_entity(w, e, record);
     }
     let h = w.next_handle();
     w.pair(0, "ENDBLK");
@@ -875,7 +871,7 @@ fn text_body(w: &mut W, t: &Text) {
     }
 }
 
-fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, String)]) {
+fn write_entity(w: &mut W, e: &Entity, owner: u64) {
     match &e.kind {
         EntityKind::Line(l) => {
             entity_head(w, "LINE", e, owner);
@@ -1054,11 +1050,7 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.pt(13, s.points[3]);
         }
         EntityKind::Dimension(d) => {
-            let block = dim_blocks
-                .iter()
-                .find(|(id, _)| *id == e.id)
-                .map(|(_, n)| n.clone())
-                .unwrap_or_else(|| d.block.clone());
+            let block = d.block.clone();
             entity_head(w, "DIMENSION", e, owner);
             w.pair(100, "AcDbDimension");
             w.s(2, &block);
@@ -1073,15 +1065,22 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
                 DimensionType::Angular3Point => 5,
                 DimensionType::Ordinate => 6,
             };
-            w.pair(70, t | 32);
+            let ordinate_x = d.dim_type == DimensionType::Ordinate && d.ordinate_x;
+            w.pair(70, t | 32 | if ordinate_x { 64 } else { 0 } | if d.text_moved { 128 } else { 0 });
             w.s(1, &d.text);
             w.s(3, &d.style);
             w.f(42, d.measurement);
+            if d.text_rotation != 0.0 {
+                w.f(53, rad_to_deg(d.text_rotation));
+            }
             match d.dim_type {
                 DimensionType::Linear | DimensionType::Aligned => {
                     w.pair(100, "AcDbAlignedDimension");
                     w.pt(13, d.def_point2);
                     w.pt(14, d.def_point3);
+                    if d.oblique != 0.0 {
+                        w.f(52, rad_to_deg(d.oblique));
+                    }
                     if d.dim_type == DimensionType::Linear {
                         w.f(50, rad_to_deg(d.rotation));
                         w.pair(100, "AcDbRotatedDimension");
@@ -1107,8 +1106,8 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
                     w.pair(100, "AcDb2LineAngularDimension");
                     w.pt(13, d.def_point2);
                     w.pt(14, d.def_point3);
-                    w.pt(15, d.definition_point);
-                    w.pt(16, d.text_mid_point);
+                    w.pt(15, d.def_point4);
+                    w.pt(16, d.def_point5);
                 }
                 DimensionType::Ordinate => {
                     w.pair(100, "AcDbOrdinateDimension");
@@ -1311,7 +1310,7 @@ fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
     w.pair(1002, "}");
     if let Some(m) = &l.text {
         let te = Entity { kind: EntityKind::MText(m.clone()), ..e.clone() };
-        write_entity(w, &te, owner, &[]);
+        write_entity(w, &te, owner);
     }
 }
 
@@ -1900,5 +1899,72 @@ WIPEOUT
         let g: Vec<_> = r.groups().iter().map(|g| (g.name.as_str(), g.description.as_str(), g.selectable, g.members.iter().map(y).collect::<Vec<_>>())).collect();
         assert_eq!(g, [("Port\u{e0} 1", "x", true, vec![3.0, 1.0]), ("*A1", "", false, vec![2.0, 3.0])]);
         assert!(r.dropped.is_empty() && !r.can_undo());
+    }
+
+    #[test]
+    fn roundtrip_preserves_dimension_points() {
+        use smartcad_core::DimGeom;
+        let mut d = Document::new();
+        let base = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(10.0, 0.0), line_point: Point2::new(0.0, 5.0), angle: 0.0, aligned: false };
+        for t in [DimensionType::Linear, DimensionType::Angular, DimensionType::Ordinate, DimensionType::Angular3Point] {
+            let id = d.create_dimension(base);
+            d.modify(id, |e| {
+                if let EntityKind::Dimension(x) = &mut e.kind {
+                    x.dim_type = t;
+                    x.def_point4 = Point2::new(1.0, 2.0);
+                    x.def_point5 = Point2::new(3.0, 4.0);
+                    x.ordinate_x = t == DimensionType::Ordinate;
+                    x.text_moved = true;
+                    x.text_rotation = 0.5;
+                    x.oblique = if t == DimensionType::Linear { 1.0 } else { 0.0 };
+                }
+            });
+        }
+        let (r, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        let key = |d: &Document| -> Vec<_> {
+            d.entities()
+                .filter_map(|e| match &e.kind {
+                    EntityKind::Dimension(x) => {
+                        let four = matches!(x.dim_type, DimensionType::Angular | DimensionType::Angular3Point);
+                        let five = x.dim_type == DimensionType::Angular;
+                        let p = |p: Point2, on: bool| if on { (p.x, p.y) } else { (0.0, 0.0) };
+                        let r = |v: f64| (v * 1e9).round();
+                        Some((x.dim_type, p(x.def_point2, true), p(x.def_point3, true), p(x.definition_point, true), p(x.def_point4, four), p(x.def_point5, five), (x.ordinate_x, x.text_moved, r(x.oblique), r(x.text_rotation))))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(key(&r), key(&d));
+    }
+
+    #[test]
+    fn moved_dimensions_in_layouts_keep_their_own_graphics() {
+        use smartcad_core::DimGeom;
+        let g = |y: f64| DimGeom::Linear { p1: Point2::new(0.0, y), p2: Point2::new(10.0, y), line_point: Point2::new(0.0, y + 5.0), angle: 0.0, aligned: false };
+        let mut d = Document::new();
+        let id = d.create_dimension(g(0.0));
+        d.transform_entities(&[id], &smartcad_geom::Affine2::translation(Point2::new(0.0, 1000.0)));
+        // A block with a moved dimension (its ids are its own), not inserted anywhere.
+        let mut other = Document::new();
+        let o = other.create_dimension(g(0.0));
+        other.transform_entities(&[o], &smartcad_geom::Affine2::translation(Point2::new(500.0, 0.0)));
+        let mut e = other.entity(o).unwrap().clone();
+        let mut graphics = other.blocks().next().unwrap().clone();
+        graphics.name = "*D77".into();
+        if let EntityKind::Dimension(x) = &mut e.kind {
+            x.block = "*D77".into();
+        }
+        d.insert_block(graphics);
+        let mut b = Block::new("B", Point2::ZERO);
+        b.entities.push(e);
+        d.insert_block(b);
+        let (r, _) = read_bytes(write_string(&d).as_bytes()).unwrap();
+        let x = |e: &Entity| r.compute_bbox(e);
+        assert!(x(r.entities().next().unwrap()).min.y > 990.0);
+        let e = &r.block("B").unwrap().entities[0];
+        assert!(x(e).min.x > 490.0 && x(e).max.y < 100.0, "{:?}", x(e));
+        // The blocks nobody uses any more are not written.
+        assert_eq!(r.blocks().filter(|b| b.name.starts_with("*D")).count(), 2);
     }
 }

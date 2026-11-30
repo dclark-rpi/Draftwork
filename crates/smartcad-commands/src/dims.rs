@@ -6,7 +6,7 @@ use smartcad_core::dimension::{DimGeom, build};
 use smartcad_core::entity::*;
 use smartcad_core::{Document, Entity, EntityId};
 use smartcad_geom::intersect::line_line;
-use smartcad_geom::{Point2, Vec2, ccw_sweep, normalize_angle};
+use smartcad_geom::{Point2, Vec2};
 use std::f64::consts::{FRAC_PI_2, PI};
 
 /// Preview entities of a dimension definition.
@@ -199,23 +199,7 @@ impl DimAngularCmd {
         }
         let (l1, _) = self.first?;
         let (l2, _) = self.second?;
-        let (v, _, _) = line_line(l1.start, l1.end, l2.start, l2.end)?;
-        let d1 = (l1.end - l1.start).angle();
-        let d2 = (l2.end - l2.start).angle();
-        let t = (p - v).angle();
-        let rays1 = [d1, d1 + PI];
-        let rays2 = [d2, d2 + PI];
-        for r1 in rays1 {
-            for r2 in rays2 {
-                for (a, b) in [(r1, r2), (r2, r1)] {
-                    let sweep = ccw_sweep(a, b);
-                    if sweep < PI + 1e-9 && normalize_angle(t - a) <= sweep {
-                        return Some(DimGeom::Angular { vertex: v, a1: normalize_angle(a), a2: normalize_angle(b), arc_point: p });
-                    }
-                }
-            }
-        }
-        None
+        smartcad_core::dimension::angular_between([l1.start, l1.end], [l2.start, l2.end], p)
     }
 }
 

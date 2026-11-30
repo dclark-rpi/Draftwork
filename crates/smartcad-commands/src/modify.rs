@@ -40,6 +40,11 @@ fn transformed(doc: &Document, ids: &[EntityId], t: &Affine2) -> Vec<Entity> {
 fn copy_entities(ctx: &mut Ctx, ids: &[EntityId], t: &Affine2) -> Vec<EntityId> {
     let copies = transformed(ctx.doc, ids, t);
     let new: Vec<EntityId> = copies.into_iter().map(|e| ctx.doc.add(e)).collect();
+    for id in &new {
+        if matches!(ctx.doc.entity(*id).map(|e| &e.kind), Some(EntityKind::Dimension(_))) {
+            ctx.doc.refresh_dimension(*id, t);
+        }
+    }
     ctx.doc.copy_groups(ids, &new);
     new
 }

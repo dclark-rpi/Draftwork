@@ -13,6 +13,7 @@ pub mod boundary;
 pub mod clipboard;
 pub mod coords;
 pub mod dims;
+pub mod dims2;
 pub mod draw;
 pub mod edit;
 pub mod engine;
@@ -43,6 +44,7 @@ pub fn default_registry() -> Registry {
     use blocks::*;
     use clipboard::*;
     use dims::*;
+    use dims2::*;
     use draw::*;
     use edit::*;
     use everyday::*;
@@ -87,6 +89,14 @@ pub fn default_registry() -> Registry {
         cmd!("MVIEW", ["MV"], "Creates a layout viewport", MviewCmd::default()),
         cmd!("VPCLIP", [], "Clips a layout viewport by an object or a polygon", VpclipCmd::default()),
         cmd!("VPLAYER", [], "Freezes or thaws layers in layout viewports", VplayerCmd::default()),
+        cmd!("DIMORDINATE", ["DOR", "DIMORD"], "Ordinate dimension", DimOrdinateCmd::default()),
+        cmd!("QDIM", [], "Several dimensions at once", QDimCmd::default()),
+        cmd!("DIMEDIT", ["DED", "DIMED"], "Edits dimension text and extension lines", DimEditCmd::default()),
+        cmd!("DIMTEDIT", ["DIMTED"], "Moves and rotates dimension text", DimTextEditCmd::default()),
+        cmd!("DIMSPACE", [], "Equal spacing between linear dimensions", DimSpaceCmd::default()),
+        cmd!("DIMCENTER", ["DCE"], "Center mark of an arc or circle", CenterMarkCmd::default()),
+        cmd!("CENTERMARK", ["CM"], "Center axes of arcs and circles", CenterMarkCmd::axes()),
+        cmd!("CENTERLINE", ["CL"], "Line halfway between two lines", CenterLineCmd::default()),
         cmd!("DIMSCALE", ["DIMSCA"], "Overall scale of the current dimension style", DimVarCmd(DimVar::Scale)),
         cmd!("DIMTXT", [], "Text height of the current dimension style", DimVarCmd(DimVar::TextHeight)),
         cmd!("DIMASZ", [], "Arrow size of the current dimension style", DimVarCmd(DimVar::ArrowSize)),

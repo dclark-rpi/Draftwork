@@ -433,6 +433,38 @@ pub enum DimGeom {
     Diameter { center: Point2, radius: f64, text_point: Point2 },
     /// Angle measured counter-clockwise from `a1` to `a2` around `vertex`.
     Angular { vertex: Point2, a1: f64, a2: f64, arc_point: Point2 },
+    /// Distance of `feature` from `origin` along X or Y; the leader ends at `end`.
+    Ordinate { origin: Point2, feature: Point2, end: Point2, x: bool },
+}
+
+/// What a dimension may change of its usual look.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DimLook {
+    /// Direction of the extension lines (0 = perpendicular).
+    pub oblique: f64,
+    /// Center of the text.
+    pub text_at: Option<Point2>,
+    /// Angle of the text (0 = along the dimension line).
+    pub text_rotation: f64,
+}
+
+/// The angle between two lines (as the ends of each) that contains `p`.
+pub fn angular_between(l1: [Point2; 2], l2: [Point2; 2], p: Point2) -> Option<DimGeom> {
+    let (v, _, _) = smartcad_geom::intersect::line_line(l1[0], l1[1], l2[0], l2[1])?;
+    let d1 = (l1[1] - l1[0]).angle();
+    let d2 = (l2[1] - l2[0]).angle();
+    let t = (p - v).angle();
+    for r1 in [d1, d1 + PI] {
+        for r2 in [d2, d2 + PI] {
+            for (a, b) in [(r1, r2), (r2, r1)] {
+                let sweep = ccw_sweep(a, b);
+                if sweep < PI + 1e-9 && normalize_angle(t - a) <= sweep {
+                    return Some(DimGeom::Angular { vertex: v, a1: normalize_angle(a), a2: normalize_angle(b), arc_point: p });
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Result of the generation.
@@ -444,7 +476,7 @@ pub struct DimBuild {
 }
 
 /// Angle of a text kept readable (never upside down).
-fn readable(a: f64) -> f64 {
+pub fn readable(a: f64) -> f64 {
     let a = normalize_angle(a);
     if a > FRAC_PI_2 + 1e-9 && a <= 3.0 * FRAC_PI_2 + 1e-9 { normalize_angle(a + PI) } else { a }
 }
@@ -568,14 +600,52 @@ impl Builder<'_> {
 
 /// Builds the geometry of a dimension.
 pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimBuild {
+    build_look(st, geom, text_override, &DimLook::default())
+}
+
+/// [`build`] with the changes made to one dimension.
+pub fn build_look(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, look: &DimLook) -> DimBuild {
+    let mut b = build_plain(st, geom, text_override, look.oblique);
+    // Center and angle of the (first) text.
+    let first = b.entities.iter().find_map(|e| match &e.kind {
+        EntityKind::Text(t) => {
+            let up = Vec2::from_angle(t.rotation).perp();
+            let at = t.align_point.unwrap_or(t.insert);
+            Some((if t.v_align == VAlign::Bottom { at + up * (t.height / 2.0) } else { at }, t.rotation))
+        }
+        _ => None,
+    });
+    let Some((center, angle)) = first else { return b };
+    let turn = if look.text_rotation != 0.0 { readable(look.text_rotation) - angle } else { 0.0 };
+    let to = look.text_at.unwrap_or(center);
+    if turn != 0.0 || to != center {
+        let t = smartcad_geom::Affine2::translation(Point2::ZERO - center)
+            .then(&smartcad_geom::Affine2::rotation(turn))
+            .then(&smartcad_geom::Affine2::translation(to - Point2::ZERO));
+        for e in &mut b.entities {
+            if matches!(e.kind, EntityKind::Text(_)) {
+                e.kind.transform(&t);
+            }
+        }
+        if look.text_at.is_some() {
+            b.text_point = to;
+        }
+    }
+    b
+}
+
+fn build_plain(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, oblique: f64) -> DimBuild {
     let mut b = Builder { st, out: vec![], measure: None };
     let s = b.s();
     let (measurement, text, text_point) = match *geom {
         DimGeom::Linear { p1, p2, line_point, angle, .. } => {
             let d = Vec2::from_angle(angle);
             let n = d.perp();
-            let q1 = p1 + n * (line_point - p1).dot(n);
-            let q2 = p2 + n * (line_point - p2).dot(n);
+            // Extension lines: perpendicular, or along the oblique direction.
+            let u = Vec2::from_angle(oblique);
+            let u = if oblique != 0.0 && u.dot(n).abs() > 1e-3 { u / u.dot(n) } else { n };
+            let q1 = p1 + u * (line_point - p1).dot(n);
+            let q2 = p2 + u * (line_point - p2).dot(n);
             for (p, q, suppressed) in [(p1, q1, st.suppress_ext1), (p2, q2, st.suppress_ext2)] {
                 if suppressed {
                     continue;
@@ -654,6 +724,34 @@ pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimB
             b.text(tp, mid_a - FRAC_PI_2, &txt, false);
             (sweep, txt, tp)
         }
+        DimGeom::Ordinate { origin, feature, end, x } => {
+            let d = feature - origin;
+            let value = if x { d.x.abs() } else { d.y.abs() };
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            b.measure = text_override.is_none().then_some(value);
+            // The leader starts and ends along its axis, with an oblique part between.
+            let axis = if x { Vec2::new(0.0, 1.0) } else { Vec2::new(1.0, 0.0) };
+            let v = end - feature;
+            let len = v.dot(axis);
+            let side = if len < 0.0 { -1.0 } else { 1.0 };
+            let dir = axis * side;
+            let start = feature + dir * (st.ext_offset * s).min(len.abs());
+            if (v - axis * len).length() < 1e-9 * (1.0 + len.abs()) {
+                b.line(start, end);
+            } else {
+                let leg = (st.arrow_size * s).min(len.abs() / 3.0);
+                let bend = feature + dir * (len.abs() - 2.0 * leg).max(st.ext_offset * s);
+                b.line(start, bend);
+                b.line(bend, end - dir * leg);
+                b.line(end - dir * leg, end);
+            }
+            // The text goes on from the end of the leader, centered on it.
+            let a = if x { FRAC_PI_2 } else { 0.0 };
+            let at = end + dir * (st.text_gap * s + b.text_width(&txt) / 2.0);
+            let up = Vec2::from_angle(a).perp();
+            b.text(at - up * (st.text_gap * s + st.text_height * s / 2.0), a, &txt, false);
+            (value, txt, at)
+        }
     };
     DimBuild { entities: b.out, measurement, text, text_point }
 }
@@ -683,9 +781,13 @@ pub fn geom_of(d: &Dimension) -> Option<DimGeom> {
         }
         DimensionType::Angular3Point => {
             let v = d.def_point4;
-            DimGeom::Angular { vertex: v, a1: (d.def_point2 - v).angle(), a2: (d.def_point3 - v).angle(), arc_point: d.definition_point }
+            let (a1, a2) = ((d.def_point2 - v).angle(), (d.def_point3 - v).angle());
+            // The points are in any order: the arc passes through its location.
+            let (a1, a2) = if normalize_angle((d.definition_point - v).angle() - a1) <= ccw_sweep(a1, a2) { (a1, a2) } else { (a2, a1) };
+            DimGeom::Angular { vertex: v, a1, a2, arc_point: d.definition_point }
         }
-        _ => return None,
+        DimensionType::Angular => return angular_between([d.def_point2, d.def_point3], [d.def_point4, d.definition_point], d.def_point5),
+        DimensionType::Ordinate => DimGeom::Ordinate { origin: d.definition_point, feature: d.def_point2, end: d.def_point3, x: d.ordinate_x },
     })
 }
 
@@ -727,18 +829,88 @@ impl Document {
         self.regenerate_dimensions(|d| annotative.contains(&d.style))
     }
 
+    fn build_dimension(&self, d: &Dimension) -> Option<DimBuild> {
+        let g = geom_of(d)?;
+        let st = self.effective_dim_style(d);
+        // The definition of radii and diameters has the place of their text already.
+        let placed = d.text_moved && !matches!(d.dim_type, DimensionType::Radius | DimensionType::Diameter);
+        let look = DimLook { oblique: d.oblique, text_at: placed.then_some(d.text_mid_point), text_rotation: d.text_rotation };
+        let built = build_look(&st, &g, None, &look);
+        Some(if !d.text.is_empty() && d.text != "<>" {
+            let txt = d.text.replace("<>", &built.text);
+            build_look(&st, &g, Some(&txt), &look)
+        } else {
+            built
+        })
+    }
+
+    /// How a dimension is drawn from its definition points (`None` if unsupported).
+    pub fn dimension_entities(&self, d: &Dimension) -> Option<Vec<Entity>> {
+        self.build_dimension(d).map(|b| b.entities)
+    }
+
+    /// After a transformation: a scaled or mirrored dimension is drawn again (its text
+    /// keeps the size of the style and reads the right way).
+    pub fn refresh_dimension(&mut self, id: EntityId, t: &smartcad_geom::Affine2) {
+        if (t.determinant() - 1.0).abs() > 1e-9 {
+            self.regenerate_dimension(id);
+        }
+    }
+
+    /// The document with every moved or rotated dimension in a block of its own, as the
+    /// files need (model space, layouts and blocks).
+    pub fn with_baked_dimensions(&self) -> std::borrow::Cow<'_, Document> {
+        let moved = |e: &Entity| matches!(&e.kind, EntityKind::Dimension(d) if d.block_transform != smartcad_geom::Affine2::IDENTITY);
+        if !self.entities().chain(self.blocks().flat_map(|b| b.entities.iter())).any(moved) {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut doc = self.clone();
+        let mut n = 0;
+        let mut new: Vec<Block> = vec![];
+        let mut bake = |e: &Entity| -> Option<Entity> {
+            let EntityKind::Dimension(d) = &e.kind else { return None };
+            if !moved(e) {
+                return None;
+            }
+            let src = self.block(&d.block)?;
+            let name = loop {
+                n += 1;
+                let name = format!("*D{}", 9000 + n);
+                if self.block(&name).is_none() {
+                    break name;
+                }
+            };
+            let mut b = Block::new(&name, src.base);
+            b.entities = src.entities.iter().map(|x| x.transformed(&d.block_transform)).collect();
+            new.push(b);
+            let mut e = e.clone();
+            if let EntityKind::Dimension(x) = &mut e.kind {
+                x.block = name;
+                x.block_transform = smartcad_geom::Affine2::IDENTITY;
+            }
+            Some(e)
+        };
+        let model: Vec<Entity> = self.entities().filter_map(&mut bake).collect();
+        doc.retain_block_entities(|e| {
+            if let Some(b) = bake(e) {
+                *e = b;
+            }
+            true
+        });
+        for e in model {
+            doc.replace(e.id, e);
+        }
+        doc.insert_blocks(new);
+        std::borrow::Cow::Owned(doc)
+    }
+
     /// Regenerates the block geometry of a dimension from its definition points
     /// (after grip editing or a dimension style change). Returns false if unsupported.
     pub fn regenerate_dimension(&mut self, id: EntityId) -> bool {
         let Some(EntityKind::Dimension(d)) = self.entity(id).map(|e| e.kind.clone()) else { return false };
-        let Some(g) = geom_of(&d) else { return false };
-        let st = self.effective_dim_style(&d);
-        let mut built = build(&st, &g, None);
-        if !d.text.is_empty() && d.text != "<>" {
-            let txt = d.text.replace("<>", &built.text);
-            built = build(&st, &g, Some(&txt));
-        }
-        let name = if d.block.starts_with("*D") { d.block.clone() } else { self.next_dim_block_name() };
+        let Some(built) = self.build_dimension(&d) else { return false };
+        // Always a new block: the old one may be shared by a copy, and an undo needs it.
+        let name = self.next_dim_block_name();
         let mut block = Block::new(&name, Point2::ZERO);
         block.entities = built.entities;
         self.insert_block(block);
@@ -804,6 +976,7 @@ impl Document {
                 let r = vertex.distance(arc_point);
                 (DimensionType::Angular3Point, arc_point, vertex.polar(a1, r), vertex.polar(a2, r), 0.0)
             }
+            DimGeom::Ordinate { origin, feature, end, .. } => (DimensionType::Ordinate, origin, feature, end, 0.0),
         };
         let dim = Dimension {
             dim_type,
@@ -814,6 +987,12 @@ impl Document {
             def_point2: p2,
             def_point3: p3,
             def_point4: vertex_of(&geom),
+            def_point5: Point2::ZERO,
+            ordinate_x: matches!(geom, DimGeom::Ordinate { x: true, .. }),
+            oblique: 0.0,
+            // Placed by the user: AutoCAD must not move it when it draws it again.
+            text_moved: matches!(geom, DimGeom::Radius { .. } | DimGeom::Diameter { .. }),
+            text_rotation: 0.0,
             text: String::new(),
             measurement: built.measurement,
             rotation,

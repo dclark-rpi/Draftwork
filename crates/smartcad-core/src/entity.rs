@@ -589,8 +589,18 @@ pub struct Dimension {
     pub text_mid_point: Point2,
     pub def_point2: Point2,
     pub def_point3: Point2,
-    /// Angular vertex (DXF code 15), unused by the other types.
+    /// Vertex of a 3-point angle, or start of the second line of a 2-line one (DXF 15).
     pub def_point4: Point2,
+    /// Arc location of a 2-line angle (DXF 16).
+    pub def_point5: Point2,
+    /// Ordinate along X (along Y otherwise).
+    pub ordinate_x: bool,
+    /// Direction of the extension lines of a linear dimension (0 = perpendicular).
+    pub oblique: f64,
+    /// The text was placed by the user: `text_mid_point` is its center.
+    pub text_moved: bool,
+    /// Angle of the text (0 = along the dimension line).
+    pub text_rotation: f64,
     pub text: String,
     pub measurement: f64,
     pub rotation: f64,

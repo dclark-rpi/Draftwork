@@ -356,6 +356,23 @@ impl EntityKind {
                 d.def_point2 = t.apply(d.def_point2);
                 d.def_point3 = t.apply(d.def_point3);
                 d.def_point4 = t.apply(d.def_point4);
+                d.def_point5 = t.apply(d.def_point5);
+                let turned = |a: f64| t.apply_vec(Vec2::from_angle(a)).angle();
+                // A dimension line has no sense: kept in the range of readable texts.
+                d.rotation = turned(d.rotation);
+                if d.oblique != 0.0 {
+                    d.oblique = turned(d.oblique);
+                }
+                if d.text_rotation != 0.0 {
+                    d.text_rotation = turned(d.text_rotation);
+                }
+                let x = t.apply_vec(Vec2::new(1.0, 0.0));
+                if d.dim_type == DimensionType::Ordinate && x.y.abs() > x.x.abs() {
+                    d.ordinate_x = !d.ordinate_x;
+                }
+                if !matches!(d.dim_type, DimensionType::Angular | DimensionType::Angular3Point) {
+                    d.measurement *= s;
+                }
                 d.block_transform = d.block_transform.then(t);
             }
             EntityKind::XLine(x) => {

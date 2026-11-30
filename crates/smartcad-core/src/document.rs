@@ -666,6 +666,9 @@ impl Document {
     pub fn transform_entities(&mut self, ids: &[EntityId], t: &Affine2) {
         for id in ids {
             self.modify(*id, |e| e.kind.transform(t));
+            if matches!(self.entity(*id).map(|e| &e.kind), Some(EntityKind::Dimension(_))) {
+                self.refresh_dimension(*id, t);
+            }
         }
     }
 

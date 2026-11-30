@@ -189,10 +189,13 @@ drawings from other offices need, then output, files, interface and automation.
    XREF (list, reload, unload, path, type, bind, detach), relative paths updated when
    saving elsewhere; their contents are never written. Missing: the palette, clipping
    (XCLIP), the state of their layers in the saved file; IMAGEATTACH and PDFATTACH (underlays) from the commands.
-4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,
-   DIMBREAK, DIMSPACE, CENTERMARK and CENTERLINE; associative dimensions
-   (following the dimensioned objects); per-dimension unit overrides and stacked
-   fractions; FIELD in texts (date, file name, area...).
+4. **Dimensions and annotations** 🚧: done DIMORDINATE, QDIM (continuous, baseline,
+   ordinate), DIMEDIT, DIMTEDIT, DIMSPACE, DIMCENTER, CENTERMARK and CENTERLINE (as
+   lines, not linked to the objects); all the definition points kept in DXF and DWG;
+   dimensions drawn again when scaled, mirrored and stretched. Missing: DIMARC,
+   DIMJOGGED (read as blocks), DIMBREAK; associative dimensions (following the
+   dimensioned objects); per-dimension unit overrides and stacked fractions; text
+   alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
 5. **AutoCAD tables**: merged cells and cell styles; writing tables back as
    ACAD_TABLE.
 6. **Blocks**: read-only dynamic blocks; multiline attributes; layers frozen in a

@@ -1434,7 +1434,7 @@ impl<'a> Decoder<'a> {
         let elev = o.d.bd()?;
         let flags1 = o.d.rc()?;
         let text = o.tv()?;
-        let _text_rot = o.d.bd()?;
+        let text_rot = o.d.bd()?;
         let _hdir = o.d.bd()?;
         o.d.bd3()?;
         o.d.bd()?;
@@ -1463,6 +1463,12 @@ impl<'a> Decoder<'a> {
         obj.pt(11, [mid[0], mid[1], elev]);
         obj.s(1, text);
         obj.f(42, measurement);
+        if flags1 & 1 == 0 {
+            dxf_type |= 128;
+        }
+        if text_rot != 0.0 {
+            obj.f(53, text_rot.to_degrees());
+        }
         match typ {
             20 => {
                 obj.pt(10, o.d.bd3()?);

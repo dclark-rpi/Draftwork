@@ -1413,3 +1413,40 @@ str	Enter the new path	Digitare il nuovo percorso
 str	"{}" is now an overlay.	"{}" è ora sovrapposto.
 str	"{}" is now an attachment.	"{}" è ora attaccato.
 str	Lists, reloads, unloads, binds and detaches external references	Elenca, ricarica, scarica, unisce e distacca i riferimenti esterni
+kw	X datum	X	X
+kw	Y datum	Y	Y
+kw	Continuous	Continua	C
+kw	Baseline	Linea di base	L
+kw	Ordinate	Coordinata	O
+kw	Home	Iniziale	I
+kw	New text	Nuovo testo	N
+kw	Oblique	Obliqua	O
+kw	Automatic	Automatico	A
+str	No dimensions selected.	Nessuna quota selezionata.
+str	Specify leader endpoint	Specificare il punto finale della direttrice
+str	Specify feature location	Specificare la posizione della caratteristica
+str	Specify dimension line position	Specificare la posizione della linea di quota
+str	Select geometry to dimension	Selezionare la geometria da quotare
+str	{} dimensions created.	{} quote create.
+str	Select dimensions	Selezionare le quote
+str	Enter type of dimension editing	Digitare il tipo di modifica della quota
+str	Enter the dimension text (<> is the measurement)	Digitare il testo di quota (<> è la misura)
+str	Specify angle for dimension text	Specificare l'angolo del testo di quota
+str	Enter obliquing angle (Enter for none)	Digitare l'angolo di inclinazione (Invio per nessuno)
+str	Specify new location for dimension text	Specificare la nuova posizione del testo di quota
+str	Select dimension	Selezionare la quota
+str	Select base dimension	Selezionare la quota di base
+str	Select dimensions to space	Selezionare le quote da spaziare
+str	Enter the spacing (0 to align)	Digitare la spaziatura (0 per allineare)
+str	{} dimensions moved.	{} quote spostate.
+str	Select first line	Selezionare la prima linea
+str	Select a line.	Selezionare una linea.
+str	Automatic	Automatico
+str	Ordinate dimension	Quota di coordinata
+str	Several dimensions at once	Più quote in una volta
+str	Edits dimension text and extension lines	Modifica il testo e le linee di estensione delle quote
+str	Moves and rotates dimension text	Sposta e ruota il testo di quota
+str	Equal spacing between linear dimensions	Spaziatura uguale tra quote lineari
+str	Center mark of an arc or circle	Segno del centro di un arco o cerchio
+str	Center axes of arcs and circles	Assi del centro di archi e cerchi
+str	Line halfway between two lines	Linea a metà tra due linee

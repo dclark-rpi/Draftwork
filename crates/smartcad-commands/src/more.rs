@@ -559,6 +559,23 @@ pub fn stretch_kind(k: &EntityKind, win: &BBox, d: Vec2) -> EntityKind {
         }
         EntityKind::Polyline(pl) => pl.vertices.iter_mut().for_each(|v| mv(&mut v.pos)),
         EntityKind::Solid(s) => s.points.iter_mut().for_each(|p| mv(p)),
+        EntityKind::Dimension(m) => {
+            let before = (m.def_point2, m.def_point3, m.definition_point);
+            mv(&mut m.def_point2);
+            mv(&mut m.def_point3);
+            mv(&mut m.def_point4);
+            mv(&mut m.def_point5);
+            mv(&mut m.text_mid_point);
+            if matches!(m.dim_type, DimensionType::Linear | DimensionType::Aligned) {
+                // Its line moves when it was in the window, not with the second point.
+                let end = before.2;
+                if win.contains_point(end) && (before.0 != m.def_point2) == (before.1 != m.def_point3) {
+                    m.definition_point = end + d;
+                }
+            } else {
+                mv(&mut m.definition_point);
+            }
+        }
         _ => {
             // Other objects move when their reference point is inside the window.
             let anchor = match k {
@@ -628,7 +645,13 @@ impl Command for StretchCmd {
             }
             (Some(b), Input::Point(p)) => {
                 for e in self.stretched(ctx.doc, p - b) {
-                    ctx.doc.replace(e.id, e);
+                    let (id, dim) = (e.id, matches!(&e.kind, EntityKind::Dimension(_)));
+                    let moved = ctx.doc.entity(id).is_some_and(|old| dim && *old != e);
+                    let whole = self.window.is_some_and(|w| w.contains_box(&ctx.doc.bbox_of(id)));
+                    ctx.doc.replace(id, e);
+                    if moved && !whole {
+                        ctx.doc.regenerate_dimension(id);
+                    }
                 }
                 Step::Done
             }

@@ -31,6 +31,8 @@ pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
         EntityKind::Dimension(d) => match d.dim_type {
             DimensionType::Linear | DimensionType::Aligned => vec![d.def_point2, d.def_point3, d.definition_point, d.text_mid_point],
             DimensionType::Angular3Point => vec![d.definition_point],
+            DimensionType::Angular => vec![d.def_point5],
+            DimensionType::Ordinate => vec![d.def_point2, d.def_point3],
             _ => vec![d.text_mid_point],
         },
         EntityKind::Leader(l) => l.vertices.clone(),
@@ -42,9 +44,8 @@ pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
 /// Entities to preview while dragging a grip (dimensions are rebuilt on the fly).
 pub fn preview_entities(doc: &smartcad_core::Document, e: &smartcad_core::Entity, kind: EntityKind) -> Vec<smartcad_core::Entity> {
     if let EntityKind::Dimension(d) = &kind {
-        if let Some(g) = smartcad_core::dimension::geom_of(d) {
-            let st = doc.dim_styles.get(&d.style).cloned().unwrap_or_else(|| doc.current_dim_style());
-            return smartcad_core::dimension::build(&st, &g, None).entities.into_iter().map(|x| x.with_props_of(e)).collect();
+        if let Some(list) = doc.dimension_entities(d) {
+            return list.into_iter().map(|x| x.with_props_of(e)).collect();
         }
     }
     let mut ne = e.clone();
@@ -134,6 +135,9 @@ pub fn apply_grip(k: &EntityKind, idx: usize, to: Point2) -> Option<EntityKind> 
             (DimensionType::Linear | DimensionType::Aligned, 1) => d.def_point3 = to,
             (DimensionType::Linear | DimensionType::Aligned, _) => d.definition_point = to,
             (DimensionType::Angular3Point, _) => d.definition_point = to,
+            (DimensionType::Angular, _) => d.def_point5 = to,
+            (DimensionType::Ordinate, 0) => d.def_point2 = to,
+            (DimensionType::Ordinate, _) => d.def_point3 = to,
             _ => d.text_mid_point = to,
         },
         EntityKind::Table(t) => t.insert = to,
