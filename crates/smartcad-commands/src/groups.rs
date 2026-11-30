@@ -433,6 +433,21 @@ mod tests {
     }
 
     #[test]
+    fn copies_of_whole_groups_are_grouped() {
+        let mut h = harness();
+        h.s = h.ids[..2].to_vec();
+        h.run(&["GROUP"]);
+        h.s = h.ids[..3].to_vec();
+        h.run(&["COPY", "0,0", "50,0", ""]);
+        assert_eq!(h.d.groups().len(), 2);
+        assert_eq!(h.d.groups()[1].members.len(), 2);
+        // Half a group is not.
+        h.s = vec![h.ids[0]];
+        h.run(&["COPY", "0,0", "90,0", ""]);
+        assert_eq!(h.d.groups().len(), 2);
+    }
+
+    #[test]
     fn sketch() {
         let mut h = harness();
         h.run(&["SKETCH", "I", "1"]);

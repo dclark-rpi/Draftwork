@@ -503,7 +503,7 @@ fn read_blocks(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
                 // External reference: what it contains is in the other drawing.
                 let mut block = Block::new(&name, head.pt0(10));
                 let path = decode_unicode_escapes(&head.s(1).unwrap_or_default());
-                block.xref = Some(smartcad_core::xref::Xref { path, overlay: flags & 8 != 0, loaded: false });
+                block.xref = Some(smartcad_core::xref::Xref { path, overlay: flags & 8 != 0, unloaded: head.i(71).unwrap_or(0) != 0, loaded: false });
                 doc.insert_block(block);
             } else if !name.is_empty() {
                 let mut block = Block::new(&name, head.pt0(10));

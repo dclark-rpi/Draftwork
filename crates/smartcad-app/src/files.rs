@@ -59,7 +59,8 @@ fn load_xrefs(doc: &mut Document) -> String {
     s
 }
 
-/// XATTACH: asks for a drawing and refers to it in this one, inserted at the origin.
+/// XATTACH: asks for a drawing, refers to it in this one and runs the command again to
+/// place it.
 pub fn attach_xref(app: &mut SmartCadApp) {
     if app.in_layout() || app.in_block_editor() {
         app.engine.print("This command works in the model space only.");
@@ -77,22 +78,22 @@ pub fn attach_xref(app: &mut SmartCadApp) {
         name = format!("{base}_{k}");
         k += 1;
     }
+    // Relative to the drawing when it has a folder, as AutoCAD does.
+    let folder = app.doc.file_path.as_ref().and_then(|p| p.parent()).and_then(|p| p.canonicalize().ok());
+    let full = path.canonicalize().ok();
+    let stored = full.zip(folder).and_then(|(f, d)| smartcad_dwg::relative_path(&f, &d)).unwrap_or_else(|| path.to_string_lossy().into_owned());
     app.doc.begin("XATTACH");
     let missing = app.doc.edit_tables(|d| {
         let mut b = smartcad_core::Block::new(&name, smartcad_geom::Point2::ZERO);
-        b.xref = Some(smartcad_core::xref::Xref { path: path.to_string_lossy().into_owned(), overlay: false, loaded: false });
+        b.xref = Some(smartcad_core::xref::Xref { path: stored, overlay: false, unloaded: false, loaded: false });
         d.insert_block(b);
         smartcad_dwg::load_xrefs(d).1
     });
-    let e = app.doc.new_entity(smartcad_core::entity::Insert::new(&name, smartcad_geom::Point2::ZERO));
-    app.doc.add(e);
-    app.doc.commit();
     if missing.contains(&name) {
         app.engine.print(tf!("The drawing could not be read: {}", path.display()));
-    } else {
-        app.engine.print(tf!("\"{}\" attached at the origin.", name));
     }
-    app.zoom_extents();
+    app.engine.vars.placing_xref = Some(name);
+    app.run_command("XATTACH");
 }
 
 /// Reloads every external reference.
@@ -183,7 +184,8 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
     app.lossy_ok = false;
     if is_dwg(&path) {
         // The whole drawing, with the paper space being edited stored back.
-        let doc = app.full_document().into_owned();
+        let mut doc = app.full_document().into_owned();
+        smartcad_dwg::rebase_xrefs(&mut doc, &path);
         let version = DwgVersion::ALL[app.settings.dwg_version.min(DwgVersion::ALL.len() - 1)];
         app.engine.print(tf!("Saving DWG ({})...", version.label()));
         app.job = Some(spawn(move || match smartcad_dwg::write_file(&doc, &path, version) {
@@ -191,10 +193,17 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
             Err(e) => JobResult::Error(e.to_string()),
         }));
     } else {
-        let written = smartcad_dxf::write_file(&app.full_document(), &path);
+        let mut doc = app.full_document();
+        // Copied only when the paths of its references change.
+        if !doc.xrefs().is_empty() {
+            smartcad_dwg::rebase_xrefs(doc.to_mut(), &path);
+        }
+        let written = smartcad_dxf::write_file(&doc, &path);
+        drop(doc);
         match written {
             Ok(()) => {
                 app.engine.print(tf!("Saved {}", path.display()));
+                smartcad_dwg::rebase_xrefs(&mut app.doc, &path);
                 app.doc.file_path = Some(path);
                 app.doc.modified = false;
                 report_dropped(app);

@@ -178,6 +178,7 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
                             flags: r.i(70, 0),
                             base: r.pt(10),
                             description: r.s(4),
+                            unloaded: r.i(71, 0) != 0,
                             path: if r.i(70, 0) & 4 != 0 { r.s(1) } else { String::new() },
                             entities: vec![],
                         },

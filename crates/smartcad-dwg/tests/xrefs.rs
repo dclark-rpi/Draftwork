@@ -10,7 +10,7 @@ use smartcad_dwg::native::write::write_version;
 
 fn xref(name: &str, path: &str, overlay: bool) -> Block {
     let mut b = Block::new(name, Point2::ZERO);
-    b.xref = Some(Xref { path: path.into(), overlay, loaded: false });
+    b.xref = Some(Xref { path: path.into(), overlay, unloaded: false, loaded: false });
     b
 }
 
@@ -33,9 +33,14 @@ fn references_are_kept_and_loaded() {
     save("b.dwg", &part(2.0, &[("a", "a.dwg")]));
     let mut host = part(0.0, &[("a", ".\\a.dwg"), ("lost", "lost.dwg")]);
     host.insert_block(xref("over", "b.dwg", true));
+    let mut off = xref("off", "a.dwg", false);
+    off.xref.as_mut().unwrap().unloaded = true;
+    host.insert_block(off);
     let check = |d: &Document, what: &str| {
         let get = |n: &str| d.block(n).and_then(|b| b.xref.clone()).unwrap_or_else(|| panic!("{what}: {n}"));
         assert_eq!((get("a").path.as_str(), get("lost").path.as_str()), (".\\a.dwg", "lost.dwg"), "{what}");
+        assert!(get("off").unloaded && !get("a").unloaded && !get("off").loaded, "{what}");
+        assert!(d.block("off").unwrap().entities.is_empty(), "{what}");
         assert!(get("over").overlay && !get("a").overlay, "{what}");
         assert!(d.block("a").unwrap().entities.is_empty(), "{what}");
         assert_eq!(d.entity_count(), 3, "{what}");
@@ -57,4 +62,24 @@ fn references_are_kept_and_loaded() {
         assert!((host.extents().max.y - 2.0).abs() < 5.0 && host.block("a|b").is_some());
     }
     assert!(smartcad_dwg::xref_file("lost.dwg", host.file_path.as_deref()).is_none());
+}
+
+#[test]
+fn relative_paths_follow_the_drawing() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    for d in ["one/refs", "two"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    std::fs::write(root.join("one/refs/a.dwg"), b"x").unwrap();
+    std::fs::write(root.join("one/b.dwg"), b"x").unwrap();
+    let mut d = part(0.0, &[("a", "refs\\a.dwg"), ("b", "b.dwg"), ("lost", ".\\lost.dwg")]);
+    d.file_path = Some(root.join("one/host.dwg"));
+    smartcad_dwg::rebase_xrefs(&mut d, &root.join("two/host.dwg"));
+    let path = |d: &Document, n: &str| d.block(n).unwrap().xref.clone().unwrap().path;
+    assert_eq!((path(&d, "a").as_str(), path(&d, "b").as_str(), path(&d, "lost").as_str()), ("..\\one\\refs\\a.dwg", "..\\one\\b.dwg", ".\\lost.dwg"));
+    d.file_path = Some(root.join("two/host.dwg"));
+    assert!(smartcad_dwg::xref_file(&path(&d, "a"), d.file_path.as_deref()).is_some());
+    smartcad_dwg::rebase_xrefs(&mut d, &root.join("one/host.dwg"));
+    assert_eq!((path(&d, "a").as_str(), path(&d, "b").as_str()), (".\\refs\\a.dwg", ".\\b.dwg"));
 }

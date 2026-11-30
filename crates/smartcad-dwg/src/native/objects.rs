@@ -1699,7 +1699,8 @@ impl<'a> Decoder<'a> {
                 let hasatts = o.d.b()?;
                 let isxref = o.d.b()?;
                 let overlaid = o.d.b()?;
-                o.d.b()?;
+                // The "loaded" bit of the specification is set for unloaded references.
+                let unloaded = o.d.b()?;
                 let mut owned = 0;
                 if ver >= Ver::R2004 && !isxref && !overlaid {
                     owned = o.d.bl()?;
@@ -1712,6 +1713,9 @@ impl<'a> Decoder<'a> {
                         | (isxref as i64) << 2
                         | (overlaid as i64) << 3,
                 );
+                if isxref && unloaded {
+                    obj.i(71, 1);
+                }
                 obj.pt(10, base);
                 let path = o.tv()?;
                 if !path.is_empty() {

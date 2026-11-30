@@ -249,6 +249,8 @@ pub struct BlockInfo {
     pub flags: i64,
     pub base: [f64; 3],
     pub description: String,
+    /// Unloaded external reference.
+    pub unloaded: bool,
     /// Path of an external reference.
     pub path: String,
 }
@@ -267,7 +269,7 @@ pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
     o.d.b(f & 2 != 0);
     o.d.b(xref);
     o.d.b(overlaid);
-    o.d.b(false); // loaded
+    o.d.b(xref && info.unloaded);
     // External references have no entities of their own.
     let own = !xref && !overlaid;
     if r2004() && own {

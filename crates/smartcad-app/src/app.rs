@@ -719,6 +719,7 @@ impl SmartCadApp {
                 self.engine.print(summary);
             }
             JobResult::Saved(path, how) => {
+                smartcad_dwg::rebase_xrefs(&mut self.doc, &path);
                 self.doc.file_path = Some(path);
                 self.doc.modified = false;
                 self.engine.print(how);

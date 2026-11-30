@@ -104,6 +104,8 @@ pub struct Vars {
     pub isolated: Vec<String>,
     /// Picking an object selects its groups (PICKSTYLE).
     pub pick_groups: bool,
+    /// Reference just defined, that XATTACH places.
+    pub placing_xref: Option<String>,
     /// Segment length of SKETCH (0: the pickbox).
     pub sketch_increment: f64,
     pub table_size: (usize, usize),
@@ -148,6 +150,7 @@ impl Default for Vars {
             revcloud_arc: 15.0,
             isolated: vec![],
             pick_groups: true,
+            placing_xref: None,
             sketch_increment: 0.0,
             table_size: (5, 3),
         }

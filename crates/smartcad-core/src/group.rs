@@ -42,6 +42,28 @@ impl Document {
         (1..).map(|i| format!("*A{i}")).find(|n| self.group(n).is_none()).unwrap_or_default()
     }
 
+    /// After a copy of `from` into `to` (in the same order): the groups copied whole get
+    /// an unnamed group of copies.
+    pub fn copy_groups(&mut self, from: &[EntityId], to: &[EntityId]) {
+        if self.groups.is_empty() || from.len() != to.len() {
+            return;
+        }
+        let map: std::collections::HashMap<EntityId, EntityId> = from.iter().copied().zip(to.iter().copied()).collect();
+        let whole: Vec<(String, bool, Vec<EntityId>)> = self
+            .groups
+            .iter()
+            .filter_map(|g| {
+                let live = g.members.iter().filter(|m| self.entity(**m).is_some());
+                let copies: Option<Vec<EntityId>> = live.map(|m| map.get(m).copied()).collect();
+                copies.filter(|c| !c.is_empty()).map(|c| (g.description.clone(), g.selectable, c))
+            })
+            .collect();
+        for (description, selectable, members) in whole {
+            let name = self.free_group_name();
+            self.edit_groups(|list| list.push(Group { name, description, selectable, members }));
+        }
+    }
+
     /// `ids` followed by the visible members of the selectable groups they belong to.
     pub fn with_groups(&self, ids: Vec<EntityId>) -> Vec<EntityId> {
         if ids.is_empty() || self.groups.is_empty() {

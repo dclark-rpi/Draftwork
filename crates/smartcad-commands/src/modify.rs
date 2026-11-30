@@ -39,7 +39,9 @@ fn transformed(doc: &Document, ids: &[EntityId], t: &Affine2) -> Vec<Entity> {
 
 fn copy_entities(ctx: &mut Ctx, ids: &[EntityId], t: &Affine2) -> Vec<EntityId> {
     let copies = transformed(ctx.doc, ids, t);
-    copies.into_iter().map(|e| ctx.doc.add(e)).collect()
+    let new: Vec<EntityId> = copies.into_iter().map(|e| ctx.doc.add(e)).collect();
+    ctx.doc.copy_groups(ids, &new);
+    new
 }
 
 // ------------------------------------------------------------------ ERASE

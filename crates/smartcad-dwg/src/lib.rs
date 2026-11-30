@@ -367,6 +367,46 @@ pub fn xref_file(stored: &str, drawing: Option<&Path>) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_absolute() && p.is_file())
 }
 
+/// `file` as seen from `folder` (".\\plan.dwg", "..\\a\\plan.dwg"), as AutoCAD stores it;
+/// `None` when they have nothing in common (another drive).
+pub fn relative_path(file: &Path, folder: &Path) -> Option<String> {
+    use std::path::Component;
+    let parts = |p: &Path| p.components().filter(|c| !matches!(c, Component::CurDir)).map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>();
+    let same = |a: &str, b: &str| if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b };
+    let (f, d) = (parts(file), parts(folder));
+    let common = f.iter().zip(&d).take_while(|(a, b)| same(a, b)).count();
+    if common == 0 || common >= f.len() || [&f, &d].iter().any(|v| v[common..].iter().any(|c| c == "..")) {
+        return None;
+    }
+    let up = d.len() - common;
+    let mut out = if up == 0 { ".\\".to_string() } else { "..\\".repeat(up) };
+    out.push_str(&f[common..].join("\\"));
+    Some(out)
+}
+
+/// Before `doc` is stored as `new`: the relative paths of its references that were
+/// found, as seen from the new folder (absolute when there is none).
+pub fn rebase_xrefs(doc: &mut Document, new: &Path) {
+    let old = doc.file_path.clone();
+    let (Some(from), Some(to)) = (old.as_deref().and_then(Path::parent), new.parent()) else { return };
+    if from == to {
+        return;
+    }
+    let modified = doc.modified;
+    for name in doc.xrefs() {
+        let Some(x) = doc.block(&name).and_then(|b| b.xref.clone()) else { continue };
+        let p = x.path.replace('\\', "/");
+        if Path::new(&x.path).is_absolute() || Path::new(&p).is_absolute() {
+            continue;
+        }
+        let Some(file) = xref_file(&x.path, old.as_deref()).and_then(|f| f.canonicalize().ok()) else { continue };
+        let dir = to.canonicalize().unwrap_or_else(|_| to.to_path_buf());
+        let path = relative_path(&file, &dir).unwrap_or_else(|| file.to_string_lossy().trim_start_matches("\\\\?\\").to_string());
+        doc.edit_xref(&name, |x| x.path = path);
+    }
+    doc.modified = modified;
+}
+
 /// Reads the drawings of the external references of `doc` (also nested ones); returns
 /// those found and those missing. Neither the history nor the modified mark change.
 pub fn load_xrefs(doc: &mut Document) -> (Vec<String>, Vec<String>) {
@@ -380,6 +420,9 @@ fn load_nested(doc: &mut Document, open: &mut Vec<PathBuf>) -> (Vec<String>, Vec
     let modified = doc.modified;
     for name in doc.xrefs() {
         let Some(x) = doc.block(&name).and_then(|b| b.xref.clone()) else { continue };
+        if x.unloaded {
+            continue;
+        }
         let file = xref_file(&x.path, doc.file_path.as_deref()).map(|p| p.canonicalize().unwrap_or(p));
         // A drawing that refers to itself, even through others, is not followed.
         let file = file.filter(|f| !open.contains(f) && open.len() < 16);

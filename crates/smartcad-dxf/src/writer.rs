@@ -783,6 +783,9 @@ fn write_block_def(
         None if name.starts_with('*') && !is_layout_block(name) => 1,
         None => 0,
     });
+    if xref.is_some_and(|x| x.unloaded) {
+        w.pair(71, 1);
+    }
     w.pt(10, base);
     w.s(3, name);
     w.s(1, xref.map_or("", |x| x.path.as_str()));

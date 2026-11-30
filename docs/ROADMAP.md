@@ -180,17 +180,15 @@ drawings from other offices need, then output, files, interface and automation.
    reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
    GROUPEDIT, PICKSTYLE (groups of model space objects, kept in DXF and DWG).
-   Missing: groups in layouts, copies of groups (the copied objects are not grouped),
-   the frame of fitted and splined polylines (decurve does not bring the original
+   Missing: groups in layouts and in the clipboard, the frame of fitted and splined polylines (decurve does not bring the original
    vertices back), overlapping arcs in OVERKILL, opening closed splines rewritten by
    AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
-   their files (also nested), XATTACH (at the origin, as attachment), XREF (list,
-   reload, bind, detach); their contents are never written. Missing: the palette,
-   unload, overlay and insertion point when attaching, changing a path, clipping
-   (XCLIP), relative paths when saving elsewhere, the state of their layers in the
-   saved file; IMAGEATTACH and PDFATTACH (underlays) from the commands.
+   their files (also nested), XATTACH (point, scale, rotation, overlay; relative path),
+   XREF (list, reload, unload, path, type, bind, detach), relative paths updated when
+   saving elsewhere; their contents are never written. Missing: the palette, clipping
+   (XCLIP), the state of their layers in the saved file; IMAGEATTACH and PDFATTACH (underlays) from the commands.
 4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,
    DIMBREAK, DIMSPACE, CENTERMARK and CENTERLINE; associative dimensions
    (following the dimensioned objects); per-dimension unit overrides and stacked

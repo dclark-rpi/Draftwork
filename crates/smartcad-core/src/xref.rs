@@ -17,6 +17,8 @@ pub struct Xref {
     pub path: String,
     /// Overlay: not shown when this drawing is itself referenced.
     pub overlay: bool,
+    /// Unloaded by the user: kept, but neither read nor shown.
+    pub unloaded: bool,
     /// Its drawing was found and read.
     pub loaded: bool,
 }
@@ -102,6 +104,16 @@ impl Document {
             if let Some(x) = &mut b.xref {
                 x.loaded = false;
             }
+            self.insert_block(b);
+        }
+    }
+
+    /// Changes the data of a reference (not what it shows).
+    pub fn edit_xref(&mut self, name: &str, f: impl FnOnce(&mut Xref)) {
+        if let Some(mut b) = self.block(name).cloned()
+            && let Some(x) = &mut b.xref
+        {
+            f(x);
             self.insert_block(b);
         }
     }
@@ -241,7 +253,7 @@ mod tests {
         s.add(Entity::new(Insert::new("DOOR", Point2::new(0.0, 5.0))));
         // An overlay of the referenced drawing is not shown.
         let mut o = Block::new("OVER", Point2::ZERO);
-        o.xref = Some(Xref { path: "over.dwg".into(), overlay: true, loaded: false });
+        o.xref = Some(Xref { path: "over.dwg".into(), overlay: true, unloaded: false, loaded: false });
         s.insert_block(o);
         s.add(Entity::new(Insert::new("OVER", Point2::ZERO)));
         s
@@ -250,7 +262,7 @@ mod tests {
     fn host() -> Document {
         let mut d = Document::new();
         let mut b = Block::new("Plan", Point2::ZERO);
-        b.xref = Some(Xref { path: "plan.dwg".into(), overlay: false, loaded: false });
+        b.xref = Some(Xref { path: "plan.dwg".into(), overlay: false, unloaded: false, loaded: false });
         d.insert_block(b);
         d.add(Entity::new(Insert::new("Plan", Point2::new(100.0, 0.0))));
         d
