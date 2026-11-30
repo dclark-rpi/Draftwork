@@ -10,6 +10,21 @@ pub enum Change {
     Removed { entity: Entity, index: usize },
     Modified { before: Entity, after: Entity },
     Layer { name: String, before: Option<Layer>, after: Option<Layer> },
+    /// The tables as a whole (see `Document::edit_tables`).
+    Tables { before: std::sync::Arc<Tables>, after: std::sync::Arc<Tables> },
+}
+
+/// The tables, blocks and current names of a drawing (the blocks are shared: a copy
+/// costs one pointer each).
+#[derive(Clone, Debug)]
+pub struct Tables {
+    pub(crate) layers: crate::style::Table<Layer>,
+    pub(crate) linetypes: crate::style::Table<crate::style::Linetype>,
+    pub(crate) text_styles: crate::style::Table<crate::style::TextStyle>,
+    pub(crate) dim_styles: crate::style::Table<crate::dimension::DimStyle>,
+    pub(crate) blocks: indexmap::IndexMap<String, std::sync::Arc<crate::document::Block>>,
+    /// Current layer, linetype, text style and dimension style.
+    pub(crate) current: [String; 4],
 }
 
 impl Change {
@@ -19,6 +34,7 @@ impl Change {
             Change::Removed { entity, index } => Change::Added { entity, index },
             Change::Modified { before, after } => Change::Modified { before: after, after: before },
             Change::Layer { name, before, after } => Change::Layer { name, before: after, after: before },
+            Change::Tables { before, after } => Change::Tables { before: after, after: before },
         }
     }
 }

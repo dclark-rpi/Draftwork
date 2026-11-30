@@ -10,6 +10,8 @@ use smartcad_geom::{Affine2, BBox, Point2};
 pub struct Clip {
     pub entities: Vec<Entity>,
     pub blocks: Vec<Block>,
+    /// Where the base point was in the drawing (PASTEORIG).
+    pub origin: Point2,
 }
 
 /// Copies the selection to a clip (base point = lower-left corner, as AutoCAD).
@@ -18,8 +20,13 @@ pub fn make_clip(doc: &Document, ids: &[EntityId]) -> Option<Clip> {
     if bb.is_empty() {
         return None;
     }
-    let sub = crate::blocks::extract_document(doc, ids, bb.min);
-    Some(Clip { entities: sub.entities().cloned().collect(), blocks: sub.blocks().cloned().collect() })
+    Some(make_clip_at(doc, ids, bb.min))
+}
+
+/// Copies the selection to a clip with the given base point.
+pub fn make_clip_at(doc: &Document, ids: &[EntityId], base: Point2) -> Clip {
+    let sub = crate::blocks::extract_document(doc, ids, base);
+    Clip { entities: sub.entities().cloned().collect(), blocks: sub.blocks().cloned().collect(), origin: base }
 }
 
 #[derive(Default)]

@@ -1279,7 +1279,6 @@ str	Layers restored.	Layer ripristinati.
 str	Layer "{}" will be merged into "{}" and deleted.	Il layer "{}" verrà unito a "{}" ed eliminato.
 str	Layer "{}" and all its objects will be deleted.	Il layer "{}" e tutti i suoi oggetti verranno eliminati.
 str	Do you wish to continue?	Continuare?
-str	Layer "{}" is used in blocks or layouts: not deleted.	Il layer "{}" è usato in blocchi o layout: non eliminato.
 str	Layer "{}" deleted.	Layer "{}" eliminato.
 str	This command works in the model space only.	Questo comando funziona solo nello spazio modello.
 str	Select an object on the layer to merge	Selezionare un oggetto sul layer da unire
@@ -1294,3 +1293,32 @@ kw	Open	Apri	A
 kw	Join	Unisci	U
 kw	Decurve	Raddrizza	R
 kw	Reverse	Inverti	I
+str	Copies objects to the clipboard with a base point	Copia gli oggetti negli appunti con un punto base
+str	Pastes at the original coordinates	Incolla alle coordinate originali
+str	Creates polylines around a closed area	Crea polilinee attorno a un'area chiusa
+str	Changes the pattern, scale and angle of hatches	Cambia modello, scala e angolo dei tratteggi
+str	Closes, opens, reverses or converts splines	Chiude, apre, inverte o converte le spline
+str	Renames layers, blocks, styles and linetypes	Rinomina layer, blocchi, stili e tipi di linea
+str	Edits a text in place	Modifica un testo sul disegno
+str	Pick internal point	Selezionare punto interno
+str	{} polylines created.	{} polilinee create.
+str	Select hatch objects	Selezionare i tratteggi
+str	{} hatches changed.	{} tratteggi modificati.
+str	Enter hatch option	Digitare l'opzione del tratteggio
+str	Select spline	Selezionare spline
+str	The object is not a spline.	L'oggetto non è una spline.
+str	Enter object type to rename	Digitare il tipo di oggetto da rinominare
+str	Enter the old name	Digitare il vecchio nome
+str	Enter the new name	Digitare il nuovo nome
+str	"{}" does not exist.	"{}" non esiste.
+str	"{}" cannot be renamed.	"{}" non può essere rinominato.
+str	The name "{}" is not valid or already exists.	Il nome "{}" non è valido o esiste già.
+str	"{}" renamed to "{}".	"{}" rinominato in "{}".
+str	Select a text	Selezionare un testo
+str	The object is not a text.	L'oggetto non è un testo.
+kw	Convert to polyline	Converti in polilinea	CP
+kw	Layer	Layer	L
+kw	Block	Blocco	B
+kw	Text style	Stile testo	T
+kw	Dimension style	Stile quota	Q
+kw	Linetype	Tipo linea	TL

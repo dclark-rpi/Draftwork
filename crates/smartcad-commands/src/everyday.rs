@@ -713,12 +713,6 @@ impl LayDelCmd {
 
     fn run(&self, ctx: &mut Ctx) {
         let Some(name) = &self.layer else { return };
-        // Nothing is touched when blocks (or layouts) use the layer: their objects could
-        // not be changed and undone together.
-        if ctx.doc.blocks().any(|b| b.entities.iter().any(|e| e.layer.eq_ignore_ascii_case(name))) {
-            ctx.print(tf!("Layer \"{}\" is used in blocks or layouts: not deleted.", name));
-            return;
-        }
         let ids: Vec<EntityId> = ctx.doc.entities().filter(|e| e.layer.eq_ignore_ascii_case(name)).map(|e| e.id).collect();
         for id in ids {
             match &self.target {
@@ -730,7 +724,21 @@ impl LayDelCmd {
                 }
             }
         }
-        match ctx.doc.delete_layer(name) {
+        // The objects in blocks and layouts follow.
+        let target = self.target.clone();
+        let result = ctx.doc.edit_tables(|d| {
+            d.retain_block_entities(|e| {
+                if !e.layer.eq_ignore_ascii_case(name) {
+                    return true;
+                }
+                if let Some(t) = &target {
+                    e.layer = t.clone();
+                }
+                target.is_some()
+            });
+            d.delete_layer(name)
+        });
+        match result {
             Ok(()) => ctx.print(tf!("Layer \"{}\" deleted.", name)),
             Err(e) => ctx.print(e),
         }
@@ -962,13 +970,16 @@ mod tests {
         h.click(55.0, 0.0);
         h.run(&["Y"]);
         assert!(h.d.layers.get("B").is_none() && h.d.entity_count() == 1);
-        // A layer used by a block is left alone, with its objects.
+        // The objects in blocks are deleted too, and come back with one undo.
         let mut b = smartcad_core::Block::new("X", Point2::ZERO);
         b.entities.push(h.d.entity(ids[0]).unwrap().clone());
         h.d.insert_block(b);
         h.run(&["LAYDEL"]);
         h.click(5.0, 0.0);
         h.run(&["Y"]);
-        assert!(h.d.layers.get("A").is_some() && h.d.entity_count() == 1);
+        assert!(h.d.layers.get("A").is_none() && h.d.entity_count() == 0);
+        assert!(h.d.block("X").unwrap().entities.is_empty());
+        h.run(&["U"]);
+        assert!(h.d.layers.get("A").is_some() && h.d.entity_count() == 1 && h.d.block("X").unwrap().entities.len() == 1);
     }
 }

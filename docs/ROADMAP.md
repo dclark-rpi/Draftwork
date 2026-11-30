@@ -174,13 +174,14 @@ drawings from other offices need, then output, files, interface and automation.
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE, DIVIDE (points), DRAWORDER
    (front / back), OVERKILL (exact duplicates), PEDIT (close, open, join, width,
-   decurve, reverse), FIND (replace, without preview), SELECTSIMILAR. Missing:
-   vertex editing and fit/spline in PEDIT, blocks in MEASURE / DIVIDE, above / under
-   an object in DRAWORDER, overlapping lines in OVERKILL; SPLINEDIT, HATCHEDIT,
-   in-place editing of TEXT and MTEXT, GROUP, BOUNDARY, REGION, COPYBASE and paste
-   to original coordinates, RENAME, SKETCH.
-2. **Layer tools** 🚧: done LAYISO / LAYUNISO, LAYMRG, LAYDEL. Missing: LAYMRG and
-   LAYDEL of layers used in blocks or layouts.
+   decurve, reverse), FIND (replace, without preview), SELECTSIMILAR, COPYBASE,
+   PASTEORIG, BOUNDARY (polylines), HATCHEDIT (pattern, scale, angle), SPLINEDIT
+   (reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
+   click; MTEXT formatting codes as text). Missing: vertex editing and fit/spline in
+   PEDIT, blocks in MEASURE / DIVIDE, above / under an object in DRAWORDER,
+   overlapping lines in OVERKILL, vertices and closing in SPLINEDIT, boundaries in
+   HATCHEDIT, GROUP, REGION, SKETCH.
+2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references**: XATTACH and the references palette (xrefs drawn,
    reloaded, bound); IMAGEATTACH and PDFATTACH (underlays) from the commands.
 4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,

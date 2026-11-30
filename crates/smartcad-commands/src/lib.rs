@@ -17,6 +17,7 @@ pub mod draw;
 pub mod edit;
 pub mod engine;
 pub mod everyday;
+pub mod everyday2;
 pub mod modify;
 pub mod more;
 pub mod more2;
@@ -43,6 +44,7 @@ pub fn default_registry() -> Registry {
     use draw::*;
     use edit::*;
     use everyday::*;
+    use everyday2::*;
     use modify::*;
     use more::*;
     use more2::*;
@@ -144,6 +146,13 @@ pub fn default_registry() -> Registry {
         cmd!("BCLOSE", [], "Closes the block editor", attrib::BCloseCmd),
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),
         cmd!("PURGE", ["PU"], "Removes unused blocks and layers", PurgeCmd),
+        cmd!("COPYBASE", [], "Copies objects to the clipboard with a base point", CopyBaseCmd::default()),
+        cmd!("PASTEORIG", [], "Pastes at the original coordinates", PasteOrigCmd),
+        cmd!("BOUNDARY", ["BO", "BPOLY"], "Creates polylines around a closed area", BoundaryCmd),
+        cmd!("HATCHEDIT", ["HE"], "Changes the pattern, scale and angle of hatches", HatchEditCmd::default()),
+        cmd!("SPLINEDIT", ["SPE"], "Closes, opens, reverses or converts splines", SplineditCmd::default()),
+        cmd!("RENAME", ["REN"], "Renames layers, blocks, styles and linetypes", RenameCmd::default()),
+        cmd!("TEXTEDIT", ["DDEDIT", "ED", "TEDIT"], "Edits a text in place", TextEditCmd),
         cmd!("AREA", ["AA"], "Area and perimeter by points or of objects", AreaCmd::default()),
         cmd!("MEASURE", ["ME"], "Points at a given distance along an object", MeasureCmd::default()),
         cmd!("DIVIDE", ["DIV"], "Points dividing an object in equal parts", MeasureCmd::divide()),

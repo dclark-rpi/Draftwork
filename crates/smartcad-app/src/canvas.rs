@@ -32,7 +32,11 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
         if resp.double_clicked() && !app.engine.is_active()
             && let Some(pos) = resp.interact_pointer_pos()
         {
-            if let Some(vr) = app.mspace.as_ref().and_then(|m| m.screen_rect()) {
+            // A text is edited in place.
+            let text = app.doc.pick(app.view.s2w(pos), app.pick_tol()).and_then(|id| crate::textedit::TextEdit::open(app, id));
+            if text.is_some() {
+                app.text_edit = text;
+            } else if let Some(vr) = app.mspace.as_ref().and_then(|m| m.screen_rect()) {
                 if !vr.contains(pos) {
                     app.exit_mspace();
                 }

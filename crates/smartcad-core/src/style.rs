@@ -215,6 +215,20 @@ impl<T: Named> Table<T> {
         self.items.insert(Self::key(item.name()), item)
     }
 
+    /// Renames an item keeping its place; `set` stores the name in it. False when it
+    /// does not exist or the new name is taken.
+    pub fn rename(&mut self, name: &str, new: &str, set: impl FnOnce(&mut T)) -> bool {
+        let Some(i) = self.items.get_index_of(&Self::key(name)) else { return false };
+        if self.items.get_index_of(&Self::key(new)).is_some_and(|j| j != i) {
+            return false;
+        }
+        if let Some((_, mut item)) = self.items.shift_remove_index(i) {
+            set(&mut item);
+            self.items.shift_insert(i, Self::key(new), item);
+        }
+        true
+    }
+
     pub fn remove(&mut self, name: &str) -> Option<T> {
         self.items.shift_remove(&Self::key(name))
     }

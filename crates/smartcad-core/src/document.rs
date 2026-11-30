@@ -308,6 +308,58 @@ impl Document {
         }
     }
 
+    fn tables(&self) -> std::sync::Arc<crate::history::Tables> {
+        let h = &self.header;
+        Arc::new(crate::history::Tables {
+            layers: self.layers.clone(),
+            linetypes: self.linetypes.clone(),
+            text_styles: self.text_styles.clone(),
+            dim_styles: self.dim_styles.clone(),
+            blocks: self.blocks.clone(),
+            current: [h.current_layer.clone(), h.current_linetype.clone(), h.current_text_style.clone(), h.current_dim_style.clone()],
+        })
+    }
+
+    /// Changes tables and blocks as one change of the history (entities of the model
+    /// space must not be touched by `f`).
+    pub fn edit_tables<R>(&mut self, f: impl FnOnce(&mut Document) -> R) -> R {
+        let before = self.tables();
+        // What `f` records on its own is part of this change.
+        let tx = self.tx.take();
+        let r = f(self);
+        self.tx = tx;
+        let after = self.tables();
+        self.record(Change::Tables { before, after });
+        self.recompute_bboxes();
+        self.touch();
+        r
+    }
+
+    /// Changes the entities of every block (layouts included), copying only the
+    /// blocks `f` changes; `f` returns false to remove an entity.
+    pub fn retain_block_entities(&mut self, mut f: impl FnMut(&mut Entity) -> bool) {
+        for b in self.blocks.values_mut() {
+            let mut list = b.entities.clone();
+            list.retain_mut(&mut f);
+            if list != b.entities {
+                Arc::make_mut(b).entities = list;
+            }
+        }
+    }
+
+    /// Renames a block definition keeping its place (not its references).
+    pub fn rename_block(&mut self, name: &str, new: &str) -> bool {
+        let Some(i) = self.blocks.get_index_of(&name.to_uppercase()) else { return false };
+        if self.blocks.get_index_of(&new.to_uppercase()).is_some_and(|j| j != i) {
+            return false;
+        }
+        if let Some((_, mut b)) = self.blocks.shift_remove_index(i) {
+            Arc::make_mut(&mut b).name = new.into();
+            self.blocks.shift_insert(i, new.to_uppercase(), b);
+        }
+        true
+    }
+
     /// Replaces/creates a layer, recording the change for Undo.
     pub fn set_layer(&mut self, layer: Layer) {
         let before = self.layers.insert(layer.clone());
@@ -768,7 +820,7 @@ impl Document {
         let mut best: Option<(f64, EntityId)> = None;
         for id in self.query(&area).into_iter().rev() {
             let e = &self.entities[&id];
-            let d = self.distance_to(e, p);
+            let d = self.distance_within(e, p, tol);
             if d <= tol && best.is_none_or(|(bd, _)| d < bd - 1e-12) {
                 best = Some((d, id));
             }
@@ -778,6 +830,12 @@ impl Document {
 
     /// Distance of a point from an entity (0 if inside a text or a filled area).
     pub fn distance_to(&self, e: &Entity, p: Point2) -> f64 {
+        self.distance_within(e, p, f64::INFINITY)
+    }
+
+    /// [`Document::distance_to`] when only distances up to `limit` matter (a larger one
+    /// may come back as infinite).
+    fn distance_within(&self, e: &Entity, p: Point2, limit: f64) -> f64 {
         let mut best = f64::INFINITY;
         self.visit_world_kinds(e, &Affine2::IDENTITY, 0, &mut |k| {
             match k {
@@ -796,6 +854,20 @@ impl Document {
                     if point_in_polygon(p, &q) {
                         best = 0.0;
                     }
+                }
+                // Without building the curves: a contour line may have thousands.
+                EntityKind::Polyline(pl) if !pl.vertices.iter().any(|v| v.bulge != 0.0) && pl.vertices.len() > 1 => {
+                    for i in 0..pl.segment_count() {
+                        let (a, b) = pl.segment(i);
+                        let (a, b) = (a.pos, b.pos);
+                        // Far segments: both ends on the same side, beyond the limit.
+                        let (ax, bx, ay, by) = (a.x - p.x, b.x - p.x, a.y - p.y, b.y - p.y);
+                        if (ax > limit && bx > limit) || (ax < -limit && bx < -limit) || (ay > limit && by > limit) || (ay < -limit && by < -limit) {
+                            continue;
+                        }
+                        best = best.min(Curve::Segment { a, b }.distance_to(p));
+                    }
+                    return;
                 }
                 _ => {}
             }
@@ -891,7 +963,7 @@ impl Document {
         self.commit();
         let tx = self.history.undo()?.clone();
         let changed: Vec<Option<EntityId>> = tx.changes.iter().rev().map(|ch| self.apply_change(ch.clone().inverse())).collect();
-        self.recompute_bboxes();
+        self.refresh_after(&tx);
         self.touch_changes(&changed);
         Some(tx.name.clone())
     }
@@ -901,9 +973,17 @@ impl Document {
         self.commit();
         let tx = self.history.redo()?.clone();
         let changed: Vec<Option<EntityId>> = tx.changes.iter().map(|ch| self.apply_change(ch.clone())).collect();
-        self.recompute_bboxes();
+        self.refresh_after(&tx);
         self.touch_changes(&changed);
         Some(tx.name.clone())
+    }
+
+    /// After an undo or redo: the extents of the changed entities are already up to
+    /// date, the others depend on tables and blocks only.
+    fn refresh_after(&mut self, tx: &Transaction) {
+        if tx.changes.iter().any(|c| matches!(c, Change::Tables { .. })) {
+            self.recompute_bboxes();
+        }
     }
 
     /// Applies a change; returns the entity it changed (`None` for a layer).
@@ -926,6 +1006,17 @@ impl Document {
                 self.bboxes.insert(id, self.compute_bbox(&after));
                 self.entities.insert(id, Arc::new(after));
                 Some(id)
+            }
+            Change::Tables { after, .. } => {
+                let t = (*after).clone();
+                self.layers = t.layers;
+                self.linetypes = t.linetypes;
+                self.text_styles = t.text_styles;
+                self.dim_styles = t.dim_styles;
+                self.blocks = t.blocks;
+                let h = &mut self.header;
+                [h.current_layer, h.current_linetype, h.current_text_style, h.current_dim_style] = t.current;
+                None
             }
             Change::Layer { name, after, .. } => {
                 match after {

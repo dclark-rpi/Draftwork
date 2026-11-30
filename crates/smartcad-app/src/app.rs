@@ -58,6 +58,7 @@ pub struct SmartCadApp {
     pub table_edit: Option<smartcad_core::EntityId>,
     /// Open attribute editor (ATTEDIT).
     pub att_edit: Option<crate::attedit::AttEdit>,
+    pub text_edit: Option<crate::textedit::TextEdit>,
     /// Open block editor (BEDIT).
     pub block_edit: Option<crate::blockedit::BlockEdit>,
     pub last_quick_select: Option<crate::qselect::QuickSelect>,
@@ -193,6 +194,7 @@ impl SmartCadApp {
             quick_select: None,
             table_edit: None,
             att_edit: None,
+            text_edit: None,
             block_edit: None,
             last_quick_select: None,
             plot: None,
@@ -435,6 +437,7 @@ impl SmartCadApp {
                 Request::BlockEditor(name) => self.open_block_editor(&name),
                 Request::BlockEditorSave => self.save_block_editor(),
                 Request::BlockEditorClose(save) => self.close_block_editor(save),
+                Request::TextEditor(id) => self.text_edit = crate::textedit::TextEdit::open(self, id),
                 Request::AttributeEditor(id) => self.att_edit = crate::attedit::AttEdit::open(self, id),
                 Request::QuickSelect => self.quick_select = Some(self.last_quick_select.clone().unwrap_or_default()),
                 Request::PlotDialog => self.plot = Some(crate::plotdlg::PlotDialog::open(self)),
@@ -795,6 +798,7 @@ impl eframe::App for SmartCadApp {
         crate::qselect::show(self, &ctx);
         crate::tabledlg::show(self, &ctx);
         crate::attedit::show(self, &ctx);
+        crate::textedit::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);
         self.autosave_tick();
         if !self.native_titlebar {
