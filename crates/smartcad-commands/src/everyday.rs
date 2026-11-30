@@ -154,8 +154,8 @@ impl Command for AreaCmd {
 
 // ------------------------------------------------------------------ MEASURE / DIVIDE
 
-/// Points along an object at the given distances from its start.
-fn points_along(doc: &Document, id: EntityId, at: impl Fn(f64, bool) -> Vec<f64>) -> Vec<Point2> {
+/// Points along an object at the given distances from its start, with its direction.
+fn points_along(doc: &Document, id: EntityId, at: impl Fn(f64, bool) -> Vec<f64>) -> Vec<(Point2, f64)> {
     let Some(e) = doc.entity(id) else { return vec![] };
     let mut pts: Vec<Point2> = vec![];
     for c in doc.world_curves(e) {
@@ -176,7 +176,7 @@ fn points_along(doc: &Document, id: EntityId, at: impl Fn(f64, bool) -> Vec<f64>
         .map(|d| {
             let k = cum.partition_point(|x| *x < d).clamp(1, pts.len() - 1);
             let seg = cum[k] - cum[k - 1];
-            pts[k - 1].lerp(pts[k], if seg > 0.0 { (d - cum[k - 1]) / seg } else { 0.0 })
+            (pts[k - 1].lerp(pts[k], if seg > 0.0 { (d - cum[k - 1]) / seg } else { 0.0 }), (pts[k] - pts[k - 1]).angle())
         })
         .collect()
 }
@@ -186,11 +186,19 @@ fn points_along(doc: &Document, id: EntityId, at: impl Fn(f64, bool) -> Vec<f64>
 pub struct MeasureCmd {
     divide: bool,
     id: Option<EntityId>,
+    /// Block to insert instead of points, and whether it follows the object.
+    block: Option<String>,
+    align: bool,
 }
 
 impl MeasureCmd {
     pub fn divide() -> Self {
-        Self { divide: true, id: None }
+        Self { divide: true, ..Default::default() }
+    }
+
+    fn ask(&self) -> Step {
+        let p = Prompt::value(if self.divide { "Enter the number of segments" } else { "Specify length of segment" });
+        Step::Prompt(if self.block.is_none() { p.keywords(&[("Block", "B")]) } else { p })
     }
 }
 
@@ -213,20 +221,35 @@ impl Command for MeasureCmd {
                     return Step::Done;
                 }
                 self.id = Some(id);
-                Step::Prompt(Prompt::value(if self.divide { "Enter the number of segments" } else { "Specify length of segment" }))
+                self.ask()
+            }
+            (Some(_), Input::Keyword(k)) if k == "B" => Step::Prompt(Prompt::text("Enter the name of the block to insert")),
+            (Some(_), Input::Text(t)) => match ctx.doc.block(t.trim()).filter(|b| !b.is_anonymous()).map(|b| b.name.clone()) {
+                Some(name) => {
+                    self.block = Some(name);
+                    Step::Prompt(Prompt::new("Align block with object?", InputMode::Keyword).keywords(&[("Yes", "Y"), ("No", "N")]))
+                }
+                None => {
+                    ctx.print(tf!("Block \"{}\" not found.", t.trim()));
+                    self.ask()
+                }
+            },
+            (Some(_), Input::Keyword(k)) => {
+                self.align = k == "Y";
+                self.ask()
             }
             (Some(id), Input::Value(v)) => {
                 let pts = if self.divide {
                     if !(2.0..=32767.0).contains(&v) || v.fract() != 0.0 {
                         ctx.print("Enter a whole number from 2 to 32767.");
-                        return Step::Prompt(Prompt::value("Enter the number of segments"));
+                        return self.ask();
                     }
                     let k = v as usize;
                     points_along(ctx.doc, id, |len, closed| (usize::from(!closed)..k).map(|i| len * i as f64 / k as f64).collect())
                 } else {
                     if v <= 0.0 {
                         ctx.print("The length must be positive.");
-                        return Step::Prompt(Prompt::value("Specify length of segment"));
+                        return self.ask();
                     }
                     points_along(ctx.doc, id, |len, _| {
                         let k = ((len / v) * (1.0 + 1e-9)).floor().min(32767.0) as usize;
@@ -234,11 +257,22 @@ impl Command for MeasureCmd {
                     })
                 };
                 let count = pts.len();
-                for p in pts {
-                    let e = ctx.doc.new_entity(EntityKind::Point(PointEnt { pos: p }));
+                for (p, angle) in pts {
+                    let kind = match &self.block {
+                        Some(b) => {
+                            let mut ins = Insert::new(b, p);
+                            ins.rotation = if self.align { angle } else { 0.0 };
+                            if let Some(def) = ctx.doc.block(b) {
+                                ins.attributes = def.attributes_for(&ins, &[]);
+                            }
+                            EntityKind::Insert(ins)
+                        }
+                        None => EntityKind::Point(PointEnt { pos: p }),
+                    };
+                    let e = ctx.doc.new_entity(kind);
                     ctx.doc.add(e);
                 }
-                ctx.print(tf!("{} points created.", count));
+                ctx.print(if self.block.is_some() { tf!("{} blocks inserted.", count) } else { tf!("{} points created.", count) });
                 Step::Done
             }
             _ => Step::Done,
@@ -252,11 +286,13 @@ impl Command for MeasureCmd {
 #[derive(Default)]
 pub struct DrawOrderCmd {
     ids: Vec<EntityId>,
+    /// Reference objects being selected: "A" above, "U" under.
+    near: String,
 }
 
 impl DrawOrderCmd {
     fn ask(&self) -> Step {
-        Step::Prompt(Prompt::new("Enter object ordering option", InputMode::Keyword).keywords(&[("Front", "F"), ("Back", "B")]))
+        Step::Prompt(Prompt::new("Enter object ordering option", InputMode::Keyword).keywords(&[("Above objects", "A"), ("Under objects", "U"), ("Front", "F"), ("Back", "B")]))
     }
 }
 
@@ -268,9 +304,19 @@ impl Command for DrawOrderCmd {
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
         match input {
+            Input::SelectionDone if !self.near.is_empty() => {
+                let reference = std::mem::take(ctx.selection);
+                ctx.doc.reorder_near(&self.ids, &reference, self.near == "A");
+                Step::Done
+            }
             Input::SelectionDone => {
                 self.ids = ctx.take_selection();
                 if self.ids.is_empty() { Step::Done } else { self.ask() }
+            }
+            Input::Keyword(k) if k == "A" || k == "U" => {
+                self.near = k;
+                ctx.selection.clear();
+                Step::Prompt(Prompt::select("Select reference objects"))
             }
             Input::Keyword(k) if !self.ids.is_empty() => {
                 ctx.doc.reorder(&self.ids, k == "F");
@@ -330,7 +376,81 @@ pub fn duplicates(doc: &Document, ids: &[EntityId]) -> Vec<EntityId> {
     out
 }
 
-/// OVERKILL: removes duplicate objects and lines without length.
+/// Collinear lines with the same properties that overlap or touch: the line that takes
+/// their place and those to delete.
+pub fn collinear(doc: &Document, ids: &[EntityId]) -> Vec<(EntityId, Line, Vec<EntityId>)> {
+    const TOL: f64 = 1e-6;
+    struct L<'a> {
+        id: EntityId,
+        e: &'a Entity,
+        a: Point2,
+        b: Point2,
+        angle: f64,
+        offset: f64,
+    }
+    let ext = ids.iter().fold(smartcad_geom::BBox::EMPTY, |b, id| b.union(&doc.bbox_of(*id)));
+    let mut lines: Vec<L> = ids
+        .iter()
+        .filter_map(|id| {
+            let e = doc.entity(*id)?;
+            let EntityKind::Line(l) = &e.kind else { return None };
+            // Always in the same direction: to the right, or up when vertical.
+            let d = l.end - l.start;
+            let flip = d.x < -1e-9 || (d.x.abs() <= 1e-9 && d.y < 0.0);
+            let (a, b) = if flip { (l.end, l.start) } else { (l.start, l.end) };
+            if a.distance(b) < TOL {
+                return None;
+            }
+            let u = (b - a).normalize();
+            let v = a - ext.center();
+            Some(L { id: *id, e, a, b, angle: (b - a).angle(), offset: u.x * v.y - u.y * v.x })
+        })
+        .collect();
+    // Near in angle and offset (rounded), then along the line.
+    let key = |l: &L| ((l.angle * 1e6).round() as i64, (l.offset * 1e4).round() as i64);
+    let layer = |l: &L| l.e.layer.to_uppercase();
+    lines.sort_by(|p, q| key(p).cmp(&key(q)).then_with(|| layer(p).cmp(&layer(q))).then(p.a.x.total_cmp(&q.a.x)).then(p.a.y.total_cmp(&q.a.y)));
+    let mut out: Vec<(EntityId, Line, Vec<EntityId>)> = vec![];
+    let mut used = vec![false; lines.len()];
+    for i in 0..lines.len() {
+        if used[i] {
+            continue;
+        }
+        let first = &lines[i];
+        let u = (first.b - first.a).normalize();
+        let (mut end, mut gone) = (first.b, vec![]);
+        for j in i + 1..lines.len() {
+            let l = &lines[j];
+            if key(l) != key(first) || layer(l) != layer(first) {
+                break;
+            }
+            let along = |p: Point2| (p - first.a).dot(u);
+            if along(l.a) > along(end) + TOL {
+                break;
+            }
+            let off = |p: Point2| (u.x * (p.y - first.a.y) - u.y * (p.x - first.a.x)).abs();
+            let props = l.e.color == first.e.color
+                && l.e.linetype.eq_ignore_ascii_case(&first.e.linetype)
+                && l.e.linetype_scale == first.e.linetype_scale
+                && l.e.lineweight == first.e.lineweight;
+            if used[j] || !props || off(l.a) > TOL || off(l.b) > TOL {
+                continue;
+            }
+            used[j] = true;
+            gone.push(l.id);
+            if along(l.b) > along(end) {
+                end = l.b;
+            }
+        }
+        if !gone.is_empty() {
+            out.push((first.id, Line::new(first.a, end), gone));
+        }
+    }
+    out
+}
+
+/// OVERKILL: removes duplicate objects and lines without length, and joins the
+/// collinear lines that overlap or touch.
 #[derive(Default)]
 pub struct OverkillCmd;
 
@@ -341,6 +461,15 @@ impl OverkillCmd {
             ctx.doc.erase(*id);
         }
         ctx.print(tf!("{} duplicates deleted.", dup.len()));
+        let mut joined = 0;
+        for (id, line, gone) in collinear(ctx.doc, &ids) {
+            for g in &gone {
+                ctx.doc.erase(*g);
+            }
+            joined += gone.len();
+            ctx.doc.modify(id, |e| e.kind = EntityKind::Line(line));
+        }
+        ctx.print(tf!("{} collinear lines joined.", joined));
         Step::Done
     }
 }
@@ -383,6 +512,90 @@ pub struct PeditCmd {
     id: Option<EntityId>,
     joining: bool,
     width: bool,
+    /// The vertex being edited, and what is asked for it ("I" insert, "M" move).
+    vertex: Option<usize>,
+    vertex_op: String,
+}
+
+/// The polyline through the same vertices made of pairs of tangent arcs.
+pub fn fitted(p: &Polyline) -> Polyline {
+    let pos: Vec<Point2> = p.vertices.iter().map(|v| v.pos).collect();
+    let k = pos.len();
+    if k < 3 {
+        return p.clone();
+    }
+    // Direction at a vertex: that of the circle through it and its neighbours.
+    let tangent = |a: Point2, b: Point2, c: Point2| {
+        let (u, v) = (b - a, c - b);
+        let (lu, lv) = (u.length(), v.length());
+        if lu < 1e-12 || lv < 1e-12 { (c - a).normalize() } else { (u.normalize() * lv + v.normalize() * lu).normalize() }
+    };
+    let mirror = |t: Vec2, chord: Vec2| {
+        let c = chord.normalize();
+        (c * (2.0 * t.dot(c)) - t).normalize()
+    };
+    let dirs: Vec<Vec2> = (0..k)
+        .map(|i| {
+            if !p.closed && i == 0 {
+                mirror(tangent(pos[0], pos[1], pos[2]), pos[1] - pos[0])
+            } else if !p.closed && i == k - 1 {
+                mirror(tangent(pos[k - 3], pos[k - 2], pos[k - 1]), pos[k - 1] - pos[k - 2])
+            } else {
+                tangent(pos[(i + k - 1) % k], pos[i], pos[(i + 1) % k])
+            }
+        })
+        .collect();
+    // Bulge of the arc leaving `a` along `t` and ending in `b`.
+    let bulge = |a: Point2, t: Vec2, b: Point2| {
+        let c = b - a;
+        ((t.x * c.y - t.y * c.x).atan2(t.dot(c)) / 2.0).tan()
+    };
+    let mut out = Polyline { vertices: vec![], closed: p.closed };
+    for i in 0..k {
+        let v = &p.vertices[i];
+        if !p.closed && i == k - 1 {
+            out.vertices.push(PolyVertex { bulge: 0.0, ..v.clone() });
+            break;
+        }
+        let (a, b, ta, tb) = (pos[i], pos[(i + 1) % k], dirs[i], dirs[(i + 1) % k]);
+        // Biarc with equal tangent lengths.
+        let (c, s) = (b - a, ta + tb);
+        let (cs, q) = (c.dot(s), 2.0 * (1.0 - ta.dot(tb)));
+        let d = if q < 1e-9 { if cs.abs() < 1e-12 { 0.0 } else { c.dot(c) / (2.0 * cs) } } else { (-cs + (cs * cs + q * c.dot(c)).sqrt()) / q };
+        let joint = (a + ta * d).lerp(b - tb * d, 0.5);
+        let mid = (v.start_width + v.end_width) / 2.0;
+        if d <= 1e-12 || !joint.x.is_finite() {
+            out.vertices.push(PolyVertex { bulge: 0.0, ..v.clone() });
+            continue;
+        }
+        out.vertices.push(PolyVertex { pos: a, bulge: bulge(a, ta, joint), start_width: v.start_width, end_width: mid });
+        out.vertices.push(PolyVertex { pos: joint, bulge: -bulge(b, -tb, joint), start_width: mid, end_width: v.end_width });
+    }
+    out
+}
+
+/// The cubic B-spline that has the vertices as control points, as a polyline.
+pub fn splined(p: &Polyline) -> Polyline {
+    let k = p.vertices.len();
+    if k < 3 {
+        return p.clone();
+    }
+    let w = p.vertices[0].start_width;
+    let mut pts: Vec<Point2> = p.vertices.iter().map(|v| v.pos).collect();
+    let (degree, knots) = if p.closed {
+        pts.extend_from_within(0..3);
+        (3, (0..pts.len() + 4).map(|i| i as f64).collect())
+    } else {
+        let d = 3.min(k - 1);
+        (d, smartcad_geom::spline::clamped_uniform_knots(k, d))
+    };
+    let mut t = smartcad_geom::spline::tessellate_nurbs(degree, &pts, &[], &knots, (pts.len() - degree) * 8);
+    if p.closed {
+        t.pop();
+    }
+    let mut out = Polyline::from_points(&t, p.closed);
+    out.vertices.iter_mut().for_each(|v| (v.start_width, v.end_width) = (w, w));
+    out
 }
 
 impl PeditCmd {
@@ -391,8 +604,104 @@ impl PeditCmd {
         let first = if closed { ("Open", "O") } else { ("Close", "C") };
         Step::Prompt(
             Prompt::new("Enter an option", InputMode::Keyword)
-                .keywords(&[first, ("Join", "J"), ("Width", "W"), ("Decurve", "D"), ("Reverse", "R")]),
+                .keywords(&[first, ("Join", "J"), ("Width", "W"), ("Edit vertex", "E"), ("Fit curve", "F"), ("Spline curve", "S"), ("Decurve", "D"), ("Reverse", "R")]),
         )
+    }
+
+    fn polyline<'a>(&self, doc: &'a Document) -> Option<&'a Polyline> {
+        match doc.entity(self.id?).map(|e| &e.kind) {
+            Some(EntityKind::Polyline(p)) => Some(p),
+            _ => None,
+        }
+    }
+
+    fn vertex_options(&mut self) -> Step {
+        self.vertex_op.clear();
+        Step::Prompt(Prompt::new("Enter a vertex editing option", InputMode::Keyword).keywords(&[
+            ("Next", "N"),
+            ("Previous", "P"),
+            ("Insert vertex", "I"),
+            ("Move vertex", "M"),
+            ("Delete vertex", "D"),
+            ("Break", "B"),
+            ("Exit", "X"),
+        ]))
+    }
+
+    /// An answer while a vertex is edited.
+    fn vertex_input(&mut self, ctx: &mut Ctx, i: usize, input: Input) -> Step {
+        let Some((k, closed)) = self.polyline(ctx.doc).map(|p| (p.vertices.len(), p.closed)) else { return Step::Done };
+        match input {
+            Input::Point(q) if self.vertex_op == "I" => {
+                self.edit(ctx, |p| {
+                    // The new vertex takes the rest of the segment, straight.
+                    let w = p.vertices[i].end_width;
+                    p.vertices[i].bulge = 0.0;
+                    p.vertices.insert(i + 1, PolyVertex { pos: q, bulge: 0.0, start_width: w, end_width: w });
+                });
+            }
+            Input::Point(q) if self.vertex_op == "M" => self.edit(ctx, |p| p.vertices[i].pos = q),
+            Input::Keyword(o) => match o.as_str() {
+                "N" if i + 1 < k => self.vertex = Some(i + 1),
+                "N" if closed => self.vertex = Some(0),
+                "P" if i > 0 => self.vertex = Some(i - 1),
+                "P" if closed => self.vertex = Some(k - 1),
+                "I" | "M" => {
+                    let msg = if o == "I" { "Specify location for new vertex" } else { "Specify new location for marked vertex" };
+                    self.vertex_op = o;
+                    let base = self.polyline(ctx.doc).map(|p| p.vertices[i].pos).unwrap_or_default();
+                    return Step::Prompt(Prompt::point(msg).with_base(base));
+                }
+                "D" if k > if closed { 3 } else { 2 } => {
+                    self.edit(ctx, |p| {
+                        p.vertices.remove(i);
+                        let before = if i > 0 { i - 1 } else { p.vertices.len() - 1 };
+                        p.vertices[before].bulge = 0.0;
+                    });
+                    self.vertex = Some(i.min(k - 2));
+                }
+                "D" => ctx.print("The polyline has too few vertices."),
+                "B" => return self.break_at(ctx, i, k, closed),
+                "X" => {
+                    self.vertex = None;
+                    return self.options(ctx);
+                }
+                _ => {}
+            },
+            Input::Enter if self.vertex_op.is_empty() => {
+                self.vertex = None;
+                return self.options(ctx);
+            }
+            _ => {}
+        }
+        self.vertex_options()
+    }
+
+    /// Two polylines from the marked vertex on (a closed one opens there).
+    fn break_at(&mut self, ctx: &mut Ctx, i: usize, k: usize, closed: bool) -> Step {
+        if !closed && (i == 0 || i + 1 == k) {
+            ctx.print("The polyline cannot be broken at its ends.");
+            return self.vertex_options();
+        }
+        let Some(mut e) = self.id.and_then(|id| ctx.doc.entity(id)).cloned() else { return Step::Done };
+        let EntityKind::Polyline(p) = &mut e.kind else { return Step::Done };
+        if closed {
+            self.edit(ctx, |p| {
+                p.vertices.rotate_left(i);
+                let first = PolyVertex { bulge: 0.0, ..p.vertices[0].clone() };
+                p.vertices.push(first);
+                p.closed = false;
+            });
+            self.vertex = Some(0);
+        } else {
+            p.vertices.drain(..i);
+            ctx.doc.add(e);
+            self.edit(ctx, |p| {
+                p.vertices.truncate(i + 1);
+                p.vertices[i].bulge = 0.0;
+            });
+        }
+        self.vertex_options()
     }
 
     fn edit(&self, ctx: &mut Ctx, f: impl FnOnce(&mut Polyline)) {
@@ -432,6 +741,9 @@ impl Command for PeditCmd {
             self.id = Some(id);
             return self.options(ctx);
         };
+        if let Some(i) = self.vertex {
+            return self.vertex_input(ctx, i, input);
+        }
         match input {
             Input::SelectionDone if self.joining => {
                 self.joining = false;
@@ -466,6 +778,12 @@ impl Command for PeditCmd {
                     "C" => self.edit(ctx, |p| p.closed = p.vertices.len() >= 3 || p.vertices.iter().any(|v| v.bulge != 0.0)),
                     "O" => self.edit(ctx, |p| p.closed = false),
                     "D" => self.edit(ctx, |p| p.vertices.iter_mut().for_each(|v| v.bulge = 0.0)),
+                    "F" => self.edit(ctx, |p| *p = fitted(p)),
+                    "S" => self.edit(ctx, |p| *p = splined(p)),
+                    "E" => {
+                        self.vertex = Some(0);
+                        return self.vertex_options();
+                    }
                     "R" => self.edit(ctx, |p| {
                         let open = !p.closed;
                         *p = reversed(p);
@@ -490,9 +808,30 @@ impl Command for PeditCmd {
             _ => Step::Done,
         }
     }
+
+    fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        let Some((p, i)) = self.polyline(doc).zip(self.vertex).filter(|(p, i)| *i < p.vertices.len()) else { return vec![] };
+        let at = p.vertices[i].pos;
+        // A cross on the marked vertex, sized on the polyline.
+        let r = EntityKind::Polyline(p.clone()).local_bbox();
+        let s = r.width().max(r.height()) / 60.0;
+        let mark = |dx: f64, dy: f64| ghost(Line::new(at - Vec2::new(dx, dy), at + Vec2::new(dx, dy)));
+        let mut out = vec![mark(s, s), mark(s, -s)];
+        let mut q = p.clone();
+        match self.vertex_op.as_str() {
+            "M" => q.vertices[i].pos = cursor,
+            "I" => {
+                q.vertices[i].bulge = 0.0;
+                q.vertices.insert(i + 1, PolyVertex::new(cursor));
+            }
+            _ => return out,
+        }
+        out.push(ghost(q));
+        out
+    }
 }
 
-/// A line, an arc or a polyline as a polyline.
+/// A line, an arc or a polyline as a polyline (PEDIT).
 fn as_polyline(k: &EntityKind) -> Option<Polyline> {
     match k {
         EntityKind::Polyline(p) => Some(p.clone()),
@@ -981,5 +1320,108 @@ mod tests {
         assert!(h.d.block("X").unwrap().entities.is_empty());
         h.run(&["U"]);
         assert!(h.d.layers.get("A").is_some() && h.d.entity_count() == 1 && h.d.block("X").unwrap().entities.len() == 1);
+    }
+
+    #[test]
+    fn draw_order_near_objects() {
+        let mut h = H::new();
+        for i in 0..4 {
+            h.d.add(Entity::new(Line::new(Point2::new(0.0, i as f64), Point2::new(5.0, i as f64))));
+        }
+        let id = h.ids();
+        h.s = vec![id[0]];
+        h.run(&["DRAWORDER", "A", "1,2", ""]);
+        assert_eq!(h.ids(), [id[1], id[2], id[0], id[3]]);
+        h.s = vec![id[3], id[0]];
+        h.run(&["DRAWORDER", "U", "1,1", ""]);
+        assert_eq!(h.ids(), [id[0], id[3], id[1], id[2]]);
+        h.d.undo();
+        h.d.undo();
+        assert_eq!(h.ids(), id);
+    }
+
+    #[test]
+    fn blocks_along_an_object() {
+        let mut h = H::new();
+        h.d.insert_block(smartcad_core::Block::new("B", Point2::ZERO));
+        h.d.add(Entity::new(Line::new(Point2::ZERO, Point2::new(0.0, 10.0))));
+        h.run(&["DIVIDE"]);
+        h.click(0.0, 3.0);
+        h.run(&["B", "B", "Y", "2"]);
+        let EntityKind::Insert(i) = &h.d.entities().last().unwrap().kind else { panic!() };
+        assert!(i.insert.approx_eq(Point2::new(0.0, 5.0), 1e-6) && (i.rotation - PI / 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn overkill_joins_collinear_lines() {
+        let mut h = H::new();
+        let mut add = |a: (f64, f64), b: (f64, f64)| h.d.add(Entity::new(Line::new(Point2::new(a.0, a.1), Point2::new(b.0, b.1))));
+        // Overlapping (one the other way round), touching, apart and parallel.
+        add((1000.0, 0.0), (1010.0, 10.0));
+        add((1015.0, 15.0), (1005.0, 5.0));
+        add((1015.0, 15.0), (1020.0, 20.0));
+        add((1021.0, 21.0), (1030.0, 30.0));
+        add((1000.0, 1.0), (1010.0, 11.0));
+        let v = add((0.0, 0.0), (0.0, 5.0));
+        add((0.0, 9.0), (0.0, 4.0));
+        h.s = h.ids();
+        h.run(&["OVERKILL"]);
+        assert_eq!(h.d.entity_count(), 4);
+        let EntityKind::Line(l) = &h.d.entities().next().unwrap().kind else { panic!() };
+        assert!(l.start.approx_eq(Point2::new(1000.0, 0.0), 1e-9) && l.end.approx_eq(Point2::new(1020.0, 20.0), 1e-9));
+        assert!((h.d.bbox_of(v).height() - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fit_is_smooth_and_passes_through_the_vertices() {
+        for closed in [false, true] {
+            let pts: Vec<Point2> = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (25.0, 12.0)].iter().map(|p| Point2::new(p.0, p.1)).collect();
+            let f = fitted(&Polyline::from_points(&pts, closed));
+            assert!(pts.iter().all(|p| f.vertices.iter().any(|v| v.pos.approx_eq(*p, 1e-9))));
+            let k = f.segment_count();
+            // The direction at the end of every arc is that at the start of the next.
+            let dir = |i: usize, end: bool| {
+                let (a, b) = f.segment(i);
+                (b.pos - a.pos).angle() + if end { 2.0 } else { -2.0 } * a.bulge.atan()
+            };
+            for i in 0..if closed { k } else { k - 1 } {
+                let d = dir(i, true) - dir((i + 1) % k, false);
+                assert!((d / TAU - (d / TAU).round()).abs() < 1e-9, "{closed} {i} {d}");
+            }
+        }
+        // Points on a circle give that circle.
+        let pts: Vec<Point2> = (0..4).map(|i| Point2::new(3.0, 4.0) + Vec2::from_angle(i as f64 * PI / 2.0) * 7.0).collect();
+        let (a, _) = object_area(&EntityKind::Polyline(fitted(&Polyline::from_points(&pts, true)))).unwrap();
+        assert!((a - PI * 49.0).abs() < 1e-6, "{a}");
+    }
+
+    #[test]
+    fn pedit_spline_and_vertices() {
+        let pts: Vec<Point2> = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)].iter().map(|p| Point2::new(p.0, p.1)).collect();
+        let s = splined(&Polyline::from_points(&pts, false));
+        assert!(s.vertices[0].pos.approx_eq(pts[0], 1e-9) && s.vertices.last().unwrap().pos.approx_eq(pts[3], 1e-9));
+        let c = splined(&Polyline::from_points(&pts, true));
+        assert!(c.closed && c.vertices.len() == 32 && !c.vertices[0].pos.approx_eq(c.vertices[31].pos, 1e-6));
+        let mut h = H::new();
+        let id = h.d.add(Entity::new(Polyline::from_points(&pts, false)));
+        h.run(&["PEDIT"]);
+        h.click(5.0, 0.0);
+        h.run(&["E", "N", "I", "20,5", "N", "M", "21,5", "N", "D"]);
+        let at = |h: &H, id| match &h.d.entity(id).unwrap().kind {
+            EntityKind::Polyline(p) => p.vertices.iter().map(|v| (v.pos.x, v.pos.y)).collect::<Vec<_>>(),
+            _ => panic!(),
+        };
+        assert_eq!(at(&h, id), [(0.0, 0.0), (10.0, 0.0), (21.0, 5.0), (0.0, 10.0)]);
+        h.run(&["P", "B", "X", ""]);
+        assert!(!h.e.is_active());
+        assert_eq!(at(&h, id), [(0.0, 0.0), (10.0, 0.0), (21.0, 5.0)]);
+        assert_eq!(at(&h, h.ids()[1]), [(21.0, 5.0), (0.0, 10.0)]);
+        // A closed one opens at the vertex.
+        let sq = h.d.add(Entity::new(Polyline::from_points(&pts.iter().map(|p| *p + Vec2::new(100.0, 0.0)).collect::<Vec<_>>(), true)));
+        h.run(&["PEDIT"]);
+        h.click(105.0, 0.0);
+        h.run(&["E", "N", "B", "X", ""]);
+        let v = at(&h, sq);
+        assert!(v.len() == 5 && v[0] == v[4] && v[0] == (110.0, 0.0));
     }
 }

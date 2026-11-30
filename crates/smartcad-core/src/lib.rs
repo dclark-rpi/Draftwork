@@ -10,6 +10,7 @@ pub mod dimension;
 pub mod document;
 pub mod entity;
 pub mod geometry;
+pub mod group;
 pub mod history;
 pub mod render;
 pub mod shx;
@@ -25,6 +26,7 @@ pub use dimension::{AngleUnit, ArrowKind, DimGeom, DimStyle, LinearUnit};
 pub use document::{Block, Document, Header};
 pub use entity::*;
 pub use geometry::SnapKind;
+pub use group::{Group, change_selection};
 pub use snap::{OsnapModes, SnapHit};
 pub use style::{Layer, LineWeight, Linetype, TextStyle};
 

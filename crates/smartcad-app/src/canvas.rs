@@ -386,13 +386,10 @@ fn click_select(app: &mut SmartCadApp, pos: Pos2, shift: bool, tol: f64) {
     }
     match app.doc.pick(raw, tol) {
         Some(id) => {
-            if shift {
-                app.selection.retain(|x| *x != id);
-            } else if !app.selection.contains(&id) {
-                app.selection.push(id);
-                if mode(app).is_some() {
-                    app.engine.print("1 found");
-                }
+            let ids = app.engine.vars.expand_groups(&app.doc, vec![id]);
+            let n = smartcad_core::change_selection(&mut app.selection, &ids, shift);
+            if n > 0 && !shift && mode(app).is_some() {
+                app.engine.print(if n == 1 { "1 found".into() } else { tf!("{} found", n) });
             }
         }
         None => app.window_start = Some(raw),
@@ -404,14 +401,9 @@ fn finish_window(app: &mut SmartCadApp, a: Point2, b: Point2, remove: bool) {
     let area = BBox::new(a, b);
     // Left to right: window; right to left: crossing.
     let ids = if b.x >= a.x { app.doc.select_window(&area) } else { app.doc.select_crossing(&area) };
+    let ids = app.engine.vars.expand_groups(&app.doc, ids);
     let n = ids.len();
-    for id in ids {
-        if remove {
-            app.selection.retain(|x| *x != id);
-        } else if !app.selection.contains(&id) {
-            app.selection.push(id);
-        }
-    }
+    smartcad_core::change_selection(&mut app.selection, &ids, remove);
     if mode(app).is_some() {
         app.engine.print(tf!("{} found", n));
     }

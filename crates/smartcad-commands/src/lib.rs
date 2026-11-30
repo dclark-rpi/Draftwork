@@ -18,6 +18,7 @@ pub mod edit;
 pub mod engine;
 pub mod everyday;
 pub mod everyday2;
+pub mod groups;
 pub mod modify;
 pub mod more;
 pub mod more2;
@@ -46,6 +47,7 @@ pub fn default_registry() -> Registry {
     use edit::*;
     use everyday::*;
     use everyday2::*;
+    use groups::*;
     use modify::*;
     use more::*;
     use more2::*;
@@ -157,6 +159,11 @@ pub fn default_registry() -> Registry {
         cmd!("SPLINEDIT", ["SPE"], "Closes, opens, reverses or converts splines", SplineditCmd::default()),
         cmd!("RENAME", ["REN"], "Renames layers, blocks, styles and linetypes", RenameCmd::default()),
         cmd!("TEXTEDIT", ["DDEDIT", "ED", "TEDIT"], "Edits a text in place", TextEditCmd),
+        cmd!("GROUP", ["G"], "Groups objects so that they are selected together", GroupCmd::default()),
+        cmd!("UNGROUP", [], "Explodes groups", UngroupCmd),
+        cmd!("GROUPEDIT", [], "Adds and removes objects of a group, renames it", GroupEditCmd::default()),
+        cmd!("PICKSTYLE", [], "Picking an object selects its group or not", PickStyleCmd),
+        cmd!("SKETCH", [], "Draws freehand polylines", SketchCmd::default()),
         cmd!("AREA", ["AA"], "Area and perimeter by points or of objects", AreaCmd::default()),
         cmd!("MEASURE", ["ME"], "Points at a given distance along an object", MeasureCmd::default()),
         cmd!("DIVIDE", ["DIV"], "Points dividing an object in equal parts", MeasureCmd::divide()),

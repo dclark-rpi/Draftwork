@@ -525,6 +525,8 @@ impl<'a> Decoder<'a> {
             45 => "LEADER",
             46 => "TOLERANCE",
             47 => "MLINE",
+            42 => "DICTIONARY",
+            72 => "GROUP",
             73 => "MLINESTYLE",
             48 => "BLOCK_CONTROL",
             49 => "BLOCK_HEADER",
@@ -553,7 +555,7 @@ impl<'a> Decoder<'a> {
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DICTIONARY"
         );
         let mut obj = Obj {
             handle,
@@ -1858,6 +1860,33 @@ impl<'a> Decoder<'a> {
                     o.d.bd()?;
                     o.d.bs()?;
                     obj.f(49, dash);
+                }
+            }
+            "DICTIONARY" => {
+                let n = o.d.bl()?;
+                o.d.bs()?;
+                o.d.rc()?;
+                let mut names = vec![];
+                for _ in 0..n {
+                    names.push(o.tv()?);
+                }
+                for name in names {
+                    let h = o.href()?;
+                    obj.s(3, name);
+                    obj.push(350, V::H(h));
+                }
+            }
+            "GROUP" => {
+                let desc = o.tv()?;
+                let unnamed = o.d.bs()?;
+                let selectable = o.d.bs()?;
+                let n = o.d.bl()?;
+                obj.s(300, desc);
+                obj.i(70, unnamed as i64);
+                obj.i(71, selectable as i64);
+                for _ in 0..n {
+                    let h = o.href()?;
+                    obj.push(340, V::H(h));
                 }
             }
             // Multiline style: the DWG flag bits differ from the DXF ones.

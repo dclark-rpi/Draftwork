@@ -29,6 +29,8 @@ pub struct ImportReport {
     pub mline_styles: HashMap<String, MLineStyle>,
     /// Layer names by handle (layers frozen in a viewport, code 331).
     pub layer_handles: HashMap<String, String>,
+    /// Handles of the objects in groups, and the objects read from them.
+    pub group_members: HashMap<String, Option<smartcad_core::EntityId>>,
     /// Vertices of LWPOLYLINEs given apart from the text, by handle.
     pub vertices: HashMap<String, Vec<PolyVertex>>,
 }
@@ -73,6 +75,8 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         .filter(|r| r.kind == "LAYER")
         .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), decode_unicode_escapes(&r.s(2)?))))
         .collect();
+    let groups = read_groups(&pairs);
+    report.group_members = groups.iter().flat_map(|(_, m)| m.iter().map(|h| (h.clone(), None))).collect();
     let mut i = 0;
     while i < pairs.len() {
         if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
@@ -89,8 +93,17 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
                 "BLOCKS" => read_blocks(body, &mut doc, &mut report),
                 "ENTITIES" => {
                     let (model, paper) = read_entity_list(body, &mut report, false);
+                    // The numbers given while reading become those of the drawing.
+                    let mut ids: HashMap<smartcad_core::EntityId, smartcad_core::EntityId> = HashMap::new();
                     for e in model {
-                        doc.add(e);
+                        let old = e.id;
+                        let id = doc.add(e);
+                        if !report.group_members.is_empty() {
+                            ids.insert(old, id);
+                        }
+                    }
+                    for m in report.group_members.values_mut() {
+                        *m = m.and_then(|old| ids.get(&old).copied());
                     }
                     paper_entities = paper;
                 }
@@ -107,6 +120,18 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     }
     assign_layouts(&mut doc, layouts, &records, paper_entities);
     convert_acad_tables(&mut doc);
+    let mut kept = vec![];
+    for (mut g, members) in groups {
+        g.members = members.iter().filter_map(|h| report.group_members.get(h).copied().flatten()).collect();
+        // Groups of paper space objects are not kept.
+        if g.members.len() < members.len() {
+            *report.unsupported.entry("GROUP".into()).or_default() += 1;
+        }
+        if !g.members.is_empty() {
+            kept.push(g);
+        }
+    }
+    doc.edit_groups(|list| *list = kept);
     report.entities = doc.entity_count();
     report.blocks = doc.blocks().filter(|b| !b.name.starts_with('*')).count();
     report.layers = doc.layers.len();
@@ -114,6 +139,47 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     doc.clear_history();
     doc.dropped = report.unsupported.clone();
     Ok((doc, report))
+}
+
+/// The GROUP objects and the handles of their members; their names are in the
+/// dictionaries that own them.
+fn read_groups(pairs: &[Pair]) -> Vec<(smartcad_core::Group, Vec<String>)> {
+    let Some(start) = pairs.windows(2).position(|w| w[0].is(0, "SECTION") && w[1].code == 2 && w[1].value.trim().eq_ignore_ascii_case("OBJECTS")) else {
+        return vec![];
+    };
+    let recs = split_records(&pairs[start + 2..]);
+    if !recs.iter().any(|r| r.kind == "GROUP") {
+        return vec![];
+    }
+    let mut names: HashMap<String, String> = HashMap::new();
+    for r in recs.iter().filter(|r| r.kind == "DICTIONARY") {
+        let mut name = None;
+        for p in r.pairs {
+            match p.code {
+                3 => name = Some(decode_unicode_escapes(&p.value)),
+                350 | 360 => {
+                    if let Some(n) = name.take() {
+                        names.insert(p.value.trim().to_uppercase(), n);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    recs.iter()
+        .filter(|r| r.kind == "GROUP")
+        .filter_map(|r| {
+            let name = names.get(&r.s(5)?.trim().to_uppercase())?.clone();
+            let members = r.pairs.iter().filter(|p| p.code == 340).map(|p| p.value.trim().to_uppercase()).collect();
+            let g = smartcad_core::Group {
+                name,
+                description: decode_unicode_escapes(&r.s(300).unwrap_or_default()),
+                selectable: r.i(71).unwrap_or(1) != 0,
+                members: vec![],
+            };
+            Some((g, members))
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------ AutoCAD tables
@@ -517,7 +583,15 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
                         .filter_map(|p| report.layer_handles.get(&p.value.trim().to_uppercase()).cloned())
                         .collect();
                 }
-                let e = common_props(rec, k);
+                let mut e = common_props(rec, k);
+                if !in_block
+                    && !paper
+                    && let Some(m) = link.0.as_ref().and_then(|h| report.group_members.get_mut(h))
+                {
+                    // Any number, until the drawing gives its own.
+                    e.id = smartcad_core::EntityId(out.len() as u64 + 1);
+                    *m = Some(e.id);
+                }
                 if paper {
                     report.paper_space_skipped += 1;
                     paper_out.push(e);

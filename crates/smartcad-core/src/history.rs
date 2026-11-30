@@ -10,6 +10,7 @@ pub enum Change {
     Removed { entity: Entity, index: usize },
     Modified { before: Entity, after: Entity },
     Layer { name: String, before: Option<Layer>, after: Option<Layer> },
+    Groups { before: Vec<crate::group::Group>, after: Vec<crate::group::Group> },
     /// The tables as a whole (see `Document::edit_tables`).
     Tables { before: std::sync::Arc<Tables>, after: std::sync::Arc<Tables> },
 }
@@ -34,6 +35,7 @@ impl Change {
             Change::Removed { entity, index } => Change::Added { entity, index },
             Change::Modified { before, after } => Change::Modified { before: after, after: before },
             Change::Layer { name, before, after } => Change::Layer { name, before: after, after: before },
+            Change::Groups { before, after } => Change::Groups { before: after, after: before },
             Change::Tables { before, after } => Change::Tables { before: after, after: before },
         }
     }

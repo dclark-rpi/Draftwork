@@ -134,6 +134,7 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
         dimstyles: table_map(&dxf, "DIMSTYLE"),
         blocks: table_map(&dxf, "BLOCK_RECORD"),
         appids: table_map(&dxf, "APPID"),
+        groups: dxf.objects.iter().filter(|r| r.kind == "GROUP").map(Rec::handle).collect(),
         vertices,
         ..Default::default()
     };
@@ -400,6 +401,7 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
             ("ACDBPLACEHOLDER", Some(c)) => tables::placeholder(r, c),
             ("LAYOUT", Some(c)) => tables::layout(r, c),
             ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
+            ("GROUP", _) => tables::group(r),
             ("MLINESTYLE", _) => tables::mlinestyle(r, &ctx),
             ("IMAGEDEF_REACTOR", Some(c)) => tables::imagedef_reactor(r, c),
             (kind, _) => {

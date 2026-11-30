@@ -1342,3 +1342,62 @@ kw	Attach	Attacca	A
 kw	Reload	Ricarica	R
 kw	Bind	Unisci	U
 kw	Detach	Distacca	D
+kw	Group name	Nome gruppo	N
+kw	Group description	Descrizione gruppo	D
+kw	Add objects	Aggiungi oggetti	A
+kw	Remove objects	Rimuovi oggetti	R
+kw	Rename group	Rinomina	RIN
+kw	Increment	Incremento	I
+kw	Above objects	Sopra gli oggetti	SOP
+kw	Under objects	Sotto gli oggetti	SO
+kw	Edit vertex	Modifica vertici	M
+kw	Spline curve	Spline	SP
+kw	Next	Successivo	S
+kw	Insert vertex	Inserisci	I
+kw	Move vertex	Sposta	SP
+kw	Delete vertex	Elimina	EL
+kw	Break	Spezza	Z
+kw	Pick internal points	Punti interni	PI
+kw	Remove boundary	Rimuovi contorno	R
+kw	Recreate boundary	Ricrea contorno	RC
+str	Invalid name.	Nome non valido.
+str	Group "{}" already exists.	Il gruppo "{}" esiste già.
+str	Group "{}" created with {} objects.	Gruppo "{}" creato con {} oggetti.
+str	Unnamed group created with {} objects.	Gruppo senza nome creato con {} oggetti.
+str	Enter a group name	Digitare il nome del gruppo
+str	Enter a group description	Digitare la descrizione del gruppo
+str	{} groups exploded.	{} gruppi esplosi.
+str	The objects belong to no group.	Gli oggetti non appartengono a nessun gruppo.
+str	Select group	Selezionare il gruppo
+str	Group not found.	Gruppo non trovato.
+str	Select objects to add	Selezionare gli oggetti da aggiungere
+str	Select object to remove	Selezionare l'oggetto da rimuovere
+str	Enter a new name for the group	Digitare il nuovo nome del gruppo
+str	The object is not in the group.	L'oggetto non è nel gruppo.
+str	1 object removed from the group.	1 oggetto rimosso dal gruppo.
+str	Enter new value for PICKSTYLE	Digitare il nuovo valore di PICKSTYLE
+str	Enter a whole number from 0 to 3.	Digitare un numero intero da 0 a 3.
+str	Click to raise the pen	Fare clic per alzare la penna
+str	Click to lower the pen, Enter to finish	Fare clic per abbassare la penna, Invio per terminare
+str	Specify sketch increment	Specificare l'incremento dello schizzo
+str	The sketch was discarded.	Lo schizzo è stato scartato.
+str	Select reference objects	Selezionare gli oggetti di riferimento
+str	Enter the name of the block to insert	Digitare il nome del blocco da inserire
+str	Align block with object?	Allineare il blocco all'oggetto?
+str	{} blocks inserted.	{} blocchi inseriti.
+str	{} collinear lines joined.	{} linee collineari unite.
+str	Enter a vertex editing option	Digitare un'opzione di modifica dei vertici
+str	Specify location for new vertex	Specificare la posizione del nuovo vertice
+str	Specify new location for marked vertex	Specificare la nuova posizione del vertice contrassegnato
+str	The polyline has too few vertices.	La polilinea ha troppo pochi vertici.
+str	The polyline cannot be broken at its ends.	La polilinea non può essere spezzata alle estremità.
+str	The spline cannot be closed.	La spline non può essere chiusa.
+str	The spline is not a closed smooth one.	La spline non è una spline chiusa periodica.
+str	Pick a point on the boundary to remove	Specificare un punto sul contorno da rimuovere
+str	A hatch needs at least one boundary.	Un tratteggio richiede almeno un contorno.
+str	Groups objects so that they are selected together	Raggruppa oggetti in modo che siano selezionati insieme
+str	Explodes groups	Esplode i gruppi
+str	Adds and removes objects of a group, renames it	Aggiunge e rimuove oggetti di un gruppo, lo rinomina
+str	Picking an object selects its group or not	La selezione di un oggetto seleziona o meno il suo gruppo
+str	Draws freehand polylines	Disegna polilinee a mano libera
+kw	Fit curve	Adatta curva	AD

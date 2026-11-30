@@ -102,6 +102,10 @@ pub struct Vars {
     /// TABLE columns and data rows.
     /// Layers turned off by LAYISO.
     pub isolated: Vec<String>,
+    /// Picking an object selects its groups (PICKSTYLE).
+    pub pick_groups: bool,
+    /// Segment length of SKETCH (0: the pickbox).
+    pub sketch_increment: f64,
     pub table_size: (usize, usize),
 }
 
@@ -143,8 +147,17 @@ impl Default for Vars {
             donut: (0.5, 1.0),
             revcloud_arc: 15.0,
             isolated: vec![],
+            pick_groups: true,
+            sketch_increment: 0.0,
             table_size: (5, 3),
         }
+    }
+}
+
+impl Vars {
+    /// The objects selected by picking `ids`: whole groups, unless PICKSTYLE is off.
+    pub fn expand_groups(&self, doc: &Document, ids: Vec<EntityId>) -> Vec<EntityId> {
+        if self.pick_groups { doc.with_groups(ids) } else { ids }
     }
 }
 
@@ -577,17 +590,12 @@ impl Engine {
                     let ids: Vec<EntityId> =
                         doc.entities().filter(|e| doc.is_visible(e)).map(|e| e.id).collect();
                     self.history.push(smartcad_i18n::tf!("{} found", ids.len()));
-                    for id in ids {
-                        if !selection.contains(&id) {
-                            selection.push(id);
-                        }
-                    }
+                    smartcad_core::change_selection(selection, &ids, false);
                 } else if let Some(p) = parse_point(t, self.last_point) {
                     if let Some(id) = doc.pick(p, pick_tol) {
-                        if !selection.contains(&id) {
-                            selection.push(id);
-                        }
-                        self.print("1 found");
+                        let ids = self.vars.expand_groups(doc, vec![id]);
+                        smartcad_core::change_selection(selection, &ids, false);
+                        self.print(if ids.len() == 1 { "1 found".into() } else { smartcad_i18n::tf!("{} found", ids.len()) });
                     }
                 } else {
                     self.print("Invalid option. Specify objects or ALL.");

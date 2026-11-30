@@ -3326,6 +3326,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "png",
+ "smartcad-commands",
  "smartcad-core",
  "smartcad-dxf",
  "smartcad-i18n",

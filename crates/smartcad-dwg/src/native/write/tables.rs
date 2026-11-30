@@ -318,6 +318,21 @@ pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
     finish(o)
 }
 
+/// A group (its name is in the dictionary).
+pub fn group(r: &Rec) -> Vec<u8> {
+    let mut o = start(72, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    let members: Vec<u64> = r.all(340).map(|v| u64::from_str_radix(v.trim(), 16).unwrap_or(0)).collect();
+    o.d.t(&r.s(300));
+    o.d.bs(r.i(70, 0) as i16);
+    o.d.bs(r.i(71, 1) as i16);
+    o.d.bl(members.len() as i32);
+    for m in members {
+        o.h.h(5, m);
+    }
+    finish(o)
+}
+
 /// A multiline style (the DWG flag bits differ from the DXF ones).
 pub fn mlinestyle(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     let mut o = start(73, r.handle());

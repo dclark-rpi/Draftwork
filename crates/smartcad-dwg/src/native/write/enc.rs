@@ -22,6 +22,8 @@ pub struct Ctx {
     pub paper: u64,
     /// Previous and next entity of every entity of a block.
     pub links: HashMap<u64, (u64, u64)>,
+    /// Handles of the groups.
+    pub groups: std::collections::HashSet<u64>,
     /// Class number of the class-based types (LAYOUT, WIPEOUT...).
     pub classes: HashMap<String, u16>,
     /// Plot style placeholder (code 390 of the layers).
@@ -299,7 +301,8 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     };
     o.d.b(false); // no graphic
     o.d.bb(entmode);
-    o.d.bl(0); // reactors
+    let groups: Vec<u64> = reactors(r).into_iter().filter(|h| ctx.groups.contains(h)).collect();
+    o.d.bl(groups.len() as i32); // reactors
     if r2004() {
         o.d.b(true); // no extension dictionary
         if r2013() {
@@ -338,6 +341,9 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.rc(lw_index(r.i(370, -1)));
     if entmode == 0 {
         o.h.h(4, owner);
+    }
+    for g in groups {
+        o.h.h(4, g);
     }
     if !r2004() {
         o.h.h(3, 0); // no extension dictionary

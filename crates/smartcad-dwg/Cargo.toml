@@ -14,3 +14,6 @@ thiserror.workspace = true
 log.workspace = true
 tempfile.workspace = true
 png = "0.18"
+
+[dev-dependencies]
+smartcad-commands = { path = "../smartcad-commands" }

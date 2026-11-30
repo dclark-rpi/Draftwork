@@ -21,6 +21,10 @@ struct W {
     mline_styles: Vec<(MLineStyle, u64)>,
     /// Layer handles by upper-case name (layers frozen in viewports).
     layer_handles: std::collections::HashMap<String, u64>,
+    /// Groups of the model space objects still to write, by object.
+    group_of: std::collections::HashMap<EntityId, Vec<u64>>,
+    /// Handles of the members of the groups.
+    member_handles: std::collections::HashMap<EntityId, u64>,
     /// `Some`: the vertices of the polylines go here, by handle, instead of the text.
     vertices: Option<PolyVertices>,
 }
@@ -35,7 +39,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), vertices: None }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -355,9 +359,22 @@ fn write(doc: &Document, mut w: W) -> W {
     // ENTITIES
     w.pair(0, "SECTION");
     w.pair(2, "ENTITIES");
+    // Groups: the members name them as reactors.
+    let mut groups: Vec<(&smartcad_core::Group, u64)> = vec![];
+    for g in doc.groups() {
+        let members: Vec<EntityId> = g.members.iter().copied().filter(|m| doc.entity(*m).is_some()).collect();
+        if !members.is_empty() {
+            let h = w.next_handle();
+            for m in members {
+                w.group_of.entry(m).or_default().push(h);
+            }
+            groups.push((g, h));
+        }
+    }
     for e in doc.entities() {
         write_entity(&mut w, e, hd::MODEL_RECORD, &dim_blocks);
     }
+    w.group_of.clear();
     // Paper space of the active layout.
     if let Some(l) = layouts.paper.iter().find(|l| l.active) {
         w.paper = true;
@@ -401,6 +418,25 @@ fn write(doc: &Document, mut w: W) -> W {
     w.h(330, hd::ROOT_DICT);
     w.pair(100, "AcDbDictionary");
     w.pair(281, 1);
+    for (g, h) in &groups {
+        w.s(3, &g.name);
+        w.h(350, *h);
+    }
+    for (g, h) in &groups {
+        w.pair(0, "GROUP");
+        w.h(5, *h);
+        reactors(&mut w, hd::GROUP_DICT);
+        w.h(330, hd::GROUP_DICT);
+        w.pair(100, "AcDbGroup");
+        w.s(300, &g.description);
+        w.pair(70, g.is_unnamed() as i32);
+        w.pair(71, g.selectable as i32);
+        for m in &g.members {
+            if let Some(m) = w.member_handles.get(m).copied() {
+                w.h(340, m);
+            }
+        }
+    }
     // Plot styles by name: "Normal" is the placeholder referenced by the layers.
     w.pair(0, "ACDBDICTIONARYWDFLT");
     w.h(5, hd::PLOTSTYLE_DICT);
@@ -766,6 +802,15 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     let h = w.next_handle();
     w.pair(0, kind);
     w.h(5, h);
+    // The first record of the entity is the member (attributes and texts follow).
+    if let Some(groups) = w.group_of.remove(&e.id) {
+        w.member_handles.insert(e.id, h);
+        w.pair(102, "{ACAD_REACTORS");
+        for g in groups {
+            w.h(330, g);
+        }
+        w.pair(102, "}");
+    }
     w.h(330, owner);
     w.pair(100, "AcDbEntity");
     if w.paper {
@@ -1834,5 +1879,23 @@ WIPEOUT
         let types: Vec<String> = drawing.entities().map(|e| format!("{:?}", e.specific).split('(').next().unwrap().to_string()).collect();
         assert_eq!(drawing.entities().count(), 8, "{types:?}");
         assert!(drawing.layers().any(|l| l.name == "WALLS"));
+    }
+
+    #[test]
+    fn roundtrip_preserves_groups() {
+        let mut d = Document::new();
+        let line = |y: f64| Entity::new(Line::new(Point2::new(0.0, y), Point2::new(5.0, y)));
+        let ids: Vec<EntityId> = (0..4).map(|i| d.add(line(i as f64))).collect();
+        d.erase(ids[0]);
+        d.edit_groups(|g| {
+            g.push(smartcad_core::Group { name: "Port\u{e0} 1".into(), description: "x".into(), selectable: true, members: vec![ids[3], ids[1], ids[0]] });
+            g.push(smartcad_core::Group { name: "*A1".into(), description: String::new(), selectable: false, members: vec![ids[2], ids[3]] });
+            g.push(smartcad_core::Group { name: "GONE".into(), description: String::new(), selectable: true, members: vec![ids[0]] });
+        });
+        let (r, _) = crate::read_bytes(write_string(&d).as_bytes()).unwrap();
+        let y = |id: &EntityId| r.bbox_of(*id).min.y;
+        let g: Vec<_> = r.groups().iter().map(|g| (g.name.as_str(), g.description.as_str(), g.selectable, g.members.iter().map(y).collect::<Vec<_>>())).collect();
+        assert_eq!(g, [("Port\u{e0} 1", "x", true, vec![3.0, 1.0]), ("*A1", "", false, vec![2.0, 3.0])]);
+        assert!(r.dropped.is_empty() && !r.can_undo());
     }
 }

@@ -156,6 +156,7 @@ pub struct Document {
     /// Blocks and entities are shared: a copy of the document for a background
     /// thread copies one pointer each, an edit copies only what it changes.
     blocks: IndexMap<String, Arc<Block>>,
+    pub(crate) groups: Vec<crate::group::Group>,
     entities: IndexMap<EntityId, Arc<Entity>>,
     bboxes: HashMap<EntityId, BBox>,
     next_id: u64,
@@ -203,6 +204,7 @@ impl Document {
             dim_styles,
             layouts: vec![],
             blocks: IndexMap::new(),
+            groups: vec![],
             entities: IndexMap::new(),
             bboxes: HashMap::new(),
             next_id: 1,
@@ -269,6 +271,7 @@ impl Document {
             dim_styles: self.dim_styles.clone(),
             layouts: self.layouts.clone(),
             blocks: self.blocks.clone(),
+            groups: vec![],
             entities: self.entities.clone(),
             bboxes: self.bboxes.clone(),
             next_id: self.next_id,
@@ -630,6 +633,28 @@ impl Document {
         self.touch_changes(&[None]);
     }
 
+    /// Moves entities right after the last (`above`) or right before the first of the
+    /// `reference` ones in the drawing order.
+    pub fn reorder_near(&mut self, ids: &[EntityId], reference: &[EntityId], above: bool) {
+        let mut ids: Vec<EntityId> = ids.iter().copied().filter(|id| self.entities.contains_key(id) && !reference.contains(id)).collect();
+        ids.sort_by_key(|id| self.entities.get_index_of(id));
+        ids.dedup();
+        let places = reference.iter().filter_map(|r| self.entities.get_index_of(r));
+        let Some(target) = (if above { places.max() } else { places.min() }) else { return };
+        let Some(target) = self.entities.get_index(target).map(|(id, _)| *id) else { return };
+        if above {
+            ids.reverse();
+        }
+        for id in ids {
+            let Some((from, _, e)) = self.entities.shift_remove_full(&id) else { continue };
+            let to = self.entities.get_index_of(&target).map_or(0, |i| i + above as usize);
+            self.record(Change::Removed { entity: (*e).clone(), index: from });
+            self.record(Change::Added { entity: (*e).clone(), index: to });
+            self.entities.shift_insert(to, id, e);
+        }
+        self.touch_changes(&[None]);
+    }
+
     /// Modifies an entity through a closure.
     pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
         let Some(mut e) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };
@@ -919,6 +944,16 @@ impl Document {
                 if area.contains_box(&bb) {
                     return true;
                 }
+                // Without building the curves: a contour line may have thousands.
+                if let EntityKind::Polyline(pl) = &e.kind
+                    && pl.vertices.len() > 1
+                    && pl.vertices.iter().all(|v| v.bulge == 0.0)
+                {
+                    return (0..pl.segment_count()).any(|i| {
+                        let (a, b) = pl.segment(i);
+                        segment_meets(area, a.pos, b.pos)
+                    });
+                }
                 let curves = self.pick_curves(e);
                 curves.iter().any(|cv| {
                     cv.start_point().is_some_and(|p| area.contains_point(p))
@@ -953,8 +988,17 @@ impl Document {
     /// Reverts the changes of the open transaction.
     pub fn rollback(&mut self) {
         if let Some(tx) = self.tx.take() {
-            let changed: Vec<Option<EntityId>> = tx.changes.into_iter().rev().map(|ch| self.apply_change(ch.inverse())).collect();
+            let changed: Vec<Option<EntityId>> = tx.changes.into_iter().rev().filter_map(|ch| self.apply_change(ch.inverse())).collect();
             self.touch_changes(&changed);
+        }
+    }
+
+    pub(crate) fn record_groups(&mut self, before: Vec<crate::group::Group>) {
+        if before != self.groups {
+            let after = self.groups.clone();
+            self.record(Change::Groups { before, after });
+            // Nothing is drawn differently.
+            self.touch_changes(&[]);
         }
     }
 
@@ -976,7 +1020,7 @@ impl Document {
     pub fn undo(&mut self) -> Option<String> {
         self.commit();
         let tx = self.history.undo()?.clone();
-        let changed: Vec<Option<EntityId>> = tx.changes.iter().rev().map(|ch| self.apply_change(ch.clone().inverse())).collect();
+        let changed: Vec<Option<EntityId>> = tx.changes.iter().rev().filter_map(|ch| self.apply_change(ch.clone().inverse())).collect();
         self.refresh_after(&tx);
         self.touch_changes(&changed);
         Some(tx.name.clone())
@@ -986,7 +1030,7 @@ impl Document {
     pub fn redo(&mut self) -> Option<String> {
         self.commit();
         let tx = self.history.redo()?.clone();
-        let changed: Vec<Option<EntityId>> = tx.changes.iter().map(|ch| self.apply_change(ch.clone())).collect();
+        let changed: Vec<Option<EntityId>> = tx.changes.iter().filter_map(|ch| self.apply_change(ch.clone())).collect();
         self.refresh_after(&tx);
         self.touch_changes(&changed);
         Some(tx.name.clone())
@@ -1000,9 +1044,14 @@ impl Document {
         }
     }
 
-    /// Applies a change; returns the entity it changed (`None` for a layer).
-    fn apply_change(&mut self, ch: Change) -> Option<EntityId> {
-        match ch {
+    /// Applies a change; returns what it changed, as in the change log (`Some(None)` for
+    /// a layer, `None` when nothing is drawn differently).
+    fn apply_change(&mut self, ch: Change) -> Option<Option<EntityId>> {
+        Some(match ch {
+            Change::Groups { after, .. } => {
+                self.groups = after;
+                return None;
+            }
             Change::Added { entity, index } => {
                 let id = entity.id;
                 self.bboxes.insert(id, self.compute_bbox(&entity));
@@ -1043,7 +1092,7 @@ impl Document {
                 }
                 None
             }
-        }
+        })
     }
 
     /// Clears the history (e.g. after opening a file).
@@ -1052,6 +1101,17 @@ impl Document {
         self.history = History::default();
         self.modified = false;
     }
+}
+
+/// True if the segment touches the rectangle (separating axes).
+fn segment_meets(r: &BBox, a: Point2, b: Point2) -> bool {
+    if a.x.max(b.x) < r.min.x || a.x.min(b.x) > r.max.x || a.y.max(b.y) < r.min.y || a.y.min(b.y) > r.max.y {
+        return false;
+    }
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let side = |x: f64, y: f64| dx * (y - a.y) - dy * (x - a.x);
+    let s = [side(r.min.x, r.min.y), side(r.max.x, r.min.y), side(r.max.x, r.max.y), side(r.min.x, r.max.y)];
+    !(s.iter().all(|v| *v > 0.0) || s.iter().all(|v| *v < 0.0))
 }
 
 /// Point in polygon test (even-odd rule).

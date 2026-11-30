@@ -115,7 +115,7 @@ pub struct HatchEditCmd {
 
 impl HatchEditCmd {
     fn options() -> Step {
-        Step::Prompt(Prompt::new("Enter hatch option", InputMode::Keyword).keywords(&[("Pattern", "P"), ("Scale", "SC"), ("Angle", "A")]))
+        Step::Prompt(Prompt::new("Enter hatch option", InputMode::Keyword).keywords(&[("Pattern", "P"), ("Scale", "SC"), ("Angle", "A"), ("Pick internal points", "K"), ("Remove boundary", "R"), ("Recreate boundary", "B")]))
     }
 
     fn take(&mut self, ctx: &mut Ctx) -> Step {
@@ -166,6 +166,21 @@ impl Command for HatchEditCmd {
                 match self.option.as_str() {
                     "P" => Step::Prompt(Prompt::text(&tf!("Pattern name ({})", pattern_names().join(", ")))),
                     "SC" => Step::Prompt(Prompt::value("Pattern scale")),
+                    "K" => Step::Prompt(Prompt::point("Pick internal point")),
+                    "R" => Step::Prompt(Prompt::point("Pick a point on the boundary to remove")),
+                    "B" => {
+                        let mut count = 0;
+                        for id in &self.ids {
+                            let Some(EntityKind::Hatch(h)) = ctx.doc.entity(*id).map(|e| e.kind.clone()) else { continue };
+                            for l in h.loops {
+                                let e = ctx.doc.new_entity(Polyline { vertices: l.vertices, closed: true });
+                                ctx.doc.add(e);
+                                count += 1;
+                            }
+                        }
+                        ctx.print(tf!("{} polylines created.", count));
+                        Self::options()
+                    }
                     _ => Step::Prompt(Prompt::new("Pattern angle", InputMode::Value)),
                 }
             }
@@ -180,6 +195,52 @@ impl Command for HatchEditCmd {
                     h.pattern = name.clone();
                     h.pattern_lines.clear();
                 })
+            }
+            Input::Point(p) if self.option == "K" => match crate::boundary::find_boundary(ctx.doc, p) {
+                // The area joins the first hatch selected.
+                Ok(loops) => {
+                    if let Some(id) = self.ids.first() {
+                        ctx.doc.modify(*id, |e| {
+                            if let EntityKind::Hatch(h) = &mut e.kind {
+                                h.loops.extend(loops);
+                            }
+                        });
+                    }
+                    Self::options()
+                }
+                Err(m) => {
+                    ctx.print(m);
+                    Self::options()
+                }
+            },
+            Input::Point(p) if self.option == "R" => {
+                // The boundary nearest to the point.
+                let dist = |l: &HatchLoop| {
+                    let pl = EntityKind::Polyline(Polyline { vertices: l.vertices.clone(), closed: true });
+                    pl.curves().iter().map(|c| c.distance_to(p)).fold(f64::INFINITY, f64::min)
+                };
+                let mut best: Option<(f64, EntityId, usize, usize)> = None;
+                for id in &self.ids {
+                    let Some(EntityKind::Hatch(h)) = ctx.doc.entity(*id).map(|e| &e.kind) else { continue };
+                    for (i, l) in h.loops.iter().enumerate() {
+                        let d = dist(l);
+                        if best.is_none_or(|b| d < b.0) {
+                            best = Some((d, *id, i, h.loops.len()));
+                        }
+                    }
+                }
+                match best {
+                    Some((_, _, _, 1)) => ctx.print("A hatch needs at least one boundary."),
+                    Some((_, id, i, _)) => {
+                        ctx.doc.modify(id, |e| {
+                            if let EntityKind::Hatch(h) = &mut e.kind {
+                                h.loops.remove(i);
+                            }
+                        });
+                    }
+                    None => {}
+                }
+                Self::options()
             }
             Input::Value(v) if self.option == "SC" && v > 0.0 => self.edit(ctx, |h| {
                 let k = if h.scale > 0.0 { v / h.scale } else { 1.0 };
@@ -209,7 +270,46 @@ pub fn reversed_spline(s: &Spline) -> Spline {
     r
 }
 
-/// SPLINEDIT: reverses a spline or converts it to a polyline.
+/// The spline closed smoothly: periodic, with the same control points.
+pub fn closed_spline(s: &Spline) -> Option<Spline> {
+    let (mut pts, d) = (s.control_points.clone(), s.degree);
+    if s.closed || pts.len() <= d || d < 2 {
+        return None;
+    }
+    let mut weights = s.weights.clone();
+    let weighted = weights.len() == pts.len();
+    if pts[0].approx_eq(pts[pts.len() - 1], 1e-9) {
+        pts.pop();
+        weights.pop();
+    }
+    if pts.len() < d.max(3) {
+        return None;
+    }
+    pts.extend_from_within(0..d);
+    if weighted {
+        weights.extend_from_within(0..d);
+    } else {
+        weights.clear();
+    }
+    let knots = (0..pts.len() + d + 1).map(|i| i as f64).collect();
+    Some(Spline { degree: d, control_points: pts, weights, knots, fit_points: vec![], closed: true })
+}
+
+/// A periodic spline as an open one with the same control points (what
+/// [`closed_spline`] added is removed).
+pub fn opened_spline(s: &Spline) -> Option<Spline> {
+    let (k, d) = (s.control_points.len(), s.degree);
+    let periodic = s.closed && k > 2 * d && (0..d).all(|i| s.control_points[i].approx_eq(s.control_points[k - d + i], 1e-6));
+    if !periodic {
+        return None;
+    }
+    let pts = s.control_points[..k - d].to_vec();
+    let weights = if s.weights.len() == k { s.weights[..k - d].to_vec() } else { vec![] };
+    let knots = smartcad_geom::spline::clamped_uniform_knots(pts.len(), d);
+    Some(Spline { degree: d, control_points: pts, weights, knots, fit_points: vec![], closed: false })
+}
+
+/// SPLINEDIT: closes, opens and reverses a spline or converts it to a polyline.
 #[derive(Default)]
 pub struct SplineditCmd {
     id: Option<EntityId>,
@@ -217,7 +317,7 @@ pub struct SplineditCmd {
 
 impl SplineditCmd {
     fn options() -> Step {
-        Step::Prompt(Prompt::new("Enter an option", InputMode::Keyword).keywords(&[("Reverse", "R"), ("Convert to polyline", "P")]))
+        Step::Prompt(Prompt::new("Enter an option", InputMode::Keyword).keywords(&[("Close", "C"), ("Open", "O"), ("Reverse", "R"), ("Convert to polyline", "P")]))
     }
 }
 
@@ -238,6 +338,20 @@ impl Command for SplineditCmd {
                     return Step::Done;
                 }
                 self.id = Some(id);
+                Self::options()
+            }
+            (Some(id), Input::Keyword(k)) if k == "C" || k == "O" => {
+                let new = match ctx.doc.entity(id).map(|e| &e.kind) {
+                    Some(EntityKind::Spline(s)) if k == "C" => closed_spline(s),
+                    Some(EntityKind::Spline(s)) => opened_spline(s),
+                    _ => None,
+                };
+                match new {
+                    Some(s) => {
+                        ctx.doc.modify(id, |e| e.kind = EntityKind::Spline(s));
+                    }
+                    None => ctx.print(if k == "C" { "The spline cannot be closed." } else { "The spline is not a closed smooth one." }),
+                }
                 Self::options()
             }
             (Some(id), Input::Keyword(k)) => {
@@ -603,5 +717,34 @@ mod tests {
         // Only the case changes.
         h.run(&["RENAME", "L", "Muri", "MURI"]);
         assert_eq!(h.d.layers.get("muri").unwrap().name, "MURI");
+    }
+
+    #[test]
+    fn spline_closes_smoothly_and_opens_again() {
+        let pts: Vec<Point2> = [(0.0, 0.0), (10.0, 0.0), (12.0, 8.0), (5.0, 12.0), (-3.0, 6.0)].iter().map(|p| Point2::new(p.0, p.1)).collect();
+        let s = Spline { degree: 3, control_points: pts.clone(), weights: vec![], knots: smartcad_geom::spline::clamped_uniform_knots(5, 3), fit_points: vec![], closed: false };
+        let c = closed_spline(&s).unwrap();
+        let t = smartcad_core::geometry::spline_points(&c);
+        assert!(t[0].approx_eq(t[t.len() - 1], 1e-9));
+        let (a, b) = ((t[1] - t[0]).normalize(), (t[t.len() - 1] - t[t.len() - 2]).normalize());
+        assert!(a.dot(b) > 0.99, "no corner where it closes");
+        assert!(closed_spline(&c).is_none() && opened_spline(&s).is_none());
+        let o = opened_spline(&c).unwrap();
+        assert_eq!((o.control_points, o.knots, o.closed), (pts, s.knots, false));
+    }
+
+    #[test]
+    fn hatch_boundaries() {
+        let sq = |x: f64, s: f64| HatchLoop { vertices: Polyline::from_points(&[Point2::new(x, 0.0), Point2::new(x + s, 0.0), Point2::new(x + s, s), Point2::new(x, s)], true).vertices };
+        let mut d = Document::new();
+        let id = d.add(Entity::new(Hatch { pattern: "ANSI31".into(), solid: false, angle: 0.0, scale: 1.0, loops: vec![sq(0.0, 10.0), sq(100.0, 10.0)], pattern_lines: vec![] }));
+        let mut e = crate::Engine::new(crate::default_registry());
+        let mut s = vec![id];
+        for t in ["HATCHEDIT", "B", "R", "100,5", "R", "0,5", ""] {
+            e.text(t, Point2::ZERO, &mut d, &mut s, 0.1);
+        }
+        assert_eq!(d.entity_count(), 3);
+        let EntityKind::Hatch(h) = &d.entity(id).unwrap().kind else { panic!() };
+        assert_eq!(h.loops, [sq(0.0, 10.0)], "the last boundary stays");
     }
 }

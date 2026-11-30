@@ -190,7 +190,14 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], 
 
     out.pair(0, "SECTION");
     out.pair(2, "OBJECTS");
-    for o in objs.iter().filter(|o| o.kind == "LAYOUT" || o.kind == "IMAGEDEF" || o.kind == "MLINESTYLE") {
+    // The dictionary of the groups holds their names.
+    let group_owners: HashSet<u64> = objs.iter().filter(|o| o.kind == "GROUP").map(|o| o.owner).collect();
+    let written = |o: &Obj| match o.kind.as_str() {
+        "LAYOUT" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" => true,
+        "DICTIONARY" => group_owners.contains(&o.handle),
+        _ => false,
+    };
+    for o in objs.iter().filter(|o| written(o)) {
         out.pair(0, &o.kind);
         write_codes(&mut out, o, &name);
     }
