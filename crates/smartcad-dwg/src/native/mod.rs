@@ -95,6 +95,14 @@ fn r2000_sections(data: &[u8]) -> Result<std::collections::HashMap<String, Vec<u
 
 /// Converts a DWG file image to DXF text.
 pub fn to_dxf(data: &[u8]) -> Result<(String, Stats), String> {
+    let (objs, stats, version, header) = decode(data)?;
+    Ok((emit::to_dxf(&version, &header, &objs, true), stats))
+}
+
+type Decoded = (Vec<objects::Obj>, Stats, String, Vec<header::HeaderVar>);
+
+/// Decodes every object of a DWG file image (on all the processors).
+fn decode(data: &[u8]) -> Result<Decoded, String> {
     let ver = Ver::from_magic(data).ok_or("unsupported DWG version")?;
     let maint = *data.get(0x0B).unwrap_or(&0);
     let sections = read_sections(data, ver)?;
@@ -116,8 +124,26 @@ pub fn to_dxf(data: &[u8]) -> Result<(String, Stats), String> {
         ..Default::default()
     };
     let mut objs = Vec::with_capacity(map.len());
-    for (_, off) in map {
-        match dec.decode(off) {
+    let offsets: Vec<usize> = map.into_iter().map(|(_, off)| off).collect();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    // Many small chunks, taken in turn: the objects have very different sizes.
+    let chunks: Vec<&[usize]> = offsets.chunks((offsets.len() / (threads * 16)).max(64)).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut decoded: Vec<(usize, Vec<_>)> = std::thread::scope(|s| {
+        let work = || {
+            let mut out = vec![];
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(c) = chunks.get(i) else { return out };
+                out.push((i, c.iter().map(|off| dec.decode(*off)).collect::<Vec<_>>()));
+            }
+        };
+        let handles: Vec<_> = (0..threads.min(chunks.len())).map(|_| s.spawn(work)).collect();
+        handles.into_iter().flat_map(|h| h.join().expect("DWG decoding thread")).collect()
+    });
+    decoded.sort_by_key(|(i, _)| *i);
+    for (off, result) in offsets.iter().copied().zip(decoded.into_iter().flat_map(|(_, r)| r)) {
+        match result {
             Ok(Some(o)) => {
                 stats.decoded += 1;
                 objs.push(o);
@@ -137,18 +163,25 @@ pub fn to_dxf(data: &[u8]) -> Result<(String, Stats), String> {
     }
     let version = String::from_utf8_lossy(&data[..6]).into_owned();
     let header = sections.get("AcDb:Header").map(|h| header::read(h, ver, maint)).unwrap_or_default();
-    Ok((emit::to_dxf(&version, &header, &objs), stats))
+    Ok((objs, stats, version, header))
 }
 
 /// Reads a DWG file into a document with the native reader.
 pub fn read_document(
     data: &[u8],
 ) -> Result<(smartcad_core::Document, smartcad_dxf::ImportReport), String> {
-    let (dxf, stats) = to_dxf(data)?;
+    let (mut objs, stats, version, header) = decode(data)?;
     if stats.decoded == 0 {
         return Err("no object could be decoded".into());
     }
-    let (mut doc, mut report) = smartcad_dxf::read_bytes(dxf.as_bytes()).map_err(|e| e.to_string())?;
+    let dxf = emit::to_dxf(&version, &header, &objs, false);
+    let vertices = objs
+        .iter_mut()
+        .filter(|o| !o.vertices.is_empty())
+        .map(|o| (format!("{:X}", o.handle), std::mem::take(&mut o.vertices)))
+        .collect();
+    drop(objs);
+    let (mut doc, mut report) = smartcad_dxf::read_bytes_with(dxf.as_bytes(), vertices).map_err(|e| e.to_string())?;
     for (k, v) in stats.skipped_entities {
         *report.unsupported.entry(k).or_default() += v;
     }

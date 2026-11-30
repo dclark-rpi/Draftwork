@@ -32,6 +32,9 @@ pub struct Obj {
     /// Table record or block name.
     pub name: String,
     pub codes: Vec<(i32, V)>,
+    /// Vertices of an LWPOLYLINE (not in `codes`: drawings with millions of them
+    /// would become hundreds of megabytes of DXF text).
+    pub vertices: Vec<smartcad_core::entity::PolyVertex>,
     /// Owned objects (block entities, polyline vertices, insert attributes).
     pub owned: Vec<u64>,
     /// Extra handle: layout of a block header, block record of a layout.
@@ -1294,16 +1297,14 @@ impl<'a> Decoder<'a> {
                     obj.f(43, cw);
                 }
                 obj.f(38, elev);
-                for k in 0..np {
-                    obj.pt2(10, pts[k]);
-                    if nw > 0 {
-                        obj.f(40, widths[k].0);
-                        obj.f(41, widths[k].1);
-                    }
-                    if bulges[k] != 0.0 {
-                        obj.f(42, bulges[k]);
-                    }
-                }
+                obj.vertices = (0..np)
+                    .map(|k| smartcad_core::entity::PolyVertex {
+                        pos: smartcad_core::geom::Point2::new(pts[k][0], pts[k][1]),
+                        bulge: bulges[k],
+                        start_width: widths[k].0,
+                        end_width: widths[k].1,
+                    })
+                    .collect();
                 obj.extrusion(ext);
                 self.entity_handles(o, obj, c)?;
             }

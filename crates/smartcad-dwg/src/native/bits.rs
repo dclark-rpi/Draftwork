@@ -117,7 +117,12 @@ impl<'a> Bits<'a> {
             self.pos += 8;
             Ok(v)
         } else {
-            self.bits(8)
+            if self.pos + 8 > self.end {
+                return Err(Eof);
+            }
+            let (i, s) = (self.pos >> 3, self.pos & 7);
+            self.pos += 8;
+            Ok(self.data[i] << s | self.data[i + 1] >> (8 - s))
         }
     }
 

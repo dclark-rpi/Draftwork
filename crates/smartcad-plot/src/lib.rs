@@ -806,8 +806,7 @@ mod tests {
         let all = plot(&mut d, &vp);
         let clip = all.ops.iter().find_map(|o| if let Op::PushClipPolygon(p) = o { Some(p.clone()) } else { None }).expect("polygon clip");
         assert!(clip.len() == 3 && clip[2].approx_eq(Point2::new(50.0, 90.0), 1e-9), "{clip:?}");
-        assert!(pdf_content(&all).0.contains("h
-W n"));
+        assert!(pdf_content(&all).0.contains("h\nW n"));
         vp.frozen_layers = vec!["hide".into()];
         let frozen = plot(&mut d, &vp);
         assert_eq!(strokes(&frozen) + 1, strokes(&all));

@@ -326,11 +326,7 @@ pub fn duplicates(doc: &Document, ids: &[EntityId]) -> Vec<EntityId> {
             }
         }
     }
-    for i in 0..items.len() {
-        if removed.contains(&i) {
-            out.push(items[i].0);
-        }
-    }
+    out.extend(items.iter().enumerate().filter(|(i, _)| removed.contains(i)).map(|(_, (id, _))| *id));
     out
 }
 

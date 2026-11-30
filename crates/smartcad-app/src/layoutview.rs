@@ -421,11 +421,7 @@ pub fn draw_viewports_gpu(
         let raster = Raster::new(&clipped, mv, style);
         let frozen = frozen_ids(model, vp);
         raster.draw_images(cache, &frozen);
-        let mut draw = crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i));
-        if !frozen.is_empty() {
-            draw = draw.hide(std::sync::Arc::new(s.parts_of(&frozen)));
-        }
-        clipped.add(draw.shape(area));
+        clipped.add(crate::gpu::Draw::new(s.clone(), mv, ppp).slot(crate::gpu::Slot(slot_base + i)).without(&frozen).shape(area));
         raster.draw_overlay(cache, &overlay_except(cache, &frozen));
         mask_outside_clip(painter, pv, vp, clip, style.mask);
     }

@@ -45,11 +45,11 @@ const ENTITY_KINDS: [&str; 25] = [
 
 /// Writes the document as an AutoCAD 2000 DWG.
 pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
-    let text = smartcad_dxf::write_string(doc);
+    let (text, vertices) = smartcad_dxf::write_string_apart(doc);
     let dxf = dxfin::parse(&text)?;
     let (w, h) = preview::BMP_SIZE;
     let image = preview::bmp(&preview::render(doc, w, h));
-    let p = build(dxf)?;
+    let p = build(dxf, vertices)?;
     Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &image))
 }
 
@@ -71,7 +71,7 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         return write_r2000(doc);
     }
     let ver = if ver == Ver::R2007 { Ver::R2004 } else { ver };
-    let text = smartcad_dxf::write_string(doc);
+    let (text, vertices) = smartcad_dxf::write_string_apart(doc);
     let dxf = dxfin::parse(&text)?;
     // The preview: a BMP up to 2010, a PNG from 2013 (as AutoCAD writes them).
     let preview = if ver >= Ver::R2013 {
@@ -82,7 +82,7 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         (preview::bmp(&preview::render(doc, w, h)), false)
     };
     bitw::set_version(ver);
-    let parts = build(dxf);
+    let parts = build(dxf, vertices);
     let file = parts.map(|p| assemble_r2004(&p, ver, &preview));
     bitw::set_version(Ver::R2000);
     file
@@ -107,7 +107,7 @@ fn table_map(dxf: &Dxf, table: &str) -> HashMap<String, u64> {
 
 /// Encodes a parsed DXF as an AutoCAD 2000 file.
 pub fn encode(dxf: Dxf) -> Result<Vec<u8>, String> {
-    let p = build(dxf)?;
+    let p = build(dxf, Default::default())?;
     Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &[]))
 }
 
@@ -121,7 +121,7 @@ struct Parts {
 }
 
 /// Encodes the objects and the header variables of a parsed DXF.
-fn build(mut dxf: Dxf) -> Result<Parts, String> {
+fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, String> {
     let max_handle = all_handles(&dxf).max().unwrap_or(0);
     let seed = dxf.header.get("$HANDSEED").map(|r| r.h(5)).unwrap_or(0).max(max_handle + 1);
     let mut next = Handles(seed);
@@ -134,6 +134,7 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
         dimstyles: table_map(&dxf, "DIMSTYLE"),
         blocks: table_map(&dxf, "BLOCK_RECORD"),
         appids: table_map(&dxf, "APPID"),
+        vertices,
         ..Default::default()
     };
     ctx.ltype_bylayer = ctx.ltype("ByLayer");
@@ -409,8 +410,10 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
     }
 
     // Entities.
-    for r in &entity_recs {
-        match enc::entity(r, &ctx, &attribs) {
+    let ver = bitw::version();
+    let encoded = parallel(&entity_recs, || bitw::set_version(ver), |r| enc::entity(r, &ctx, &attribs));
+    for (r, bytes) in entity_recs.iter().zip(encoded) {
+        match bytes {
             Some(bytes) => {
                 objects.insert(r.handle(), bytes);
             }
@@ -462,6 +465,30 @@ fn build(mut dxf: Dxf) -> Result<Parts, String> {
         metric: metric as u16,
         handseed: hh.handseed,
     })
+}
+
+/// `f` of every item, in order, computed on all the processors (`init` runs first on
+/// each thread: the encoding version is thread-local).
+pub(crate) fn parallel<T: Sync, U: Send>(items: &[T], init: impl Fn() + Sync, f: impl Fn(&T) -> U + Sync) -> Vec<U> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let chunks: Vec<&[T]> = items.chunks((items.len() / (threads * 16)).max(8)).collect();
+    let next = AtomicUsize::new(0);
+    let work = || {
+        init();
+        let mut out = vec![];
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(c) = chunks.get(i) else { return out };
+            out.push((i, c.iter().map(&f).collect::<Vec<U>>()));
+        }
+    };
+    let mut parts: Vec<(usize, Vec<U>)> = std::thread::scope(|s| {
+        let handles: Vec<_> = (0..threads.min(chunks.len())).map(|_| s.spawn(work)).collect();
+        handles.into_iter().flat_map(|h| h.join().expect("DWG writer thread")).collect()
+    });
+    parts.sort_by_key(|(i, _)| *i);
+    parts.into_iter().flat_map(|(_, p)| p).collect()
 }
 
 /// Julian day and milliseconds of the current time.

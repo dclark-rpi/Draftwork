@@ -21,6 +21,8 @@ struct W {
     mline_styles: Vec<(MLineStyle, u64)>,
     /// Layer handles by upper-case name (layers frozen in viewports).
     layer_handles: std::collections::HashMap<String, u64>,
+    /// `Some`: the vertices of the polylines go here, by handle, instead of the text.
+    vertices: Option<PolyVertices>,
 }
 
 struct ImageDefOut {
@@ -33,7 +35,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default() }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -230,7 +232,22 @@ fn reactors(w: &mut W, owner: u64) {
 
 /// Serializes the document into an R2000 DXF string.
 pub fn write_string(doc: &Document) -> String {
+    write(doc, W::new()).out
+}
+
+/// Vertices of the polylines of a drawing, by handle.
+pub type PolyVertices = std::collections::HashMap<u64, Vec<PolyVertex>>;
+
+/// [`write_string`] with the vertices of the polylines apart, by handle: the native DWG
+/// writer does not turn them into text.
+pub fn write_string_apart(doc: &Document) -> (String, PolyVertices) {
     let mut w = W::new();
+    w.vertices = Some(PolyVertices::new());
+    let w = write(doc, w);
+    (w.out, w.vertices.unwrap_or_default())
+}
+
+fn write(doc: &Document, mut w: W) -> W {
 
     // Blocks to write: user blocks + dimensions (with transforms applied).
     let mut blocks: Vec<Block> = doc.blocks().cloned().collect();
@@ -403,7 +420,8 @@ pub fn write_string(doc: &Document) -> String {
 
     // Update $HANDSEED now that the count is known.
     let seed = format!("{:X}", w.handle + 1);
-    w.out.replacen("__HANDSEED__", &seed, 1)
+    w.out = w.out.replacen("__HANDSEED__", &seed, 1);
+    w
 }
 
 fn is_layout_block(name: &str) -> bool {
@@ -840,7 +858,7 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             w.f(42, en);
         }
         EntityKind::Polyline(pl) => {
-            entity_head(w, "LWPOLYLINE", e, owner);
+            let h = entity_head(w, "LWPOLYLINE", e, owner);
             w.pair(100, "AcDbPolyline");
             w.pair(90, pl.vertices.len());
             w.pair(70, if pl.closed { 1 } else { 0 });
@@ -848,6 +866,10 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64, dim_blocks: &[(EntityId, Stri
             let constant = pl.vertices.iter().all(|v| v.start_width == first && v.end_width == first);
             if constant {
                 w.f(43, first);
+            }
+            if let Some(apart) = &mut w.vertices {
+                apart.insert(h, pl.vertices.clone());
+                return;
             }
             for v in &pl.vertices {
                 w.f(10, v.pos.x);

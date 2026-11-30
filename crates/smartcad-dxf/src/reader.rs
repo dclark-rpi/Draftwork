@@ -29,6 +29,8 @@ pub struct ImportReport {
     pub mline_styles: HashMap<String, MLineStyle>,
     /// Layer names by handle (layers frozen in a viewport, code 331).
     pub layer_handles: HashMap<String, String>,
+    /// Vertices of LWPOLYLINEs given apart from the text, by handle.
+    pub vertices: HashMap<String, Vec<PolyVertex>>,
 }
 
 impl ImportReport {
@@ -51,9 +53,15 @@ impl ImportReport {
 
 /// Reads a DXF from memory.
 pub fn read_bytes(bytes: &[u8]) -> Result<(Document, ImportReport)> {
+    read_bytes_with(bytes, HashMap::new())
+}
+
+/// Reads a DXF whose LWPOLYLINEs have their vertices apart, by handle (the native DWG
+/// reader does not turn them into text).
+pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>) -> Result<(Document, ImportReport)> {
     let pairs = tokenize(bytes)?;
     let mut doc = Document::new();
-    let mut report = ImportReport::default();
+    let mut report = ImportReport { vertices, ..Default::default() };
     // BLOCK_RECORD handle → block name, paper space entities and LAYOUT objects.
     let mut records: HashMap<String, String> = HashMap::new();
     let mut paper_entities: Vec<Entity> = vec![];
@@ -485,6 +493,7 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
             "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
             "ATTDEF" => Some(read_attdef(rec)),
+            "LWPOLYLINE" => Some(read_lwpolyline(rec, rec.s(5).and_then(|h| report.vertices.remove(h.trim())))),
             "IMAGE" => read_image(rec, report),
             "MLINE" => read_mline(rec, report),
             "TOLERANCE" => read_tolerance(rec),
@@ -651,7 +660,7 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
                 end_param: e,
             })
         }
-        "LWPOLYLINE" => read_lwpolyline(rec),
+        "LWPOLYLINE" => read_lwpolyline(rec, None),
         "TEXT" => return read_text(rec),
         "MTEXT" => read_mtext(rec),
         "SPLINE" => read_spline(rec),
@@ -736,11 +745,12 @@ fn points_seq(rec: &Rec, xcode: i32) -> Vec<Point2> {
     pts
 }
 
-fn read_lwpolyline(rec: &Rec) -> EntityKind {
+fn read_lwpolyline(rec: &Rec, given: Option<Vec<PolyVertex>>) -> EntityKind {
     let m = rec.mirrored_ocs();
     let cw = rec.fd(43, 0.0);
-    let mut verts: Vec<PolyVertex> = Vec::new();
-    for p in rec.pairs {
+    let apart = given.is_some();
+    let mut verts: Vec<PolyVertex> = given.unwrap_or_default();
+    for p in rec.pairs.iter().filter(|_| !apart) {
         match p.code {
             10 => verts.push(PolyVertex {
                 pos: Point2::new(p.f(), 0.0),

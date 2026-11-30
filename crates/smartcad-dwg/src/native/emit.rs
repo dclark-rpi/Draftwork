@@ -14,8 +14,9 @@ impl Out {
     }
 }
 
-/// Builds the DXF text from the decoded objects (in object map order).
-pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) -> String {
+/// Builds the DXF text from the decoded objects (in object map order). Without
+/// `vertices` the LWPOLYLINEs have none: the caller hands them over apart.
+pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], vertices: bool) -> String {
     let by_handle: HashMap<u64, usize> = objs
         .iter()
         .enumerate()
@@ -138,6 +139,17 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj]) 
             *vp_id += 1;
         }
         write_codes(out, o, &name);
+        for v in o.vertices.iter().filter(|_| vertices) {
+            out.pair(10, &v.pos.x.to_string());
+            out.pair(20, &v.pos.y.to_string());
+            if v.start_width != 0.0 || v.end_width != 0.0 {
+                out.pair(40, &v.start_width.to_string());
+                out.pair(41, &v.end_width.to_string());
+            }
+            if v.bulge != 0.0 {
+                out.pair(42, &v.bulge.to_string());
+            }
+        }
         if o.kind == "POLYLINE" || (o.kind == "INSERT" && !o.owned.is_empty()) {
             for c in members(o.handle, &o.owned) {
                 let k = &objs[c].kind;

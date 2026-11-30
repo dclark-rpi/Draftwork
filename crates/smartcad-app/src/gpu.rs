@@ -195,6 +195,7 @@ enum Run {
 #[derive(Default)]
 pub struct Ranges {
     segs: Vec<Range<u32>>,
+    tris: Vec<Range<u32>>,
     texts: Vec<Range<u32>>,
     shx: Vec<Range<u32>>,
 }
@@ -374,7 +375,7 @@ impl Scene {
                     }
                     Prim::Shx(t) => {
                         let width = stroke_width(style, it);
-                        if shx_gpu {
+                        if shx_gpu && s.chars.len() < MAX_SHX_CHARS && s.shx.len() < MAX_SHX_SEGS {
                             let mut lib = shx_lib().lock().unwrap_or_else(|e| e.into_inner());
                             let start = s.shx.len();
                             t.chars(|gl, o, ax, ay| {
@@ -437,6 +438,7 @@ impl Scene {
         };
         Ranges {
             segs: merged(parts.iter().map(|p| p.segs.clone()).collect()),
+            tris: merged(parts.iter().map(|p| p.tris.clone()).collect()),
             texts: merged(parts.iter().map(|p| p.texts.clone()).collect()),
             shx: merged(parts.iter().map(|p| p.shx.clone()).collect()),
         }
@@ -679,12 +681,96 @@ fn fs_text(i: TextOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// A vertex buffer split in pieces: a drawing with millions of segments is larger
+/// than the largest buffer of the device (256 MB by default).
+#[derive(Default)]
+struct Chunked {
+    bufs: Vec<wgpu::Buffer>,
+    /// Records of each piece (but the last) and bytes of a record.
+    per: u32,
+    size: u64,
+}
+
+/// Parts of `r` in pieces of `per` records: piece and range inside it.
+fn pieces(r: Range<u32>, per: u32) -> impl Iterator<Item = (usize, Range<u32>)> {
+    let mut at = r.start;
+    std::iter::from_fn(move || {
+        if at >= r.end || per == 0 {
+            return None;
+        }
+        let piece = at / per;
+        let end = r.end.min((piece + 1).saturating_mul(per));
+        let part = at - piece * per..end - piece * per;
+        at = end;
+        Some((piece as usize, part))
+    })
+}
+
+/// What is left of `r` without the sorted, disjoint ranges `skip`.
+fn remaining(r: &Range<u32>, skip: &[Range<u32>]) -> Vec<Range<u32>> {
+    let (mut out, mut at) = (vec![], r.start);
+    for s in &skip[skip.partition_point(|s| s.end <= r.start)..] {
+        if s.start >= r.end {
+            break;
+        }
+        if s.start > at {
+            out.push(at..s.start);
+        }
+        at = at.max(s.end);
+    }
+    if at < r.end {
+        out.push(at..r.end);
+    }
+    out
+}
+
+impl Chunked {
+    /// `multiple`: records that must stay in the same piece (3 for triangles).
+    fn new<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], multiple: usize) -> Self {
+        let size = std::mem::size_of::<T>();
+        let per = (device.limits().max_buffer_size.min(1 << 28) as usize / size / multiple * multiple).max(multiple);
+        let bufs = data
+            .chunks(per)
+            .map(|c| {
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents: bytemuck::cast_slice(c),
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                })
+            })
+            .collect();
+        Self { bufs, per: per as u32, size: size as u64 }
+    }
+
+    fn zero(&self, queue: &wgpu::Queue, r: Range<u32>) {
+        for (i, p) in pieces(r, self.per) {
+            if let Some(b) = self.bufs.get(i) {
+                queue.write_buffer(b, p.start as u64 * self.size, &vec![0u8; p.len() * self.size as usize]);
+            }
+        }
+    }
+
+    /// Draws the records `r` as instances of a quad, or as vertices.
+    fn draw(&self, pass: &mut wgpu::RenderPass<'static>, r: Range<u32>, instances: bool) {
+        for (i, p) in pieces(r, self.per) {
+            let Some(b) = self.bufs.get(i) else { continue };
+            pass.set_vertex_buffer(0, b.slice(..));
+            if instances { pass.draw(0..4, p) } else { pass.draw(p, 0..1) }
+        }
+    }
+}
+
+/// SHX characters (and their segments) above which the next texts of a scene are
+/// expanded into lines: their buffers cannot be split.
+const MAX_SHX_CHARS: usize = 2_000_000;
+const MAX_SHX_SEGS: usize = 50_000_000;
+
 /// The GPU buffers of a scene.
 struct Buffers {
     generation: u64,
-    segs: Option<wgpu::Buffer>,
-    tris: Option<wgpu::Buffer>,
-    texts: Option<wgpu::Buffer>,
+    segs: Chunked,
+    tris: Chunked,
+    texts: Chunked,
     shx: Option<wgpu::Buffer>,
     chars: Option<wgpu::Buffer>,
     /// Bind group of the characters and the glyph library (and its version).
@@ -699,9 +785,9 @@ struct Buffers {
 /// drawn, or by the thread that built it (the device can be used from any thread),
 /// so that adopting a large background scene costs nothing in the frame.
 struct Uploaded {
-    segs: Option<wgpu::Buffer>,
-    tris: Option<wgpu::Buffer>,
-    texts: Option<wgpu::Buffer>,
+    segs: Chunked,
+    tris: Chunked,
+    texts: Chunked,
     shx: Option<wgpu::Buffer>,
     chars: Option<wgpu::Buffer>,
 }
@@ -713,9 +799,9 @@ impl Uploaded {
         };
         let vertex = wgpu::BufferUsages::VERTEX;
         Self {
-            segs: buffer("smartcad lines", bytemuck::cast_slice(&s.segs), vertex),
-            tris: buffer("smartcad fills", bytemuck::cast_slice(&s.tris), vertex),
-            texts: buffer("smartcad texts", bytemuck::cast_slice(&s.texts), vertex),
+            segs: Chunked::new(device, "smartcad lines", &s.segs, 1),
+            tris: Chunked::new(device, "smartcad fills", &s.tris, 3),
+            texts: Chunked::new(device, "smartcad texts", &s.texts, 1),
             shx: buffer("smartcad shx", bytemuck::cast_slice(&s.shx), vertex),
             chars: buffer("smartcad shx chars", bytemuck::cast_slice(&s.chars), wgpu::BufferUsages::STORAGE),
         }
@@ -920,6 +1006,9 @@ pub struct Draw {
     /// Parts of the scene hidden (edited entities drawn by the delta scene); the
     /// list only grows for a scene.
     hide: Option<Arc<Vec<Parts>>>,
+    /// Ranges left out of this pass only (layers frozen in a viewport): unlike `hide`
+    /// the buffers, shared by every view of the scene, are not touched.
+    skip: Option<Ranges>,
 }
 
 impl Draw {
@@ -936,7 +1025,7 @@ impl Draw {
             _pad2: 0.0,
             atlas: [1.0, 1.0],
         };
-        Self { scene, uniforms, highlight: None, slot: Slot::DRAWING, hide: None }
+        Self { scene, uniforms, highlight: None, slot: Slot::DRAWING, hide: None, skip: None }
     }
 
     /// The highlight pass of `ranges` (see [`Scene::ranges_of`]).
@@ -950,6 +1039,12 @@ impl Draw {
 
     pub fn hide(mut self, parts: Arc<Vec<Parts>>) -> Self {
         self.hide = Some(parts);
+        self
+    }
+
+    /// Leaves out some entities in this pass only.
+    pub fn without(mut self, ids: &[EntityId]) -> Self {
+        self.skip = (!ids.is_empty()).then(|| self.scene.ranges_of(ids.iter()));
         self
     }
 
@@ -1004,18 +1099,9 @@ impl egui_wgpu::CallbackTrait for Draw {
         // triangles draw nothing.
         if let (Some(hide), Some(b)) = (&self.hide, g.scenes.iter_mut().find(|b| b.generation == s.generation)) {
             for p in hide.iter().skip(b.hidden) {
-                if let (Some(buf), false) = (&b.segs, p.segs.is_empty()) {
-                    let size = std::mem::size_of::<Seg>() as u64;
-                    queue.write_buffer(buf, p.segs.start as u64 * size, &vec![0u8; p.segs.len() * size as usize]);
-                }
-                if let (Some(buf), false) = (&b.tris, p.tris.is_empty()) {
-                    let size = std::mem::size_of::<Vtx>() as u64;
-                    queue.write_buffer(buf, p.tris.start as u64 * size, &vec![0u8; p.tris.len() * size as usize]);
-                }
-                if let (Some(buf), false) = (&b.texts, p.texts.is_empty()) {
-                    let size = std::mem::size_of::<TextInst>() as u64;
-                    queue.write_buffer(buf, p.texts.start as u64 * size, &vec![0u8; p.texts.len() * size as usize]);
-                }
+                b.segs.zero(queue, p.segs.clone());
+                b.tris.zero(queue, p.tris.clone());
+                b.texts.zero(queue, p.texts.clone());
                 if let (Some(buf), false) = (&b.chars, p.chars.is_empty()) {
                     let size = std::mem::size_of::<ShxChar>() as u64;
                     queue.write_buffer(buf, p.chars.start as u64 * size, &vec![0u8; p.chars.len() * size as usize]);
@@ -1102,18 +1188,14 @@ impl egui_wgpu::CallbackTrait for Draw {
             pass.set_bind_group(1, atlas, &[]);
         }
         if let Some(ranges) = &self.highlight {
-            if let Some(b) = &sb.segs {
-                pass.set_pipeline(&g.seg_pipe);
-                pass.set_vertex_buffer(0, b.slice(..));
-                for r in &ranges.segs {
-                    pass.draw(0..4, r.clone());
-                }
+            pass.set_pipeline(&g.seg_pipe);
+            for r in &ranges.segs {
+                sb.segs.draw(pass, r.clone(), true);
             }
-            if let (Some(b), Some(_)) = (&sb.texts, &g.atlas) {
+            if g.atlas.is_some() {
                 pass.set_pipeline(&g.text_pipe);
-                pass.set_vertex_buffer(0, b.slice(..));
                 for r in &ranges.texts {
-                    pass.draw(0..4, r.clone());
+                    sb.texts.draw(pass, r.clone(), true);
                 }
             }
             if let (Some(b), Some(pipe), Some((shx, _))) = (&sb.shx, &g.shx_pipe, &sb.shx_bind) {
@@ -1126,27 +1208,28 @@ impl egui_wgpu::CallbackTrait for Draw {
             }
             return;
         }
+        let none = Ranges::default();
+        let skip = self.skip.as_ref().unwrap_or(&none);
         for run in &sb.runs {
             match run {
                 Run::Segs(r) => {
-                    if let Some(b) = &sb.segs {
-                        pass.set_pipeline(&g.seg_pipe);
-                        pass.set_vertex_buffer(0, b.slice(..));
-                        pass.draw(0..4, r.clone());
+                    pass.set_pipeline(&g.seg_pipe);
+                    for r in remaining(r, &skip.segs) {
+                        sb.segs.draw(pass, r, true);
                     }
                 }
                 Run::Tris(r) => {
-                    if let Some(b) = &sb.tris {
-                        pass.set_pipeline(&g.tri_pipe);
-                        pass.set_vertex_buffer(0, b.slice(..));
-                        pass.draw(r.clone(), 0..1);
+                    pass.set_pipeline(&g.tri_pipe);
+                    for r in remaining(r, &skip.tris) {
+                        sb.tris.draw(pass, r, false);
                     }
                 }
                 Run::Texts(r) => {
-                    if let (Some(b), Some(_)) = (&sb.texts, &g.atlas) {
+                    if g.atlas.is_some() {
                         pass.set_pipeline(&g.text_pipe);
-                        pass.set_vertex_buffer(0, b.slice(..));
-                        pass.draw(0..4, r.clone());
+                        for r in remaining(r, &skip.texts) {
+                            sb.texts.draw(pass, r, true);
+                        }
                     }
                 }
                 Run::Shx(r) => {
@@ -1154,11 +1237,37 @@ impl egui_wgpu::CallbackTrait for Draw {
                         pass.set_pipeline(pipe);
                         pass.set_bind_group(2, shx, &[]);
                         pass.set_vertex_buffer(0, b.slice(..));
-                        pass.draw(0..4, r.clone());
+                        for r in remaining(r, &skip.shx) {
+                            pass.draw(0..4, r);
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ranges_across_buffer_pieces() {
+        let p = |r| pieces(r, 10).collect::<Vec<_>>();
+        assert_eq!(p(3..7), [(0, 3..7)]);
+        assert_eq!(p(8..23), [(0, 8..10), (1, 0..10), (2, 0..3)]);
+        assert_eq!(p(10..20), [(1, 0..10)]);
+        assert!(p(5..5).is_empty());
+    }
+
+    #[test]
+    fn skipped_ranges_are_left_out() {
+        let skip = [2..4, 6..8, 20..30];
+        assert_eq!(remaining(&(0..10), &skip), [0..2, 4..6, 8..10]);
+        assert_eq!(remaining(&(3..7), &skip), [4..6]);
+        assert_eq!(remaining(&(8..20), &skip), [8..20]);
+        assert!(remaining(&(21..29), &skip).is_empty());
+        assert_eq!(remaining(&(0..5), &[]), [0..5]);
     }
 }
 

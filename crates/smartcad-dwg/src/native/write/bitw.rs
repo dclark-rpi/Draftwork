@@ -24,7 +24,9 @@ impl BitW {
 
     /// Appends the bits of `other`.
     pub fn append(&mut self, other: &BitW) {
-        for i in 0..other.pos {
+        let whole = other.pos / 8;
+        self.bytes(&other.buf[..whole]);
+        for i in whole * 8..other.pos {
             self.b(other.buf[i / 8] >> (7 - (i % 8)) & 1 == 1);
         }
     }
@@ -108,10 +110,12 @@ impl BitW {
     pub fn rc(&mut self, v: u8) {
         if self.pos.is_multiple_of(8) {
             self.buf.push(v);
-            self.pos += 8;
         } else {
-            self.bits(v as u64, 8);
+            let s = self.pos % 8;
+            self.buf[self.pos / 8] |= v >> s;
+            self.buf.push(v << (8 - s));
         }
+        self.pos += 8;
     }
 
     pub fn bytes(&mut self, v: &[u8]) {
@@ -188,13 +192,23 @@ impl BitW {
         self.bd(p[2]);
     }
 
-    /// DD: double with a default (written in full unless equal).
+    /// DD: double with a default: only the bytes that differ (none, 4, 6 or all).
     pub fn dd(&mut self, v: f64, default: f64) {
         if v.to_bits() == default.to_bits() {
             self.bb(0);
-        } else {
+            return;
+        }
+        let (b, d) = (v.to_le_bytes(), default.to_le_bytes());
+        if !v.is_finite() || b[6..] != d[6..] {
             self.bb(3);
             self.rd(v);
+        } else if b[4..6] != d[4..6] {
+            self.bb(2);
+            self.bytes(&b[4..6]);
+            self.bytes(&b[..4]);
+        } else {
+            self.bb(1);
+            self.bytes(&b[..4]);
         }
     }
 
@@ -450,6 +464,8 @@ mod tests {
         w.bd(2.5);
         w.dd(4.0, 4.0);
         w.dd(5.0, 4.0);
+        w.dd(610043.5495204538, 610042.4576697992);
+        w.dd(610043.5, 600000.25);
         w.h(5, 0x2A);
         w.h(4, 0);
         w.mc(-1413);
@@ -458,6 +474,7 @@ mod tests {
         let mut r = Bits::new(&w.buf, Ver::R2000);
         assert_eq!((r.bs(), r.bs(), r.bs(), r.bs(), r.bl()), (Ok(0), Ok(256), Ok(7), Ok(-3), Ok(100_000)));
         assert_eq!((r.bd(), r.bd(), r.dd(4.0), r.dd(4.0)), (Ok(1.0), Ok(2.5), Ok(4.0), Ok(5.0)));
+        assert_eq!((r.dd(610042.4576697992), r.dd(600000.25)), (Ok(610043.5495204538), Ok(610043.5)));
         assert_eq!(r.h().map(|h| (h.code, h.value)), Ok((5, 0x2A)));
         assert_eq!(r.h().map(|h| (h.code, h.value)), Ok((4, 0)));
         assert_eq!((r.mc(), r.umc()), (Ok(-1413), Ok(300)));

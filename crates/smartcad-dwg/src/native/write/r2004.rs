@@ -256,16 +256,17 @@ pub fn container(info: &FileInfo, sections: &[Section]) -> Vec<u8> {
         let mut list = vec![];
         first_page_addr.push(out.len());
         if s.compressed {
-            let mut start = 0;
-            while start < s.data.len().max(1) {
+            let starts: Vec<usize> = (0..s.data.len().max(1)).step_by(PAGE).collect();
+            let payloads = super::parallel(&starts, || {}, |&start| {
                 let mut page = s.data[start.min(s.data.len())..(start + PAGE).min(s.data.len())].to_vec();
                 page.resize(PAGE, 0);
-                let payload = compress(&page);
+                compress(&page)
+            });
+            for (start, payload) in starts.into_iter().zip(payloads) {
                 let num = page_map.len() as u32 + 1;
                 let size = data_page(&mut out, s.id, &payload, start as u64);
                 page_map.push((num, size));
                 list.push((num, payload.len() as u32, start as u64));
-                start += PAGE;
             }
         } else {
             let mut payload = s.data.clone();

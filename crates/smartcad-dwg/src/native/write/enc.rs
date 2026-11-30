@@ -28,6 +28,8 @@ pub struct Ctx {
     pub placeholder: u64,
     /// Registered applications (extended data).
     pub appids: HashMap<String, u64>,
+    /// Vertices of the polylines, by handle.
+    pub vertices: smartcad_dxf::PolyVertices,
     /// R2007+: the "Global" material of the layers.
     pub material_global: u64,
 }
@@ -635,7 +637,7 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
                 o.h.h(5, 0); // application of the annotation context
             }
         }
-        "LWPOLYLINE" => lwpolyline(&mut o, r),
+        "LWPOLYLINE" => lwpolyline(&mut o, r, ctx),
         "HATCH" => hatch(&mut o, r),
         "DIMENSION" => dimension(&mut o, r, typ, ctx),
         "LEADER" => leader(&mut o, r, ctx),
@@ -749,10 +751,17 @@ fn points(r: &Rec, x: i32) -> Vec<[f64; 3]> {
     out
 }
 
-fn lwpolyline(o: &mut Obj, r: &Rec) {
+fn lwpolyline(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     // Vertices with their widths and bulges, in order.
     let mut verts: Vec<([f64; 2], f64, f64, f64)> = vec![];
-    for (c, v) in &r.pairs {
+    let apart = ctx.vertices.get(&r.handle());
+    let cw = r.f(43, 0.0);
+    if let Some(list) = apart {
+        // With a constant width the vertices have none of their own.
+        let own = !r.has(43);
+        verts = list.iter().map(|v| ([v.pos.x, v.pos.y], if own { v.start_width } else { 0.0 }, if own { v.end_width } else { 0.0 }, v.bulge)).collect();
+    }
+    for (c, v) in r.pairs.iter().filter(|_| apart.is_none()) {
         let f = v.parse().unwrap_or(0.0);
         match *c {
             10 => verts.push(([f, 0.0], 0.0, 0.0, 0.0)),
@@ -779,7 +788,6 @@ fn lwpolyline(o: &mut Obj, r: &Rec) {
             _ => {}
         }
     }
-    let cw = r.f(43, 0.0);
     let elev = r.f(38, 0.0);
     let thick = r.f(39, 0.0);
     let e = ext(r);

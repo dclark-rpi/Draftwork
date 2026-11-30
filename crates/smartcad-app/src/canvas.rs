@@ -530,17 +530,9 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     match app.scene.as_ref().filter(|_| app.gpu) {
         Some(scene) => {
             raster.draw_images(&app.cache, &frozen);
-            // Layers frozen in the active viewport are hidden too.
-            let hidden = if frozen.is_empty() {
-                app.hidden.clone()
-            } else {
-                let mut h = (*app.hidden).clone();
-                h.extend(scene.parts_of(&frozen));
-                std::sync::Arc::new(h)
-            };
-            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(hidden).shape(rect));
+            painter.add(crate::gpu::Draw::new(scene.clone(), &app.view, ppp).hide(app.hidden.clone()).without(&frozen).shape(rect));
             if let Some(d) = &app.delta {
-                painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).shape(rect));
+                painter.add(crate::gpu::Draw::new(d.clone(), &app.view, ppp).without(&frozen).shape(rect));
             }
             raster.draw_overlay(&app.cache, &crate::layoutview::overlay_except(&app.cache, &frozen));
         }

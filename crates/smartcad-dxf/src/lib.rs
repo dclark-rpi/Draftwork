@@ -11,8 +11,8 @@ mod encoding;
 mod reader;
 mod writer;
 
-pub use reader::{ImportReport, read_bytes};
-pub use writer::write_string;
+pub use reader::{ImportReport, read_bytes, read_bytes_with};
+pub use writer::{PolyVertices, write_string, write_string_apart};
 
 use smartcad_core::Document;
 use std::path::Path;
