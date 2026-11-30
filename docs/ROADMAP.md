@@ -238,8 +238,25 @@ and automation.
 8. **Output**: raster output (PNG), named page setups, editable plot style tables
    (CTB/STB), PUBLISH of several layouts, TrueType fonts embedded in PDF; preview
    image of the active layout in written DWG files.
-9. **Files**: RECOVER and AUDIT of damaged drawings, DWGPROPS, ETRANSMIT; native
-   writer of AutoCAD 2007 files and native reader of R13/R14 files.
+9. **Files**:
+   1. RECOVER and AUDIT of damaged drawings, DWGPROPS, ETRANSMIT; native writer of
+      AutoCAD 2007 files and native reader of R13/R14 files.
+   2. DWG read straight into the model, without the DXF text in between (today only
+      the vertices of the polylines skip it); profile first, to confirm that this is
+      where the time goes. Opening times (2026-11-30, 8 threads, files in the cache;
+      AutoCAD 2022 Core Console less its start, SmartCAD reader and display list
+      without window):
+
+      | Drawing | Size | AutoCAD | SmartCAD (of which reading) |
+      |---|---|---|---|
+      | 3,367 objects | 0.2 MB | about 0.15 s | 0.08 s (0.07) |
+      | 5,767 objects | 0.5 MB | about 0.55 s | 0.18 s (0.17) |
+      | 20,593 objects | 1.6 MB | about 1.1 s | 0.64 s (0.59) |
+      | 6,769 dense objects | 114 MB | about 1.0 s | 1.7 s (1.5) |
+      | 91,144 objects | 168 MB | about 2.4 s | 3.3 s (3.0) |
+
+      Goal: not slower than AutoCAD on the last two. The comparison with the two
+      windows open, and those of saving, zooming, selecting and memory, are to be made.
 10. **Cross-platform (Windows, Linux, macOS)**: continuous builds and tests on the
     three systems; settings, shortcuts, crash log and automatic saves in each
     system's folders (today `%APPDATA%`, with `HOME` as a fallback); printing on
