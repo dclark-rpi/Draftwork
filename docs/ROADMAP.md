@@ -199,10 +199,22 @@ drawings from other offices need, then output, files, interface and automation.
    inside blocks, of angles between two lines and of points that are not where their
    dimension is (reported when the file is opened, lost when saving); per-dimension unit overrides and stacked fractions; text
    alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
-5. **AutoCAD tables**: merged cells and cell styles; writing tables back as
+5. **Blocks**, in this order:
+   1. Double click on a block, as AutoCAD: block editor, or attribute editor when it
+      has attributes (today only texts react).
+   2. A warning when a file has dynamic blocks, before it is overwritten (today their
+      dynamic part is lost without notice).
+   3. Blocks palette, docked: blocks of the drawing, recent ones and libraries from
+      other drawings, with drag and drop, edit, rename and count of the references.
+   4. REFEDIT: a block edited in place, with the rest of the drawing in sight.
+   5. Dynamic blocks, first phase: kept when saving, visibility states (a sample
+      drawing with dynamic blocks is needed: none of the test drawings has any).
+   6. Dynamic blocks, second phase: stretch, rotation and flip grips, lookup tables;
+      then creating them in the block editor.
+   7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also
+      inside blocks.
+6. **AutoCAD tables**: merged cells and cell styles; writing tables back as
    ACAD_TABLE.
-6. **Blocks**: read-only dynamic blocks; multiline attributes; layers frozen in a
-   viewport also inside blocks.
 7. **Precision drawing**: UCS (moved and rotated, with its icon), UNITS and
    LIMITS.
 8. **Output**: raster output (PNG), named page setups, editable plot style tables
@@ -222,7 +234,7 @@ drawings from other offices need, then output, files, interface and automation.
 11. **Release**: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
     DWG and DXF file associations with the preview image, automatic updates, user
     guide and help (F1), more interface languages.
-12. **Interface**: tool palettes and DesignCenter (blocks from other drawings),
+12. **Interface**: tool palettes and DesignCenter (layers and styles from other drawings),
     selection cycling, quick properties on hover, saved workspaces, ribbon
     customization.
 13. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
