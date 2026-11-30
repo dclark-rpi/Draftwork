@@ -9,7 +9,7 @@ Legend: ✅ done · 🚧 partial · ⏳ planned
 ---
 
 ## Foundations ✅
-Multi-crate Cargo workspace, local git repository, automated tests (about 100),
+Multi-crate Cargo workspace, local git repository, automated tests (more than 200),
 documentation in `docs/`. The project is entirely in English; the user interface is
 localized through `smartcad-i18n` (English and Italian).
 
@@ -79,9 +79,11 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   (colours, backgrounds, alignments) are not kept.
 - ✅ Extended data (XDATA) read and written: dimension overrides (DSTYLE), annotative
   data and the SmartCAD table data, so SmartCAD tables stay editable through a DWG.
-- ✅ No silent loss: the objects of an opened file that SmartCAD does not keep
-  (e.g. 3D solids) are remembered, saving over that file asks first (Save As is
-  proposed) and the command line lists what was not written.
+- 🚧 No silent loss: the objects of an opened file that SmartCAD does not read or
+  keep (e.g. 3D solids, groups of paper space objects, associations it cannot keep)
+  are remembered, saving over that file asks first (Save As is proposed) and the
+  command line lists what was not written. Objects that are converted are not
+  reported yet (see point 0 of the next steps).
 - ✅ MLINE (with its MLINESTYLE: lines, colours, linetypes, ends, joints, fill)
   and TOLERANCE (feature control frames with the GDT symbols of gdt.shx, sized
   by the dimension style as AutoCAD does) read, drawn and written in DXF and DWG
@@ -169,8 +171,23 @@ with their viewports.
 ---
 
 ## Next steps ⏳
-Ordered by priority: first what an AutoCAD user looks for every day, then what
-drawings from other offices need, then output, files, interface and automation.
+Ordered by priority: first what protects the user's files, then what an AutoCAD user
+looks for every day, what drawings from other offices need, output, files, interface
+and automation.
+
+0. **No data loss** ⏳
+   1. A warning, as for the objects that are not read, before overwriting a file with
+      objects that change when saved: MULTILEADER (become blocks), merged cells and
+      styles of tables, arc length and jogged dimensions (become blocks), dynamic
+      blocks (lose their dynamic part).
+   2. Checks left behind: AUDIT of the local drawings with associative dimensions
+      after the last change of their reader; RAW_N16 after the changes to references,
+      dimensions and associations; MSPACE with layers frozen in viewports; Windows
+      printers; groups, references, dimensions and associations tried on screen; the
+      text of radius and diameter dimensions after AutoCAD draws them again.
+   3. MULTILEADER written as such (read as data, not as a block).
+   4. Objects that are not edited kept as they are in DWG and DXF: regions, 3D solids,
+      OLE objects, other programs' objects.
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
    DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines),
@@ -180,15 +197,16 @@ drawings from other offices need, then output, files, interface and automation.
    reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
    GROUPEDIT, PICKSTYLE (groups of model space objects, kept in DXF and DWG).
-   Missing: groups in layouts and in the clipboard, the frame of fitted and splined polylines (decurve does not bring the original
-   vertices back), overlapping arcs in OVERKILL, opening closed splines rewritten by
+   Missing: groups in layouts and in the clipboard, the frame of fitted and splined
+   polylines (decurve does not bring the original vertices back), overlapping arcs in OVERKILL, opening closed splines rewritten by
    AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
    their files (also nested), XATTACH (point, scale, rotation, overlay; relative path),
    XREF (list, reload, unload, path, type, bind, detach), relative paths updated when
    saving elsewhere; their contents are never written. Missing: the palette, clipping
-   (XCLIP), the state of their layers in the saved file; IMAGEATTACH and PDFATTACH (underlays) from the commands.
+   (XCLIP), the state of their layers in the saved file; IMAGEATTACH and PDFATTACH
+   (underlays) from the commands.
 4. **Dimensions and annotations** 🚧: done DIMORDINATE, QDIM (continuous, baseline,
    ordinate), DIMEDIT, DIMTEDIT, DIMSPACE, DIMCENTER, CENTERMARK and CENTERLINE (as
    lines, not linked to the objects); all the definition points kept in DXF and DWG;
@@ -197,8 +215,8 @@ drawings from other offices need, then output, files, interface and automation.
    insertion points, intersections, points on curves), kept in DXF and DWG. Missing:
    DIMARC, DIMJOGGED (read as blocks), DIMBREAK; associations in layouts, with objects
    inside blocks, of angles between two lines and of points that are not where their
-   dimension is (reported when the file is opened, lost when saving); per-dimension unit overrides and stacked fractions; text
-   alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
+   dimension is (reported when the file is opened, lost when saving); per-dimension
+   unit overrides and stacked fractions; text alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
 5. **Blocks**, in this order:
    1. Double click on a block, as AutoCAD: block editor, or attribute editor when it
       has attributes (today only texts react).
