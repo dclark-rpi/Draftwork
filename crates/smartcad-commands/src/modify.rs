@@ -46,6 +46,7 @@ fn copy_entities(ctx: &mut Ctx, ids: &[EntityId], t: &Affine2) -> Vec<EntityId> 
         }
     }
     ctx.doc.copy_groups(ids, &new);
+    ctx.doc.copy_associations(ids, &new);
     new
 }
 

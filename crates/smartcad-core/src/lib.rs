@@ -5,6 +5,7 @@
 //!
 //! This crate depends neither on file formats nor on the user interface.
 
+pub mod assoc;
 pub mod color;
 pub mod dimension;
 pub mod document;
@@ -21,6 +22,7 @@ pub mod text;
 pub mod tolerance;
 pub mod xref;
 
+pub use assoc::{DimRef, PointRef};
 pub use color::{Color, Rgb};
 pub use dimension::{AngleUnit, ArrowKind, DimGeom, DimStyle, LinearUnit};
 pub use document::{Block, Document, Header};

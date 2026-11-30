@@ -337,6 +337,18 @@ impl SmartCadApp {
                     self.doc.modify(g.id, |x| x.kind = k);
                     if is_dim {
                         self.doc.regenerate_dimension(g.id);
+                        // A dragged definition point follows what it was dropped on.
+                        if let Some(smartcad_core::EntityKind::Dimension(d)) = self.doc.entity(g.id).map(|e| e.kind.clone()) {
+                            let before = match &e.kind {
+                                smartcad_core::EntityKind::Dimension(b) => Some((b.def_point2, b.def_point3)),
+                                _ => None,
+                            };
+                            let linear = !matches!(d.dim_type, smartcad_core::DimensionType::Radius | smartcad_core::DimensionType::Diameter);
+                            if linear && before != Some((d.def_point2, d.def_point3)) && (!d.assoc.is_empty() || self.doc.header.dim_assoc) {
+                                let refs = self.doc.find_references(&d);
+                                self.doc.set_references(g.id, refs);
+                            }
+                        }
                     }
                     self.doc.commit();
                 }

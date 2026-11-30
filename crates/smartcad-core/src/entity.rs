@@ -597,6 +597,8 @@ pub struct Dimension {
     pub ordinate_x: bool,
     /// Direction of the extension lines of a linear dimension (0 = perpendicular).
     pub oblique: f64,
+    /// Objects of the model space its points follow (see `assoc.rs`).
+    pub assoc: Vec<crate::assoc::DimRef>,
     /// The text was placed by the user: `text_mid_point` is its center.
     pub text_moved: bool,
     /// Angle of the text (0 = along the dimension line).

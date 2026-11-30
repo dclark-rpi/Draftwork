@@ -311,11 +311,62 @@ pub fn dictionary(r: &Rec, typ: u16) -> Vec<u8> {
     for name in names.iter().take(n) {
         o.d.t(name);
     }
+    // An extension dictionary owns its objects.
+    let code = if r.i(280, 0) != 0 { 3 } else { 2 };
     for h in items.iter().take(n) {
-        o.h.h(2, *h);
+        o.h.h(code, *h);
     }
     if r.kind == "ACDBDICTIONARYWDFLT" {
         o.h.h(5, r.h(340));
+    }
+    finish(o)
+}
+
+/// What an associative dimension follows.
+pub fn dimassoc(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    let body = r.after("AcDbDimAssoc");
+    o.h.h(4, body.h(330));
+    o.d.bl(body.i(90, 0) as i32);
+    o.d.b(body.i(70, 0) != 0);
+    o.d.rc(body.i(71, 0) as u8);
+    let (mut snap, mut id, mut sub, mut segment, mut param, mut pt) = (0u8, 0u64, 2i16, 0i32, 0.0f64, [0.0; 3]);
+    let mut other = 0u64;
+    for (c, v) in &body.pairs {
+        let v = v.trim();
+        match *c {
+            72 => snap = v.parse().unwrap_or(0),
+            331 => id = u64::from_str_radix(v, 16).unwrap_or(0),
+            332 => other = u64::from_str_radix(v, 16).unwrap_or(0),
+            73 => sub = v.parse().unwrap_or(2),
+            91 => segment = v.parse().unwrap_or(0),
+            40 => param = v.parse().unwrap_or(0.0),
+            10 => pt[0] = v.parse().unwrap_or(0.0),
+            20 => pt[1] = v.parse().unwrap_or(0.0),
+            30 => pt[2] = v.parse().unwrap_or(0.0),
+            // The last value of a point.
+            75 => {
+                o.d.t("AcDbOsnapPointRef");
+                o.d.rc(snap);
+                o.d.bl(1);
+                o.h.h(4, id);
+                o.d.bs(sub);
+                o.d.bl(segment);
+                o.d.bs(0); // no reference paths
+                o.d.bd(param);
+                o.d.bd3(pt);
+                if snap == 6 || snap == 11 {
+                    o.d.bl(1);
+                    o.h.h(4, other);
+                    o.d.bs(2);
+                    o.d.bl(0);
+                    o.d.bs(0);
+                }
+                o.d.b(false); // no last point
+            }
+            _ => {}
+        }
     }
     finish(o)
 }

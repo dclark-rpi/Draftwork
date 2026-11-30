@@ -22,7 +22,7 @@ pub struct Ctx {
     pub paper: u64,
     /// Previous and next entity of every entity of a block.
     pub links: HashMap<u64, (u64, u64)>,
-    /// Handles of the groups.
+    /// Handles of the groups and of the associations of the dimensions.
     pub groups: std::collections::HashSet<u64>,
     /// Class number of the class-based types (LAYOUT, WIPEOUT...).
     pub classes: HashMap<String, u16>,
@@ -245,6 +245,19 @@ pub fn object_common(o: &mut Obj, owner: u64, reactors: &[u64]) {
     }
 }
 
+/// Extension dictionary of a DXF object (0 = none).
+fn extension_dictionary(r: &Rec) -> u64 {
+    let mut inside = false;
+    for (c, v) in &r.pairs {
+        match *c {
+            102 => inside = v.starts_with("{ACAD_XDICTIONARY"),
+            360 if inside => return u64::from_str_radix(v.trim(), 16).unwrap_or(0),
+            _ => {}
+        }
+    }
+    0
+}
+
 /// Reactors of a DXF object (`{ACAD_REACTORS` group).
 pub fn reactors(r: &Rec) -> Vec<u64> {
     let mut out = vec![];
@@ -302,9 +315,10 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.b(false); // no graphic
     o.d.bb(entmode);
     let groups: Vec<u64> = reactors(r).into_iter().filter(|h| ctx.groups.contains(h)).collect();
+    let xdic = extension_dictionary(r);
     o.d.bl(groups.len() as i32); // reactors
     if r2004() {
-        o.d.b(true); // no extension dictionary
+        o.d.b(xdic == 0); // no extension dictionary
         if r2013() {
             o.d.b(false); // no binary data storage
         }
@@ -345,8 +359,10 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     for g in groups {
         o.h.h(4, g);
     }
+    if !r2004() || xdic != 0 {
+        o.h.h(3, xdic);
+    }
     if !r2004() {
-        o.h.h(3, 0); // no extension dictionary
         let (prev, next) = ctx.links.get(&r.handle()).copied().unwrap_or((0, 0));
         o.h.h(4, prev);
         o.h.h(4, next);

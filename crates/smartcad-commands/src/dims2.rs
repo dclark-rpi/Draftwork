@@ -206,6 +206,66 @@ impl Command for QDimCmd {
     }
 }
 
+// ------------------------------------------------------------------ DIMASSOC / DIMDISASSOCIATE / DIMREASSOCIATE
+
+/// DIMASSOC: 2, new dimensions follow the objects; 1, they do not.
+pub struct DimAssocCmd;
+
+impl Command for DimAssocCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::value("Enter new value for DIMASSOC (1 or 2)").with_default(1 + ctx.doc.header.dim_assoc as i32))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::Value(v) if v == 1.0 || v == 2.0 => ctx.doc.header.dim_assoc = v == 2.0,
+            Input::Value(_) => return self.start(ctx),
+            _ => {}
+        }
+        Step::Done
+    }
+}
+
+/// DIMDISASSOCIATE frees the selected dimensions; DIMREASSOCIATE ties them to the objects
+/// their points lie on.
+#[derive(Default)]
+pub struct DimTieCmd {
+    tie: bool,
+}
+
+impl DimTieCmd {
+    pub fn tie() -> Self {
+        Self { tie: true }
+    }
+
+    fn run(&self, ctx: &mut Ctx) -> Step {
+        let mut count = 0;
+        for id in take_dimensions(ctx) {
+            let Some(d) = dimension(ctx.doc, id) else { continue };
+            let refs = if self.tie { ctx.doc.find_references(d) } else { vec![] };
+            if refs != d.assoc {
+                ctx.doc.set_references(id, refs);
+                count += 1;
+            }
+        }
+        ctx.print(tf!("{} dimensions changed.", count));
+        Step::Done
+    }
+}
+
+impl Command for DimTieCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.selection.is_empty() { Step::Prompt(Prompt::select("Select dimensions")) } else { self.run(ctx) }
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::SelectionDone => self.run(ctx),
+            _ => Step::Done,
+        }
+    }
+}
+
 // ------------------------------------------------------------------ DIMEDIT
 
 #[derive(Default)]

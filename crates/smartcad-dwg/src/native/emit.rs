@@ -193,7 +193,7 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], 
     // The dictionary of the groups holds their names.
     let group_owners: HashSet<u64> = objs.iter().filter(|o| o.kind == "GROUP").map(|o| o.owner).collect();
     let written = |o: &Obj| match o.kind.as_str() {
-        "LAYOUT" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" => true,
+        "LAYOUT" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DIMASSOC" => true,
         "DICTIONARY" => group_owners.contains(&o.handle),
         _ => false,
     };

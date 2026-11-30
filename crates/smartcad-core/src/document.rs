@@ -34,6 +34,8 @@ pub struct Header {
     /// Annotative dimension styles are drawn at this scale.
     pub annotation_scale: f64,
     pub fillet_radius: f64,
+    /// New dimensions follow the objects they measure (DIMASSOC 2; 1 = false).
+    pub dim_assoc: bool,
     pub insbase: Point2,
 }
 
@@ -56,6 +58,7 @@ impl Default for Header {
             dimscale: 1.0,
             annotation_scale: 1.0,
             fillet_radius: 0.0,
+            dim_assoc: true,
             insbase: Point2::ZERO,
         }
     }
@@ -161,7 +164,7 @@ pub struct Document {
     bboxes: HashMap<EntityId, BBox>,
     next_id: u64,
     history: History,
-    tx: Option<Transaction>,
+    pub(crate) tx: Option<Transaction>,
     /// Incremented on every change: used by the renderer caches.
     revision: u64,
     /// Lazily rebuilt spatial index (see `spatial.rs`).
@@ -580,6 +583,10 @@ impl Document {
         let id = EntityId(self.next_id);
         self.next_id += 1;
         e.id = id;
+        // The references are of the drawing (or of the object) it comes from.
+        if let EntityKind::Dimension(d) = &mut e.kind {
+            d.assoc.clear();
+        }
         self.ensure_layer(&e.layer.clone());
         self.bboxes.insert(id, self.compute_bbox(&e));
         let index = self.entities.len();
@@ -981,6 +988,7 @@ impl Document {
 
     /// Closes the current transaction storing it in the history.
     pub fn commit(&mut self) {
+        self.update_associations();
         if let Some(tx) = self.tx.take() {
             if !tx.changes.is_empty() {
                 self.history.push(tx);

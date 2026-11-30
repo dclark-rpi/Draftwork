@@ -1,0 +1,564 @@
+//! Associative dimensions: definition points tied to points of other objects of the
+//! model space, followed when the objects change (DXF: DIMASSOC objects).
+
+use crate::document::Document;
+use crate::entity::{Arc, Dimension, DimensionType, Entity, EntityId, EntityKind};
+use crate::history::Change;
+use smartcad_geom::{BBox, Point2, Vec2, arc_midpoint, bulge_to_arc, normalize_angle};
+use std::collections::HashMap;
+
+/// What a definition point follows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PointRef {
+    Start,
+    End,
+    Mid,
+    Center,
+    Quadrant,
+    Node,
+    Insert,
+    /// A point on a curve, at its parameter (perpendicular and tangent points too).
+    Near,
+    /// Where the object meets `DimRef::other`.
+    Intersection,
+    /// The same, also on the extensions of the lines.
+    Apparent,
+}
+
+impl PointRef {
+    /// The object snap number of a DIMASSOC (code 72).
+    pub fn code(self) -> i64 {
+        match self {
+            PointRef::Start => 13,
+            PointRef::End => 1,
+            PointRef::Mid => 2,
+            PointRef::Center => 3,
+            PointRef::Node => 4,
+            PointRef::Quadrant => 5,
+            PointRef::Insert => 7,
+            PointRef::Intersection => 6,
+            PointRef::Near => 10,
+            PointRef::Apparent => 11,
+        }
+    }
+
+    pub fn from_code(c: i64) -> Option<Self> {
+        use PointRef::*;
+        // Perpendicular and tangent: the point of the curve they were found on.
+        if c == 8 || c == 9 {
+            return Some(Near);
+        }
+        [Start, End, Mid, Center, Node, Quadrant, Insert, Near, Intersection, Apparent].into_iter().find(|k| k.code() == c)
+    }
+}
+
+/// A definition point tied to an object.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DimRef {
+    /// Place among the points of the dimension, as in a DIMASSOC: 0 and 1 the ends of a
+    /// linear dimension or the rays of an angle, 2 its vertex; 1 the circle of a radius
+    /// or diameter and the feature of an ordinate.
+    pub slot: u8,
+    pub id: EntityId,
+    /// The second object of an intersection.
+    pub other: Option<EntityId>,
+    pub kind: PointRef,
+    /// Segment of a polyline, from 1 (0 for other objects).
+    pub segment: u32,
+    /// Parameter on the curve (the angle of a quadrant).
+    pub param: f64,
+}
+
+/// The points of an object a dimension can follow.
+fn candidates(k: &EntityKind) -> Vec<(PointRef, u32, f64, Point2)> {
+    use PointRef::*;
+    let quads = |c: Point2, r: f64| (0..4).map(move |i| i as f64 * std::f64::consts::FRAC_PI_2).map(move |a| (Quadrant, 0, a, c.polar(a, r)));
+    match k {
+        EntityKind::Line(l) => vec![(Start, 0, 0.0, l.start), (End, 0, 1.0, l.end), (Mid, 0, 0.5, l.start.midpoint(l.end))],
+        EntityKind::Arc(a) => {
+            let on = |t: f64| normalize_angle(t - a.start_angle) <= normalize_angle(a.end_angle - a.start_angle);
+            let mut v = vec![
+                (Start, 0, a.start_angle, a.start_point()),
+                (End, 0, a.end_angle, a.end_point()),
+                (Mid, 0, 0.0, arc_midpoint(a.center, a.radius, a.start_angle, a.end_angle)),
+                (Center, 0, 0.0, a.center),
+            ];
+            v.extend(quads(a.center, a.radius).filter(|q| on(q.2)));
+            v
+        }
+        EntityKind::Circle(c) => std::iter::once((Center, 0, 0.0, c.center)).chain(quads(c.center, c.radius)).collect(),
+        EntityKind::Ellipse(e) => vec![(Center, 0, 0.0, e.center)],
+        EntityKind::Polyline(p) => {
+            let mut v = vec![];
+            for i in 0..p.segment_count() {
+                let (a, b) = p.segment(i);
+                let n = i as u32 + 1;
+                if i == 0 {
+                    v.push((Start, n, 0.0, a.pos));
+                }
+                if i + 1 < p.segment_count() || !p.closed {
+                    v.push((End, n, 1.0, b.pos));
+                }
+                let mid = match bulge_to_arc(a.pos, b.pos, a.bulge) {
+                    Some((c, r, start, sweep)) => c.polar(start + sweep / 2.0, r),
+                    None => a.pos.midpoint(b.pos),
+                };
+                v.push((Mid, n, 0.5, mid));
+            }
+            v
+        }
+        EntityKind::Point(p) => vec![(Node, 0, 0.0, p.pos)],
+        EntityKind::Insert(i) => vec![(Insert, 0, 0.0, i.insert)],
+        _ => vec![],
+    }
+}
+
+/// Where a reference is on an object.
+fn locate(k: &EntityKind, r: &DimRef) -> Option<Point2> {
+    match (k, r.kind) {
+        (EntityKind::Polyline(p), PointRef::Start | PointRef::End) => {
+            let n = p.vertices.len();
+            let v = r.segment.max(1) as usize - 1 + usize::from(r.kind == PointRef::End && r.param > 0.5);
+            let v = if v == n && p.closed { 0 } else { v };
+            p.vertices.get(v).map(|v| v.pos)
+        }
+        // AutoCAD also writes the start of a line or arc as an end with its parameter.
+        (EntityKind::Line(l), PointRef::End) if r.param < 0.5 => Some(l.start),
+        (_, PointRef::Near) => on_curve(k, r),
+        (EntityKind::Circle(c), PointRef::Quadrant) => Some(c.center.polar(r.param, c.radius)),
+        (EntityKind::Arc(a), PointRef::Quadrant) => Some(a.center.polar(r.param, a.radius)),
+        _ => candidates(k).into_iter().find(|(kind, seg, _, _)| *kind == r.kind && (*seg == r.segment || *seg == 0)).map(|c| c.3),
+    }
+}
+
+/// The point of a curve at the parameter of a reference.
+fn on_curve(k: &EntityKind, r: &DimRef) -> Option<Point2> {
+    match k {
+        EntityKind::Line(l) => Some(l.start.lerp(l.end, r.param)),
+        EntityKind::Circle(c) => Some(c.center.polar(r.param, c.radius)),
+        EntityKind::Arc(a) => Some(a.center.polar(r.param, a.radius)),
+        EntityKind::Polyline(p) => {
+            let i = r.segment.max(1) as usize - 1;
+            if i >= p.segment_count() {
+                return None;
+            }
+            let (a, b) = p.segment(i);
+            match bulge_to_arc(a.pos, b.pos, a.bulge) {
+                Some((c, radius, ..)) => Some(c.polar(r.param, radius)),
+                None => Some(a.pos.lerp(b.pos, r.param)),
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Points of a dimension that can be tied: (slot, point).
+fn slots(d: &Dimension) -> Vec<(u8, Point2)> {
+    match d.dim_type {
+        DimensionType::Linear | DimensionType::Aligned => vec![(0, d.def_point2), (1, d.def_point3)],
+        DimensionType::Angular3Point => vec![(0, d.def_point2), (1, d.def_point3), (2, d.def_point4)],
+        DimensionType::Ordinate => vec![(1, d.def_point2)],
+        _ => vec![],
+    }
+}
+
+/// Center of a radius or diameter dimension.
+fn circle_of(d: &Dimension) -> Option<(Point2, f64)> {
+    match d.dim_type {
+        DimensionType::Radius => Some((d.definition_point, d.definition_point.distance(d.def_point2))),
+        DimensionType::Diameter => {
+            let c = d.definition_point.midpoint(d.def_point2);
+            Some((c, c.distance(d.def_point2)))
+        }
+        _ => None,
+    }
+}
+
+fn circle(k: &EntityKind) -> Option<(Point2, f64)> {
+    match k {
+        EntityKind::Circle(c) => Some((c.center, c.radius)),
+        EntityKind::Arc(Arc { center, radius, .. }) => Some((*center, *radius)),
+        _ => None,
+    }
+}
+
+fn near(a: Point2, b: Point2) -> bool {
+    a.distance(b) <= tolerance(a)
+}
+
+fn tolerance(p: Point2) -> f64 {
+    1e-9 * (1.0 + p.x.abs().max(p.y.abs()))
+}
+
+/// The references of a dimension that follow its object through a change of its
+/// structure (vertices added, a reversed polyline, a line become a polyline).
+fn followed(r: &DimRef, before: &EntityKind, after: &EntityKind) -> Option<DimRef> {
+    let same_shape = match (before, after) {
+        (EntityKind::Polyline(a), EntityKind::Polyline(b)) => {
+            let kept = a.vertices.iter().all(|v| b.vertices.iter().any(|w| near(v.pos, w.pos)));
+            let moved = a.vertices.iter().zip(&b.vertices).any(|(v, w)| !near(v.pos, w.pos));
+            a.vertices.len() == b.vertices.len() && a.closed == b.closed && !(kept && moved)
+        }
+        _ => std::mem::discriminant(before) == std::mem::discriminant(after),
+    };
+    if same_shape {
+        return Some(*r);
+    }
+    // Points that are not of the object alone are lost.
+    if r.other.is_some() {
+        return None;
+    }
+    let p = locate(before, r)?;
+    candidates(after).into_iter().find(|c| near(c.3, p)).map(|(kind, segment, param, _)| DimRef { kind, segment, param, ..*r })
+}
+
+impl Document {
+    /// The references of the definition points of `d` to the objects they lie on.
+    pub fn find_references(&self, d: &Dimension) -> Vec<DimRef> {
+        if let Some((c, radius)) = circle_of(d) {
+            let p = d.def_point2;
+            let tol = tolerance(p) + radius * 1e-9;
+            return self
+                .query(&BBox::new(p, p).inflate(tol))
+                .into_iter()
+                .rev()
+                .find(|id| self.entity(*id).and_then(|e| circle(&e.kind)).is_some_and(|(k, r)| near(k, c) && (r - radius).abs() <= tol))
+                .map(|id| DimRef { slot: 1, id, other: None, kind: PointRef::Center, segment: 0, param: 0.0 })
+                .into_iter()
+                .collect();
+        }
+        slots(d)
+            .into_iter()
+            .filter_map(|(slot, p)| {
+                // Ends and centers before midpoints and quadrants.
+                let rank = |k: PointRef| match k {
+                    PointRef::Mid => 1,
+                    PointRef::Quadrant => 2,
+                    _ => 0,
+                };
+                let mut best: Option<(i32, DimRef)> = None;
+                for id in self.query(&BBox::new(p, p).inflate(tolerance(p))).into_iter().rev() {
+                    let Some(e) = self.entity(id) else { continue };
+                    for (kind, segment, param, q) in candidates(&e.kind) {
+                        if near(p, q) && best.is_none_or(|b| rank(kind) < b.0) {
+                            best = Some((rank(kind), DimRef { slot, id, other: None, kind, segment, param }));
+                        }
+                    }
+                }
+                best.map(|b| b.1)
+            })
+            .collect()
+    }
+
+    /// Where a reference is now.
+    fn reference_point(&self, r: &DimRef) -> Option<Point2> {
+        let k = &self.entity(r.id)?.kind;
+        if !matches!(r.kind, PointRef::Intersection | PointRef::Apparent) {
+            return locate(k, r);
+        }
+        let o = &self.entity(r.other?)?.kind;
+        // The straight lines they are on, or the curves; the meeting nearest to the point.
+        if let (EntityKind::Line(a), EntityKind::Line(b)) = (k, o) {
+            return smartcad_geom::intersect::line_line(a.start, a.end, b.start, b.end).map(|x| x.0);
+        }
+        let hint = on_curve(k, r)?;
+        let (a, b) = (k.curves(), o.curves());
+        a.iter()
+            .flat_map(|x| b.iter().flat_map(move |y| smartcad_geom::intersect::intersect(x, y, 1e-9)))
+            .min_by(|p, q| p.distance(hint).total_cmp(&q.distance(hint)))
+    }
+
+    /// Of the references read from a file, those that are where the points of the
+    /// dimension are: a wrong one would make it jump when the object changes.
+    pub fn checked_references(&self, id: EntityId, refs: Vec<DimRef>) -> Vec<DimRef> {
+        let Some(EntityKind::Dimension(d)) = self.entity(id).map(|e| &e.kind) else { return vec![] };
+        let close = |a: Point2, b: Point2| a.distance(b) <= 1e-7 * (1.0 + a.x.abs().max(a.y.abs()));
+        refs.into_iter()
+            .filter(|r| match circle_of(d) {
+                Some((c, radius)) => {
+                    self.entity(r.id).and_then(|e| circle(&e.kind)).is_some_and(|(c2, r2)| close(c, c2) && (radius - r2).abs() <= 1e-6 * (1.0 + radius))
+                }
+                None => slots(d).iter().find(|s| s.0 == r.slot).zip(self.reference_point(r)).is_some_and(|(s, p)| close(s.1, p)),
+            })
+            .collect()
+    }
+
+    /// `d` with its points where its references are now. `own`: the dimension itself
+    /// was edited, so its line stays where it is.
+    fn follow(&self, d: &Dimension, own: bool) -> Dimension {
+        let at = |slot: u8| d.assoc.iter().find(|r| r.slot == slot).and_then(|r| self.reference_point(r));
+        let mut n = d.clone();
+        match d.dim_type {
+            DimensionType::Linear | DimensionType::Aligned => {
+                n.def_point2 = at(0).unwrap_or(d.def_point2);
+                n.def_point3 = at(1).unwrap_or(d.def_point3);
+                let (m1, m2) = (n.def_point2 - d.def_point2, n.def_point3 - d.def_point3);
+                let same = (m1 - m2).length() <= tolerance(d.def_point2) + tolerance(d.def_point3);
+                if own || m1.length() + m2.length() == 0.0 {
+                } else if same {
+                    n.definition_point += m1;
+                    n.text_mid_point += m1;
+                } else if d.dim_type == DimensionType::Aligned {
+                    // Same distance from the measured points.
+                    let normal = |a: Point2, b: Point2| (b - a).normalize().perp();
+                    let off = (d.definition_point - d.def_point3).dot(normal(d.def_point2, d.def_point3));
+                    n.definition_point = n.def_point3 + normal(n.def_point2, n.def_point3) * off;
+                }
+            }
+            DimensionType::Radius | DimensionType::Diameter => {
+                let found = d.assoc.iter().find_map(|r| circle(&self.entity(r.id)?.kind));
+                if let (Some((c0, r0)), Some((c, r))) = (circle_of(d), found) {
+                    let dir = (d.def_point2 - c0).normalize();
+                    let dir = if dir.length() == 0.0 { Vec2::X } else { dir };
+                    n.def_point2 = c + dir * r;
+                    n.definition_point = if d.dim_type == DimensionType::Radius { c } else { c - dir * r };
+                    n.def_point3 = n.def_point2;
+                    if !own && (!near(c, c0) || (r - r0).abs() > tolerance(c)) {
+                        n.text_mid_point += n.def_point2 - d.def_point2;
+                    }
+                }
+            }
+            DimensionType::Ordinate => {
+                n.def_point2 = at(1).unwrap_or(d.def_point2);
+                if !own {
+                    // Along the measured axis only, as AutoCAD does.
+                    let m = n.def_point2 - d.def_point2;
+                    let m = if d.ordinate_x { Vec2::new(m.x, 0.0) } else { Vec2::new(0.0, m.y) };
+                    n.def_point3 += m;
+                    n.text_mid_point += m;
+                }
+            }
+            DimensionType::Angular3Point => {
+                n.def_point2 = at(0).unwrap_or(d.def_point2);
+                n.def_point3 = at(1).unwrap_or(d.def_point3);
+                n.def_point4 = at(2).unwrap_or(d.def_point4);
+                if !own {
+                    n.definition_point += n.def_point4 - d.def_point4;
+                    n.text_mid_point += n.def_point4 - d.def_point4;
+                }
+            }
+            DimensionType::Angular => {}
+        }
+        n
+    }
+
+    /// Before a transaction is closed: the dimensions tied to the objects it changed
+    /// follow them.
+    pub(crate) fn update_associations(&mut self) {
+        let Some(tx) = &self.tx else { return };
+        // The first state of every changed object.
+        let mut before: HashMap<EntityId, EntityKind> = HashMap::new();
+        for c in &tx.changes {
+            match c {
+                Change::Modified { before: b, .. } => {
+                    before.entry(b.id).or_insert_with(|| b.kind.clone());
+                }
+                Change::Removed { entity, .. } => {
+                    before.entry(entity.id).or_insert_with(|| entity.kind.clone());
+                }
+                _ => {}
+            }
+        }
+        if before.is_empty() {
+            return;
+        }
+        let dims: Vec<EntityId> = self
+            .entities()
+            .filter(|e| matches!(&e.kind, EntityKind::Dimension(d) if !d.assoc.is_empty() && (before.contains_key(&e.id) || d.assoc.iter().any(|r| before.contains_key(&r.id) || r.other.is_some_and(|o| before.contains_key(&o))))))
+            .map(|e| e.id)
+            .collect();
+        for id in dims {
+            let Some(Entity { kind: EntityKind::Dimension(d), .. }) = self.entity(id).cloned() else { continue };
+            let mut tied = d.clone();
+            tied.assoc = d
+                .assoc
+                .iter()
+                .filter_map(|r| match (before.get(&r.id), self.entity(r.id)) {
+                    (Some(b), Some(e)) => followed(r, b, &e.kind),
+                    // Erased: kept, an undo brings the object back.
+                    _ => Some(*r),
+                })
+                .collect();
+            let own = before.contains_key(&id);
+            let new = self.follow(&tied, own);
+            let moved = [
+                (new.def_point2, d.def_point2),
+                (new.def_point3, d.def_point3),
+                (new.def_point4, d.def_point4),
+                (new.definition_point, d.definition_point),
+            ]
+            .iter()
+            .any(|(a, b)| !near(*a, *b));
+            if moved || tied.assoc != d.assoc {
+                self.modify(id, |e| e.kind = EntityKind::Dimension(if moved { new } else { tied }));
+            }
+            if moved {
+                self.regenerate_dimension(id);
+            }
+        }
+    }
+
+    /// After a copy of `from` into `to` (in the same order): the copied dimensions follow
+    /// the copied objects.
+    pub fn copy_associations(&mut self, from: &[EntityId], to: &[EntityId]) {
+        if from.len() != to.len() {
+            return;
+        }
+        let map: HashMap<EntityId, EntityId> = from.iter().copied().zip(to.iter().copied()).collect();
+        for (a, b) in from.iter().zip(to) {
+            let Some(EntityKind::Dimension(d)) = self.entity(*a).map(|e| &e.kind) else { continue };
+            let refs: Vec<DimRef> = d.assoc.iter().filter_map(|r| {
+                let other = match r.other {
+                    Some(o) => Some(*map.get(&o)?),
+                    None => None,
+                };
+                Some(DimRef { id: *map.get(&r.id)?, other, ..*r })
+            }).collect();
+            if !refs.is_empty() {
+                self.set_references(*b, refs);
+            }
+        }
+    }
+
+    pub fn set_references(&mut self, id: EntityId, refs: Vec<DimRef>) {
+        self.modify(id, |e| {
+            if let EntityKind::Dimension(d) = &mut e.kind {
+                d.assoc = refs;
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dimension::DimGeom;
+    use crate::entity::{Circle, Line, Polyline};
+    use smartcad_geom::Affine2;
+
+    fn p(x: f64, y: f64) -> Point2 {
+        Point2::new(x, y)
+    }
+
+    fn dim(d: &Document, id: EntityId) -> Dimension {
+        match &d.entity(id).unwrap().kind {
+            EntityKind::Dimension(x) => x.clone(),
+            _ => panic!(),
+        }
+    }
+
+    fn edit(d: &mut Document, f: impl FnOnce(&mut Document)) {
+        d.begin("TEST");
+        f(d);
+        d.commit();
+    }
+
+    fn linear(a: Point2, b: Point2, l: Point2, aligned: bool) -> DimGeom {
+        DimGeom::Linear { p1: a, p2: b, line_point: l, angle: if aligned { a.angle_to(b) } else { 0.0 }, aligned }
+    }
+
+    #[test]
+    fn follows_lines_and_undo() {
+        let mut d = Document::new();
+        let l = d.add(Entity::new(Line::new(p(0.0, 0.0), p(100.0, 0.0))));
+        let m = d.create_dimension(linear(p(0.0, 0.0), p(100.0, 0.0), p(0.0, -20.0), false));
+        assert_eq!(dim(&d, m).assoc.len(), 2);
+        // The whole line: the dimension goes with it.
+        edit(&mut d, |d| d.transform_entities(&[l], &Affine2::translation(p(5.0, 7.0))));
+        let x = dim(&d, m);
+        assert!(x.def_point2.approx_eq(p(5.0, 7.0), 1e-9) && (x.definition_point.y + 13.0).abs() < 1e-9 && (x.measurement - 100.0).abs() < 1e-9);
+        // One end: the measure changes.
+        edit(&mut d, |d| {
+            d.modify(l, |e| e.kind = EntityKind::Line(Line::new(p(5.0, 7.0), p(155.0, 7.0))));
+        });
+        assert!((dim(&d, m).measurement - 150.0).abs() < 1e-9);
+        d.undo();
+        assert!((dim(&d, m).measurement - 100.0).abs() < 1e-9);
+        // Moving the dimension alone moves its line only.
+        edit(&mut d, |d| d.transform_entities(&[m], &Affine2::translation(p(50.0, -10.0))));
+        let x = dim(&d, m);
+        assert!(x.def_point2.approx_eq(p(5.0, 7.0), 1e-9) && (x.definition_point.y + 23.0).abs() < 1e-9, "{x:?}");
+        // Both together: no double move.
+        edit(&mut d, |d| d.transform_entities(&[l, m], &Affine2::translation(p(0.0, 100.0))));
+        let x = dim(&d, m);
+        assert!(x.def_point2.approx_eq(p(5.0, 107.0), 1e-9) && (x.definition_point.y - 77.0).abs() < 1e-9);
+        edit(&mut d, |d| {
+            d.erase(l);
+        });
+        assert_eq!(dim(&d, m).assoc.len(), 2);
+    }
+
+    #[test]
+    fn follows_circles() {
+        let mut d = Document::new();
+        let c = d.add(Entity::new(Circle { center: p(0.0, 0.0), radius: 10.0 }));
+        let r = d.create_dimension(DimGeom::Radius { center: p(0.0, 0.0), radius: 10.0, text_point: p(30.0, 0.0) });
+        let m = d.create_dimension(DimGeom::Diameter { center: p(0.0, 0.0), radius: 10.0, text_point: p(0.0, 30.0) });
+        edit(&mut d, |d| {
+            d.modify(c, |e| e.kind = EntityKind::Circle(Circle { center: p(100.0, 0.0), radius: 25.0 }));
+        });
+        assert!((dim(&d, r).measurement - 25.0).abs() < 1e-9 && (dim(&d, m).measurement - 50.0).abs() < 1e-9);
+        assert!(dim(&d, r).text_mid_point.approx_eq(p(145.0, 0.0), 1e-9));
+    }
+
+    #[test]
+    fn follows_the_right_vertex_when_vertices_change() {
+        let mut d = Document::new();
+        let sq = [p(0.0, 0.0), p(50.0, 0.0), p(50.0, 30.0), p(0.0, 30.0)];
+        let l = d.add(Entity::new(Polyline::from_points(&sq, true)));
+        let m = d.create_dimension(linear(sq[2], sq[3], p(25.0, 40.0), true));
+        let len = |d: &Document| dim(d, m).measurement;
+        let set = |d: &mut Document, pts: &[Point2]| {
+            let pl = Polyline::from_points(pts, true);
+            edit(d, |d| {
+                d.modify(l, |e| e.kind = EntityKind::Polyline(pl));
+            });
+        };
+        // A vertex added before them, then the order reversed: nothing moves.
+        set(&mut d, &[sq[0], p(25.0, -5.0), sq[1], sq[2], sq[3]]);
+        assert!((len(&d) - 50.0).abs() < 1e-9 && dim(&d, m).assoc.len() == 2);
+        set(&mut d, &[sq[3], sq[2], sq[1], p(25.0, -5.0), sq[0]]);
+        assert!(dim(&d, m).def_point2.approx_eq(sq[2], 1e-9) && dim(&d, m).assoc.len() == 2);
+        // A vertex moved: followed.
+        set(&mut d, &[sq[3], p(80.0, 30.0), sq[1], p(25.0, -5.0), sq[0]]);
+        assert!((len(&d) - 80.0).abs() < 1e-9);
+        // The vertex deleted: no longer tied, the dimension stays.
+        set(&mut d, &[sq[3], sq[1], p(25.0, -5.0), sq[0]]);
+        assert!(dim(&d, m).assoc.len() == 1 && (len(&d) - 80.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn copies_follow_copies() {
+        let mut d = Document::new();
+        let l = d.add(Entity::new(Line::new(p(0.0, 0.0), p(100.0, 0.0))));
+        let m = d.create_dimension(linear(p(0.0, 0.0), p(100.0, 0.0), p(0.0, -20.0), false));
+        let from = [l, m];
+        let to: Vec<EntityId> = from.iter().map(|i| d.entity(*i).unwrap().clone()).collect::<Vec<_>>().into_iter().map(|e| d.add(e)).collect();
+        assert!(dim(&d, to[1]).assoc.is_empty(), "a copy is not tied to the original");
+        d.copy_associations(&from, &to);
+        assert!(dim(&d, to[1]).assoc.iter().all(|r| r.id == to[0]) && dim(&d, to[1]).assoc.len() == 2);
+        // Off: nothing is tied.
+        d.header.dim_assoc = false;
+        let n = d.create_dimension(linear(p(0.0, 0.0), p(100.0, 0.0), p(0.0, -20.0), false));
+        assert!(dim(&d, n).assoc.is_empty());
+    }
+
+    #[test]
+    fn intersections_and_wrong_references() {
+        let mut d = Document::new();
+        let a = d.add(Entity::new(Line::new(p(0.0, 0.0), p(100.0, 0.0))));
+        let b = d.add(Entity::new(Line::new(p(30.0, -10.0), p(30.0, 10.0))));
+        let m = d.create_dimension(linear(p(30.0, 0.0), p(100.0, 0.0), p(0.0, -20.0), false));
+        let cross = DimRef { slot: 0, id: a, other: Some(b), kind: PointRef::Intersection, segment: 0, param: 0.3 };
+        let end = DimRef { slot: 1, id: a, other: None, kind: PointRef::End, segment: 0, param: 1.0 };
+        // One that is not where the point is does not pass.
+        assert_eq!(d.checked_references(m, vec![cross, DimRef { kind: PointRef::Start, ..end }]), [cross]);
+        assert_eq!(d.checked_references(m, vec![cross, end]), [cross, end]);
+        d.set_references(m, vec![cross, end]);
+        // The second line moves, then the first one.
+        edit(&mut d, |d| d.transform_entities(&[b], &Affine2::translation(p(20.0, 0.0))));
+        assert!((dim(&d, m).measurement - 50.0).abs() < 1e-9);
+        edit(&mut d, |d| d.transform_entities(&[a], &Affine2::translation(p(0.0, 5.0))));
+        assert!(dim(&d, m).def_point2.approx_eq(p(50.0, 5.0), 1e-9));
+    }
+}

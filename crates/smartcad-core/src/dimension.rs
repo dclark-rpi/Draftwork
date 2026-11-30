@@ -973,7 +973,17 @@ impl Document {
                 (DimensionType::Diameter, center - dir * radius, center + dir * radius, center + dir * radius, 0.0)
             }
             DimGeom::Angular { vertex, a1, a2, arc_point } => {
-                let r = vertex.distance(arc_point);
+                // The angle of an arc is measured at its ends, as AutoCAD does.
+                let of_arc = |a: &Arc| {
+                    a.center.distance(vertex) <= 1e-9 * (1.0 + vertex.x.abs().max(vertex.y.abs()))
+                        && (Vec2::from_angle(a.start_angle) - Vec2::from_angle(a1)).length() < 1e-9
+                        && (Vec2::from_angle(a.end_angle) - Vec2::from_angle(a2)).length() < 1e-9
+                };
+                let arc = self.entities().find_map(|e| match &e.kind {
+                    EntityKind::Arc(a) if of_arc(a) => Some(a.radius),
+                    _ => None,
+                });
+                let r = arc.unwrap_or_else(|| vertex.distance(arc_point));
                 (DimensionType::Angular3Point, arc_point, vertex.polar(a1, r), vertex.polar(a2, r), 0.0)
             }
             DimGeom::Ordinate { origin, feature, end, .. } => (DimensionType::Ordinate, origin, feature, end, 0.0),
@@ -990,6 +1000,7 @@ impl Document {
             def_point5: Point2::ZERO,
             ordinate_x: matches!(geom, DimGeom::Ordinate { x: true, .. }),
             oblique: 0.0,
+            assoc: vec![],
             // Placed by the user: AutoCAD must not move it when it draws it again.
             text_moved: matches!(geom, DimGeom::Radius { .. } | DimGeom::Diameter { .. }),
             text_rotation: 0.0,
@@ -999,9 +1010,14 @@ impl Document {
             block_transform: smartcad_geom::Affine2::IDENTITY,
             overrides: Default::default(),
         };
+        let refs = if self.header.dim_assoc { self.find_references(&dim) } else { vec![] };
         let mut e = self.new_entity(dim);
         e.color = self.header.current_color;
-        self.add(e)
+        let id = self.add(e);
+        if !refs.is_empty() {
+            self.set_references(id, refs);
+        }
+        id
     }
 }
 

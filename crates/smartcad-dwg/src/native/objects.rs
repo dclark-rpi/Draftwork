@@ -549,13 +549,14 @@ impl<'a> Decoder<'a> {
                 Some("IMAGE") => "IMAGE",
                 Some("WIPEOUT") => "WIPEOUT",
                 Some("IMAGEDEF") => "IMAGEDEF",
+                Some("DIMASSOC") => "DIMASSOC",
                 _ => return Ok(None),
             },
             _ => return Ok(None),
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DICTIONARY"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DICTIONARY" | "DIMASSOC"
         );
         let mut obj = Obj {
             handle,
@@ -1384,6 +1385,58 @@ impl<'a> Decoder<'a> {
         Ok(())
     }
 
+    /// A point reference of a DIMASSOC, with the one nested in it; false when the rest of
+    /// the object cannot be read.
+    fn point_ref(&self, o: &mut O, obj: &mut Obj) -> R<bool> {
+        let class = o.tv()?;
+        // Other kinds of reference have data of their own: what was read stays.
+        if class != "AcDbOsnapPointRef" {
+            return Ok(false);
+        }
+        let snap = o.d.rc()?;
+        // A point that follows nothing has another layout.
+        if !(1..=13).contains(&snap) {
+            return Ok(false);
+        }
+        obj.s(1, class);
+        obj.i(72, snap as i64);
+        // The object, inside its inserts (then named by paths).
+        let count = o.d.bl()?;
+        if !(0..1000).contains(&count) {
+            return Ok(false);
+        }
+        for _ in 0..count {
+            let id = o.href()?;
+            obj.push(331, V::H(id));
+        }
+        o.d.bs()?; // subentity type
+        obj.i(91, o.d.bl()? as i64);
+        if o.d.bs()? != 0 {
+            return Ok(false);
+        }
+        obj.f(40, o.d.bd()?);
+        o.d.bd3()?;
+        // The second object of an intersection.
+        if snap == 6 || snap == 11 {
+            let count = o.d.bl()?;
+            if !(0..1000).contains(&count) {
+                return Ok(false);
+            }
+            for _ in 0..count {
+                let id = o.href()?;
+                obj.push(332, V::H(id));
+            }
+            o.d.bs()?;
+            o.d.bl()?;
+            if o.d.bs()? != 0 {
+                return Ok(false);
+            }
+        }
+        let nested = o.d.b()?;
+        obj.i(75, nested as i64);
+        if nested { self.point_ref(o, obj) } else { Ok(true) }
+    }
+
     /// IMAGE and WIPEOUT (a wipeout is an image without a file): placement in pixel
     /// vectors, display values and the clipping boundary in pixel coordinates.
     fn image(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
@@ -1897,6 +1950,22 @@ impl<'a> Decoder<'a> {
                 for _ in 0..n {
                     let h = o.href()?;
                     obj.push(340, V::H(h));
+                }
+            }
+            // Associative dimension: the points present (4 bits) and what they follow.
+            "DIMASSOC" => {
+                let dim = o.href()?;
+                let flags = o.d.bl()?;
+                o.d.b()?; // trans-space
+                o.d.rc()?; // rotated type
+                obj.s(100, "AcDbDimAssoc".into());
+                obj.push(330, V::H(dim));
+                obj.i(90, flags as i64);
+                for slot in 0..4 {
+                    // A reference read badly ends the object, it does not lose it.
+                    if flags >> slot & 1 != 0 && !self.point_ref(o, obj).unwrap_or(false) {
+                        break;
+                    }
                 }
             }
             // Multiline style: the DWG flag bits differ from the DXF ones.

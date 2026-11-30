@@ -192,9 +192,12 @@ drawings from other offices need, then output, files, interface and automation.
 4. **Dimensions and annotations** 🚧: done DIMORDINATE, QDIM (continuous, baseline,
    ordinate), DIMEDIT, DIMTEDIT, DIMSPACE, DIMCENTER, CENTERMARK and CENTERLINE (as
    lines, not linked to the objects); all the definition points kept in DXF and DWG;
-   dimensions drawn again when scaled, mirrored and stretched. Missing: DIMARC,
-   DIMJOGGED (read as blocks), DIMBREAK; associative dimensions (following the
-   dimensioned objects); per-dimension unit overrides and stacked fractions; text
+   dimensions drawn again when scaled, mirrored and stretched; associative dimensions
+   (DIMASSOC, DIMDISASSOCIATE, DIMREASSOCIATE; ends, midpoints, centers, quadrants,
+   insertion points, intersections, points on curves), kept in DXF and DWG. Missing:
+   DIMARC, DIMJOGGED (read as blocks), DIMBREAK; associations in layouts, with objects
+   inside blocks, of angles between two lines and of points that are not where their
+   dimension is (reported when the file is opened, lost when saving); per-dimension unit overrides and stacked fractions; text
    alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
 5. **AutoCAD tables**: merged cells and cell styles; writing tables back as
    ACAD_TABLE.

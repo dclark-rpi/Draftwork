@@ -1450,3 +1450,8 @@ str	Equal spacing between linear dimensions	Spaziatura uguale tra quote lineari
 str	Center mark of an arc or circle	Segno del centro di un arco o cerchio
 str	Center axes of arcs and circles	Assi del centro di archi e cerchi
 str	Line halfway between two lines	Linea a metà tra due linee
+str	Enter new value for DIMASSOC (1 or 2)	Digitare il nuovo valore di DIMASSOC (1 o 2)
+str	{} dimensions changed.	{} quote modificate.
+str	New dimensions follow the objects or not	Le nuove quote seguono o meno gli oggetti
+str	Dimensions no longer follow the objects	Le quote non seguono più gli oggetti
+str	Dimensions follow the objects their points lie on	Le quote seguono gli oggetti su cui si trovano i loro punti

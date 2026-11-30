@@ -2,7 +2,7 @@
 
 use crate::encoding::encode_text;
 use smartcad_core::entity::*;
-use smartcad_core::{Block, Color, Document, LineWeight};
+use smartcad_core::{Block, Color, DimRef, Document, LineWeight};
 use smartcad_geom::{Point2, ccw_sweep, rad_to_deg};
 use std::fmt::Write as _;
 
@@ -21,9 +21,12 @@ struct W {
     mline_styles: Vec<(MLineStyle, u64)>,
     /// Layer handles by upper-case name (layers frozen in viewports).
     layer_handles: std::collections::HashMap<String, u64>,
-    /// Groups of the model space objects still to write, by object.
+    /// Reactors of the model space objects still to write, by object: their groups and
+    /// the associations of the dimensions that follow them.
     group_of: std::collections::HashMap<EntityId, Vec<u64>>,
-    /// Handles of the members of the groups.
+    /// Extension dictionaries of the associative dimensions still to write.
+    dim_dicts: std::collections::HashMap<EntityId, u64>,
+    /// Handles of the objects named in `group_of`.
     member_handles: std::collections::HashMap<EntityId, u64>,
     /// `Some`: the vertices of the polylines go here, by handle, instead of the text.
     vertices: Option<PolyVertices>,
@@ -39,7 +42,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), member_handles: Default::default(), vertices: None }
+        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -315,6 +318,14 @@ fn write(doc: &Document, mut w: W) -> W {
         w.pair(280, 0);
         w.pair(281, 0);
     }
+    // Associative dimensions (as written by AutoCAD).
+    w.pair(0, "CLASS");
+    w.pair(1, "DIMASSOC");
+    w.pair(2, "AcDbDimAssoc");
+    w.pair(3, "AcDbDimAssoc|Product Desc:     AcDim ARX App For Dimension|Company:          Autodesk, Inc.|WEB Address:      www.autodesk.com");
+    w.pair(90, 0);
+    w.pair(280, 0);
+    w.pair(281, 0);
     // WIPEOUT entity class (as written by AutoCAD).
     w.pair(0, "CLASS");
     w.pair(1, "WIPEOUT");
@@ -368,10 +379,30 @@ fn write(doc: &Document, mut w: W) -> W {
             groups.push((g, h));
         }
     }
+    // Associative dimensions: their extension dictionary holds a DIMASSOC that names
+    // the objects (and is their reactor).
+    let mut assocs: Vec<(&Entity, Vec<DimRef>, u64, u64)> = vec![];
+    for e in doc.entities() {
+        if let EntityKind::Dimension(d) = &e.kind {
+            let refs: Vec<DimRef> = d.assoc.iter().copied().filter(|r| doc.entity(r.id).is_some() && r.other.is_none_or(|o| doc.entity(o).is_some())).collect();
+            if !refs.is_empty() {
+                let (dict, assoc) = (w.next_handle(), w.next_handle());
+                w.dim_dicts.insert(e.id, dict);
+                let mut ids: Vec<EntityId> = refs.iter().flat_map(|r| [Some(r.id), r.other]).flatten().chain([e.id]).collect();
+                ids.sort();
+                ids.dedup();
+                for id in ids {
+                    w.group_of.entry(id).or_default().push(assoc);
+                }
+                assocs.push((e, refs, dict, assoc));
+            }
+        }
+    }
     for e in doc.entities() {
         write_entity(&mut w, e, hd::MODEL_RECORD);
     }
     w.group_of.clear();
+    w.dim_dicts.clear();
     // Paper space of the active layout.
     if let Some(l) = layouts.paper.iter().find(|l| l.active) {
         w.paper = true;
@@ -432,6 +463,45 @@ fn write(doc: &Document, mut w: W) -> W {
             if let Some(m) = w.member_handles.get(m).copied() {
                 w.h(340, m);
             }
+        }
+    }
+    for (e, refs, dict, assoc) in &assocs {
+        let Some(dim) = w.member_handles.get(&e.id).copied() else { continue };
+        w.pair(0, "DICTIONARY");
+        w.h(5, *dict);
+        w.h(330, dim);
+        w.pair(100, "AcDbDictionary");
+        w.pair(280, 1);
+        w.pair(281, 1);
+        w.pair(3, "ACAD_DIMASSOC");
+        w.h(360, *assoc);
+        w.pair(0, "DIMASSOC");
+        w.h(5, *assoc);
+        reactors(&mut w, *dict);
+        w.h(330, *dict);
+        w.pair(100, "AcDbDimAssoc");
+        w.h(330, dim);
+        let refs: Vec<DimRef> = (0..4u8).filter_map(|s| refs.iter().find(|r| r.slot == s).copied()).filter(|r| w.member_handles.contains_key(&r.id) && r.other.is_none_or(|o| w.member_handles.contains_key(&o))).collect();
+        w.pair(90, refs.iter().fold(0, |f, r| f | 1 << r.slot));
+        w.pair(70, 0);
+        w.pair(71, 0);
+        for r in refs {
+            let id = w.member_handles[&r.id];
+            w.pair(1, "AcDbOsnapPointRef");
+            w.pair(72, r.kind.code());
+            w.h(331, id);
+            w.pair(73, 2);
+            w.pair(91, r.segment);
+            w.f(40, r.param);
+            w.f(10, 0.0);
+            w.f(20, 0.0);
+            w.f(30, 0.0);
+            if let Some(o) = r.other.and_then(|o| w.member_handles.get(&o).copied()) {
+                w.h(332, o);
+                w.pair(74, 2);
+                w.pair(92, 0);
+            }
+            w.pair(75, 0);
         }
     }
     // Plot styles by name: "Normal" is the placeholder referenced by the layers.
@@ -801,6 +871,11 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     let h = w.next_handle();
     w.pair(0, kind);
     w.h(5, h);
+    if let Some(dict) = w.dim_dicts.remove(&e.id) {
+        w.pair(102, "{ACAD_XDICTIONARY");
+        w.h(360, dict);
+        w.pair(102, "}");
+    }
     // The first record of the entity is the member (attributes and texts follow).
     if let Some(groups) = w.group_of.remove(&e.id) {
         w.member_handles.insert(e.id, h);

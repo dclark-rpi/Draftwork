@@ -29,7 +29,8 @@ pub struct ImportReport {
     pub mline_styles: HashMap<String, MLineStyle>,
     /// Layer names by handle (layers frozen in a viewport, code 331).
     pub layer_handles: HashMap<String, String>,
-    /// Handles of the objects in groups, and the objects read from them.
+    /// Handles of the objects in groups, of the associative dimensions and of what they
+    /// follow, and the objects read from them.
     pub group_members: HashMap<String, Option<smartcad_core::EntityId>>,
     /// Vertices of LWPOLYLINEs given apart from the text, by handle.
     pub vertices: HashMap<String, Vec<PolyVertex>>,
@@ -76,7 +77,14 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), decode_unicode_escapes(&r.s(2)?))))
         .collect();
     let groups = read_groups(&pairs);
-    report.group_members = groups.iter().flat_map(|(_, m)| m.iter().map(|h| (h.clone(), None))).collect();
+    let assocs = read_associations(&pairs);
+    report.group_members = groups
+        .iter()
+        .flat_map(|(_, m)| m.iter())
+        .chain(assocs.iter().map(|(d, ..)| d))
+        .chain(assocs.iter().flat_map(|(_, _, r)| r.iter().flat_map(|r| std::iter::once(&r.0).chain(&r.1))))
+        .map(|h| (h.clone(), None))
+        .collect();
     let mut i = 0;
     while i < pairs.len() {
         if pairs[i].is(0, "SECTION") && i + 1 < pairs.len() && pairs[i + 1].code == 2 {
@@ -132,6 +140,26 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         }
     }
     doc.edit_groups(|list| *list = kept);
+    for (dim, count, refs) in assocs {
+        let of = |h: &str| report.group_members.get(h).copied().flatten();
+        let found: Vec<smartcad_core::DimRef> = refs
+            .into_iter()
+            .filter_map(|(h, o, r)| {
+                let other = match o {
+                    Some(o) => Some(of(&o)?),
+                    None => None,
+                };
+                Some(smartcad_core::DimRef { id: of(&h)?, other, ..r })
+            })
+            .collect();
+        let refs = of(&dim).map(|id| doc.checked_references(id, found)).unwrap_or_default();
+        if refs.len() < count {
+            *report.unsupported.entry("DIMASSOC".into()).or_default() += 1;
+        }
+        if let Some(id) = of(&dim).filter(|_| !refs.is_empty()) {
+            doc.set_references(id, refs);
+        }
+    }
     report.entities = doc.entity_count();
     report.blocks = doc.blocks().filter(|b| !b.name.starts_with('*')).count();
     report.layers = doc.layers.len();
@@ -139,6 +167,57 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     doc.clear_history();
     doc.dropped = report.unsupported.clone();
     Ok((doc, report))
+}
+
+/// Handle of a dimension, its tied points, and the handles of the objects (and of the
+/// second one of an intersection) it follows.
+type Association = (String, usize, Vec<(String, Option<String>, smartcad_core::DimRef)>);
+
+/// The DIMASSOC objects: the handle of the dimension, how many of its points are tied,
+/// and the handle of every object it follows.
+fn read_associations(pairs: &[Pair]) -> Vec<Association> {
+    let Some(start) = pairs.windows(2).position(|w| w[0].is(0, "SECTION") && w[1].code == 2 && w[1].value.trim().eq_ignore_ascii_case("OBJECTS")) else {
+        return vec![];
+    };
+    split_records(&pairs[start + 2..])
+        .iter()
+        .filter(|r| r.kind == "DIMASSOC")
+        .filter_map(|r| {
+            // After the subclass mark: the dimension, the points present, one by one.
+            let body = r.pairs.iter().position(|p| p.code == 100 && p.value.trim() == "AcDbDimAssoc").map(|i| &r.pairs[i + 1..])?;
+            let dim = body.iter().find(|p| p.code == 330)?.value.trim().to_uppercase();
+            let flags = body.iter().find(|p| p.code == 90).map(|p| p.i()).unwrap_or(0);
+            let mut slots = (0..4u8).filter(|s| flags >> s & 1 != 0);
+            let mut out = vec![];
+            let mut count = (flags & 15).count_ones() as usize;
+            // After a 75 = 1 comes the point a perpendicular or tangent was drawn from, as
+            // a reference that is no point of the dimension.
+            let mut nested = false;
+            for part in body.split(|p| p.code == 1 && p.value.trim() == "AcDbOsnapPointRef").skip(1) {
+                let inner = std::mem::replace(&mut nested, part.iter().any(|p| p.code == 75 && p.i() != 0));
+                if inner {
+                    continue;
+                }
+                let Some(slot) = slots.next() else { break };
+                // A point that follows nothing.
+                if !part.iter().any(|p| p.code == 331) {
+                    count -= 1;
+                    continue;
+                }
+                let get = |c: i32| part.iter().find(|p| p.code == c);
+                let kind = get(72).and_then(|p| smartcad_core::PointRef::from_code(p.i()));
+                // Objects inside blocks are named with the inserts they are in: not followed.
+                let objects = part.iter().filter(|p| p.code == 331).count();
+                let others = part.iter().filter(|p| p.code == 332).count();
+                let crossing = matches!(kind, Some(smartcad_core::PointRef::Intersection | smartcad_core::PointRef::Apparent));
+                if let (Some(kind), Some(h), 1, true) = (kind, get(331), objects, others == usize::from(crossing)) {
+                    let r = smartcad_core::DimRef { slot, id: Default::default(), other: None, kind, segment: get(91).map_or(0, |p| p.i().max(0) as u32), param: get(40).map_or(0.0, |p| p.f()) };
+                    out.push((h.value.trim().to_uppercase(), get(332).map(|p| p.value.trim().to_uppercase()), r));
+                }
+            }
+            Some((dim, count, out))
+        })
+        .collect()
 }
 
 /// The GROUP objects and the handles of their members; their names are in the
@@ -1038,6 +1117,7 @@ fn read_dimension(rec: &Rec) -> EntityKind {
         def_point3: p3,
         def_point4: rec.pt0(15),
         def_point5: rec.pt0(16),
+        assoc: vec![],
         ordinate_x: rec.i(70).unwrap_or(0) & 64 != 0,
         oblique: deg_to_rad(rec.fd(52, 0.0)),
         text_moved: rec.i(70).unwrap_or(0) & 128 != 0,
