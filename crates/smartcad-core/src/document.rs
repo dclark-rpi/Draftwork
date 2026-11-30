@@ -455,7 +455,8 @@ impl Document {
                 d.add(e.clone());
             }
         }
-        d.recompute_bboxes();
+        // A new document: the extents of everything.
+        d.bboxes = d.entities.values().map(|e| (e.id, d.compute_bbox(e))).collect();
         d.clear_history();
         d
     }
@@ -1179,5 +1180,21 @@ mod tests {
         let bb = d.bbox_of(id);
         assert!(bb.min.approx_eq(Point2::new(10.0, 10.0), 1e-9));
         assert!(bb.max.approx_eq(Point2::new(12.0, 12.0), 1e-9));
+    }
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::*;
+
+    #[test]
+    fn extracted_space_has_the_extents_of_plain_geometry() {
+        let mut d = Document::new();
+        let mut b = Block::new("*Paper_Space", Point2::ZERO);
+        b.entities.push(Entity::new(crate::entity::Line::new(Point2::ZERO, Point2::new(7.0, 3.0))));
+        d.insert_block(b);
+        let s = d.extract_space("*Paper_Space");
+        assert!(s.extents().max.approx_eq(Point2::new(7.0, 3.0), 1e-9));
+        assert!(s.pick(Point2::new(7.0, 3.0), 0.1).is_some());
     }
 }
