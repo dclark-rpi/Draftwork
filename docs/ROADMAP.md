@@ -172,12 +172,15 @@ with their viewports.
 Ordered by priority: first what an AutoCAD user looks for every day, then what
 drawings from other offices need, then output, files, interface and automation.
 
-1. **Everyday editing commands**: PEDIT (join, vertices, width), SPLINEDIT,
-   HATCHEDIT, in-place editing of TEXT and MTEXT, AREA (add / subtract),
-   MEASURE and DIVIDE, GROUP, DRAWORDER, OVERKILL, BOUNDARY and REGION, FIND and
-   replace in texts, SELECTSIMILAR, COPYBASE and paste to original coordinates,
-   RENAME, SKETCH.
-2. **Layer tools**: LAYISO / LAYUNISO, LAYMRG, LAYDEL.
+1. **Everyday editing commands** 🚧: done AREA, MEASURE, DIVIDE (points), DRAWORDER
+   (front / back), OVERKILL (exact duplicates), PEDIT (close, open, join, width,
+   decurve, reverse), FIND (replace, without preview), SELECTSIMILAR. Missing:
+   vertex editing and fit/spline in PEDIT, blocks in MEASURE / DIVIDE, above / under
+   an object in DRAWORDER, overlapping lines in OVERKILL; SPLINEDIT, HATCHEDIT,
+   in-place editing of TEXT and MTEXT, GROUP, BOUNDARY, REGION, COPYBASE and paste
+   to original coordinates, RENAME, SKETCH.
+2. **Layer tools** 🚧: done LAYISO / LAYUNISO, LAYMRG, LAYDEL. Missing: LAYMRG and
+   LAYDEL of layers used in blocks or layouts.
 3. **External references**: XATTACH and the references palette (xrefs drawn,
    reloaded, bound); IMAGEATTACH and PDFATTACH (underlays) from the commands.
 4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,

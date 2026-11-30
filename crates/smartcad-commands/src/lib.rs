@@ -16,6 +16,7 @@ pub mod dims;
 pub mod draw;
 pub mod edit;
 pub mod engine;
+pub mod everyday;
 pub mod modify;
 pub mod more;
 pub mod more2;
@@ -41,6 +42,7 @@ pub fn default_registry() -> Registry {
     use dims::*;
     use draw::*;
     use edit::*;
+    use everyday::*;
     use modify::*;
     use more::*;
     use more2::*;
@@ -142,6 +144,18 @@ pub fn default_registry() -> Registry {
         cmd!("BCLOSE", [], "Closes the block editor", attrib::BCloseCmd),
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),
         cmd!("PURGE", ["PU"], "Removes unused blocks and layers", PurgeCmd),
+        cmd!("AREA", ["AA"], "Area and perimeter by points or of objects", AreaCmd::default()),
+        cmd!("MEASURE", ["ME"], "Points at a given distance along an object", MeasureCmd::default()),
+        cmd!("DIVIDE", ["DIV"], "Points dividing an object in equal parts", MeasureCmd::divide()),
+        cmd!("DRAWORDER", ["DR"], "Brings objects to the front or sends them to the back", DrawOrderCmd::default()),
+        cmd!("OVERKILL", [], "Deletes duplicate objects", OverkillCmd),
+        cmd!("PEDIT", ["PE"], "Edits polylines", PeditCmd::default()),
+        cmd!("FIND", [], "Finds and replaces text in the drawing", FindCmd::default()),
+        cmd!("SELECTSIMILAR", [], "Selects the objects of the same type and layer", SelectSimilarCmd),
+        cmd!("LAYISO", [], "Turns off every layer but those of the selected objects", LayIsoCmd),
+        cmd!("LAYUNISO", [], "Restores the layers turned off by LAYISO", LayUnisoCmd),
+        cmd!("LAYMRG", [], "Merges a layer into another one", LayDelCmd::merge()),
+        cmd!("LAYDEL", [], "Deletes a layer with its objects", LayDelCmd::default()),
         cmd!("JOIN", ["J"], "Joins contiguous lines, arcs and polylines", JoinCmd::default()),
         cmd!("LENGTHEN", ["LEN"], "Changes the length of lines and arcs", LengthenCmd::default()),
         cmd!("ALIGN", ["AL"], "Aligns objects to destination points", AlignCmd::default()),

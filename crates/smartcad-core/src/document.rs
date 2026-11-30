@@ -551,6 +551,25 @@ impl Document {
         true
     }
 
+    /// Moves entities to the end (`front`) or to the start of the drawing order,
+    /// keeping their relative order.
+    pub fn reorder(&mut self, ids: &[EntityId], front: bool) {
+        let mut ids: Vec<EntityId> = ids.iter().copied().filter(|id| self.entities.contains_key(id)).collect();
+        ids.sort_by_key(|id| self.entities.get_index_of(id));
+        ids.dedup();
+        if !front {
+            ids.reverse();
+        }
+        for id in ids {
+            let Some((from, _, e)) = self.entities.shift_remove_full(&id) else { continue };
+            let to = if front { self.entities.len() } else { 0 };
+            self.record(Change::Removed { entity: (*e).clone(), index: from });
+            self.record(Change::Added { entity: (*e).clone(), index: to });
+            self.entities.shift_insert(to, id, e);
+        }
+        self.touch_changes(&[None]);
+    }
+
     /// Modifies an entity through a closure.
     pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
         let Some(mut e) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };

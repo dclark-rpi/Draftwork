@@ -95,6 +95,8 @@ pub struct Vars {
     /// REVCLOUD arc length.
     pub revcloud_arc: f64,
     /// TABLE columns and data rows.
+    /// Layers turned off by LAYISO.
+    pub isolated: Vec<String>,
     pub table_size: (usize, usize),
 }
 
@@ -135,6 +137,7 @@ impl Default for Vars {
             paper: None,
             donut: (0.5, 1.0),
             revcloud_arc: 15.0,
+            isolated: vec![],
             table_size: (5, 3),
         }
     }

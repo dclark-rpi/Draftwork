@@ -783,6 +783,36 @@ mod tests {
         assert_eq!(ttf_family(b"not a font"), None);
     }
 
+    /// A clipped viewport: polygon clipping path in the PDF, frozen layers left out.
+    #[test]
+    fn clipped_viewport_with_frozen_layer() {
+        use smartcad_core::entity::{Layout, Viewport};
+        let mut d = Document::new();
+        for (layer, y) in [("KEEP", 10.0), ("HIDE", 20.0)] {
+            let mut e = Entity::new(Line::new(Point2::new(0.0, y), Point2::new(50.0, y)));
+            e.layer = layer.into();
+            d.add(e);
+        }
+        let mut vp = Viewport { center: Point2::new(50.0, 50.0), width: 80.0, height: 80.0, view_center: Point2::new(25.0, 15.0), view_height: 80.0, id: 2, ..Default::default() };
+        vp.set_clip(Some(vec![Point2::new(10.0, 10.0), Point2::new(90.0, 10.0), Point2::new(50.0, 90.0)]));
+        let plot = |d: &mut Document, vp: &Viewport| {
+            let mut b = smartcad_core::Block::new("*Paper_Space", Point2::ZERO);
+            b.entities.push(Entity::new(vp.clone()));
+            d.insert_block(b);
+            let l = Layout { name: "L".into(), block: "*Paper_Space".into(), paper_width: 210.0, paper_height: 297.0, tab_order: 1 };
+            sheet_layout(d, &l, &PlotSettings::new(d.extents()))
+        };
+        let strokes = |s: &Sheet| s.ops.iter().filter(|o| matches!(o, Op::Stroke { .. })).count();
+        let all = plot(&mut d, &vp);
+        let clip = all.ops.iter().find_map(|o| if let Op::PushClipPolygon(p) = o { Some(p.clone()) } else { None }).expect("polygon clip");
+        assert!(clip.len() == 3 && clip[2].approx_eq(Point2::new(50.0, 90.0), 1e-9), "{clip:?}");
+        assert!(pdf_content(&all).0.contains("h
+W n"));
+        vp.frozen_layers = vec!["hide".into()];
+        let frozen = plot(&mut d, &vp);
+        assert_eq!(strokes(&frozen) + 1, strokes(&all));
+    }
+
     #[test]
     fn sheet_operations_are_balanced() {
         let d = sample();

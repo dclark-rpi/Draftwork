@@ -1242,3 +1242,55 @@ str	0 feet	0 piedi
 str	0 inches	0 pollici
 str	Leading	Iniziali
 str	Trailing	Finali
+str	Area and perimeter by points or of objects	Area e perimetro per punti o di oggetti
+str	Points at a given distance along an object	Punti a distanza data lungo un oggetto
+str	Points dividing an object in equal parts	Punti che dividono un oggetto in parti uguali
+str	Brings objects to the front or sends them to the back	Porta gli oggetti in primo piano o sullo sfondo
+str	Deletes duplicate objects	Elimina gli oggetti duplicati
+str	Edits polylines	Modifica le polilinee
+str	Finds and replaces text in the drawing	Trova e sostituisce testo nel disegno
+str	Selects the objects of the same type and layer	Seleziona gli oggetti dello stesso tipo e layer
+str	Turns off every layer but those of the selected objects	Disattiva tutti i layer tranne quelli degli oggetti selezionati
+str	Restores the layers turned off by LAYISO	Ripristina i layer disattivati da LAYISO
+str	Merges a layer into another one	Unisce un layer a un altro
+str	Deletes a layer with its objects	Elimina un layer con i suoi oggetti
+str	Area = {},  Perimeter = {}	Area = {},  Perimetro = {}
+str	Total area = {}	Area totale = {}
+str	The object has no area.	L'oggetto non ha un'area.
+str	Select object to divide	Selezionare l'oggetto da dividere
+str	Select object to measure	Selezionare l'oggetto da misurare
+str	The object cannot be divided.	L'oggetto non può essere diviso.
+str	Enter the number of segments	Digitare il numero di segmenti
+str	Specify length of segment	Specificare la lunghezza del segmento
+str	Enter a whole number from 2 to 32767.	Digitare un numero intero da 2 a 32767.
+str	The length must be positive.	La lunghezza deve essere positiva.
+str	{} points created.	{} punti creati.
+str	Enter object ordering option	Digitare l'opzione di ordinamento
+str	{} duplicates deleted.	{} duplicati eliminati.
+str	The object is not a polyline, a line or an arc.	L'oggetto non è una polilinea, una linea o un arco.
+str	Select polyline	Selezionare polilinea
+str	Specify new width for all segments	Specificare la nuova larghezza di tutti i segmenti
+str	Enter the text to find	Digitare il testo da trovare
+str	Enter the replacement text	Digitare il testo sostitutivo
+str	{} occurrences replaced in {} objects.	{} occorrenze sostituite in {} oggetti.
+str	Select objects on the layers to isolate	Selezionare oggetti sui layer da isolare
+str	{} layers isolated.	{} layer isolati.
+str	Layers restored.	Layer ripristinati.
+str	Layer "{}" will be merged into "{}" and deleted.	Il layer "{}" verrà unito a "{}" ed eliminato.
+str	Layer "{}" and all its objects will be deleted.	Il layer "{}" e tutti i suoi oggetti verranno eliminati.
+str	Do you wish to continue?	Continuare?
+str	Layer "{}" is used in blocks or layouts: not deleted.	Il layer "{}" è usato in blocchi o layout: non eliminato.
+str	Layer "{}" deleted.	Layer "{}" eliminato.
+str	This command works in the model space only.	Questo comando funziona solo nello spazio modello.
+str	Select an object on the layer to merge	Selezionare un oggetto sul layer da unire
+str	Select an object on the layer to delete	Selezionare un oggetto sul layer da eliminare
+str	Select an object on the target layer	Selezionare un oggetto sul layer di destinazione
+str	The target layer is the same.	Il layer di destinazione è lo stesso.
+kw	Add area	Aggiungi	A
+kw	Subtract area	Sottrai	S
+kw	Front	Primo piano	P
+kw	Back	Sfondo	S
+kw	Open	Apri	A
+kw	Join	Unisci	U
+kw	Decurve	Raddrizza	R
+kw	Reverse	Inverti	I
