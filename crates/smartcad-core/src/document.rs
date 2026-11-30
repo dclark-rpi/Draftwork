@@ -68,11 +68,13 @@ pub struct Block {
     pub base: Point2,
     pub entities: Vec<Entity>,
     pub description: String,
+    /// An external reference (see `xref.rs`).
+    pub xref: Option<crate::xref::Xref>,
 }
 
 impl Block {
     pub fn new(name: &str, base: Point2) -> Self {
-        Self { name: name.into(), base, entities: vec![], description: String::new() }
+        Self { name: name.into(), base, entities: vec![], description: String::new(), xref: None }
     }
 
     /// Attribute definitions whose value is asked for each insert (not constant).
@@ -534,7 +536,12 @@ impl Document {
     }
 
     pub fn insert_block(&mut self, block: Block) {
-        self.blocks.insert(block.name.to_uppercase(), Arc::new(block));
+        self.insert_blocks([block]);
+    }
+
+    /// Adds or replaces several blocks at once.
+    pub fn insert_blocks(&mut self, blocks: impl IntoIterator<Item = Block>) {
+        self.blocks.extend(blocks.into_iter().map(|b| (b.name.to_uppercase(), Arc::new(b))));
         // Existing INSERTs may change their extents.
         self.recompute_bboxes();
         self.touch();
@@ -705,10 +712,16 @@ impl Document {
         }
     }
 
+    /// After a change of blocks or tables: the extents of the entities that depend on
+    /// them (plain geometry does not, and may have millions of vertices).
     fn recompute_bboxes(&mut self) {
+        let plain = |k: &EntityKind| {
+            use EntityKind::*;
+            matches!(k, Line(_) | Circle(_) | Arc(_) | Ellipse(_) | Polyline(_) | Point(_) | Spline(_) | Hatch(_) | Solid(_) | XLine(_) | Viewport(_))
+        };
         let boxes: Vec<(EntityId, BBox)> =
-            self.entities.values().map(|e| (e.id, self.compute_bbox(e))).collect();
-        self.bboxes = boxes.into_iter().collect();
+            self.entities.values().filter(|e| !plain(&e.kind)).map(|e| (e.id, self.compute_bbox(e))).collect();
+        self.bboxes.extend(boxes);
     }
 
     /// Visits the "leaf" geometries of an entity in world coordinates,

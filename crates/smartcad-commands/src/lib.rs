@@ -24,6 +24,7 @@ pub mod more2;
 pub mod more3;
 pub mod prompt;
 pub mod utility;
+pub mod xrefs;
 
 pub use engine::{Command, CommandInfo, Ctx, Engine, PaperInfo, PlotArea, Registry, Request};
 pub use prompt::{Input, InputMode, Keyword, Prompt, Step};
@@ -50,6 +51,7 @@ pub fn default_registry() -> Registry {
     use more2::*;
     use more3::*;
     use utility::*;
+    use xrefs::*;
     let mut r = Registry::default();
     for c in [
         // Drawing
@@ -146,6 +148,8 @@ pub fn default_registry() -> Registry {
         cmd!("BCLOSE", [], "Closes the block editor", attrib::BCloseCmd),
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),
         cmd!("PURGE", ["PU"], "Removes unused blocks and layers", PurgeCmd),
+        cmd!("XATTACH", ["XA"], "Attaches another drawing as an external reference", RequestCmd(Request::XrefAttach)),
+        cmd!("XREF", ["XR", "-XREF"], "Lists, reloads, binds and detaches external references", XrefCmd::default()),
         cmd!("COPYBASE", [], "Copies objects to the clipboard with a base point", CopyBaseCmd::default()),
         cmd!("PASTEORIG", [], "Pastes at the original coordinates", PasteOrigCmd),
         cmd!("BOUNDARY", ["BO", "BPOLY"], "Creates polylines around a closed area", BoundaryCmd),

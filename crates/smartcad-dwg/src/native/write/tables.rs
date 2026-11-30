@@ -249,6 +249,8 @@ pub struct BlockInfo {
     pub flags: i64,
     pub base: [f64; 3],
     pub description: String,
+    /// Path of an external reference.
+    pub path: String,
 }
 
 pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
@@ -266,11 +268,13 @@ pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
     o.d.b(xref);
     o.d.b(overlaid);
     o.d.b(false); // loaded
-    if r2004() {
+    // External references have no entities of their own.
+    let own = !xref && !overlaid;
+    if r2004() && own {
         o.d.bl(info.entities.len() as i32);
     }
     o.d.bd3(info.base);
-    o.d.t("");
+    o.d.t(&info.path);
     o.d.rc(0); // no insert handles
     o.d.t(&info.description);
     o.d.bl(0); // no preview
@@ -280,11 +284,11 @@ pub fn block_header(r: &Rec, info: &BlockInfo) -> Vec<u8> {
         o.d.rc(0); // any scaling
     }
     o.h.h(3, info.block);
-    if r2004() {
+    if r2004() && own {
         for e in &info.entities {
             o.h.h(3, *e);
         }
-    } else if !xref && !overlaid {
+    } else if own {
         o.h.h(4, info.first);
         o.h.h(4, info.last);
     }

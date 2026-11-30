@@ -248,6 +248,7 @@ pub fn write_string_apart(doc: &Document) -> (String, PolyVertices) {
 }
 
 fn write(doc: &Document, mut w: W) -> W {
+    let doc = &*doc.without_xref_contents();
 
     // Blocks to write: user blocks + dimensions (with transforms applied).
     let mut blocks: Vec<Block> = doc.blocks().cloned().collect();
@@ -728,9 +729,10 @@ fn write_block_def(
     base: Point2,
     record: u64,
     entities: &[Entity],
-    _doc: &Document,
+    doc: &Document,
     dim_blocks: &[(EntityId, String)],
 ) {
+    let xref = doc.block(name).and_then(|b| b.xref.as_ref());
     let h = w.next_handle();
     w.pair(0, "BLOCK");
     w.h(5, h);
@@ -739,10 +741,15 @@ fn write_block_def(
     w.pair(8, "0");
     w.pair(100, "AcDbBlockBegin");
     w.s(2, name);
-    w.pair(70, if name.starts_with('*') && !is_layout_block(name) { 1 } else { 0 });
+    w.pair(70, match xref {
+        Some(x) if x.overlay => 12,
+        Some(_) => 4,
+        None if name.starts_with('*') && !is_layout_block(name) => 1,
+        None => 0,
+    });
     w.pt(10, base);
     w.s(3, name);
-    w.pair(1, "");
+    w.s(1, xref.map_or("", |x| x.path.as_str()));
     for e in entities {
         write_entity(w, e, record, dim_blocks);
     }

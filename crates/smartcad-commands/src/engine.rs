@@ -38,6 +38,9 @@ pub enum Request {
     QuickSelect,
     /// Open the attribute editor of a block reference (ATTEDIT).
     AttributeEditor(EntityId),
+    /// Attach an external reference (XATTACH) and reload them all (XREF Reload).
+    XrefAttach,
+    XrefReload,
     /// Edit a text in place (TEXTEDIT).
     TextEditor(EntityId),
     /// Edit the model through a viewport of the active layout (MSPACE).

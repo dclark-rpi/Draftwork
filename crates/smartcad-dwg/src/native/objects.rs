@@ -1711,7 +1711,10 @@ impl<'a> Decoder<'a> {
                         | (overlaid as i64) << 3,
                 );
                 obj.pt(10, base);
-                let _path = o.tv()?;
+                let path = o.tv()?;
+                if !path.is_empty() {
+                    obj.s(1, path);
+                }
                 let mut inserts = 0;
                 while o.d.rc()? != 0 {
                     inserts += 1;

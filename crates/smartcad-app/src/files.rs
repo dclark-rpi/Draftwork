@@ -46,23 +46,88 @@ pub fn pick_open() -> Option<PathBuf> {
         .pick_file()
 }
 
+/// Reads the external references; the text to add to the message of the opened file.
+fn load_xrefs(doc: &mut Document) -> String {
+    let (found, missing) = smartcad_dwg::load_xrefs(doc);
+    let mut s = String::new();
+    if !found.is_empty() {
+        s.push_str(&tf!(". References loaded: {}", found.join(", ")));
+    }
+    if !missing.is_empty() {
+        s.push_str(&tf!(". References not found: {}", missing.join(", ")));
+    }
+    s
+}
+
+/// XATTACH: asks for a drawing and refers to it in this one, inserted at the origin.
+pub fn attach_xref(app: &mut SmartCadApp) {
+    if app.in_layout() || app.in_block_editor() {
+        app.engine.print("This command works in the model space only.");
+        return;
+    }
+    let Some(path) = pick_open() else { return };
+    let base: String = path.file_stem().map(|s| s.to_string_lossy().replace(['|', '*', '<', '>', '?', '"', '=', '`', ','], "_")).unwrap_or_default();
+    if app.doc.file_path.as_ref().is_some_and(|p| p.canonicalize().ok() == path.canonicalize().ok()) {
+        app.engine.print("A drawing cannot refer to itself.");
+        return;
+    }
+    let mut name = base.clone();
+    let mut k = 1;
+    while app.doc.block(&name).is_some() {
+        name = format!("{base}_{k}");
+        k += 1;
+    }
+    app.doc.begin("XATTACH");
+    let missing = app.doc.edit_tables(|d| {
+        let mut b = smartcad_core::Block::new(&name, smartcad_geom::Point2::ZERO);
+        b.xref = Some(smartcad_core::xref::Xref { path: path.to_string_lossy().into_owned(), overlay: false, loaded: false });
+        d.insert_block(b);
+        smartcad_dwg::load_xrefs(d).1
+    });
+    let e = app.doc.new_entity(smartcad_core::entity::Insert::new(&name, smartcad_geom::Point2::ZERO));
+    app.doc.add(e);
+    app.doc.commit();
+    if missing.contains(&name) {
+        app.engine.print(tf!("The drawing could not be read: {}", path.display()));
+    } else {
+        app.engine.print(tf!("\"{}\" attached at the origin.", name));
+    }
+    app.zoom_extents();
+}
+
+/// Reloads every external reference.
+pub fn reload_xrefs(app: &mut SmartCadApp) {
+    if app.in_layout() || app.in_block_editor() {
+        app.engine.print("This command works in the model space only.");
+        return;
+    }
+    let (found, missing) = smartcad_dwg::load_xrefs(&mut app.doc);
+    app.engine.print(tf!("{} references loaded, {} not found.", found.len(), missing.len()));
+}
+
 pub fn open_async(path: PathBuf) -> Job {
     spawn(move || {
         let t0 = std::time::Instant::now();
         if is_dwg(&path) {
             match smartcad_dwg::read_file(&path) {
-                Ok((doc, rep, backend)) => JobResult::Opened(
+                Ok((mut doc, rep, backend)) => {
+                    let refs = load_xrefs(&mut doc);
+                    JobResult::Opened(
                     Box::new(doc),
-                    tf!("Opened {} [{}] — {} ({} s)", path.display(), backend, rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())),
-                ),
+                    tf!("Opened {} [{}] — {} ({} s)", path.display(), backend, rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())) + &refs,
+                    )
+                }
                 Err(e) => JobResult::Error(e.to_string()),
             }
         } else {
             match smartcad_dxf::read_file(&path) {
-                Ok((doc, rep)) => JobResult::Opened(
+                Ok((mut doc, rep)) => {
+                    let refs = load_xrefs(&mut doc);
+                    JobResult::Opened(
                     Box::new(doc),
-                    tf!("Opened {} — {} ({} s)", path.display(), rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())),
-                ),
+                    tf!("Opened {} — {} ({} s)", path.display(), rep.summary(), format!("{:.1}", t0.elapsed().as_secs_f64())) + &refs,
+                    )
+                }
                 Err(e) => JobResult::Error(e.to_string()),
             }
         }

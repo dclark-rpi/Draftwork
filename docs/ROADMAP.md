@@ -182,8 +182,12 @@ drawings from other offices need, then output, files, interface and automation.
    overlapping lines in OVERKILL, vertices and closing in SPLINEDIT, boundaries in
    HATCHEDIT, GROUP, REGION, SKETCH.
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
-3. **External references**: XATTACH and the references palette (xrefs drawn,
-   reloaded, bound); IMAGEATTACH and PDFATTACH (underlays) from the commands.
+3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
+   their files (also nested), XATTACH (at the origin, as attachment), XREF (list,
+   reload, bind, detach); their contents are never written. Missing: the palette,
+   unload, overlay and insertion point when attaching, changing a path, clipping
+   (XCLIP), relative paths when saving elsewhere, the state of their layers in the
+   saved file; IMAGEATTACH and PDFATTACH (underlays) from the commands.
 4. **Dimensions and annotations**: DIMORDINATE, DIMARC, DIMJOGGED, QDIM, DIMEDIT,
    DIMBREAK, DIMSPACE, CENTERMARK and CENTERLINE; associative dimensions
    (following the dimensioned objects); per-dimension unit overrides and stacked

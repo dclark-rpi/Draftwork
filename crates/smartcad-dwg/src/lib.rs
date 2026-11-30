@@ -352,6 +352,60 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<(Document, ImportReport, Stri
     Err(last_err.unwrap_or(DwgError::NoBackend))
 }
 
+/// The file of an external reference: its path, the same path from the folder of the
+/// drawing, or its name in that folder (paths of other systems have backslashes).
+pub fn xref_file(stored: &str, drawing: Option<&Path>) -> Option<PathBuf> {
+    let stored = stored.trim();
+    let slashes = stored.replace('\\', "/");
+    let dir = drawing.and_then(Path::parent);
+    let name = slashes.rsplit('/').next().filter(|n| !n.is_empty())?;
+    let mut candidates = vec![PathBuf::from(stored), PathBuf::from(&slashes)];
+    if let Some(d) = dir {
+        candidates.extend([d.join(&slashes), d.join(name)]);
+    }
+    // A relative path is searched from the drawing only, never from the current folder.
+    candidates.into_iter().find(|p| p.is_absolute() && p.is_file())
+}
+
+/// Reads the drawings of the external references of `doc` (also nested ones); returns
+/// those found and those missing. Neither the history nor the modified mark change.
+pub fn load_xrefs(doc: &mut Document) -> (Vec<String>, Vec<String>) {
+    let from = doc.file_path.clone().map(|p| p.canonicalize().unwrap_or(p));
+    let mut open = from.iter().cloned().collect();
+    load_nested(doc, &mut open)
+}
+
+fn load_nested(doc: &mut Document, open: &mut Vec<PathBuf>) -> (Vec<String>, Vec<String>) {
+    let (mut found, mut missing) = (vec![], vec![]);
+    let modified = doc.modified;
+    for name in doc.xrefs() {
+        let Some(x) = doc.block(&name).and_then(|b| b.xref.clone()) else { continue };
+        let file = xref_file(&x.path, doc.file_path.as_deref()).map(|p| p.canonicalize().unwrap_or(p));
+        // A drawing that refers to itself, even through others, is not followed.
+        let file = file.filter(|f| !open.contains(f) && open.len() < 16);
+        let read = file.and_then(|f| {
+            let dwg = f.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg"));
+            let r = if dwg { read_file(&f).map(|r| r.0) } else { smartcad_dxf::read_file(&f).map(|r| r.0).map_err(Into::into) };
+            r.inspect_err(|e| log::warn!("xref {}: {e}", f.display())).ok().map(|d| (f, d))
+        });
+        match read {
+            Some((f, mut source)) => {
+                open.push(f);
+                load_nested(&mut source, open);
+                open.pop();
+                doc.fill_xref(&name, &source);
+                found.push(name);
+            }
+            None => {
+                doc.xref_missing(&name);
+                missing.push(name);
+            }
+        }
+    }
+    doc.modified = modified;
+    (found, missing)
+}
+
 /// Name of the native writer, as returned by [`write_file`].
 pub const NATIVE_WRITER: &str = "SmartCAD";
 

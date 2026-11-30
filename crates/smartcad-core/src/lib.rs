@@ -18,6 +18,7 @@ pub mod spatial;
 pub mod style;
 pub mod text;
 pub mod tolerance;
+pub mod xref;
 
 pub use color::{Color, Rgb};
 pub use dimension::{AngleUnit, ArrowKind, DimGeom, DimStyle, LinearUnit};

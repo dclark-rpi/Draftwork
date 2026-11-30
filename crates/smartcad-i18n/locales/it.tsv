@@ -1322,3 +1322,23 @@ kw	Block	Blocco	B
 kw	Text style	Stile testo	T
 kw	Dimension style	Stile quota	Q
 kw	Linetype	Tipo linea	TL
+str	Attaches another drawing as an external reference	Attacca un altro disegno come riferimento esterno
+str	Lists, reloads, binds and detaches external references	Elenca, ricarica, unisce e distacca i riferimenti esterni
+str	The drawing has no external references.	Il disegno non ha riferimenti esterni.
+str	{}: {} (loaded)	{}: {} (caricato)
+str	{}: {} (not found)	{}: {} (non trovato)
+str	Enter the name of the reference	Digitare il nome del riferimento
+str	"{}" detached.	"{}" distaccato.
+str	"{}" is now part of the drawing.	"{}" ora fa parte del disegno.
+str	A reference that was not found cannot be bound.	Un riferimento non trovato non può essere unito.
+str	. References loaded: {}	. Riferimenti caricati: {}
+str	. References not found: {}	. Riferimenti non trovati: {}
+str	A drawing cannot refer to itself.	Un disegno non può riferirsi a sé stesso.
+str	The drawing could not be read: {}	Impossibile leggere il disegno: {}
+str	"{}" attached at the origin.	"{}" attaccato all'origine.
+str	{} references loaded, {} not found.	{} riferimenti caricati, {} non trovati.
+str	References are edited in their own drawing.	I riferimenti si modificano nel loro disegno.
+kw	Attach	Attacca	A
+kw	Reload	Ricarica	R
+kw	Bind	Unisci	U
+kw	Detach	Distacca	D

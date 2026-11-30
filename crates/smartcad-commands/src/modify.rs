@@ -445,7 +445,8 @@ pub fn explode_entity(doc: &Document, e: &Entity) -> Option<Vec<Entity>> {
             })
             .collect(),
         EntityKind::Insert(ins) => {
-            let block = doc.block(&ins.block)?;
+            // The contents of a reference belong to another drawing (XREF Bind first).
+            let block = doc.block(&ins.block).filter(|b| b.xref.is_none())?;
             let mut out = Vec::new();
             for r in 0..ins.rows.max(1) {
                 for c in 0..ins.columns.max(1) {

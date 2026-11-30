@@ -60,6 +60,10 @@ impl SmartCadApp {
         if self.in_block_editor() {
             return;
         }
+        if self.doc.block(name).is_some_and(|b| b.xref.is_some()) {
+            self.engine.print("References are edited in their own drawing.");
+            return;
+        }
         self.leave_layout();
         let tol = self.pick_tol();
         self.engine.cancel(&mut self.doc, &mut self.selection, tol);

@@ -433,8 +433,13 @@ fn read_blocks(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
             }
             let name = head.s(2).or_else(|| head.s(3)).unwrap_or_default();
             let flags = head.i(70).unwrap_or(0);
-            // Skip unresolved external references (xrefs).
-            if !name.is_empty() && flags & 4 == 0 {
+            if !name.is_empty() && flags & 4 != 0 {
+                // External reference: what it contains is in the other drawing.
+                let mut block = Block::new(&name, head.pt0(10));
+                let path = decode_unicode_escapes(&head.s(1).unwrap_or_default());
+                block.xref = Some(smartcad_core::xref::Xref { path, overlay: flags & 8 != 0, loaded: false });
+                doc.insert_block(block);
+            } else if !name.is_empty() {
                 let mut block = Block::new(&name, head.pt0(10));
                 block.entities = read_entity_list(&pairs[body_start..end], report, true).0;
                 doc.insert_block(block);
