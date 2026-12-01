@@ -1051,7 +1051,7 @@ kw	Polygonal	Poligonale	P
 kw	Scale factor	Fattore di scala	F
 str	Creates filled rings	Crea anelli pieni
 str	Creates a revision cloud	Crea una nuvola di revisione
-str	Creates a spline through control vertices	Crea una spline per vertici di controllo
+str	Creates a spline through fit points or control vertices	Crea una spline per punti di interpolazione o vertici di controllo
 str	Changes the height of texts	Modifica l'altezza dei testi
 str	Command line calculator	Calcolatrice da riga di comando
 str	Specify inside diameter of donut	Specificare diametro interno dell'anello
@@ -1064,6 +1064,10 @@ str	Specify the arc length	Specificare la lunghezza dell'arco
 str	Select a closed polyline, a circle or an ellipse.	Selezionare una polilinea chiusa, un cerchio o un'ellisse.
 str	Specify next point or <close>	Specificare punto successivo o <chiudi>
 str	Enter next point	Immettere punto successivo
+str	Current settings: Method=Fit	Impostazioni correnti: Metodo=Adatta
+kw	Method	Metodo	M
+kw	CV	CV	CV
+str	Enter spline creation method	Specificare il metodo di creazione della spline
 str	Current settings: Method=CV  Degree=3	Impostazioni correnti: Metodo=CV  Grado=3
 str	Specify new model height	Specificare nuova altezza nel modello
 str	{} texts changed.	{} testi modificati.
@@ -1071,7 +1075,7 @@ str	No texts selected.	Nessun testo selezionato.
 str	Expression	Espressione
 str	Invalid expression.	Espressione non valida.
 str	Spline	Spline
-str	SPLINE (SPL): spline through control vertices	SPLINE (SPL): spline per vertici di controllo
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): spline per punti di interpolazione o vertici di controllo
 str	Donut	Anello
 str	DONUT (DO): filled rings	ANELLO (DO): anelli pieni
 str	Rev. Cloud	Nuvola rev.
@@ -1500,3 +1504,4 @@ str	Ends the editing in place, saving it or not	Termina la modifica sul posto, s
 str	Editing in place: {}	Modifica sul posto: {}
 str	Edit\nin Place	Modifica\nsul posto
 str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: modifica un blocco sul posto (REFCLOSE termina)
+str	The table is now a SmartCAD table, without the cell styles it had in AutoCAD (Undo brings it back).	La tabella è ora una tabella di SmartCAD, senza gli stili di cella che aveva in AutoCAD (Annulla la ripristina).

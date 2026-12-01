@@ -73,7 +73,7 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   text size, fillet radius, point style, insertion units) and dimension style values.
 - ✅ MULTILEADER (leaders, arrowheads, landing and text, drawn as an anonymous block)
   and ACAD_TABLE in the native reader, from AutoCAD 2000 to 2018 files.
-- ✅ AutoCAD tables (DWG and DXF) become editable SmartCAD tables, rebuilt from
+- ✅ AutoCAD tables (DWG and DXF) become editable SmartCAD tables when edited, rebuilt from
   their "*T" block: rows and columns from the grid lines, cells from the texts,
   merged title row, rotation and scale. Other merged cells and cell styles
   (colours, backgrounds, alignments) are not kept.
@@ -242,8 +242,10 @@ and automation.
       then creating them in the block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also
       inside blocks.
-6. **AutoCAD tables**: merged cells and cell styles; writing tables back as
-   ACAD_TABLE.
+6. **AutoCAD tables** 🚧: drawn as AutoCAD draws them and still tables when the file is
+   saved in its own version, also moved; the cell editor (double click) makes them
+   SmartCAD tables. Missing: merged cells and cell styles in the editor; rotated,
+   scaled and edited ones written as ACAD_TABLE.
 7. **Precision drawing**: UCS (moved and rotated, with its icon), UNITS and
    LIMITS.
 8. **Output**: raster output (PNG), named page setups, editable plot style tables

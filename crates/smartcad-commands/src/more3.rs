@@ -258,10 +258,20 @@ pub fn spline_cv(points: &[Point2], closed: bool) -> Spline {
     Spline { degree, weights: vec![1.0; n], control_points: cps, knots, fit_points: vec![], closed }
 }
 
-/// SPLINE: control vertices until Enter; options Close and Undo.
+/// Cubic spline through the points (AutoCAD "Fit" method).
+pub fn spline_fit(points: &[Point2], closed: bool) -> Spline {
+    match smartcad_geom::spline::fit_nurbs(points, None, None, Default::default(), closed) {
+        Some((control_points, knots)) => Spline { degree: 3, weights: vec![], control_points, knots, fit_points: vec![], closed },
+        None => spline_cv(points, closed),
+    }
+}
+
+/// SPLINE: fit points or control vertices until Enter; options Method, Close and Undo.
 #[derive(Default)]
 pub struct SplineCmd {
     pts: Vec<Point2>,
+    cv: bool,
+    method: bool,
 }
 
 impl SplineCmd {
@@ -270,9 +280,22 @@ impl SplineCmd {
         Step::Prompt(if self.pts.len() >= 3 { p.keywords(&[("Close", "C"), ("Undo", "U")]) } else { p.keywords(&[("Undo", "U")]) })
     }
 
+    fn first(&self, ctx: &mut Ctx) -> Step {
+        ctx.print(if self.cv { "Current settings: Method=CV  Degree=3" } else { "Current settings: Method=Fit" });
+        Step::Prompt(Self::first_prompt())
+    }
+
+    fn first_prompt() -> Prompt {
+        Prompt::point("Specify first point").keywords(&[("Method", "M")])
+    }
+
+    fn curve(&self, pts: &[Point2], closed: bool) -> Spline {
+        if self.cv { spline_cv(pts, closed) } else { spline_fit(pts, closed) }
+    }
+
     fn finish(&mut self, ctx: &mut Ctx, closed: bool) -> Step {
         if self.pts.len() >= 2 {
-            ctx.doc.add(ctx.doc.new_entity(spline_cv(&self.pts, closed)));
+            ctx.doc.add(ctx.doc.new_entity(self.curve(&self.pts, closed)));
         }
         Step::Done
     }
@@ -280,8 +303,7 @@ impl SplineCmd {
 
 impl Command for SplineCmd {
     fn start(&mut self, ctx: &mut Ctx) -> Step {
-        ctx.print("Current settings: Method=CV  Degree=3");
-        Step::Prompt(Prompt::point("Specify first point"))
+        self.first(ctx)
     }
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
@@ -290,13 +312,22 @@ impl Command for SplineCmd {
                 self.pts.push(p);
                 self.next()
             }
+            Input::Keyword(k) if k == "M" && self.pts.is_empty() => {
+                self.method = true;
+                Step::Prompt(Prompt::new("Enter spline creation method", crate::prompt::InputMode::Keyword).keywords(&[("Fit", "F"), ("CV", "CV")]))
+            }
+            Input::Keyword(k) if self.method && matches!(k.as_str(), "F" | "CV") => {
+                self.method = false;
+                self.cv = k == "CV";
+                self.first(ctx)
+            }
             Input::Keyword(k) if k == "U" => {
                 self.pts.pop();
-                if self.pts.is_empty() { Step::Prompt(Prompt::point("Specify first point")) } else { self.next() }
+                if self.pts.is_empty() { Step::Prompt(Self::first_prompt()) } else { self.next() }
             }
             Input::Keyword(k) if k == "C" => self.finish(ctx, true),
             Input::Enter => self.finish(ctx, false),
-            _ if self.pts.is_empty() => Step::Prompt(Prompt::point("Specify first point")),
+            _ if self.pts.is_empty() => Step::Prompt(Self::first_prompt()),
             _ => self.next(),
         }
     }
@@ -307,9 +338,11 @@ impl Command for SplineCmd {
         }
         let mut pts = self.pts.clone();
         pts.push(cursor);
-        let mut v = vec![ghost(spline_cv(&pts, false))];
-        // Control polygon.
-        v.push(ghost(Polyline::from_points(&pts, false)));
+        let mut v = vec![ghost(self.curve(&pts, false))];
+        if self.cv {
+            // Control polygon.
+            v.push(ghost(Polyline::from_points(&pts, false)));
+        }
         v
     }
 }

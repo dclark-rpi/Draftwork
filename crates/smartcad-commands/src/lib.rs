@@ -82,7 +82,7 @@ pub fn default_registry() -> Registry {
         cmd!("TABLE", ["TB"], "Creates a table", TableCmd::default()),
         cmd!("DONUT", ["DO"], "Creates filled rings", DonutCmd::default()),
         cmd!("REVCLOUD", [], "Creates a revision cloud", RevcloudCmd::default()),
-        cmd!("SPLINE", ["SPL"], "Creates a spline through control vertices", SplineCmd::default()),
+        cmd!("SPLINE", ["SPL"], "Creates a spline through fit points or control vertices", SplineCmd::default()),
         cmd!("SCALETEXT", [], "Changes the height of texts", ScaleTextCmd::default()),
         cmd!("CAL", [], "Command line calculator", CalCmd),
         cmd!("QSELECT", [], "Quick selection by object type and property", RequestCmd(Request::QuickSelect)),
@@ -432,6 +432,11 @@ mod tests {
         assert!(c.vertices.iter().all(|v| v.bulge.abs() == 0.5));
         // Spline through 4 control vertices.
         for t in ["SPLINE", "0,0", "10,10", "20,0", "30,10", ""] {
+            h.type_(t);
+        }
+        let Some(EntityKind::Spline(s)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };
+        assert_eq!((s.degree, s.control_points.len(), s.knots.len()), (3, 6, 10));
+        for t in ["SPLINE", "M", "CV", "0,0", "10,10", "20,0", "30,10", ""] {
             h.type_(t);
         }
         let Some(EntityKind::Spline(s)) = h.d.entities().last().map(|e| e.kind.clone()) else { panic!() };

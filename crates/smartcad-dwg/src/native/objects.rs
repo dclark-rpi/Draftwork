@@ -39,6 +39,8 @@ pub struct Obj {
     pub owned: Vec<u64>,
     /// Extra handle: layout of a block header, block record of a layout.
     pub link: u64,
+    /// Tables: the bits of the insertion point.
+    pub place: Option<(usize, usize)>,
 }
 
 impl Obj {
@@ -990,7 +992,11 @@ impl<'a> Decoder<'a> {
             // A table starts like an insert: its anonymous "*T" block holds the
             // drawn table (lines and cell texts), so it is read as an INSERT of it.
             "INSERT" | "MINSERT" | "ACAD_TABLE" => {
+                let from = o.d.pos;
                 let ins = o.d.bd3()?;
+                if obj.kind == "ACAD_TABLE" {
+                    obj.place = Some((from, o.d.pos));
+                }
                 let (sx, sy, sz) = match o.d.bb()? {
                     3 => (1.0, 1.0, 1.0),
                     1 => (1.0, o.d.dd(1.0)?, o.d.dd(1.0)?),
@@ -1005,6 +1011,9 @@ impl<'a> Decoder<'a> {
                 };
                 let rot = o.d.bd()?;
                 let ext = o.d.bd3()?;
+                if ext != [0.0, 0.0, 1.0] {
+                    obj.place = None; // seen from below: the point read is another
+                }
                 let has_attribs = o.d.b()?;
                 let mut owned = 0;
                 if ver >= Ver::R2004 && has_attribs {
@@ -1209,18 +1218,27 @@ impl<'a> Decoder<'a> {
                 self.entity_handles(o, obj, c)?;
             }
             "SPLINE" => {
-                let scenario = o.d.bl()?;
+                let mut scenario = o.d.bl()?;
+                let mut flags = 0;
                 if ver >= Ver::R2013 {
-                    o.d.bl()?;
-                    o.d.bl()?;
+                    // The method tells which of the two it is: the scenario may not.
+                    let method = o.d.bl()?;
+                    let parameter = o.d.bl()?;
+                    scenario = if method & 1 != 0 && parameter != 15 { 2 } else { 1 };
+                    if scenario == 2 {
+                        flags = (method >> 2 & 1) as i64 | [32, 64, 128].get(parameter.max(0) as usize).copied().unwrap_or(0);
+                    }
                 }
                 let degree = o.d.bl()?;
                 let (mut nk, mut nc, mut nf, mut weighted) = (0, 0, 0, false);
-                let mut flags = 0;
                 if scenario == 2 {
                     o.d.bd()?;
-                    o.d.bd3()?;
-                    o.d.bd3()?;
+                    for code in [12, 13] {
+                        let t = o.d.bd3()?;
+                        if t != [0.0; 3] {
+                            obj.pt(code, t);
+                        }
+                    }
                     nf = o.d.bl()?;
                 } else {
                     let rational = o.d.b()?;

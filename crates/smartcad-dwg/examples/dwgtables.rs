@@ -13,7 +13,11 @@ fn main() {
     };
     let all = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter()));
     for e in all {
-        if let smartcad_core::EntityKind::Table(t) = &e.kind {
+        let table = match &e.kind {
+            smartcad_core::EntityKind::Table(t) => Some(t.clone()),
+            _ => doc.table_of(e),
+        };
+        if let Some(t) = table {
             println!(
                 "table at ({:.3}, {:.3}) rot {:.3} title {} text {:.3}\n  rows {:?}\n  cols {:?}",
                 t.insert.x, t.insert.y, t.rotation, t.title, t.text_height, t.row_heights, t.col_widths
@@ -23,6 +27,4 @@ fn main() {
             }
         }
     }
-    let leftover: Vec<_> = doc.blocks().filter(|b| b.name.to_uppercase().starts_with("*T")).map(|b| b.name.clone()).collect();
-    println!("*T blocks left: {leftover:?}");
 }

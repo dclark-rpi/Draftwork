@@ -75,3 +75,34 @@ fn invisible_objects() {
         assert_eq!(hidden, [true, false], "{ver:?}");
     }
 }
+
+#[test]
+fn autocad_tables() {
+    let (d, p) = open(&sample("mleader_table_2018.dwg"));
+    assert_eq!(p.tables_read.len(), 1);
+    let source = *p.tables_read.keys().next().unwrap();
+    let id = d.entities().find(|e| e.source == source).unwrap().id;
+    let table = |d: &Document, p: &Preserved| {
+        let source = *p.tables_read.keys().next().expect("still a table");
+        d.table_of(d.entities().find(|e| e.source == source).unwrap()).unwrap()
+    };
+    let t = table(&d, &p);
+    // As it is, and moved.
+    for by in [Point2::ZERO, Point2::new(250.0, -0.5)] {
+        let mut d = d.clone();
+        d.transform_entities(&[id], &Affine2::translation(by));
+        let (r, q) = open(&write_version(&d, Ver::R2018).unwrap());
+        let u = table(&r, &q);
+        assert_eq!((u.cells.clone(), u.insert), (t.cells.clone(), t.insert + by));
+        assert!(q.read.values().find(|o| o.place.is_some()).is_some_and(|o| o.handles.len() == p.read[&source].handles.len()));
+    }
+    // Other changes, and other versions: drawn by its block.
+    let mut e = d.clone();
+    e.transform_entities(&[id], &Affine2::rotation(0.3));
+    for (d, ver) in [(&e, Ver::R2018), (&d, Ver::R2010), (&d, Ver::R2000)] {
+        let r = read_document(&write_version(d, ver).unwrap()).unwrap().0;
+        let found: Vec<_> = r.entities().filter_map(|e| r.table_of(e)).collect();
+        assert_eq!(found.len(), 1, "{ver:?}");
+        assert_eq!(found[0].cells, t.cells, "{ver:?}");
+    }
+}

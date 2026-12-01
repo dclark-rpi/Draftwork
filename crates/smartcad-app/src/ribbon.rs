@@ -307,7 +307,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     split("Rectangle", "RECTANG (REC)", RECT_V),
                     split("Ellipse", "ELLIPSE (EL)", ELLIPSE_V),
                     b("hatch", "Hatch", "HATCH", "HATCH (H): select closed boundaries"),
-                    b("spline", "Spline", "SPLINE", "SPLINE (SPL): spline through control vertices"),
+                    b("spline", "Spline", "SPLINE", "SPLINE (SPL): spline through fit points or control vertices"),
                     b("point", "Point", "POINT", "POINT (PO): multiple points"),
                     b("xline", "Xline", "XLINE", "XLINE (XL): construction line"),
                     b("xline", "Ray", "RAY", "RAY: semi-infinite line"),

@@ -36,11 +36,12 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
             let picked = app.doc.pick(app.view.s2w(pos), app.pick_tol());
             let text = picked.and_then(|id| crate::textedit::TextEdit::open(app, id));
             let attributes = picked.and_then(|id| crate::attedit::AttEdit::open(app, id));
+            let table = picked.filter(|id| app.doc.entity(*id).is_some_and(|e| crate::tabledlg::table(&app.doc, e).is_some()));
             let block = picked.and_then(|id| app.doc.entity(id)).and_then(|e| match &e.kind {
                 smartcad_core::EntityKind::Insert(i) if !i.block.starts_with('*') => Some(i.block.clone()),
                 _ => None,
             });
-            if text.is_some() || attributes.is_some() || block.is_some() {
+            if text.is_some() || attributes.is_some() || block.is_some() || table.is_some() {
                 // The clicks of the double click may have taken a grip or a window corner.
                 app.grip = None;
                 app.window_start = None;
@@ -49,6 +50,8 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
                 app.text_edit = text;
             } else if attributes.is_some() {
                 app.att_edit = attributes;
+            } else if table.is_some() {
+                app.table_edit = table;
             } else if let Some(name) = block {
                 if app.in_block_editor() {
                     app.engine.print(tf!("The block editor is already open on \"{}\".", app.block_edit.as_ref().map(|b| b.name.clone()).unwrap_or_default()));

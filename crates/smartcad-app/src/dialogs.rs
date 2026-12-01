@@ -511,6 +511,9 @@ fn properties_body(app: &mut SmartCadApp, ui: &mut Ui) {
                     egui::CollapsingHeader::new(t!("Geometry")).default_open(true).show(ui, |ui| {
                         changed |= geometry_editor(ui, &mut e.kind);
                     });
+                    if app.doc.table_of(&e).is_some() && ui.button(t!("Edit cells...")).clicked() {
+                        crate::tabledlg::request_edit(ui);
+                    }
                     if crate::tabledlg::take_request(ui.ctx()) {
                         app.table_edit = Some(id);
                     }

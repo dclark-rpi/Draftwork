@@ -151,7 +151,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         doc.insert_block(b);
     }
     assign_layouts(&mut doc, layouts, &records, paper_entities);
-    let tables = convert_acad_tables(&mut doc);
+    let tables = pairs.iter().filter(|p| p.code == 0 && p.value.trim() == "ACAD_TABLE").count();
     report.add_converted("tables", tables);
     // A dynamic block has an evaluation graph in its definition.
     let graphs = pairs.iter().filter(|p| p.code == 0 && p.value.trim() == "ACAD_EVALUATION_GRAPH").count();
@@ -361,36 +361,6 @@ fn read_groups(pairs: &[Pair]) -> Vec<(smartcad_core::Group, Vec<String>)> {
         .collect()
 }
 
-// ------------------------------------------------------------------ AutoCAD tables
-
-/// The table rebuilt from the "*T" block of an AutoCAD table (read as an INSERT of
-/// it), in world coordinates; `None` for other inserts or blocks without a grid.
-fn acad_table(doc: &Document, e: &Entity) -> Option<Table> {
-    let EntityKind::Insert(ins) = &e.kind else { return None };
-    let s = ins.scale;
-    if !ins.block.to_uppercase().starts_with("*T") || ins.columns > 1 || ins.rows > 1 || (s.x - s.y).abs() > 1e-9 || s.x <= 0.0 {
-        return None;
-    }
-    let block = doc.block(&ins.block)?;
-    let mut lines = vec![];
-    let mut texts = vec![];
-    for x in &block.entities {
-        match &x.kind {
-            EntityKind::Line(l) => lines.push([l.start, l.end]),
-            EntityKind::MText(m) => texts.push((m.insert, m.value.clone(), m.height, m.rotation)),
-            EntityKind::Text(t) => texts.push((t.align_point.unwrap_or(t.insert), t.value.clone(), t.height, t.rotation)),
-            _ => {}
-        }
-    }
-    let mut t = Table::from_grid(&lines, &texts)?;
-    let k = s.x;
-    t.insert = ins.insert + ((t.insert - block.base) * k).rotate(ins.rotation);
-    t.rotation += ins.rotation;
-    t.text_height *= k;
-    t.row_heights.iter_mut().chain(t.col_widths.iter_mut()).for_each(|v| *v *= k);
-    Some(t)
-}
-
 /// Leaders without overrides have the arrowhead of their dimension style.
 fn leader_sizes(doc: &mut Document) {
     let styles: HashMap<String, f64> = doc.dim_styles.iter().map(|s| (s.name.to_uppercase(), s.arrow_size * if s.scale > 0.0 { s.scale } else { 1.0 })).collect();
@@ -409,47 +379,6 @@ fn leader_sizes(doc: &mut Document) {
         fix(e);
         true
     });
-}
-
-/// AutoCAD tables become editable SmartCAD tables, in the model space and in the
-/// blocks (paper spaces included); their "*T" blocks are dropped when unused.
-/// Returns how many were converted.
-fn convert_acad_tables(doc: &mut Document) -> usize {
-    let mut count = 0;
-    let found: Vec<_> = doc.entities().filter_map(|e| acad_table(doc, e).map(|t| (e.id, e.clone(), t))).collect();
-    for (id, e, t) in found {
-        count += 1;
-        let mut n = e;
-        n.kind = EntityKind::Table(t);
-        doc.replace(id, n);
-    }
-    let blocks: Vec<Block> = doc
-        .blocks()
-        .filter(|b| b.entities.iter().any(|e| acad_table(doc, e).is_some()))
-        .map(|b| {
-            let mut nb = b.clone();
-            for e in nb.entities.iter_mut() {
-                if let Some(t) = acad_table(doc, e) {
-                    e.kind = EntityKind::Table(t);
-                    count += 1;
-                }
-            }
-            nb
-        })
-        .collect();
-    for b in blocks {
-        doc.insert_block(b);
-    }
-    let used = doc.used_blocks();
-    let unused: Vec<String> = doc
-        .blocks()
-        .filter(|b| b.name.to_uppercase().starts_with("*T") && !used.contains(&b.name.to_uppercase()))
-        .map(|b| b.name.clone())
-        .collect();
-    for name in unused {
-        doc.remove_block(&name);
-    }
-    count
 }
 
 // ------------------------------------------------------------------ record
@@ -1251,14 +1180,28 @@ fn read_mtext(rec: &Rec) -> EntityKind {
 }
 
 fn read_spline(rec: &Rec) -> EntityKind {
+    use smartcad_geom::spline::{FitKnots, fit_nurbs};
     let flags = rec.i(70).unwrap_or(0);
+    let fit = points_seq(rec, 11);
+    let closed = flags & 1 != 0;
+    // Only the points it goes through: the curve is computed as AutoCAD does.
+    if rec.pt(10).is_none() {
+        let kind = match flags {
+            f if f & 64 != 0 => FitKnots::SquareRoot,
+            f if f & 128 != 0 => FitKnots::Uniform,
+            _ => FitKnots::Chord,
+        };
+        if let Some((control_points, knots)) = fit_nurbs(&fit, rec.pt(12), rec.pt(13), kind, closed) {
+            return EntityKind::Spline(Spline { degree: 3, control_points, weights: vec![], knots, fit_points: fit, closed });
+        }
+    }
     EntityKind::Spline(Spline {
         degree: rec.i(71).unwrap_or(3).max(1) as usize,
         control_points: points_seq(rec, 10),
         weights: rec.pairs.iter().filter(|p| p.code == 41).map(|p| p.f()).collect(),
         knots: rec.pairs.iter().filter(|p| p.code == 40).map(|p| p.f()).collect(),
-        fit_points: points_seq(rec, 11),
-        closed: flags & 1 != 0,
+        fit_points: fit,
+        closed,
     })
 }
 

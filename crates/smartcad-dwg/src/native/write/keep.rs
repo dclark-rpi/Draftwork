@@ -290,6 +290,7 @@ impl<'a> Keep<'a> {
             ("DIMENSION", 20..=26) | ("MTEXT", 44) | ("HATCH", 78) | ("LEADER", 45) | ("SPLINE", 36) | ("ELLIPSE", 35) | ("TOLERANCE", 46) | ("ATTDEF", 3) => true,
             ("INSERT", 7) => r.i(66, 0) == 0,
             ("TEXT", 1) | ("ARC", 17) | ("CIRCLE", 18) | ("LINE", 19) | ("POINT", 27) | ("SOLID", 28 | 31) | ("RAY", 40) | ("XLINE", 41) | ("LWPOLYLINE", 77) => true,
+            ("INSERT", _) if class == "ACAD_TABLE" => o.place.is_some(),
             ("MULTILEADER", _) => class == "MULTILEADER",
             ("INSERT", _) => matches!(class, "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" | "MULTILEADER"),
             _ => false,
@@ -304,6 +305,17 @@ impl<'a> Keep<'a> {
         }
         let typ = self.typ(o, classes)?;
         let eed = self.eed_of(&o.eed, appids);
+        if let (Some((a, b)), "ACAD_TABLE") = (o.place, class) {
+            // Moved, perhaps.
+            let mut moved = o.clone();
+            let mut d = BitW::new();
+            let part = |d: &mut BitW, from: usize, to: usize| (from..to).for_each(|i| d.b(o.data[i / 8] >> (7 - i % 8) & 1 == 1));
+            part(&mut d, 0, a);
+            [10, 20, 30].into_iter().for_each(|c| d.bd(r.f(c, 0.0)));
+            part(&mut d, b, o.bits);
+            (moved.bits, moved.data) = (d.pos, d.buf);
+            return Some(self.encode(&moved, old, typ, r.handle(), &eed));
+        }
         Some(self.encode(o, old, typ, r.handle(), &eed))
     }
 

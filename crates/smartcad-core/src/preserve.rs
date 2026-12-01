@@ -14,6 +14,8 @@ pub struct Opaque {
     /// Data from the end of the extended data to the handles, left aligned.
     pub data: Vec<u8>,
     pub bits: usize,
+    /// Tables: where their insertion point is in the data, in bits.
+    pub place: Option<(usize, usize)>,
     /// Reference code and absolute handle.
     pub handles: Vec<(u8, u64)>,
 }
@@ -48,6 +50,8 @@ pub struct Preserved {
     pub objects: HashMap<u64, Opaque>,
     /// Entities that are read, to be copied when nothing touched them.
     pub read: HashMap<u64, Opaque>,
+    /// The tables as they were read: one that was only moved is still copied.
+    pub tables_read: HashMap<u64, crate::entity::Entity>,
     pub classes: HashMap<u16, ClassDef>,
     /// Extension dictionaries of the objects that are read.
     pub dictionaries: HashMap<u64, u64>,

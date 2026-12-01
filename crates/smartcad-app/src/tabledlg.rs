@@ -3,7 +3,7 @@
 use crate::app::SmartCadApp;
 use egui::{Context, DragValue, Id, RichText, Ui, vec2};
 use smartcad_core::entity::Table;
-use smartcad_core::{EntityId, EntityKind};
+use smartcad_core::{Document, Entity, EntityId, EntityKind};
 
 /// Opens the editor for a table (called from the Properties palette).
 pub fn request_edit(ui: &Ui) {
@@ -28,10 +28,18 @@ fn col_name(mut c: usize) -> String {
     s
 }
 
+/// The table of an entity, also when it is an AutoCAD table.
+pub fn table(doc: &Document, e: &Entity) -> Option<Table> {
+    match &e.kind {
+        EntityKind::Table(t) => Some(t.clone()),
+        _ => doc.table_of(e),
+    }
+}
+
 /// Shows the editor of table `app.table_edit` and applies the changes (one undo step each).
 pub fn show(app: &mut SmartCadApp, ctx: &Context) {
     let Some(id) = app.table_edit else { return };
-    let Some(EntityKind::Table(orig)) = app.doc.entity(id).map(|e| e.kind.clone()) else {
+    let Some(orig) = app.doc.entity(id).and_then(|e| table(&app.doc, e)) else {
         app.table_edit = None;
         return;
     };
@@ -49,6 +57,9 @@ pub fn show(app: &mut SmartCadApp, ctx: &Context) {
 
 fn apply(app: &mut SmartCadApp, id: EntityId, t: Table) {
     if let Some(mut e) = app.doc.entity(id).cloned() {
+        if !matches!(e.kind, EntityKind::Table(_)) {
+            app.engine.print(t!("The table is now a SmartCAD table, without the cell styles it had in AutoCAD (Undo brings it back)."));
+        }
         e.kind = EntityKind::Table(t);
         app.doc.begin("TABLEDIT");
         app.doc.replace(id, e);

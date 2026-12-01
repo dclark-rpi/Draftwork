@@ -37,7 +37,7 @@ fn copied(typ: u16, class: Option<&str>, all: bool) -> bool {
     if all && matches!(typ, 1 | 17..=19 | 27 | 31 | 40 | 41 | 77) {
         return true;
     }
-    matches!(typ, 3 | 7 | 20..=26 | 28 | 35 | 36 | 44 | 45 | 46 | 78) || class.is_some_and(|c| matches!(c, "MULTILEADER" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION"))
+    matches!(typ, 3 | 7 | 20..=26 | 28 | 35 | 36 | 44 | 45 | 46 | 78) || class.is_some_and(|c| matches!(c, "MULTILEADER" | "ACAD_TABLE" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION"))
 }
 
 /// The prefix of an object: what is needed whatever its type is.
@@ -210,7 +210,8 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
             // The older files link the entities to each other.
             if p.entity && dec.ver >= Ver::R2004 && copied(p.typ, class.map(|c| c.dxf_name.as_str()), all) {
                 let (from, end) = p.data;
-                out.read.insert(p.handle, Opaque { typ: p.typ, entity: true, eed: eed.clone(), data: cut(&body, from, end), bits: end - from, handles: p.handles });
+                let place = kinds.get(&p.handle).and_then(|o| o.place).filter(|(a, b)| from < *a && *b < end).map(|(a, b)| (a - from, b - from));
+                out.read.insert(p.handle, Opaque { typ: p.typ, entity: true, eed: eed.clone(), data: cut(&body, from, end), bits: end - from, place, handles: p.handles });
             }
             if !eed.is_empty() {
                 out.eed.insert(p.handle, eed);
@@ -254,7 +255,7 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
         let (from, end) = p.data;
         out.objects.insert(
             p.handle,
-            Opaque { typ: p.typ, entity: p.entity, eed: named(p.eed), data: cut(&body, from, end), bits: end - from, handles: p.handles },
+            Opaque { typ: p.typ, entity: p.entity, eed: named(p.eed), data: cut(&body, from, end), bits: end - from, place: None, handles: p.handles },
         );
     }
     let used: std::collections::HashSet<u16> = out.objects.values().map(|o| o.typ).filter(|t| *t >= 500).collect();

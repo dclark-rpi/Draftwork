@@ -11,6 +11,7 @@ struct W {
     sources: std::collections::HashMap<u64, u64>,
     /// Handles written of the objects nothing touched.
     untouched: std::collections::HashSet<u64>,
+    preserved: Option<std::sync::Arc<smartcad_core::preserve::Preserved>>,
     /// Multileader styles and their handles; handles of the table entries by name.
     mleader_styles: Vec<(smartcad_core::mleader::MLeaderStyle, u64)>,
     style_handles: std::collections::HashMap<String, u64>,
@@ -54,7 +55,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { sources: Default::default(), untouched: Default::default(), mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
+        Self { sources: Default::default(), untouched: Default::default(), preserved: None, mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -284,6 +285,7 @@ pub struct Written {
 }
 
 fn write(doc: &Document, mut w: W) -> W {
+    w.preserved = doc.preserved.clone();
     let doc = &*doc.without_xref_contents();
     let doc = &*doc.with_baked_dimensions();
 
@@ -956,6 +958,19 @@ fn write_block_def(
     w.pair(100, "AcDbBlockEnd");
 }
 
+impl W {
+    /// A table that was moved and nothing else.
+    fn only_moved(&self, e: &Entity) -> bool {
+        let Some(old) = self.preserved.as_ref().and_then(|p| p.tables_read.get(&e.source)) else { return false };
+        let mut back = e.clone();
+        (back.id, back.touched) = (old.id, old.touched);
+        if let (EntityKind::Insert(i), EntityKind::Insert(o)) = (&mut back.kind, &old.kind) {
+            i.insert = o.insert;
+        }
+        back == *old
+    }
+}
+
 fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     let h = w.next_handle();
     w.pair(0, kind);
@@ -963,7 +978,7 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     if e.source != 0 {
         let first = *w.sources.entry(e.source).or_insert(h) == h;
         // In a group or tied to objects: what names them is written anew.
-        if first && !e.touched && !w.group_of.contains_key(&e.id) && !w.dim_dicts.contains_key(&e.id) {
+        if first && (!e.touched || w.only_moved(e)) && !w.group_of.contains_key(&e.id) && !w.dim_dicts.contains_key(&e.id) {
             w.untouched.insert(h);
         }
     }

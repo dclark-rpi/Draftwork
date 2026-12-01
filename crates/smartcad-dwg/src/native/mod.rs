@@ -54,6 +54,8 @@ pub struct Stats {
     pub skipped_entities: std::collections::BTreeMap<String, usize>,
     /// Evaluation graphs: one per dynamic block definition.
     pub dynamic_blocks: usize,
+    /// AutoCAD tables.
+    pub tables: usize,
 }
 
 /// Reads the data sections of the file container of version `ver`.
@@ -149,6 +151,9 @@ fn decode(data: &[u8], keep: bool) -> Result<Decoded, String> {
         match result {
             Ok(Some(o)) => {
                 stats.decoded += 1;
+                if o.kind == "INSERT" && dec.type_at(off).ok().and_then(|(t, _)| dec.classes.get(&t)).is_some_and(|c| c.dxf_name == "ACAD_TABLE") {
+                    stats.tables += 1;
+                }
                 objs.push(o);
             }
             Ok(None) => {
@@ -194,6 +199,7 @@ pub fn read_document(
     drop(objs);
     let (mut doc, mut report) = smartcad_dxf::read_bytes_with(dxf.as_bytes(), vertices).map_err(|e| e.to_string())?;
     report.add_converted("dynamic blocks", stats.dynamic_blocks);
+    report.add_converted("tables", stats.tables);
     for (k, v) in stats.skipped_entities {
         *report.unsupported.entry(k).or_default() += v;
     }
@@ -219,7 +225,7 @@ pub fn read_document(
         }
         let mut back = vec!["dynamic blocks"];
         if ver_of(data) >= Some(Ver::R2004) {
-            back.extend(["multileaders", "arc length and jogged dimensions"]);
+            back.extend(["multileaders", "tables", "arc length and jogged dimensions"]);
             if data.len() < 24 << 20 {
                 back.push("3D objects (made flat)");
             }
@@ -231,6 +237,9 @@ pub fn read_document(
             }
         }
         doc.clear_touched();
+        let table = |e: &&smartcad_core::Entity| p.read.get(&e.source).is_some_and(|o| o.place.is_some());
+        let tables = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter())).filter(table).map(|e| (e.source, e.clone())).collect();
+        p.tables_read = tables;
         doc.preserved = Some(std::sync::Arc::new(p));
     }
     Ok((doc, report))

@@ -909,6 +909,10 @@ impl Command for FindCmd {
                 continue;
             }
             let Some(mut e) = ctx.doc.entity(id).cloned() else { continue };
+            // An AutoCAD table becomes an editable one, if there is something to replace.
+            if let Some(t) = ctx.doc.table_of(&e) {
+                e.kind = EntityKind::Table(t);
+            }
             let k: usize = texts_mut(&mut e.kind).into_iter().map(|s| replace_text(s, &find, &t)).sum();
             if k > 0 {
                 ctx.doc.replace(id, e);

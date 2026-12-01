@@ -30,12 +30,7 @@ fn texts(doc: &Document, block: &str) -> Vec<String> {
 }
 
 fn tables(doc: &Document) -> Vec<smartcad_core::Table> {
-    doc.entities()
-        .filter_map(|e| match &e.kind {
-            EntityKind::Table(t) => Some(t.clone()),
-            _ => None,
-        })
-        .collect()
+    doc.entities().filter_map(|e| doc.table_of(e)).collect()
 }
 
 /// The AutoCAD table, read as an editable table: merged title row, a header
@@ -61,7 +56,7 @@ fn check(name: &str) {
             _ => None,
         })
         .collect();
-    assert_eq!(inserts.len(), 2, "{name}: {inserts:?}");
+    assert_eq!(inserts.len(), 3, "{name}: {inserts:?}");
     assert!(inserts.iter().all(|(_, _, layer)| layer == "0"), "{name}: {inserts:?}");
     // Multileaders: one block each, with the leader polyline and the text.
     let leader = inserts.iter().find(|(b, ..)| texts(&doc, b).iter().any(|t| t.contains("Hello leader")));
@@ -75,8 +70,6 @@ fn check(name: &str) {
     let t = tables(&doc);
     assert_eq!(t.len(), 1, "{name}");
     check_table(&t[0], name, 1.0, 0.0);
-    // The "*T" block of the table is no longer needed.
-    assert!(!doc.blocks().any(|b| b.name.starts_with("*T")), "{name}");
 }
 
 /// The same table rotated by 30 degrees and scaled by 2 in AutoCAD (which

@@ -726,6 +726,35 @@ impl Document {
         }
     }
 
+    /// The table an AutoCAD table can be edited as: they are kept as inserts of their
+    /// anonymous "*T" block, which draws them. The result is in world coordinates;
+    /// `None` for other inserts or blocks without a grid.
+    pub fn table_of(&self, e: &Entity) -> Option<crate::entity::Table> {
+        let EntityKind::Insert(ins) = &e.kind else { return None };
+        let s = ins.scale;
+        if !ins.block.to_uppercase().starts_with("*T") || ins.columns > 1 || ins.rows > 1 || (s.x - s.y).abs() > 1e-9 || s.x <= 0.0 {
+            return None;
+        }
+        let block = self.block(&ins.block)?;
+        let mut lines = vec![];
+        let mut texts = vec![];
+        for x in &block.entities {
+            match &x.kind {
+                EntityKind::Line(l) => lines.push([l.start, l.end]),
+                EntityKind::MText(m) => texts.push((m.insert, m.value.clone(), m.height, m.rotation)),
+                EntityKind::Text(t) => texts.push((t.align_point.unwrap_or(t.insert), t.value.clone(), t.height, t.rotation)),
+                _ => {}
+            }
+        }
+        let mut t = crate::entity::Table::from_grid(&lines, &texts)?;
+        let k = s.x;
+        t.insert = ins.insert + ((t.insert - block.base) * k).rotate(ins.rotation);
+        t.rotation += ins.rotation;
+        t.text_height *= k;
+        t.row_heights.iter_mut().chain(t.col_widths.iter_mut()).for_each(|v| *v *= k);
+        Some(t)
+    }
+
     /// Modifies an entity through a closure.
     pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
         let Some(mut e) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };
