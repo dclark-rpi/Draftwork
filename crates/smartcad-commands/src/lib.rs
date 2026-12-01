@@ -152,6 +152,7 @@ pub fn default_registry() -> Registry {
         cmd!("CLOSE", [], "Closes the drawing", RequestCmd(Request::Close)),
         cmd!("BLOCK", ["B", "BMAKE"], "Creates a block definition from objects", BlockCmd::default()),
         cmd!("INSERT", ["I", "DDINSERT"], "Inserts a block (dialog with previews)", RequestCmd(Request::InsertDialog)),
+        cmd!("BLOCKSPALETTE", [], "Shows or hides the blocks palette", RequestCmd(Request::BlocksPalette)),
         cmd!("INSERTCMD", [], "Inserts a block from the command line", InsertCmd::default()),
         cmd!("ATTDEF", ["ATT", "DDATTDEF"], "Creates an attribute definition for blocks", attrib::AttDefCmd::default()),
         cmd!("ATTEDIT", ["ATE", "EATTEDIT", "DDATTE"], "Edits the attribute values of a block reference", attrib::AttEditCmd),

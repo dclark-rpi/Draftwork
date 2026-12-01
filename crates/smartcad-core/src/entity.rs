@@ -18,10 +18,65 @@ pub struct Entity {
     pub linetype: String,
     pub linetype_scale: f64,
     pub lineweight: LineWeight,
+    /// Z of the object: kept for the other programs, not used here.
+    pub elevation: f64,
     pub kind: EntityKind,
 }
 
+/// Properties of a part of an object (an attribute, the text of a leader).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Props {
+    pub layer: String,
+    pub color: Color,
+    pub linetype: String,
+    pub linetype_scale: f64,
+    pub lineweight: LineWeight,
+}
+
+impl Props {
+    pub fn of(e: &Entity) -> Self {
+        Self { layer: e.layer.clone(), color: e.color, linetype: e.linetype.clone(), linetype_scale: e.linetype_scale, lineweight: e.lineweight }
+    }
+
+    /// `kind` as an entity with these properties.
+    pub fn entity(&self, kind: EntityKind) -> Entity {
+        let mut e = Entity::new(kind);
+        e.layer = self.layer.clone();
+        e.color = self.color;
+        e.linetype = self.linetype.clone();
+        e.linetype_scale = self.linetype_scale;
+        e.lineweight = self.lineweight;
+        e
+    }
+}
+
 impl Entity {
+    /// Every layer the object names: its own and those of its parts.
+    pub fn layers(&self) -> Vec<&String> {
+        let mut v = vec![&self.layer];
+        match &self.kind {
+            EntityKind::Insert(i) => v.extend(i.attributes.iter().filter_map(|a| a.props.as_ref()).map(|p| &p.layer)),
+            EntityKind::Leader(l) => v.extend(l.text_props.as_ref().map(|p| &p.layer)),
+            _ => {}
+        }
+        v
+    }
+
+    pub fn layers_mut(&mut self) -> Vec<&mut String> {
+        let mut v = vec![&mut self.layer];
+        match &mut self.kind {
+            EntityKind::Insert(i) => v.extend(i.attributes.iter_mut().filter_map(|a| a.props.as_mut()).map(|p| &mut p.layer)),
+            EntityKind::Leader(l) => v.extend(l.text_props.as_mut().map(|p| &mut p.layer)),
+            _ => {}
+        }
+        v
+    }
+
+    /// Is the layer used by the object or by one of its parts?
+    pub fn uses_layer(&self, name: &str) -> bool {
+        self.layers().iter().any(|l| l.eq_ignore_ascii_case(name))
+    }
+
     /// New entity with ByLayer properties on layer "0".
     pub fn new(kind: impl Into<EntityKind>) -> Self {
         Self {
@@ -31,6 +86,7 @@ impl Entity {
             linetype: "ByLayer".into(),
             linetype_scale: 1.0,
             lineweight: LineWeight::ByLayer,
+            elevation: 0.0,
             kind: kind.into(),
         }
     }
@@ -421,6 +477,8 @@ pub struct Attribute {
     pub tag: String,
     pub text: Text,
     pub invisible: bool,
+    /// Its own properties (`None`: those of the insert).
+    pub props: Option<Props>,
 }
 
 /// Attribute definition (ATTDEF): placed in a block definition, it gives every
@@ -478,7 +536,7 @@ impl AttDef {
         k.transform(xf);
         let EntityKind::Text(mut text) = k else { unreachable!() };
         text.value = value.to_string();
-        Attribute { tag: self.tag.clone(), text, invisible: self.invisible }
+        Attribute { tag: self.tag.clone(), text, invisible: self.invisible, props: None }
     }
 }
 
@@ -506,6 +564,22 @@ pub struct Hatch {
     pub loops: Vec<HatchLoop>,
     /// Pattern definition; when empty a predefined pattern (or ANSI31) is used.
     pub pattern_lines: Vec<PatternLine>,
+    /// Islands (0 normal, 1 outermost, 2 ignored), pattern type (0 user, 1 predefined,
+    /// 2 custom) and double lines: kept as in the file.
+    pub flags: HatchFlags,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HatchFlags {
+    pub style: u8,
+    pub kind: u8,
+    pub double: bool,
+}
+
+impl Default for HatchFlags {
+    fn default() -> Self {
+        Self { style: 0, kind: 1, double: false }
+    }
 }
 
 impl Hatch {
@@ -874,7 +948,13 @@ pub struct Leader {
     pub vertices: Vec<Point2>,
     pub arrow: bool,
     pub arrow_size: f64,
+    /// Dimension style.
+    pub style: String,
+    /// A curve through the vertices.
+    pub spline: bool,
     pub text: Option<MText>,
+    /// Properties of the text (`None`: those of the leader).
+    pub text_props: Option<Props>,
 }
 
 /// Table (AutoCAD TABLE): a grid of cells with text, the first row optionally a

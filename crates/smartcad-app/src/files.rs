@@ -144,7 +144,7 @@ pub fn dropped_list(doc: &Document) -> String {
 /// file never has them, so they are forgotten).
 pub fn report_dropped(app: &mut SmartCadApp) {
     if !app.doc.dropped.is_empty() {
-        app.engine.print(tf!("Not saved (not supported by SmartCAD): {}", dropped_list(&app.doc)));
+        app.engine.print(tf!("Not saved, or simplified: {}", dropped_list(&app.doc)));
         app.doc.dropped.clear();
     }
 }

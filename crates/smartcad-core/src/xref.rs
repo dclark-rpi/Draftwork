@@ -33,6 +33,10 @@ fn names_mut(e: &mut Entity, f: &mut dyn FnMut(NameKind, &mut String)) {
             f(Block, &mut i.block);
             for a in &mut i.attributes {
                 f(TextStyle, &mut a.text.style);
+                if let Some(p) = &mut a.props {
+                    f(Layer, &mut p.layer);
+                    f(Linetype, &mut p.linetype);
+                }
             }
         }
         EntityKind::Dimension(d) => {
@@ -43,8 +47,13 @@ fn names_mut(e: &mut Entity, f: &mut dyn FnMut(NameKind, &mut String)) {
         EntityKind::MText(m) => f(TextStyle, &mut m.style),
         EntityKind::AttDef(a) => f(TextStyle, &mut a.text.style),
         EntityKind::Leader(l) => {
+            f(DimStyle, &mut l.style);
             for m in l.text.iter_mut() {
                 f(TextStyle, &mut m.style);
+            }
+            if let Some(p) = &mut l.text_props {
+                f(Layer, &mut p.layer);
+                f(Linetype, &mut p.linetype);
             }
         }
         EntityKind::Tolerance(t) => f(DimStyle, &mut t.style),
@@ -53,8 +62,15 @@ fn names_mut(e: &mut Entity, f: &mut dyn FnMut(NameKind, &mut String)) {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum NameKind {
+/// The names an entity uses (layer, linetype, block, styles).
+pub fn entity_names(e: &Entity) -> Vec<(NameKind, String)> {
+    let mut out = vec![];
+    names_mut(&mut e.clone(), &mut |k, n| out.push((k, n.clone())));
+    out
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NameKind {
     Layer,
     Linetype,
     Block,
@@ -121,12 +137,31 @@ impl Document {
     /// The document as it is written: references without contents.
     pub fn without_xref_contents(&self) -> Cow<'_, Document> {
         let names = self.xrefs();
-        if names.is_empty() {
+        // Names of references of references, left by the program that wrote the file.
+        let orphan = |n: &str| n.contains('|');
+        let dependent = self.layers.iter().any(|l| orphan(&l.name))
+            || self.linetypes.iter().any(|t| orphan(&t.name))
+            || self.text_styles.iter().any(|t| orphan(&t.name))
+            || self.dim_styles.iter().any(|t| orphan(&t.name));
+        if names.is_empty() && !dependent {
             return Cow::Borrowed(self);
         }
         let mut d = self.clone();
         for n in names {
             d.clear_xref(&n);
+        }
+        // Nothing of this drawing may name them.
+        fn rest<T: Named + Clone>(t: &mut crate::style::Table<T>) {
+            let names: Vec<String> = t.iter().map(|x| x.name().to_string()).filter(|n| n.contains('|')).collect();
+            for n in names {
+                t.remove(&n);
+            }
+        }
+        if !d.entities().chain(d.blocks().flat_map(|b| b.entities.iter())).any(|e| entity_names(e).iter().any(|(_, n)| orphan(n))) {
+            rest(&mut d.layers);
+            rest(&mut d.linetypes);
+            rest(&mut d.text_styles);
+            rest(&mut d.dim_styles);
         }
         Cow::Owned(d)
     }

@@ -21,7 +21,7 @@ fn main() {
     *t.cell_mut(1, 1).unwrap() = "Qty".into();
     d.add(Entity::new(t));
     let text = MText::new(Point2::new(82.0, 40.0), 3.0, "Hole");
-    d.add(Entity::new(Leader { vertices: vec![Point2::new(60.0, 25.0), Point2::new(75.0, 40.0), Point2::new(81.0, 40.0)], arrow: true, arrow_size: 2.5, text: Some(text) }));
+    d.add(Entity::new(Leader { vertices: vec![Point2::new(60.0, 25.0), Point2::new(75.0, 40.0), Point2::new(81.0, 40.0)], arrow: true, arrow_size: 2.5, style: "Standard".into(), spline: false, text: Some(text), text_props: None }));
     let mut part = Block::new("PART", Point2::ZERO);
     part.entities.push(Entity::new(Circle { center: Point2::ZERO, radius: 5.0 }));
     part.entities.push(Entity::new(AttDef::new(Point2::new(6.0, 0.0), 2.5, "CODE", "Part code", "A1")));

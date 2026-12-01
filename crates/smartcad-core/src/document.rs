@@ -92,10 +92,15 @@ impl Block {
     /// missing tags take the default value.
     pub fn attributes_for(&self, ins: &crate::entity::Insert, values: &[(String, String)]) -> Vec<crate::entity::Attribute> {
         let xf = ins.transform(self.base, 0, 0);
-        self.attdefs()
-            .map(|a| {
+        self.entities
+            .iter()
+            .filter_map(|e| match &e.kind {
+                EntityKind::AttDef(a) if !a.constant => Some((e, a)),
+                _ => None,
+            })
+            .map(|(e, a)| {
                 let v = values.iter().find(|(t, _)| t.eq_ignore_ascii_case(&a.tag)).map(|(_, v)| v.as_str()).unwrap_or(&a.default);
-                a.attribute(v, &xf)
+                crate::entity::Attribute { props: Some(crate::entity::Props::of(e)), ..a.attribute(v, &xf) }
             })
             .collect()
     }
@@ -380,8 +385,7 @@ impl Document {
         if name == "0" || name.eq_ignore_ascii_case(&self.header.current_layer) {
             return Err("Cannot delete layer 0 or the current layer".into());
         }
-        if self.entities.values().any(|e| e.layer.eq_ignore_ascii_case(name))
-            || self.blocks.values().any(|b| b.entities.iter().any(|e| e.layer.eq_ignore_ascii_case(name)))
+        if self.entities.values().any(|e| e.uses_layer(name)) || self.blocks.values().any(|b| b.entities.iter().any(|e| e.uses_layer(name)))
         {
             return Err(smartcad_i18n::tf!("Layer \"{}\" contains objects", name));
         }

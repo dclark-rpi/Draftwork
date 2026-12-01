@@ -9,6 +9,7 @@ mod glyphs;
 mod gpu;
 mod app;
 mod blockdlg;
+mod blockpal;
 mod canvas;
 mod cmdline;
 mod dialogs;

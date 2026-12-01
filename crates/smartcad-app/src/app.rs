@@ -52,6 +52,7 @@ pub struct SmartCadApp {
     pub show_options: bool,
     pub show_dimstyle: bool,
     pub show_insert: bool,
+    pub block_palette: crate::blockpal::BlockPalette,
     /// Quick select dialog (open) and the last settings used.
     pub quick_select: Option<crate::qselect::QuickSelect>,
     /// Table being edited in the table editor.
@@ -191,6 +192,7 @@ impl SmartCadApp {
             show_options: false,
             show_dimstyle: false,
             show_insert: false,
+            block_palette: Default::default(),
             quick_select: None,
             table_edit: None,
             att_edit: None,
@@ -437,6 +439,7 @@ impl SmartCadApp {
                 Request::Options => self.show_options = true,
                 Request::DimStyleManager => self.show_dimstyle = true,
                 Request::WriteBlock { ids, base } => crate::blockdlg::write_block(self, &ids, base),
+                Request::BlocksPalette => self.settings.show_blocks = !self.settings.show_blocks,
                 Request::InsertDialog => self.show_insert = true,
                 Request::ModelSpace => {
                     if !self.in_layout() {
@@ -804,6 +807,7 @@ impl eframe::App for SmartCadApp {
         if self.settings.show_properties {
             dialogs::properties_panel(self, ui);
         }
+        crate::blockpal::show(self, ui);
         let t1 = std::time::Instant::now();
         canvas::show(self, ui);
         let t2 = std::time::Instant::now();

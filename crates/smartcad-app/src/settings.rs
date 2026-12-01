@@ -39,6 +39,9 @@ pub struct DraftSettings {
     pub show_cmdline: bool,
     pub show_statusbar: bool,
     pub show_properties: bool,
+    /// Blocks palette, and the drawings it lists as libraries (separated by "|").
+    pub show_blocks: bool,
+    pub block_libs: String,
     /// Properties palette: "left", "right" or "float".
     pub props_dock: String,
     /// Docked Properties palette collapsed to a strip (auto-hide).
@@ -87,6 +90,8 @@ impl Default for DraftSettings {
             show_cmdline: true,
             show_statusbar: true,
             show_properties: true,
+            show_blocks: false,
+            block_libs: String::new(),
             props_dock: "left".into(),
             props_collapsed: false,
             show_ucs_icon: true,
@@ -158,6 +163,8 @@ impl DraftSettings {
                 "show_cmdline" => s.show_cmdline = b,
                 "show_statusbar" => s.show_statusbar = b,
                 "show_properties" => s.show_properties = b,
+                "show_blocks" => s.show_blocks = b,
+                "block_libs" => s.block_libs = v.to_string(),
                 "props_dock" => s.props_dock = v.to_string(),
                 "props_collapsed" => s.props_collapsed = b,
                 "show_ucs_icon" => s.show_ucs_icon = b,
@@ -202,6 +209,8 @@ impl DraftSettings {
             ("show_cmdline", b(self.show_cmdline)),
             ("show_statusbar", b(self.show_statusbar)),
             ("show_properties", b(self.show_properties)),
+            ("show_blocks", b(self.show_blocks)),
+            ("block_libs", self.block_libs.clone()),
             ("props_dock", self.props_dock.clone()),
             ("props_collapsed", b(self.props_collapsed)),
             ("show_ucs_icon", b(self.show_ucs_icon)),

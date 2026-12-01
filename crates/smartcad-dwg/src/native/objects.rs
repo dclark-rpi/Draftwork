@@ -1213,7 +1213,7 @@ impl<'a> Decoder<'a> {
             "LEADER" => {
                 o.d.b()?;
                 let _annot = o.d.bs()?;
-                let _path = o.d.bs()?;
+                let path = o.d.bs()?;
                 let n = o.d.bl()?;
                 let mut pts = vec![];
                 for _ in 0..n.clamp(0, 1 << 16) {
@@ -1224,11 +1224,16 @@ impl<'a> Decoder<'a> {
                 o.d.bd3()?;
                 o.d.bd3()?;
                 o.d.bd3()?;
-                o.d.bd()?;
-                o.d.bd()?;
-                let _hook = o.d.b()?;
+                // The size of the text box is not in the newer files.
+                if ver < Ver::R2010 {
+                    o.d.bd()?;
+                    o.d.bd()?;
+                }
+                let hook = o.d.b()?;
                 let arrow = o.d.b()?;
                 obj.i(71, arrow as i64);
+                obj.i(72, path as i64);
+                obj.i(75, hook as i64);
                 obj.i(76, pts.len() as i64);
                 for p in pts {
                     obj.pt(10, p);
@@ -1238,6 +1243,10 @@ impl<'a> Decoder<'a> {
                 let annot = o.href()?;
                 if annot != 0 {
                     obj.push(340, V::H(annot));
+                }
+                let style = o.href()?;
+                if style != 0 {
+                    obj.push(3, V::Name(style));
                 }
             }
             "LWPOLYLINE" => {
@@ -1706,7 +1715,10 @@ impl<'a> Decoder<'a> {
             obj.i(78, nl as i64);
             for _ in 0..nl {
                 obj.f(53, o.d.bd()?.to_degrees());
-                obj.pt2(43, o.d.bd2()?);
+                // Not a point (43, 53): the base of a line family is 43, 44.
+                let base = o.d.bd2()?;
+                obj.f(43, base[0]);
+                obj.f(44, base[1]);
                 let off = o.d.bd2()?;
                 obj.f(45, off[0]);
                 obj.f(46, off[1]);

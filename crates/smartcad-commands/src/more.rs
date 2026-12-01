@@ -78,6 +78,7 @@ impl HatchCmd {
             scale: ctx.vars.hatch_scale,
             loops,
             pattern_lines: vec![],
+            flags: Default::default(),
         };
         ctx.doc.add(ctx.doc.new_entity(h));
         Step::Done

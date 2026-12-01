@@ -32,10 +32,29 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
         if resp.double_clicked() && !app.engine.is_active()
             && let Some(pos) = resp.interact_pointer_pos()
         {
-            // A text is edited in place.
-            let text = app.doc.pick(app.view.s2w(pos), app.pick_tol()).and_then(|id| crate::textedit::TextEdit::open(app, id));
+            // A text is edited in place, a block in its editor (or its attributes).
+            let picked = app.doc.pick(app.view.s2w(pos), app.pick_tol());
+            let text = picked.and_then(|id| crate::textedit::TextEdit::open(app, id));
+            let attributes = picked.and_then(|id| crate::attedit::AttEdit::open(app, id));
+            let block = picked.and_then(|id| app.doc.entity(id)).and_then(|e| match &e.kind {
+                smartcad_core::EntityKind::Insert(i) if !i.block.starts_with('*') => Some(i.block.clone()),
+                _ => None,
+            });
+            if text.is_some() || attributes.is_some() || block.is_some() {
+                // The clicks of the double click may have taken a grip or a window corner.
+                app.grip = None;
+                app.window_start = None;
+            }
             if text.is_some() {
                 app.text_edit = text;
+            } else if attributes.is_some() {
+                app.att_edit = attributes;
+            } else if let Some(name) = block {
+                if app.in_block_editor() {
+                    app.engine.print(tf!("The block editor is already open on \"{}\".", app.block_edit.as_ref().map(|b| b.name.clone()).unwrap_or_default()));
+                } else {
+                    app.open_block_editor(&name);
+                }
             } else if let Some(vr) = app.mspace.as_ref().and_then(|m| m.screen_rect()) {
                 if !vr.contains(pos) {
                     app.exit_mspace();

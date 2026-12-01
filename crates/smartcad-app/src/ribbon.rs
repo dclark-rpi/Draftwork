@@ -373,6 +373,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 icon: "block_insert",
                 items: vec![
                     app_b("block_insert", "Insert", |a| a.show_insert = true, "INSERT (I): inserts a block"),
+                    b("block_insert", "Blocks\nPalette", "BLOCKSPALETTE", "BLOCKSPALETTE: blocks of the drawing and of libraries"),
                     b("block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects"),
                     b("block_edit", "Block\nEditor", "BEDIT", "BEDIT (BE): edits a block definition"),
                     b("block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file"),

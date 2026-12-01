@@ -1210,10 +1210,7 @@ cmd	PSPACE	PSPAZIO
 str	DWG files are written by SmartCAD itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	I file DWG sono scritti da SmartCAD stesso. AutoCAD 2007 richiede un convertitore; senza, il file viene salvato come AutoCAD 2004.
 str	None (not needed): DWG files are opened and saved natively.	Nessuno (non necessario): i DWG vengono aperti e salvati in modo nativo.
 str	native	nativo
-str	The file contains objects that SmartCAD does not keep:	Il file contiene oggetti che SmartCAD non conserva:
-str	Saving over the file removes them. Save with another name to keep the original.	Salvando sopra il file andranno persi. Salva con un altro nome per conservare l'originale.
 str	Overwrite	Sovrascrivi
-str	Not saved (not supported by SmartCAD): {}	Non salvati (non supportati da SmartCAD): {}
 str	Alternate units	Unità alternative
 str	Unit format	Formato unità
 str	Scientific	Scientifico
@@ -1455,3 +1452,32 @@ str	{} dimensions changed.	{} quote modificate.
 str	New dimensions follow the objects or not	Le nuove quote seguono o meno gli oggetti
 str	Dimensions no longer follow the objects	Le quote non seguono più gli oggetti
 str	Dimensions follow the objects their points lie on	Le quote seguono gli oggetti su cui si trovano i loro punti
+str	. Simplified when saved: {}	. Semplificati al salvataggio: {}
+str	{} (simplified)	{} (semplificati)
+str	multileaders	multidirettrici
+str	tables	tabelle
+str	dynamic blocks	blocchi dinamici
+str	arc length and jogged dimensions	quote di lunghezza arco e con spezzata
+str	The file contains objects that SmartCAD does not keep, or keeps in a simpler form:	Il file contiene oggetti che SmartCAD non conserva, o conserva in forma semplificata:
+str	Saving over the file loses them. Save with another name to keep the original.	Salvando sopra il file si perdono. Salvare con un altro nome per conservare l'originale.
+str	Not saved, or simplified: {}	Non salvati, o semplificati: {}
+str	not used	non usato
+str	{} references	{} riferimenti
+str	Edit in the block editor	Modifica nell'editor blocchi
+str	Select the references	Seleziona i riferimenti
+str	Blocks	Blocchi
+str	Drawing	Disegno
+str	Recent	Recenti
+str	Libraries	Librerie
+str	Filter by name	Filtra per nome
+str	The blocks inserted from this palette are listed here.	Qui sono elencati i blocchi inseriti da questa tavolozza.
+str	No library	Nessuna libreria
+str	Add a drawing as a library	Aggiungi un disegno come libreria
+str	Remove the library from the list (the file stays)	Togli la libreria dall'elenco (il file resta)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	Aggiungere un disegno DWG o DXF: i suoi blocchi si possono inserire in questo.
+str	A block cannot contain itself.	Un blocco non può contenere se stesso.
+str	"{}" is already in the drawing: its definition is used.	"{}" è già nel disegno: si usa la sua definizione.
+str	Shows or hides the blocks palette	Mostra o nasconde la tavolozza blocchi
+str	Blocks\nPalette	Tavolozza\nblocchi
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: blocchi del disegno e delle librerie
+str	3D objects (made flat)	oggetti 3D (resi piani)

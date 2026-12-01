@@ -32,6 +32,8 @@ pub enum Request {
     Plot(PlotArea),
     /// Write the given objects to a DXF file (WBLOCK).
     WriteBlock { ids: Vec<EntityId>, base: Point2 },
+    /// Show or hide the blocks palette.
+    BlocksPalette,
     /// Open the block insertion dialog.
     InsertDialog,
     /// Open the quick select dialog (QSELECT).

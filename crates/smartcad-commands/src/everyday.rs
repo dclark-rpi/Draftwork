@@ -1052,11 +1052,15 @@ impl LayDelCmd {
 
     fn run(&self, ctx: &mut Ctx) {
         let Some(name) = &self.layer else { return };
-        let ids: Vec<EntityId> = ctx.doc.entities().filter(|e| e.layer.eq_ignore_ascii_case(name)).map(|e| e.id).collect();
+        let ids: Vec<EntityId> = ctx.doc.entities().filter(|e| e.uses_layer(name)).map(|e| e.id).collect();
         for id in ids {
             match &self.target {
                 Some(t) => {
-                    ctx.doc.modify(id, |e| e.layer = t.clone());
+                    ctx.doc.modify(id, |e| e.layers_mut().into_iter().filter(|l| l.eq_ignore_ascii_case(name)).for_each(|l| *l = t.clone()));
+                }
+                // A part of an object goes to layer 0: the object is on another one.
+                None if ctx.doc.entity(id).is_some_and(|e| !e.layer.eq_ignore_ascii_case(name)) => {
+                    ctx.doc.modify(id, |e| e.layers_mut().into_iter().filter(|l| l.eq_ignore_ascii_case(name)).for_each(|l| *l = "0".into()));
                 }
                 None => {
                     ctx.doc.erase(id);
@@ -1067,13 +1071,10 @@ impl LayDelCmd {
         let target = self.target.clone();
         let result = ctx.doc.edit_tables(|d| {
             d.retain_block_entities(|e| {
-                if !e.layer.eq_ignore_ascii_case(name) {
-                    return true;
-                }
-                if let Some(t) = &target {
-                    e.layer = t.clone();
-                }
-                target.is_some()
+                let own = e.layer.eq_ignore_ascii_case(name);
+                let to = target.clone().unwrap_or_else(|| "0".into());
+                e.layers_mut().into_iter().filter(|l| l.eq_ignore_ascii_case(name)).for_each(|l| *l = to.clone());
+                !own || target.is_some()
             });
             d.delete_layer(name)
         });

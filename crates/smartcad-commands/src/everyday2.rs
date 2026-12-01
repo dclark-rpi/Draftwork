@@ -401,7 +401,7 @@ fn rename_in(e: &mut Entity, kind: &str, old: &str, new: &str) {
     };
     match kind {
         "L" => {
-            set(&mut e.layer);
+            e.layers_mut().into_iter().for_each(set);
             if let EntityKind::Viewport(v) = &mut e.kind {
                 v.frozen_layers.iter_mut().for_each(set);
             }
@@ -423,6 +423,7 @@ fn rename_in(e: &mut Entity, kind: &str, old: &str, new: &str) {
         _ => match &mut e.kind {
             EntityKind::Dimension(d) => set(&mut d.style),
             EntityKind::Tolerance(t) => set(&mut t.style),
+            EntityKind::Leader(l) => set(&mut l.style),
             _ => {}
         },
     }
@@ -650,7 +651,7 @@ mod tests {
     fn hatch_edit() {
         let mut h = H::new();
         let line = PatternLine { angle: 0.0, base: Point2::new(1.0, 0.0), offset: smartcad_geom::Vec2::new(0.0, 2.0), dashes: vec![3.0] };
-        let hatch = Hatch { pattern: "CUSTOM".into(), solid: false, angle: 0.0, scale: 1.0, loops: vec![], pattern_lines: vec![line] };
+        let hatch = Hatch { pattern: "CUSTOM".into(), solid: false, angle: 0.0, scale: 1.0, loops: vec![], pattern_lines: vec![line], flags: Default::default() };
         let id = h.d.add(Entity::new(hatch));
         h.s = vec![id];
         h.run(&["HATCHEDIT", "SC", "2", "A", "90", ""]);
@@ -737,7 +738,7 @@ mod tests {
     fn hatch_boundaries() {
         let sq = |x: f64, s: f64| HatchLoop { vertices: Polyline::from_points(&[Point2::new(x, 0.0), Point2::new(x + s, 0.0), Point2::new(x + s, s), Point2::new(x, s)], true).vertices };
         let mut d = Document::new();
-        let id = d.add(Entity::new(Hatch { pattern: "ANSI31".into(), solid: false, angle: 0.0, scale: 1.0, loops: vec![sq(0.0, 10.0), sq(100.0, 10.0)], pattern_lines: vec![] }));
+        let id = d.add(Entity::new(Hatch { pattern: "ANSI31".into(), solid: false, angle: 0.0, scale: 1.0, loops: vec![sq(0.0, 10.0), sq(100.0, 10.0)], pattern_lines: vec![], flags: Default::default() }));
         let mut e = crate::Engine::new(crate::default_registry());
         let mut s = vec![id];
         for t in ["HATCHEDIT", "B", "R", "100,5", "R", "0,5", ""] {

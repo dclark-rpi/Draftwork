@@ -271,6 +271,57 @@ pub fn extract_document(doc: &Document, ids: &[EntityId], base: Point2) -> Docum
     out
 }
 
+/// Copies a block of another drawing, with the blocks, layers, linetypes and styles it
+/// needs; what `dst` already has stays as it is. False when it has the block.
+pub fn import_block(dst: &mut Document, src: &Document, name: &str) -> bool {
+    use smartcad_core::xref::{NameKind, entity_names};
+    if dst.block(name).is_some() {
+        return false;
+    }
+    let mut names = vec![];
+    collect_blocks(src, &Entity::new(Insert::new(name, Point2::ZERO)), &mut names);
+    dst.edit_tables(|d| {
+        let mut new = vec![];
+        for n in names {
+            let Some(b) = src.block(&n).filter(|_| d.block(&n).is_none()) else { continue };
+            for (kind, used) in b.entities.iter().flat_map(entity_names) {
+                match kind {
+                    NameKind::Layer => {
+                        if let Some(l) = src.layers.get(&used).filter(|_| !d.layers.contains(&used)).cloned() {
+                            if let Some(lt) = src.linetypes.get(&l.linetype).filter(|_| !d.linetypes.contains(&l.linetype)) {
+                                d.linetypes.insert(lt.clone());
+                            }
+                            d.layers.insert(l);
+                        }
+                    }
+                    NameKind::Linetype => {
+                        if let Some(l) = src.linetypes.get(&used).filter(|_| !d.linetypes.contains(&used)) {
+                            d.linetypes.insert(l.clone());
+                        }
+                    }
+                    NameKind::TextStyle => {
+                        if let Some(s) = src.text_styles.get(&used).filter(|_| !d.text_styles.contains(&used)) {
+                            d.text_styles.insert(s.clone());
+                        }
+                    }
+                    NameKind::DimStyle => {
+                        if let Some(s) = src.dim_styles.get(&used).filter(|_| !d.dim_styles.contains(&used)).cloned() {
+                            if let Some(t) = src.text_styles.get(&s.text_style).filter(|_| !d.text_styles.contains(&s.text_style)) {
+                                d.text_styles.insert(t.clone());
+                            }
+                            d.dim_styles.insert(s);
+                        }
+                    }
+                    NameKind::Block => {}
+                }
+            }
+            new.push(b.clone());
+        }
+        d.insert_blocks(new);
+    });
+    true
+}
+
 fn collect_blocks(doc: &Document, e: &Entity, out: &mut Vec<String>) {
     let name = match &e.kind {
         EntityKind::Insert(i) => i.block.clone(),
@@ -333,5 +384,30 @@ mod tests {
         assert!(d.entities().all(|x| matches!(x.kind, EntityKind::Insert(_))));
         let bb = d.extents();
         assert!((bb.max.x - 105.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn blocks_come_with_what_they_need() {
+        use smartcad_core::Entity;
+        use smartcad_core::entity::{Insert, Line};
+        let mut src = Document::new();
+        src.layers.insert(smartcad_core::Layer::new("Steel"));
+        let mut inner = smartcad_core::Block::new("BOLT", Point2::ZERO);
+        let mut l = Entity::new(Line::new(Point2::ZERO, Point2::new(1.0, 0.0)));
+        l.layer = "Steel".into();
+        inner.entities.push(l);
+        let mut outer = smartcad_core::Block::new("PLATE", Point2::ZERO);
+        outer.entities.push(Entity::new(Insert::new("BOLT", Point2::ZERO)));
+        src.insert_block(inner);
+        src.insert_block(outer);
+        src.insert_block(smartcad_core::Block::new("OTHER", Point2::ZERO));
+        let mut d = Document::new();
+        d.begin("INSERT");
+        assert!(super::import_block(&mut d, &src, "PLATE"));
+        d.commit();
+        assert!(d.block("BOLT").is_some() && d.layers.contains("Steel") && d.block("OTHER").is_none());
+        assert!(!super::import_block(&mut d, &src, "plate"));
+        d.undo();
+        assert!(d.block("PLATE").is_none() && d.block("BOLT").is_none() && !d.layers.contains("Steel"));
     }
 }

@@ -18,6 +18,8 @@ pub struct ImportReport {
     pub layers: usize,
     /// Unsupported entities (type → count).
     pub unsupported: BTreeMap<String, usize>,
+    /// Objects read that will be written in a simpler form (type → count).
+    pub converted: BTreeMap<String, usize>,
     /// Ignored paper space entities.
     pub paper_space_skipped: usize,
     /// Anonymous blocks generated while reading (MULTILEADER geometry).
@@ -50,7 +52,26 @@ impl ImportReport {
                 self.unsupported.iter().map(|(k, v)| format!("{k}×{v}")).collect();
             s.push_str(&smartcad_i18n::tf!(". Not supported: {}", list.join(", ")));
         }
+        if !self.converted.is_empty() {
+            let list: Vec<String> = self.converted.iter().map(|(k, v)| format!("{k}×{v}")).collect();
+            s.push_str(&smartcad_i18n::tf!(". Simplified when saved: {}", list.join(", ")));
+        }
         s
+    }
+
+    /// What saving over the file loses: objects not kept, and those kept in a simpler form.
+    pub fn losses(&self) -> BTreeMap<String, usize> {
+        let mut all = self.unsupported.clone();
+        for (k, v) in &self.converted {
+            *all.entry(smartcad_i18n::tf!("{} (simplified)", smartcad_i18n::tr(k)).to_string()).or_default() += v;
+        }
+        all
+    }
+
+    pub fn add_converted(&mut self, what: &str, count: usize) {
+        if count > 0 {
+            *self.converted.entry(what.to_string()).or_default() += count;
+        }
     }
 }
 
@@ -127,7 +148,12 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         doc.insert_block(b);
     }
     assign_layouts(&mut doc, layouts, &records, paper_entities);
-    convert_acad_tables(&mut doc);
+    let tables = convert_acad_tables(&mut doc);
+    report.add_converted("tables", tables);
+    // A dynamic block has an evaluation graph in its definition.
+    let graphs = pairs.iter().filter(|p| p.code == 0 && p.value.trim() == "ACAD_EVALUATION_GRAPH").count();
+    report.add_converted("dynamic blocks", graphs);
+    leader_sizes(&mut doc);
     let mut kept = vec![];
     for (mut g, members) in groups {
         g.members = members.iter().filter_map(|h| report.group_members.get(h).copied().flatten()).collect();
@@ -165,7 +191,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     report.layers = doc.layers.len();
     // Layers referenced by entities but not defined are already created by `add`.
     doc.clear_history();
-    doc.dropped = report.unsupported.clone();
+    doc.dropped = report.losses();
     Ok((doc, report))
 }
 
@@ -291,11 +317,34 @@ fn acad_table(doc: &Document, e: &Entity) -> Option<Table> {
     Some(t)
 }
 
+/// Leaders without overrides have the arrowhead of their dimension style.
+fn leader_sizes(doc: &mut Document) {
+    let styles: HashMap<String, f64> = doc.dim_styles.iter().map(|s| (s.name.to_uppercase(), s.arrow_size * if s.scale > 0.0 { s.scale } else { 1.0 })).collect();
+    let fix = |e: &mut Entity| {
+        if let EntityKind::Leader(l) = &mut e.kind
+            && l.arrow_size < 0.0
+        {
+            l.arrow_size = styles.get(&l.style.to_uppercase()).copied().unwrap_or(2.5);
+        }
+    };
+    let ids: Vec<_> = doc.entities().filter(|e| matches!(&e.kind, EntityKind::Leader(_))).map(|e| e.id).collect();
+    for id in ids {
+        doc.modify(id, fix);
+    }
+    doc.retain_block_entities(|e| {
+        fix(e);
+        true
+    });
+}
+
 /// AutoCAD tables become editable SmartCAD tables, in the model space and in the
 /// blocks (paper spaces included); their "*T" blocks are dropped when unused.
-fn convert_acad_tables(doc: &mut Document) {
+/// Returns how many were converted.
+fn convert_acad_tables(doc: &mut Document) -> usize {
+    let mut count = 0;
     let found: Vec<_> = doc.entities().filter_map(|e| acad_table(doc, e).map(|t| (e.id, e.clone(), t))).collect();
     for (id, e, t) in found {
+        count += 1;
         let mut n = e;
         n.kind = EntityKind::Table(t);
         doc.replace(id, n);
@@ -308,6 +357,7 @@ fn convert_acad_tables(doc: &mut Document) {
             for e in nb.entities.iter_mut() {
                 if let Some(t) = acad_table(doc, e) {
                     e.kind = EntityKind::Table(t);
+                    count += 1;
                 }
             }
             nb
@@ -325,6 +375,7 @@ fn convert_acad_tables(doc: &mut Document) {
     for name in unused {
         doc.remove_block(&name);
     }
+    count
 }
 
 // ------------------------------------------------------------------ record
@@ -641,7 +692,14 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
                 read_table(rec).or_else(|| read_insert(rec, &attribs))
             }
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
-            "MULTILEADER" | "MLEADER" => read_mleader(rec, report),
+            "MULTILEADER" | "MLEADER" => {
+                report.add_converted("multileaders", 1);
+                read_mleader(rec, report)
+            }
+            "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
+                report.add_converted("arc length and jogged dimensions", 1);
+                rec.s(2).map(|b| EntityKind::Insert(Insert::new(&b, Point2::ZERO)))
+            }
             "ATTDEF" => Some(read_attdef(rec)),
             "LWPOLYLINE" => Some(read_lwpolyline(rec, rec.s(5).and_then(|h| report.vertices.remove(h.trim())))),
             "IMAGE" => read_image(rec, report),
@@ -663,6 +721,9 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
                         .collect();
                 }
                 let mut e = common_props(rec, k);
+                if is_3d(rec) {
+                    report.add_converted("3D objects (made flat)", 1);
+                }
                 if !in_block
                     && !paper
                     && let Some(m) = link.0.as_ref().and_then(|h| report.group_members.get_mut(h))
@@ -753,8 +814,10 @@ fn join_leader_texts(list: &mut Vec<Entity>, links: &[(Option<String>, Option<St
         let Some(j) = annot.as_deref().and_then(|a| index.get(a)).copied() else { continue };
         if let EntityKind::MText(m) = &list[j].kind {
             let m = m.clone();
+            let props = Props::of(&list[j]);
             if let EntityKind::Leader(l) = &mut list[i].kind {
                 l.text = Some(m);
+                l.text_props = Some(props);
                 taken[j] = true;
             }
         }
@@ -766,6 +829,25 @@ fn join_leader_texts(list: &mut Vec<Entity>, links: &[(Option<String>, Option<St
     });
 }
 
+/// Kinds written with their Z.
+pub(crate) fn keeps_elevation(k: &EntityKind) -> bool {
+    use EntityKind::*;
+    matches!(k, Line(_) | Circle(_) | Arc(_) | Ellipse(_) | Polyline(_) | Point(_) | Text(_) | MText(_) | AttDef(_) | Insert(_))
+}
+
+/// Objects that are not flat (or not parallel to the drawing plane): they become flat.
+fn is_3d(rec: &Rec) -> bool {
+    let (nx, ny) = (rec.fd(210, 0.0), rec.fd(220, 0.0));
+    let tilted = nx.abs() > 1e-6 || ny.abs() > 1e-6;
+    let z = |c: i32| rec.fd(c, 0.0);
+    let sloped = match rec.kind.as_str() {
+        "LINE" => (z(30) - z(31)).abs() > 1e-9 * (1.0 + z(30).abs()),
+        "3DFACE" => [30, 31, 32, 33].iter().any(|c| z(*c) != 0.0),
+        _ => false,
+    };
+    tilted || sloped
+}
+
 fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
     let mut e = Entity::new(kind);
     e.layer = rec.s(8).filter(|s| !s.is_empty()).unwrap_or_else(|| "0".into());
@@ -773,6 +855,10 @@ fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
     e.linetype = rec.s(6).unwrap_or_else(|| "ByLayer".into());
     e.linetype_scale = rec.fd(48, 1.0);
     e.lineweight = rec.i(370).map(|v| LineWeight::from_dxf(v as i16)).unwrap_or(LineWeight::ByLayer);
+    if keeps_elevation(&e.kind) {
+        let z = rec.fd(if rec.kind == "LWPOLYLINE" { 38 } else { 30 }, 0.0);
+        e.elevation = if rec.mirrored_ocs() && rec.kind != "LINE" { -z } else { z };
+    }
     e
 }
 
@@ -857,20 +943,32 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
                 return None;
             }
             // Arrow size: DSTYLE override (DIMASZ x DIMSCALE), 2.5 otherwise.
-            let mut size = 2.5;
-            let mut scale = 1.0;
+            let (mut size, mut scale): (Option<f64>, Option<f64>) = (None, None);
             if let Some(list) = xdata_list(rec, "ACAD", "DSTYLE") {
                 for pair in list.chunks(2) {
                     if let [c, v] = pair {
                         match (c.code, c.i()) {
-                            (1070, 41) => size = v.f(),
-                            (1070, 40) if v.f() > 0.0 => scale = v.f(),
+                            (1070, 41) => size = Some(v.f()),
+                            (1070, 40) if v.f() > 0.0 => scale = Some(v.f()),
                             _ => {}
                         }
                     }
                 }
             }
-            EntityKind::Leader(Leader { vertices: pts, arrow: rec.i(71).unwrap_or(1) != 0, arrow_size: size * scale, text: None })
+            // No override: the size of the style (see `leader_sizes`).
+            let arrow_size = match (size, scale) {
+                (None, None) => -1.0,
+                (s, k) => s.unwrap_or(2.5) * k.unwrap_or(1.0),
+            };
+            EntityKind::Leader(Leader {
+                vertices: pts,
+                arrow: rec.i(71).unwrap_or(1) != 0,
+                arrow_size,
+                style: rec.s(3).unwrap_or_else(|| "Standard".into()),
+                spline: rec.i(72).unwrap_or(0) == 1,
+                text: None,
+                text_props: None,
+            })
         }
         // Arc length dimension: displayed through its anonymous block.
         "ARC_DIMENSION" => EntityKind::Insert(Insert::new(&rec.s(2)?, Point2::ZERO)),
@@ -1023,6 +1121,8 @@ fn read_attdef(rec: &Rec) -> EntityKind {
     let default = text.value.clone();
     let tag = rec.s(2).unwrap_or_default();
     let mut a = AttDef::new(text.insert, text.height, &tag, &rec.s(3).unwrap_or_default(), &default);
+    // As it is: the attributes are matched by it.
+    a.tag = tag;
     a.text = Text { value: a.tag.clone(), ..text };
     a.set_flags(rec.i(70).unwrap_or(0));
     EntityKind::AttDef(a)
@@ -1087,6 +1187,7 @@ fn read_insert(rec: &Rec, attribs: &[&Rec]) -> Option<EntityKind> {
             tag: a.s(2).unwrap_or_default(),
             text: text_from_rec(a, 74),
             invisible: a.i(70).unwrap_or(0) & 1 != 0,
+            props: Some(Props::of(&common_props(a, EntityKind::Text(Text::new(Point2::ZERO, 1.0, ""))))),
         })
         .collect();
     Some(EntityKind::Insert(ins))
@@ -1282,7 +1383,9 @@ fn read_hatch(rec: &Rec) -> EntityKind {
             }
         }
     }
-    EntityKind::Hatch(Hatch { pattern, solid, angle, scale, loops, pattern_lines })
+    let after = |code: i32, default: u8| rec.pairs.iter().rev().find(|p| p.code == code).map_or(default, |p| p.i().clamp(0, 255) as u8);
+    let flags = HatchFlags { style: after(75, 0), kind: after(76, 1), double: after(77, 0) != 0 };
+    EntityKind::Hatch(Hatch { pattern, solid, angle, scale, loops, pattern_lines, flags })
 }
 
 fn read_hatch_edge(c: &mut Cursor, edge_type: i64, verts: &mut Vec<PolyVertex>) {
@@ -1878,5 +1981,6 @@ fn read_wipeout(rec: &Rec) -> Option<EntityKind> {
         scale: 1.0,
         loops: vec![HatchLoop { vertices: world }],
         pattern_lines: vec![],
+        flags: Default::default(),
     }))
 }

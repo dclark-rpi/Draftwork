@@ -440,7 +440,7 @@ pub fn make_leader(doc: &Document, tip: Point2, landing: Point2, text: Option<&s
         m.style = doc.header.current_text_style.clone();
         m
     });
-    Leader { vertices: vec![tip, landing, dogleg], arrow: true, arrow_size: arrow, text }
+    Leader { vertices: vec![tip, landing, dogleg], arrow: true, arrow_size: arrow, style: doc.header.current_dim_style.clone(), spline: false, text, text_props: None }
 }
 
 /// MLEADER: arrowhead location, landing location, then the text.

@@ -7,6 +7,9 @@ use smartcad_geom::{Point2, ccw_sweep, rad_to_deg};
 use std::fmt::Write as _;
 
 struct W {
+    /// Z of the object being written, also for its second point.
+    z: f64,
+    z11: bool,
     out: String,
     handle: u64,
     /// Entities are written to the paper space (group code 67).
@@ -42,7 +45,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
+        Self { z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -75,7 +78,10 @@ impl W {
     fn pt(&mut self, xcode: i32, p: Point2) {
         self.f(xcode, p.x);
         self.f(xcode + 10, p.y);
-        self.f(xcode + 20, 0.0);
+        // Positions are at the height of their object; directions and the points of
+        // objects without one are not.
+        let z = if xcode == 10 || (xcode == 11 && self.z11) { self.z } else { 0.0 };
+        self.f(xcode + 20, z);
     }
 }
 
@@ -947,6 +953,14 @@ fn text_body(w: &mut W, t: &Text) {
 }
 
 fn write_entity(w: &mut W, e: &Entity, owner: u64) {
+    w.z = if crate::reader::keeps_elevation(&e.kind) { e.elevation } else { 0.0 };
+    w.z11 = matches!(&e.kind, EntityKind::Line(_) | EntityKind::Text(_) | EntityKind::AttDef(_) | EntityKind::Insert(_));
+    write_entity_at(w, e, owner);
+    w.z = 0.0;
+    w.z11 = false;
+}
+
+fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
     match &e.kind {
         EntityKind::Line(l) => {
             entity_head(w, "LINE", e, owner);
@@ -992,6 +1006,9 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64) {
             let constant = pl.vertices.iter().all(|v| v.start_width == first && v.end_width == first);
             if constant {
                 w.f(43, first);
+            }
+            if e.elevation != 0.0 {
+                w.f(38, e.elevation);
             }
             if let Some(apart) = &mut w.vertices {
                 apart.insert(h, pl.vertices.clone());
@@ -1096,7 +1113,10 @@ fn write_entity(w: &mut W, e: &Entity, owner: u64) {
             }
             if !ins.attributes.is_empty() {
                 for a in &ins.attributes {
-                    let ae = Entity::new(EntityKind::Text(a.text.clone())).with_props_of(e);
+                    let ae = match &a.props {
+                        Some(p) => p.entity(EntityKind::Text(a.text.clone())),
+                        None => Entity::new(EntityKind::Text(a.text.clone())).with_props_of(e),
+                    };
                     entity_head(w, "ATTRIB", &ae, h);
                     w.pair(100, "AcDbText");
                     text_body(w, &a.text);
@@ -1360,9 +1380,9 @@ fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
     let mtext_handle = w.handle + 2;
     entity_head(w, "LEADER", e, owner);
     w.pair(100, "AcDbLeader");
-    w.pair(3, "Standard");
+    w.s(3, if l.style.is_empty() { "Standard" } else { &l.style });
     w.pair(71, if l.arrow { 1 } else { 0 });
-    w.pair(72, 0);
+    w.pair(72, l.spline as i32);
     w.pair(73, if l.text.is_some() { 0 } else { 3 });
     w.pair(74, 0);
     w.pair(75, 0);
@@ -1384,7 +1404,10 @@ fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
     w.f(1040, l.arrow_size);
     w.pair(1002, "}");
     if let Some(m) = &l.text {
-        let te = Entity { kind: EntityKind::MText(m.clone()), ..e.clone() };
+        let te = match &l.text_props {
+            Some(p) => p.entity(EntityKind::MText(m.clone())),
+            None => Entity { kind: EntityKind::MText(m.clone()), ..e.clone() },
+        };
         write_entity(w, &te, owner);
     }
 }
@@ -1658,12 +1681,12 @@ fn write_hatch(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
         }
         w.pair(97, 0);
     }
-    w.pair(75, 0);
-    w.pair(76, 1);
+    w.pair(75, h.flags.style);
+    w.pair(76, h.flags.kind);
     if !h.solid {
         w.f(52, rad_to_deg(h.angle));
         w.f(41, h.scale);
-        w.pair(77, 0);
+        w.pair(77, h.flags.double as i32);
         let lines = h.effective_pattern();
         w.pair(78, lines.len());
         for l in &lines {
@@ -1723,6 +1746,7 @@ mod tests {
                 ],
             }],
             pattern_lines: vec![],
+            flags: Default::default(),
         }));
         let mut b = Block::new("SCREW", Point2::ZERO);
         b.entities.push(Entity::new(Circle { center: Point2::ZERO, radius: 1.0 }));
@@ -1732,6 +1756,7 @@ mod tests {
             tag: "N".into(),
             text: Text::new(Point2::new(50.0, 52.0), 1.0, "M6"),
             invisible: false,
+            props: None,
         });
         d.add(Entity::new(ins));
         d
@@ -1793,6 +1818,9 @@ BLOCK
             arrow: true,
             arrow_size: 3.0,
             text: Some(m),
+            style: "Standard".into(),
+            spline: false,
+            text_props: None,
         }));
         let s = write_string(&d);
         assert!(s.contains("
@@ -1839,6 +1867,7 @@ MTEXT
             scale: 1.0,
             loops: vec![HatchLoop { vertices: poly.iter().map(|p| PolyVertex::new(*p)).collect() }],
             pattern_lines: vec![],
+            flags: Default::default(),
         }));
         let s = write_string(&d);
         assert!(s.contains("

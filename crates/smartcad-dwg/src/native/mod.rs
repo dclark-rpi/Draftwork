@@ -51,6 +51,8 @@ pub struct Stats {
     pub failed: usize,
     /// Entity types that are not converted, with their count.
     pub skipped_entities: std::collections::BTreeMap<String, usize>,
+    /// Evaluation graphs: one per dynamic block definition.
+    pub dynamic_blocks: usize,
 }
 
 /// Reads the data sections of the file container of version `ver`.
@@ -150,9 +152,11 @@ fn decode(data: &[u8]) -> Result<Decoded, String> {
             }
             Ok(None) => {
                 stats.unsupported += 1;
-                if let Some(name) = dec
-                    .type_at(off)
-                    .ok()
+                let typ = dec.type_at(off).ok();
+                if typ.and_then(|(t, _)| dec.classes.get(&t)).is_some_and(|c| c.dxf_name == "ACAD_EVALUATION_GRAPH") {
+                    stats.dynamic_blocks += 1;
+                }
+                if let Some(name) = typ
                     .and_then(|(t, _)| objects::skipped_entity_name(t, &dec.classes))
                 {
                     *stats.skipped_entities.entry(name).or_default() += 1;
@@ -182,6 +186,7 @@ pub fn read_document(
         .collect();
     drop(objs);
     let (mut doc, mut report) = smartcad_dxf::read_bytes_with(dxf.as_bytes(), vertices).map_err(|e| e.to_string())?;
+    report.add_converted("dynamic blocks", stats.dynamic_blocks);
     for (k, v) in stats.skipped_entities {
         *report.unsupported.entry(k).or_default() += v;
     }
@@ -196,6 +201,6 @@ pub fn read_document(
             .entry(smartcad_i18n::t!("undecodable objects").to_string())
             .or_default() += stats.failed;
     }
-    doc.dropped = report.unsupported.clone();
+    doc.dropped = report.losses();
     Ok((doc, report))
 }
