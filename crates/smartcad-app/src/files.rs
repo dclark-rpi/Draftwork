@@ -155,6 +155,10 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
         app.engine.print("Wait for the current operation to finish.");
         return;
     }
+    // The contents of the block would be saved as objects of the drawing.
+    if app.refedit_open() {
+        return;
+    }
     let path = match (&app.doc.file_path, save_as) {
         (Some(p), false) => p.clone(),
         (current, _) => {

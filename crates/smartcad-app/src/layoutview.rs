@@ -72,6 +72,9 @@ impl SmartCadApp {
             self.engine.print("Close the block editor first (BCLOSE).");
             return;
         }
+        if self.refedit_open() {
+            return;
+        }
         self.leave_layout();
         let Some(l) = self.doc.layouts.get(i).cloned() else { return };
         let tol = self.pick_tol();

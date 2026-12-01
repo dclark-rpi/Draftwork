@@ -55,9 +55,18 @@ impl SmartCadApp {
         Some(d)
     }
 
+    /// A block is being edited in place: says so.
+    pub fn refedit_open(&mut self) -> bool {
+        let open = self.doc.refedit.is_some();
+        if open {
+            self.engine.print("A block is already being edited in place: REFCLOSE ends it.");
+        }
+        open
+    }
+
     /// Opens the block editor on `name` (a new empty block is created when missing).
     pub fn open_block_editor(&mut self, name: &str) {
-        if self.in_block_editor() {
+        if self.in_block_editor() || self.refedit_open() {
             return;
         }
         if self.doc.block(name).is_some_and(|b| b.xref.is_some()) {
@@ -121,6 +130,24 @@ impl SmartCadApp {
 
 /// Contextual bar shown while the block editor is open.
 pub fn show_bar(app: &mut SmartCadApp, ui: &mut Ui) {
+    if let Some(name) = app.doc.refedit.as_ref().map(|r| r.block.clone()) {
+        let c = theme::ui(app.settings.theme);
+        egui::Panel::top("refedit_bar")
+            .resizable(false)
+            .frame(Frame::NONE.fill(theme::ACCENT.gamma_multiply(0.35)).inner_margin(Margin::symmetric(10, 4)))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tf!("Editing in place: {}", name)).strong().color(c.text));
+                    ui.separator();
+                    if ui.button(t!("Save Block")).on_hover_text("REFCLOSE").clicked() {
+                        app.run_macro(&["REFCLOSE", "S"]);
+                    }
+                    if ui.button(t!("Discard changes")).on_hover_text("REFCLOSE").clicked() {
+                        app.run_macro(&["REFCLOSE", "D"]);
+                    }
+                });
+            });
+    }
     let Some(name) = app.block_edit.as_ref().map(|s| s.name.clone()) else { return };
     let c = theme::ui(app.settings.theme);
     egui::Panel::top("block_editor_bar")

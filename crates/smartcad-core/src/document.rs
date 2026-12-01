@@ -166,10 +166,12 @@ pub struct Document {
     /// thread copies one pointer each, an edit copies only what it changes.
     blocks: IndexMap<String, Arc<Block>>,
     pub(crate) groups: Vec<crate::group::Group>,
+    /// A block being edited in place (REFEDIT).
+    pub refedit: Option<crate::refedit::RefEdit>,
     entities: IndexMap<EntityId, Arc<Entity>>,
     bboxes: HashMap<EntityId, BBox>,
     next_id: u64,
-    history: History,
+    pub(crate) history: History,
     pub(crate) tx: Option<Transaction>,
     /// Incremented on every change: used by the renderer caches.
     revision: u64,
@@ -215,6 +217,7 @@ impl Document {
             layouts: vec![],
             blocks: IndexMap::new(),
             groups: vec![],
+            refedit: None,
             entities: IndexMap::new(),
             bboxes: HashMap::new(),
             next_id: 1,
@@ -229,6 +232,12 @@ impl Document {
             modified: false,
             dropped: Default::default(),
         }
+    }
+
+    pub(crate) fn set_refedit(&mut self, r: Option<crate::refedit::RefEdit>) {
+        self.refedit = r;
+        // Everything looks different.
+        self.touch();
     }
 
     pub fn revision(&self) -> u64 {
@@ -283,6 +292,7 @@ impl Document {
             layouts: self.layouts.clone(),
             blocks: self.blocks.clone(),
             groups: vec![],
+            refedit: self.refedit.clone(),
             entities: self.entities.clone(),
             bboxes: self.bboxes.clone(),
             next_id: self.next_id,
@@ -698,12 +708,12 @@ impl Document {
 
     /// True if the entity lies on a locked layer.
     pub fn is_locked(&self, id: EntityId) -> bool {
-        self.entity(id).map(|e| self.layer_or_default(&e.layer).locked).unwrap_or(false)
+        self.outside_refedit(id) || self.entity(id).map(|e| self.layer_or_default(&e.layer).locked).unwrap_or(false)
     }
 
     /// True if the entity is visible (layer on and thawed).
     pub fn is_visible(&self, e: &Entity) -> bool {
-        self.layer_or_default(&e.layer).is_visible()
+        self.layer_or_default(&e.layer).is_visible() && !self.hidden_by_refedit(e.id)
     }
 
     // ---------------------------------------------------------------- geometry

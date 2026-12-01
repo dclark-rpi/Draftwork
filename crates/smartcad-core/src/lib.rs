@@ -14,6 +14,7 @@ pub mod geometry;
 pub mod group;
 pub mod history;
 pub mod mleader;
+pub mod refedit;
 pub mod render;
 pub mod shx;
 pub mod snap;

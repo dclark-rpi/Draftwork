@@ -1481,3 +1481,22 @@ str	Shows or hides the blocks palette	Mostra o nasconde la tavolozza blocchi
 str	Blocks\nPalette	Tavolozza\nblocchi
 str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: blocchi del disegno e delle librerie
 str	3D objects (made flat)	oggetti 3D (resi piani)
+kw	Save changes	Salva	S
+kw	Discard changes	Abbandona	A
+str	Save changes	Salva
+str	Discard changes	Abbandona le modifiche
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	Modifica di "{}" sul posto. REFCLOSE salva o abbandona le modifiche.
+str	A block is already being edited in place: REFCLOSE ends it.	Un blocco è già in modifica sul posto: REFCLOSE la termina.
+str	Select reference	Selezionare il riferimento
+str	No block is being edited in place.	Nessun blocco è in modifica sul posto.
+str	Enter option	Digitare un'opzione
+str	The changes were discarded.	Le modifiche sono state abbandonate.
+str	The block would be empty: it was left as it was.	Il blocco sarebbe vuoto: è rimasto com'era.
+str	The object is not a block reference.	L'oggetto non è un riferimento di blocco.
+str	This block cannot be edited in place.	Questo blocco non si può modificare sul posto.
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	I blocchi in serie o con scale X e Y diverse non si possono modificare sul posto.
+str	Edits a block in place	Modifica un blocco sul posto
+str	Ends the editing in place, saving it or not	Termina la modifica sul posto, salvandola o no
+str	Editing in place: {}	Modifica sul posto: {}
+str	Edit\nin Place	Modifica\nsul posto
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: modifica un blocco sul posto (REFCLOSE termina)

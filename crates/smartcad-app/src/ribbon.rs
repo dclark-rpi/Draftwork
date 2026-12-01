@@ -376,6 +376,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     b("block_insert", "Blocks\nPalette", "BLOCKSPALETTE", "BLOCKSPALETTE: blocks of the drawing and of libraries"),
                     b("block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects"),
                     b("block_edit", "Block\nEditor", "BEDIT", "BEDIT (BE): edits a block definition"),
+                    b("block_edit", "Edit\nin Place", "REFEDIT", "REFEDIT: edits a block in place (REFCLOSE ends)"),
                     b("block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file"),
                     b("explode", "Explode", "EXPLODE", "EXPLODE (X)"),
                     b("purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers"),

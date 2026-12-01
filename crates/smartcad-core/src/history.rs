@@ -72,6 +72,17 @@ impl History {
         }
     }
 
+    /// Number of steps that can be undone.
+    pub fn len(&self) -> usize {
+        self.done.len()
+    }
+
+    /// Takes the steps done after the first `mark` ones, in order.
+    pub fn take_after(&mut self, mark: usize) -> Vec<Transaction> {
+        self.undone.clear();
+        self.done.split_off(mark.min(self.done.len()))
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.done.is_empty()
     }

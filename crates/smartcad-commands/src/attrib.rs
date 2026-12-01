@@ -280,6 +280,86 @@ impl Command for BEditCmd {
     }
 }
 
+/// REFEDIT: edits a block in place, with the rest of the drawing in sight.
+#[derive(Default)]
+pub struct RefEditCmd;
+
+impl RefEditCmd {
+    fn begin(ctx: &mut Ctx, id: smartcad_core::EntityId) -> Step {
+        if ctx.doc.is_locked(id) {
+            ctx.print("The object is on a locked layer.");
+            return Step::Done;
+        }
+        match ctx.doc.begin_refedit(id) {
+            Ok(()) => {
+                let name = ctx.doc.refedit.as_ref().map(|r| r.block.clone()).unwrap_or_default();
+                ctx.print(smartcad_i18n::tf!("Editing \"{}\" in place. REFCLOSE saves or discards the changes.", name));
+            }
+            Err(m) => ctx.print(m),
+        }
+        ctx.selection.clear();
+        Step::Done
+    }
+}
+
+impl Command for RefEditCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.doc.refedit.is_some() {
+            ctx.print("A block is already being edited in place: REFCLOSE ends it.");
+            return Step::Done;
+        }
+        if ctx.vars.block_editor.is_some() || ctx.vars.paper.is_some() {
+            ctx.print("This command works in the model space only.");
+            return Step::Done;
+        }
+        let pre: Vec<_> = ctx.selection.iter().copied().filter(|id| ctx.doc.can_refedit(*id).is_ok()).collect();
+        if let [id] = pre[..] {
+            return Self::begin(ctx, id);
+        }
+        Step::Prompt(Prompt::entity("Select reference"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::Entity(id, _) => Self::begin(ctx, id),
+            _ => Step::Done,
+        }
+    }
+}
+
+/// REFCLOSE: ends REFEDIT, saving the block or not.
+#[derive(Default)]
+pub struct RefCloseCmd;
+
+impl Command for RefCloseCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.doc.refedit.is_none() {
+            ctx.print("No block is being edited in place.");
+            return Step::Done;
+        }
+        Step::Prompt(
+            Prompt::new("Enter option", crate::prompt::InputMode::Keyword).keywords(&[("Save changes", "S"), ("Discard changes", "D")]).with_default("Save changes"),
+        )
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let save = match input {
+            Input::Keyword(k) => k == "S",
+            Input::Enter => true,
+            _ => return Step::Done,
+        };
+        let name = ctx.doc.refedit.as_ref().map(|r| r.block.clone()).unwrap_or_default();
+        let done = ctx.doc.end_refedit(save);
+        ctx.print(match (done, save) {
+            (true, true) => smartcad_i18n::tf!("Block \"{}\" saved.", name),
+            (true, false) => smartcad_i18n::tr("The changes were discarded.").into(),
+            (false, _) => smartcad_i18n::tr("The block would be empty: it was left as it was.").into(),
+        });
+        ctx.selection.clear();
+        Step::Done
+    }
+}
+
 /// BSAVE: stores the block being edited.
 #[derive(Default)]
 pub struct BSaveCmd;

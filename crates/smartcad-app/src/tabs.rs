@@ -129,7 +129,7 @@ impl SmartCadApp {
             return;
         }
         self.last_autosave = self.now;
-        if self.doc.modified && self.doc.revision() != self.autosaved_rev && self.doc.entity_count() > 0 {
+        if self.doc.refedit.is_none() && self.doc.modified && self.doc.revision() != self.autosaved_rev && self.doc.entity_count() > 0 {
             if write_autosave(&self.full_document()) {
                 self.autosaved_rev = self.doc.revision();
             }

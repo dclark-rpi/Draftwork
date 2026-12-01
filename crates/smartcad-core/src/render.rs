@@ -213,7 +213,21 @@ impl Document {
             ltscale: 1.0,
             depth: 0,
         };
+        if self.hidden_by_refedit(e.id) {
+            return;
+        }
+        let first = out.len();
         self.draw_inner(e, tol, &ctx, out);
+        // What is not part of the block edited in place is dimmed.
+        if self.outside_refedit(e.id) {
+            for item in &mut out[first..] {
+                if item.color != MASK_RGB {
+                    let Rgb(r, g, b) = item.color;
+                    let dim = |v: u8| (v as u16 * 2 / 5 + 128 * 3 / 5) as u8;
+                    item.color = Rgb(dim(r), dim(g), dim(b));
+                }
+            }
+        }
     }
 
     fn draw_inner<'a>(&'a self, e: &Entity, tol: f64, ctx: &Inherit<'a>, out: &mut Vec<DrawItem>) {
