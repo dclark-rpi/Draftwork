@@ -1241,6 +1241,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
                     };
                     // A copy of the insert is not that of the file, nor are its attributes.
                     ae.source = if e.source != 0 { a.source } else { 0 };
+                    ae.invisible = a.hidden;
                     entity_head(w, "ATTRIB", &ae, h);
                     w.pair(100, "AcDbText");
                     text_body(w, &a.text);
@@ -1939,6 +1940,7 @@ mod tests {
         d.insert_block(b);
         let mut ins = Insert::new("SCREW", Point2::new(50.0, 50.0));
         ins.attributes.push(Attribute {
+            hidden: false,
             tag: "N".into(),
             text: Text::new(Point2::new(50.0, 52.0), 1.0, "M6"),
             invisible: false,

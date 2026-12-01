@@ -579,11 +579,11 @@ impl Document {
                     }
                 }
                 for a in &ins.attributes {
-                    if let Some(p) = a.props.as_ref().filter(|_| !a.invisible) {
+                    if let Some(p) = a.props.as_ref().filter(|_| !a.invisible && !a.hidden) {
                         // Already in place: only what it inherits from the insert.
                         let t = p.entity(EntityKind::Text(a.text.clone()));
                         self.draw_inner(&t, tol, &child_ctx_base, out);
-                    } else if !a.invisible {
+                    } else if !a.invisible && !a.hidden {
                         out.push(DrawItem {
                             color,
                             pattern: None,

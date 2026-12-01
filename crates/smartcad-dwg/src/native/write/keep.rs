@@ -27,10 +27,6 @@ pub fn set_hung(h: Option<Arc<Hung>>) {
     HUNG.with(|x| *x.borrow_mut() = h);
 }
 
-pub fn hung() -> Option<Arc<Hung>> {
-    HUNG.with(|x| x.borrow().clone())
-}
-
 pub fn set_current(handle: u64) {
     CURRENT.with(|c| c.set(handle));
 }
@@ -67,8 +63,8 @@ fn renumber(d: &[u8], to: &dyn Fn(u64) -> u64) -> Option<Vec<u8>> {
             1 => 2,
             2 => 1,
             3 | 5 => {
-                let h = u64::from_le_bytes(d.get(i..i + 8)?.try_into().ok()?);
-                out[i..i + 8].copy_from_slice(&to(h).to_le_bytes());
+                let h = u64::from_be_bytes(d.get(i..i + 8)?.try_into().ok()?);
+                out[i..i + 8].copy_from_slice(&to(h).to_be_bytes());
                 8
             }
             4 => 1 + *d.get(i)? as usize,

@@ -476,6 +476,8 @@ pub struct Insert {
     pub attributes: Vec<Attribute>,
     /// The multileader this insert shows.
     pub mleader: Option<std::sync::Arc<crate::mleader::MLeaderData>>,
+    /// The visibility state chosen, of a dynamic block.
+    pub state: Option<String>,
 }
 
 impl Insert {
@@ -491,6 +493,7 @@ impl Insert {
             row_spacing: 0.0,
             attributes: vec![],
             mleader: None,
+            state: None,
         }
     }
 
@@ -509,6 +512,8 @@ pub struct Attribute {
     pub tag: String,
     pub text: Text,
     pub invisible: bool,
+    /// Not shown by the visibility state of its block.
+    pub hidden: bool,
     /// Its own properties (`None`: those of the insert).
     pub props: Option<Props>,
     /// Handle in the file it was read from (see `Entity::source`).
@@ -570,7 +575,7 @@ impl AttDef {
         k.transform(xf);
         let EntityKind::Text(mut text) = k else { unreachable!() };
         text.value = value.to_string();
-        Attribute { tag: self.tag.clone(), text, invisible: self.invisible, props: None, source: 0 }
+        Attribute { tag: self.tag.clone(), text, invisible: self.invisible, hidden: false, props: None, source: 0 }
     }
 }
 

@@ -511,6 +511,27 @@ fn properties_body(app: &mut SmartCadApp, ui: &mut Ui) {
                     egui::CollapsingHeader::new(t!("Geometry")).default_open(true).show(ui, |ui| {
                         changed |= geometry_editor(ui, &mut e.kind);
                     });
+                    if let Some((name, states, now)) = app.doc.visibility(&e) {
+                        egui::CollapsingHeader::new(t!("Dynamic block")).default_open(true).show(ui, |ui| {
+                            ui.label(name);
+                            let shown = now.map(|i| states[i].clone()).unwrap_or_default();
+                            let mut chosen = None;
+                            egui::ComboBox::from_id_salt("visibility_state").selected_text(&shown).width(180.0).show_ui(ui, |ui| {
+                                for (i, s) in states.iter().enumerate() {
+                                    if ui.selectable_label(now == Some(i), s).clicked() && now != Some(i) {
+                                        chosen = Some(s.clone());
+                                    }
+                                }
+                            });
+                            if let Some(s) = chosen
+                                && !app.doc.is_locked(id)
+                            {
+                                app.doc.begin("PROPERTIES");
+                                app.doc.set_visibility(id, &s);
+                                app.doc.commit();
+                            }
+                        });
+                    }
                     if app.doc.table_of(&e).is_some() && ui.button(t!("Edit cells...")).clicked() {
                         crate::tabledlg::request_edit(ui);
                     }

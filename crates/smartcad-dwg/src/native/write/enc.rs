@@ -142,7 +142,7 @@ pub fn eed(r: &Rec, ctx: &Ctx) -> Vec<(u64, Vec<u8>)> {
             }
             1003 => {
                 buf.push(3);
-                buf.extend_from_slice(&ctx.layer(v).to_le_bytes());
+                buf.extend_from_slice(&ctx.layer(v).to_be_bytes());
             }
             1004 => {
                 let bytes: Vec<u8> = (0..v.trim().len() / 2).filter_map(|k| u8::from_str_radix(&v.trim()[2 * k..2 * k + 2], 16).ok()).collect();
@@ -152,7 +152,7 @@ pub fn eed(r: &Rec, ctx: &Ctx) -> Vec<(u64, Vec<u8>)> {
             }
             1005 => {
                 buf.push(5);
-                buf.extend_from_slice(&u64::from_str_radix(v.trim(), 16).unwrap_or(0).to_le_bytes());
+                buf.extend_from_slice(&u64::from_str_radix(v.trim(), 16).unwrap_or(0).to_be_bytes());
             }
             1010..=1013 => {
                 buf.push((code - 1000) as u8);

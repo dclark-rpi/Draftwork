@@ -59,6 +59,10 @@ pub struct Preserved {
     pub reactors: HashMap<u64, Vec<u64>>,
     /// Extended data of the objects that are read.
     pub eed: HashMap<u64, Vec<(String, Vec<u8>)>>,
+    /// Visibility parameters, by the block they are of.
+    pub visibility: HashMap<u64, crate::dynamic::Visibility>,
+    /// What is known of the references to dynamic blocks.
+    pub representations: HashMap<u64, crate::dynamic::Representation>,
     /// Table entries by handle.
     pub tables: HashMap<u64, (TableKind, String)>,
     /// The named object dictionary.

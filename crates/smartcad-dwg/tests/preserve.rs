@@ -106,3 +106,49 @@ fn autocad_tables() {
         assert_eq!(found[0].cells, t.cells, "{ver:?}");
     }
 }
+
+#[test]
+fn visibility_states() {
+    use smartcad_core::dynamic::{Visibility, definition};
+    use smartcad_core::{Block, Entity, entity::{Insert, Line}};
+    let (mut d, p) = open(&sample("mleader_table_2018.dwg"));
+    // A block with two states, as if it had been in the file.
+    let mut b = Block::new("DYN", Point2::ZERO);
+    b.source = 0x5000;
+    for i in 0..2 {
+        let mut e = Entity::new(Line { start: Point2::ZERO, end: Point2::new(5.0, i as f64) });
+        (e.source, e.invisible) = (0x5001 + i, i == 1);
+        b.entities.push(e);
+    }
+    d.insert_block(b);
+    let mut p = (*p).clone();
+    let v = Visibility { node: 7, name: "View".into(), point: [1.0, 2.0, 0.0], all: vec![0x5001, 0x5002], states: vec![("Top".into(), vec![0x5001]), ("Side è".into(), vec![0x5002])] };
+    p.visibility.insert(0x5000, v);
+    d.preserved = Some(Arc::new(p));
+    d.begin("INSERT");
+    let id = d.add(Entity::new(Insert::new("DYN", Point2::new(3.0, 4.0))));
+    d.commit();
+    let now = |d: &Document| d.visibility(d.entity(id).unwrap()).unwrap().2;
+    assert_eq!(now(&d), Some(0));
+    d.begin("PROPERTIES");
+    assert!(d.set_visibility(id, "Side è"));
+    d.commit();
+    assert_eq!(now(&d), Some(1));
+    assert!(!d.set_visibility(id, "Nothing"));
+    let (r, q) = open(&write_version(&d, Ver::R2018).unwrap());
+    let (block, source) = r.entities().find_map(|e| match &e.kind {
+        EntityKind::Insert(i) if i.insert == Point2::new(3.0, 4.0) => Some((r.block(&i.block).unwrap().clone(), e.source)),
+        _ => None,
+    }).unwrap();
+    assert_eq!(block.entities.iter().map(|e| e.invisible).collect::<Vec<_>>(), [true, false]);
+    // It is a state of the block, and says which.
+    assert_eq!(definition(&q, &block), Some(r.block("DYN").unwrap().source));
+    let ext = &q.objects[&q.dictionaries[&source]];
+    assert!(ext.handles.iter().any(|h| q.objects.contains_key(&h.1)));
+    let state: Vec<u8> = "Side è".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let bits = |v: &[u8], n: usize| (0..n).map(|i| if v[i / 8] >> (7 - i % 8) & 1 == 1 { '1' } else { '0' }).collect::<String>();
+    let text = bits(&state, state.len() * 8);
+    assert!(q.objects.values().any(|o| o.typ == 79 && bits(&o.data, o.bits).contains(&text)));
+    d.undo();
+    assert_eq!(now(&d), Some(0));
+}

@@ -234,7 +234,7 @@ fn eed_codes(d: &[u8], ver: Ver, out: &mut Vec<(i32, V)>) {
             }
             3 | 5 => {
                 let Some(b) = take(&mut p, 8) else { break };
-                let h = u64::from_le_bytes(b.try_into().unwrap_or([0; 8]));
+                let h = u64::from_be_bytes(b.try_into().unwrap_or([0; 8]));
                 if code == 3 { (1003, V::Name(h)) } else { (1005, V::H(h)) }
             }
             4 => {

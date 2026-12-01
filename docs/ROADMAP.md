@@ -235,9 +235,11 @@ and automation.
       from other drawings, with drag and drop, edit, rename and count of the references.
    4. ✅ REFEDIT / REFCLOSE: a block edited in place, with the rest of the drawing in
       sight.
-   5. 🚧 Dynamic blocks, first phase: kept when a file is saved in its own version (AutoCAD
-      resets and edits them as before; hidden visibility states stay hidden). Missing:
-      choosing the visibility state, saving them in another version.
+   5. ✅ Dynamic blocks, first phase: kept when a file is saved in its own version (AutoCAD
+      resets and edits them as before; hidden visibility states stay hidden); the
+      visibility state is chosen in the Properties palette and AutoCAD knows it.
+      Missing: the same in layouts, AutoCAD 2000 and 2007 files and other versions;
+      blocks whose objects were edited or changed in number by other parameters.
    6. Dynamic blocks, second phase: stretch, rotation and flip grips, lookup tables;
       then creating them in the block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also

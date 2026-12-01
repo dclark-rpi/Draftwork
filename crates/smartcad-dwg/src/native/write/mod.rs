@@ -17,7 +17,8 @@ pub mod bitw;
 pub mod dxfin;
 pub mod enc;
 pub mod hdr;
-pub mod keep;
+pub mod dynamic;
+mod keep;
 pub mod preview;
 pub mod r2004;
 pub mod tables;
@@ -72,6 +73,14 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         return write_r2000(doc);
     }
     let ver = if ver == Ver::R2007 { Ver::R2004 } else { ver };
+    let same = |p: &&smartcad_core::preserve::Preserved| Ver::from_magic(p.version.as_bytes()) == Some(ver);
+    bitw::set_version(ver);
+    let with_states = match doc.preserved.as_deref().filter(same) {
+        Some(_) => dynamic::with_states(doc),
+        None => std::borrow::Cow::Borrowed(doc),
+    };
+    bitw::set_version(Ver::R2000);
+    let doc = &*with_states;
     let written = smartcad_dxf::write_string_apart(doc);
     let dxf = dxfin::parse(&written.text)?;
     // The preview: a BMP up to 2010, a PNG from 2013 (as AutoCAD writes them).
@@ -83,7 +92,6 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         (preview::bmp(&preview::render(doc, w, h)), false)
     };
     bitw::set_version(ver);
-    let same = |p: &&smartcad_core::preserve::Preserved| Ver::from_magic(p.version.as_bytes()) == Some(ver);
     let parts = build(dxf, written.vertices, doc.preserved.as_deref().filter(same), &written.sources, &written.untouched);
     keep::set_hung(None);
     let file = parts.map(|p| assemble_r2004(&p, ver, &preview));

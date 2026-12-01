@@ -153,6 +153,93 @@ fn draw_order(dec: &Decoder, p: &Prefix, body: &[u8]) -> R<(u64, HashMap<u64, u6
     Ok((block, p.handles[tail + 1..].iter().map(|h| h.1).zip(places).collect()))
 }
 
+/// The parameter with the visibility states of a block.
+fn visibility(dec: &Decoder, p: &Prefix, body: &[u8]) -> R<smartcad_core::dynamic::Visibility> {
+    let ver = dec.ver;
+    let (from, end) = p.data;
+    let mut d = Bits::at(body, ver, from, end);
+    let mut s = super::objects::string_stream(body, ver, end);
+    let mut text = |d: &mut Bits| if ver >= Ver::R2007 { s.tu() } else { d.t8() };
+    d.bl()?; // reactors
+    if ver >= Ver::R2004 {
+        d.b()?;
+    }
+    if ver >= Ver::R2013 {
+        d.b()?;
+    }
+    // The expression: parent, version, value, node.
+    d.bl()?;
+    d.bl()?;
+    d.bl()?;
+    match d.bs()? {
+        40 => drop(d.bd()?),
+        10 | 11 => {
+            d.rd()?;
+            d.rd()?;
+        }
+        1 => drop(text(&mut d)?),
+        90 => drop(d.bl()?),
+        70 => drop(d.bs()?),
+        _ => {}
+    }
+    let mut out = smartcad_core::dynamic::Visibility { node: d.bl()? as i32, ..Default::default() };
+    // The element and the parameter.
+    text(&mut d)?;
+    d.bl()?;
+    d.bl()?;
+    d.bl()?;
+    d.b()?;
+    d.b()?;
+    out.point = d.bd3()?;
+    for _ in 0..2 {
+        for _ in 0..d.bl()?.clamp(0, 1000) {
+            d.bl()?;
+            text(&mut d)?;
+        }
+    }
+    d.bl()?; // its grip
+    d.b()?;
+    out.name = text(&mut d)?;
+    text(&mut d)?;
+    d.b()?;
+    let mut list = p.handles.iter().skip(p.reactors.1 + usize::from(p.dictionary.is_some())).map(|h| h.1);
+    let mut next = |n: i64| -> R<Vec<u64>> {
+        let n = n.clamp(0, 1 << 20) as usize;
+        let v: Vec<u64> = list.by_ref().take(n).collect();
+        if v.len() == n { Ok(v) } else { Err(Eof) }
+    };
+    out.all = next(d.bl()? as i64)?;
+    for _ in 0..d.bl()?.clamp(0, 10000) {
+        let name = text(&mut d)?;
+        let shown = next(d.bl()? as i64)?;
+        next(d.bl()? as i64)?;
+        out.states.push((name, shown));
+    }
+    // Everything there is has been read.
+    if next(1).is_ok() { Err(Eof) } else { Ok(out) }
+}
+
+/// What the dictionaries of a reference to a dynamic block say.
+fn representation(kinds: &HashMap<u64, &Obj>, dict: u64) -> smartcad_core::dynamic::Representation {
+    let entries = |h: u64| -> Vec<(String, u64)> {
+        let mut name = None;
+        let mut out = vec![];
+        for (c, v) in kinds.get(&h).map(|o| o.codes.as_slice()).unwrap_or_default() {
+            match (c, v) {
+                (3, super::objects::V::S(s)) => name = Some(s.clone()),
+                (350, super::objects::V::H(h)) => out.extend(name.take().map(|n| (n, *h))),
+                _ => {}
+            }
+        }
+        out
+    };
+    let of = |l: &[(String, u64)], n: &str| l.iter().find(|x| x.0.eq_ignore_ascii_case(n)).map(|x| entries(x.1)).unwrap_or_default();
+    let extension = entries(dict);
+    let cache = of(&of(&extension, "AcDbBlockRepresentation"), "AppDataCache");
+    let values = of(&cache, "ACAD_ENHANCEDBLOCKDATA");
+    smartcad_core::dynamic::Representation { extension, values }
+}
+
 /// Collects what is to be kept of a file. `objs` is what was read of it.
 pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) -> Preserved {
     let mut out = Preserved { version: version.to_string(), ..Default::default() };
@@ -177,6 +264,7 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
         out.tables.insert(o.handle, (kind, o.name.clone()));
     }
     let named = |eed: Vec<(u64, Vec<u8>)>| -> Vec<(String, Vec<u8>)> { eed.into_iter().filter_map(|(a, d)| Some((apps.get(&a)?.clone(), d))).collect() };
+    let mut parameters = vec![];
     let mut root = None;
     let all = dec.data.len() < 24 << 20;
     for off in offsets {
@@ -240,6 +328,12 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
             out.root_handle = p.handle;
             continue;
         }
+        if class.is_some_and(|c| c.dxf_name.eq_ignore_ascii_case("BLOCKVISIBILITYPARAMETER"))
+            && let Ok(v) = visibility(dec, &p, &body)
+            && let Some(graph) = p.handles.first()
+        {
+            parameters.push((graph.1, v));
+        }
         // Entities of a block. The older files link them to each other: not kept.
         if p.entity && !matches!(p.typ, 6 | 13 | 14) {
             if dec.ver < Ver::R2004 {
@@ -257,6 +351,20 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
             p.handle,
             Opaque { typ: p.typ, entity: p.entity, eed: named(p.eed), data: cut(&body, from, end), bits: end - from, place: None, handles: p.handles },
         );
+    }
+    // The graph is in the extension dictionary of the block.
+    for (graph, v) in parameters {
+        let dict = out.objects.get(&graph).and_then(|o| o.handles.first()).map(|h| h.1);
+        if let Some((block, _)) = out.dictionaries.iter().find(|(b, d)| Some(**d) == dict && out.tables.contains_key(b)) {
+            out.visibility.insert(*block, v);
+        }
+    }
+    if !out.visibility.is_empty() {
+        for (h, d) in &out.dictionaries {
+            if kinds.get(h).is_some_and(|o| o.kind == "INSERT") {
+                out.representations.insert(*h, representation(&kinds, *d));
+            }
+        }
     }
     let used: std::collections::HashSet<u16> = out.objects.values().map(|o| o.typ).filter(|t| *t >= 500).collect();
     for (n, c) in &dec.classes {

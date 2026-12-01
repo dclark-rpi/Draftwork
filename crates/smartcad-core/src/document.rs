@@ -75,11 +75,13 @@ pub struct Block {
     pub xref: Option<crate::xref::Xref>,
     /// Handle of its record in the file it was read from (0: none).
     pub source: u64,
+    /// The dynamic block (its `source`) a block made here is a state of (0: none).
+    pub dynamic: u64,
 }
 
 impl Block {
     pub fn new(name: &str, base: Point2) -> Self {
-        Self { name: name.into(), base, entities: vec![], description: String::new(), xref: None, source: 0 }
+        Self { name: name.into(), base, entities: vec![], description: String::new(), xref: None, source: 0, dynamic: 0 }
     }
 
     /// Attribute definitions whose value is asked for each insert (not constant).

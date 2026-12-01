@@ -1226,6 +1226,7 @@ fn read_insert(rec: &Rec, attribs: &[&Rec]) -> Option<EntityKind> {
     ins.attributes = attribs
         .iter()
         .map(|a| Attribute {
+            hidden: a.i(60).unwrap_or(0) == 1,
             tag: a.s(2).unwrap_or_default(),
             text: text_from_rec(a, 74),
             invisible: a.i(70).unwrap_or(0) & 1 != 0,
