@@ -20,6 +20,8 @@ pub struct Entity {
     pub lineweight: LineWeight,
     /// Z of the object: kept for the other programs, not used here.
     pub elevation: f64,
+    /// Polyline: the linetype goes on through the vertices.
+    pub plinegen: bool,
     pub kind: EntityKind,
 }
 
@@ -87,6 +89,7 @@ impl Entity {
             linetype_scale: 1.0,
             lineweight: LineWeight::ByLayer,
             elevation: 0.0,
+            plinegen: false,
             kind: kind.into(),
         }
     }
@@ -400,6 +403,19 @@ pub struct MText {
     pub value: String,
     pub style: String,
     pub line_spacing: f64,
+    /// Spacing: 1 at least, 2 exactly; direction of the text (1, 3, 5 by style).
+    pub spacing_style: u8,
+    pub direction: u8,
+    /// Mask behind the text.
+    pub background: Option<TextBackground>,
+}
+
+/// Background of a text: its color (`None`: that of the drawing area) and how much
+/// larger than the text it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextBackground {
+    pub color: Option<Color>,
+    pub scale: f64,
 }
 
 impl MText {
@@ -413,6 +429,9 @@ impl MText {
             value: value.into(),
             style: "Standard".into(),
             line_spacing: 1.0,
+            spacing_style: 1,
+            direction: 1,
+            background: None,
         }
     }
 

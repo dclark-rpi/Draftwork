@@ -480,11 +480,33 @@ impl Document {
                 }
             }
             EntityKind::MText(m) => {
+                drop(push);
                 let shx = self.shx_of(&m.style);
+                if let Some(bg) = &m.background {
+                    let c = self.mtext_frame(m).corners();
+                    let mid = c[0].midpoint(c[2]);
+                    // The margin of AutoCAD: a part of the text height, around it.
+                    let pad = m.height * (bg.scale - 1.0).max(0.0);
+                    let (u, v) = (Point2::from_angle(m.rotation), Point2::from_angle(m.rotation).perp());
+                    let quad: Vec<Point2> = c
+                        .iter()
+                        .map(|p| {
+                            let d = *p - mid;
+                            *p + u * (pad * d.dot(u).signum()) + v * (pad * d.dot(v).signum())
+                        })
+                        .collect();
+                    let rgb = match bg.color {
+                        Some(Color::Aci(i)) => crate::color::aci_to_rgb(i),
+                        Some(Color::True(rgb)) => rgb,
+                        _ => MASK_RGB,
+                    };
+                    out.push(DrawItem { color: rgb, pattern: None, lineweight_mm: 0.0, prim: Prim::Fill { loops: vec![quad] } });
+                }
+                let mut push = |prim: Prim| out.push(DrawItem { color, pattern: None, lineweight_mm: lineweight.mm(), prim });
                 for p in mtext_prims(m) {
                     match &shx {
-                        Some(f) => shx_prims(f, p).into_iter().for_each(|q| push(q, None)),
-                        None => push(with_font(p, self.ttf_of(&m.style)), None),
+                        Some(f) => shx_prims(f, p).into_iter().for_each(&mut push),
+                        None => push(with_font(p, self.ttf_of(&m.style))),
                     }
                 }
             }

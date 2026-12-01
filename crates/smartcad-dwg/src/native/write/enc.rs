@@ -636,7 +636,16 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
             o.d.bd(r.f(44, 1.0));
             o.d.b(false);
             if r2004() {
-                o.d.bl(0); // no background
+                let fill = r.i(90, 0);
+                o.d.bl(fill as i32);
+                if fill & 1 != 0 {
+                    o.d.bd(r.f(45, 1.5));
+                    match r.has(421).then(|| r.i(421, 0) as u32) {
+                        Some(rgb) => o.d.cmc_rgb(rgb),
+                        None => o.d.cmc(r.i(63, 256) as i16),
+                    }
+                    o.d.bl(0); // opaque
+                }
             }
             if r2018() {
                 // Not annotative, then the text's own context data as AutoCAD 2018

@@ -855,6 +855,7 @@ fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
     e.linetype = rec.s(6).unwrap_or_else(|| "ByLayer".into());
     e.linetype_scale = rec.fd(48, 1.0);
     e.lineweight = rec.i(370).map(|v| LineWeight::from_dxf(v as i16)).unwrap_or(LineWeight::ByLayer);
+    e.plinegen = rec.kind == "LWPOLYLINE" && rec.i(70).unwrap_or(0) & 128 != 0;
     if keeps_elevation(&e.kind) {
         let z = rec.fd(if rec.kind == "LWPOLYLINE" { 38 } else { 30 }, 0.0);
         e.elevation = if rec.mirrored_ocs() && rec.kind != "LINE" { -z } else { z };
@@ -1144,6 +1145,20 @@ fn read_mtext(rec: &Rec) -> EntityKind {
     m.attachment = rec.i(71).unwrap_or(1).clamp(1, 9) as u8;
     m.style = rec.s(7).unwrap_or_else(|| "Standard".into());
     m.line_spacing = rec.fd(44, 1.0);
+    m.spacing_style = rec.i(73).unwrap_or(1).clamp(1, 2) as u8;
+    m.direction = rec.i(72).unwrap_or(1).clamp(1, 5) as u8;
+    let fill = rec.pairs.iter().take_while(|p| p.code != 101).find(|p| p.code == 90).map_or(0, |p| p.i());
+    if fill & 3 != 0 {
+        let color = if fill & 2 != 0 {
+            None
+        } else {
+            Some(match rec.i(421) {
+                Some(rgb) => Color::True(Rgb::from_u32(rgb as u32)),
+                None => Color::Aci(rec.i(63).unwrap_or(7).clamp(1, 255) as u8),
+            })
+        };
+        m.background = Some(TextBackground { color, scale: rec.fd(45, 1.5) });
+    }
     m.rotation = match rec.pt(11) {
         Some(d) if d.length() > 0.0 => normalize_angle(d.angle()),
         _ => deg_to_rad(rec.fd(50, 0.0)),

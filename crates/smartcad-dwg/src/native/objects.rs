@@ -381,7 +381,8 @@ pub fn lineweight(idx: u8) -> i64 {
     ];
     match idx {
         0..=23 => LW[idx as usize],
-        29 => -1,
+        // 28 is found in old files: AutoCAD reads it as by layer.
+        28 | 29 => -1,
         30 => -2,
         _ => -3,
     }
@@ -1183,17 +1184,38 @@ impl<'a> Decoder<'a> {
                 }
                 let th = o.d.bd()?;
                 let att = o.d.bs()?;
-                let _dir = o.d.bs()?;
+                let dir = o.d.bs()?;
                 o.d.bd()?;
                 o.d.bd()?;
                 let text = o.tv()?;
-                let _ls_style = o.d.bs()?;
+                let ls_style = o.d.bs()?;
                 let ls = o.d.bd()?;
+                o.d.b()?;
+                let mut background = None;
+                if ver >= Ver::R2004 {
+                    let fill = o.d.bl()?;
+                    if fill & 1 != 0 || (ver >= Ver::R2018 && fill & 16 != 0) {
+                        let scale = o.d.bd()?;
+                        let color = o.cmc()?;
+                        o.d.bl()?; // transparency
+                        background = Some((fill, scale, color));
+                    }
+                }
                 obj.pt(10, ins);
                 obj.f(40, th);
                 obj.f(41, w);
                 obj.i(71, att as i64);
                 obj.f(44, ls);
+                obj.i(72, dir as i64);
+                obj.i(73, ls_style as i64);
+                if let Some((fill, scale, color)) = background {
+                    obj.i(90, fill as i64);
+                    obj.f(45, scale);
+                    obj.i(63, color.index as i64);
+                    if let Some(rgb) = color.rgb {
+                        obj.i(421, rgb as i64);
+                    }
+                }
                 obj.pt(11, xdir);
                 obj.extrusion(ext);
                 // Long texts are split in 250-character chunks (codes 3, then 1).
@@ -1304,7 +1326,7 @@ impl<'a> Decoder<'a> {
                     }
                 }
                 obj.i(90, np as i64);
-                obj.i(70, if flag & 512 != 0 { 1 } else { 0 });
+                obj.i(70, if flag & 512 != 0 { 1 } else { 0 } | if flag & 256 != 0 { 128 } else { 0 });
                 if cw != 0.0 {
                     obj.f(43, cw);
                 }

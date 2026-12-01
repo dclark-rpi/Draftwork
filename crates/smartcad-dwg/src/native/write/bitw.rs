@@ -291,6 +291,12 @@ impl BitW {
 
     /// CMC: colour index (R2000), or index 0, the colour as RGB with its kind in
     /// the high byte, and no names (R2004).
+    pub fn cmc_rgb(&mut self, rgb: u32) {
+        self.bs(0);
+        self.bl((0xC200_0000 | (rgb & 0xFF_FFFF)) as i32);
+        self.rc(0);
+    }
+
     pub fn cmc(&mut self, index: i16) {
         if !r2004() {
             self.bs(index);

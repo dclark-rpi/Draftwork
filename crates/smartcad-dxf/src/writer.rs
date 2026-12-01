@@ -1001,7 +1001,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
             let h = entity_head(w, "LWPOLYLINE", e, owner);
             w.pair(100, "AcDbPolyline");
             w.pair(90, pl.vertices.len());
-            w.pair(70, if pl.closed { 1 } else { 0 });
+            w.pair(70, if pl.closed { 1 } else { 0 } | if e.plinegen { 128 } else { 0 });
             let first = pl.vertices.first().map(|v| v.start_width).unwrap_or(0.0);
             let constant = pl.vertices.iter().all(|v| v.start_width == first && v.end_width == first);
             if constant {
@@ -1056,7 +1056,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
             w.f(40, m.height);
             w.f(41, m.width);
             w.pair(71, m.attachment);
-            w.pair(72, 1);
+            w.pair(72, m.direction);
             // Long text: 250-character chunks with code 3, the last one with code 1.
             let enc = encode_text(&m.value);
             let chars: Vec<char> = enc.chars().collect();
@@ -1069,8 +1069,21 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
             }
             w.s(7, &m.style);
             w.pt(11, Point2::from_angle(m.rotation));
-            w.pair(73, 1);
+            w.pair(73, m.spacing_style);
             w.f(44, m.line_spacing);
+            if let Some(bg) = &m.background {
+                w.pair(90, if bg.color.is_some() { 1 } else { 3 });
+                match bg.color {
+                    Some(Color::Aci(a)) => w.pair(63, a),
+                    Some(Color::True(rgb)) => {
+                        w.pair(63, smartcad_core::color::rgb_to_nearest_aci(rgb));
+                        w.pair(421, rgb.to_u32());
+                    }
+                    _ => w.pair(63, 256),
+                }
+                w.f(45, bg.scale);
+                w.pair(441, 0);
+            }
         }
         EntityKind::Leader(l) => write_leader(w, e, l, owner),
         EntityKind::Image(im) => write_image(w, e, im, owner),
