@@ -34,6 +34,8 @@ pub struct ImportReport {
     /// Handles of the objects in groups, of the associative dimensions and of what they
     /// follow, and the objects read from them.
     pub group_members: HashMap<String, Option<smartcad_core::EntityId>>,
+    /// Names of the table entries and of the multileader styles, by handle.
+    pub names: HashMap<String, String>,
     /// Vertices of LWPOLYLINEs given apart from the text, by handle.
     pub vertices: HashMap<String, Vec<PolyVertex>>,
 }
@@ -97,6 +99,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         .filter(|r| r.kind == "LAYER")
         .filter_map(|r| Some((r.s(5)?.trim().to_uppercase(), decode_unicode_escapes(&r.s(2)?))))
         .collect();
+    let mleader_styles = mleader_styles(&pairs, &mut report);
     let groups = read_groups(&pairs);
     let assocs = read_associations(&pairs);
     report.group_members = groups
@@ -154,6 +157,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     let graphs = pairs.iter().filter(|p| p.code == 0 && p.value.trim() == "ACAD_EVALUATION_GRAPH").count();
     report.add_converted("dynamic blocks", graphs);
     leader_sizes(&mut doc);
+    doc.mleader_styles = mleader_styles;
     let mut kept = vec![];
     for (mut g, members) in groups {
         g.members = members.iter().filter_map(|h| report.group_members.get(h).copied().flatten()).collect();
@@ -244,6 +248,76 @@ fn read_associations(pairs: &[Pair]) -> Vec<Association> {
             Some((dim, count, out))
         })
         .collect()
+}
+
+/// The multileader styles; the names of the table entries and of the styles go to the
+/// report (the multileaders refer to them by handle).
+fn mleader_styles(pairs: &[Pair], report: &mut ImportReport) -> Vec<smartcad_core::mleader::MLeaderStyle> {
+    use smartcad_core::mleader::{MLeaderStyle, Refers, style_refers};
+    let recs = split_records(pairs);
+    if !recs.iter().any(|r| r.kind == "MLEADERSTYLE" || r.kind == "MULTILEADER") {
+        return vec![];
+    }
+    for r in &recs {
+        if matches!(r.kind.as_str(), "STYLE" | "LTYPE" | "BLOCK_RECORD")
+            && let (Some(h), Some(n)) = (r.s(5), r.s(2))
+        {
+            report.names.insert(h.trim().to_uppercase(), decode_unicode_escapes(&n));
+        }
+        if r.kind == "DICTIONARY" {
+            let mut name = None;
+            for p in r.pairs {
+                match p.code {
+                    3 => name = Some(decode_unicode_escapes(&p.value)),
+                    350 | 360 => {
+                        if let Some(n) = name.take() {
+                            report.names.entry(p.value.trim().to_uppercase()).or_insert(n);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let mut out = vec![];
+    for r in recs.iter().filter(|r| r.kind == "MLEADERSTYLE") {
+        let Some(name) = r.s(5).and_then(|h| report.names.get(&h.trim().to_uppercase()).cloned()) else { continue };
+        let Some(start) = r.pairs.iter().position(|p| p.code == 100 && p.value.trim() == "AcDbMLeaderStyle") else { continue };
+        let groups = r.pairs[start + 1..]
+            .iter()
+            .take_while(|p| p.code != 1001)
+            .map(|p| match style_refers(p.code) {
+                Some(Refers::Linetype | Refers::Block | Refers::TextStyle | Refers::MLeaderStyle) => {
+                    (p.code, report.names.get(&p.value.trim().to_uppercase()).cloned().unwrap_or_default())
+                }
+                None => (p.code, decode_unicode_escapes(&p.value)),
+            })
+            .collect();
+        out.push(MLeaderStyle { name, groups });
+    }
+    out
+}
+
+/// The groups of a multileader, to write it back; `None` for those with block labels
+/// (they name entities of a block, which have no names).
+fn mleader_data(rec: &Rec, report: &ImportReport) -> Option<smartcad_core::mleader::MLeaderData> {
+    use smartcad_core::mleader::{MLeaderData, Part};
+    let start = rec.pairs.iter().position(|p| p.code == 100 && p.value.trim() == "AcDbMLeader")?;
+    let mut part = Part::Entity;
+    let mut groups = vec![];
+    for p in rec.pairs[start + 1..].iter().take_while(|p| p.code != 1001) {
+        part = part.next(p.code, &p.value);
+        let value = match part.refers(p.code) {
+            Some(_) => report.names.get(&p.value.trim().to_uppercase()).cloned().unwrap_or_default(),
+            None => decode_unicode_escapes(&p.value),
+        };
+        if part == Part::Entity && p.code == 330 {
+            return None;
+        }
+        groups.push((p.code, value));
+    }
+    // A complete one: the data of the entity follow the context.
+    groups.iter().any(|g| g.0 == 172).then_some(MLeaderData { groups, moved: smartcad_geom::Affine2::IDENTITY })
 }
 
 /// The GROUP objects and the handles of their members; their names are in the
@@ -693,8 +767,15 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
             }
             "VERTEX" | "SEQEND" | "ATTRIB" => continue,
             "MULTILEADER" | "MLEADER" => {
-                report.add_converted("multileaders", 1);
-                read_mleader(rec, report)
+                let data = mleader_data(rec, report);
+                if data.is_none() {
+                    report.add_converted("multileaders", 1);
+                }
+                let mut kind = read_mleader(rec, report);
+                if let Some(EntityKind::Insert(i)) = &mut kind {
+                    i.mleader = data.map(std::sync::Arc::new);
+                }
+                kind
             }
             "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
                 report.add_converted("arc length and jogged dimensions", 1);

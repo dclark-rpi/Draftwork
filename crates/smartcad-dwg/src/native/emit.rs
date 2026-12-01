@@ -120,10 +120,9 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], 
                     out.pair(340, &format!("{l:X}"));
                 }
             } else {
-                if kind == "LAYER" {
-                    // Viewports refer to their frozen layers by handle.
-                    out.pair(5, &format!("{:X}", o.handle));
-                }
+                // Viewports refer to their frozen layers, multileaders to styles and
+                // linetypes, by handle.
+                out.pair(5, &format!("{:X}", o.handle));
                 write_codes(&mut out, o, &name);
             }
         }
@@ -190,10 +189,10 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], 
 
     out.pair(0, "SECTION");
     out.pair(2, "OBJECTS");
-    // The dictionary of the groups holds their names.
-    let group_owners: HashSet<u64> = objs.iter().filter(|o| o.kind == "GROUP").map(|o| o.owner).collect();
+    // The dictionaries of the groups and of the multileader styles hold their names.
+    let group_owners: HashSet<u64> = objs.iter().filter(|o| o.kind == "GROUP" || o.kind == "MLEADERSTYLE").map(|o| o.owner).collect();
     let written = |o: &Obj| match o.kind.as_str() {
-        "LAYOUT" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DIMASSOC" => true,
+        "LAYOUT" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DIMASSOC" | "MLEADERSTYLE" => true,
         "DICTIONARY" => group_owners.contains(&o.handle),
         _ => false,
     };

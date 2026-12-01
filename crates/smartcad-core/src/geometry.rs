@@ -306,6 +306,10 @@ impl EntityKind {
                 }
             }
             EntityKind::Insert(ins) => {
+                if let Some(m) = &mut ins.mleader {
+                    let m = std::sync::Arc::make_mut(m);
+                    m.moved = m.moved.then(t);
+                }
                 ins.insert = t.apply(ins.insert);
                 let phi = t.rotation_angle();
                 if mirror {

@@ -492,11 +492,16 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
         "HATCH" => 78,
         "WIPEOUT" | "IMAGE" => *ctx.classes.get(r.kind.as_str())?,
         "TOLERANCE" => 46,
+        "MULTILEADER" => *ctx.classes.get("MULTILEADER")?,
         "MLINE" => 47,
         _ => return None,
     };
     let mut o = start_eed(typ, handle, &extended);
     entity_common(&mut o, r, ctx);
+    if r.kind == "MULTILEADER" {
+        mleader(&mut o, r);
+        return Some(finish(o));
+    }
     match r.kind.as_str() {
         "TEXT" => {
             text_data(&mut o, r, 73);
@@ -1108,6 +1113,206 @@ fn leader(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     o.d.b(false);
     o.h.h(5, r.h(340));
     o.h.h(5, ctx.dimstyle(&r.s(3)));
+}
+
+/// MULTILEADER (see the decoder): leaders, context, data of the entity.
+fn mleader(o: &mut Obj, r: &Rec) {
+    use smartcad_core::mleader::Part;
+    let body = r.after("AcDbMLeader");
+    let rec = || Rec::default();
+    let (mut ctx, mut ent) = (rec(), rec());
+    // Every leader and its lines.
+    let mut leaders: Vec<(Rec, Vec<Rec>)> = vec![];
+    let mut part = Part::Entity;
+    for (c, v) in &body.pairs {
+        let next = part.next(*c, v);
+        let mark = next != part;
+        if mark {
+            match (part, next) {
+                (Part::Context, Part::Leader) => leaders.push((rec(), vec![])),
+                (Part::Leader, Part::Line) => {
+                    if let Some(l) = leaders.last_mut() {
+                        l.1.push(rec());
+                    }
+                }
+                _ => {}
+            }
+            part = next;
+            continue;
+        }
+        let target = match part {
+            Part::Context => &mut ctx,
+            Part::Entity => &mut ent,
+            Part::Leader => match leaders.last_mut() {
+                Some(l) => &mut l.0,
+                None => continue,
+            },
+            Part::Line => match leaders.last_mut().and_then(|l| l.1.last_mut()) {
+                Some(l) => l,
+                None => continue,
+            },
+        };
+        target.pairs.push((*c, v.clone()));
+    }
+    let bylayer = -1073741824i64;
+    if r2010() {
+        o.d.bs(2);
+    }
+    o.d.bl(leaders.len() as i32);
+    for (l, lines) in &leaders {
+        let (last, dogleg) = (l.i(290, 0) != 0, l.i(291, 0) != 0);
+        o.d.b(last);
+        o.d.b(dogleg);
+        if last {
+            o.d.bd3(l.pt(10));
+        }
+        if dogleg {
+            o.d.bd3(l.pt(11));
+        }
+        let (a, b) = (points(l, 12), points(l, 13));
+        o.d.bl(a.len().min(b.len()) as i32);
+        for (p, q) in a.iter().zip(&b) {
+            o.d.bd3(*p);
+            o.d.bd3(*q);
+        }
+        o.d.bl(l.i(90, 0) as i32);
+        o.d.bd(l.f(40, 0.0));
+        o.d.bl(lines.len() as i32);
+        for k in lines {
+            let pts = points(k, 10);
+            o.d.bl(pts.len() as i32);
+            for p in &pts {
+                o.d.bd3(*p);
+            }
+            let (a, b) = (points(k, 11), points(k, 12));
+            o.d.bl(a.len().min(b.len()) as i32);
+            for (p, q) in a.iter().zip(&b) {
+                o.d.bd3(*p);
+                o.d.bd3(*q);
+            }
+            o.d.bl(k.i(91, 0) as i32);
+            if r2010() {
+                o.d.bs(k.i(170, 1) as i16);
+                o.d.cmc_raw(k.i(92, -1056964608));
+                o.h.h(5, k.h(340));
+                o.d.bl(k.i(171, -2) as i32);
+                o.d.bd(k.f(40, 0.0));
+                o.h.h(5, k.h(341));
+                o.d.bl(k.i(93, 0) as i32);
+            }
+        }
+        if r2010() {
+            o.d.bs(l.i(271, 0) as i16);
+        }
+    }
+    o.d.bd(ctx.f(40, 1.0));
+    o.d.bd3(ctx.pt(10));
+    o.d.bd(ctx.f(41, 2.5));
+    o.d.bd(ctx.f(140, 0.0));
+    o.d.bd(ctx.f(145, 0.0));
+    for code in 174..178 {
+        o.d.bs(ctx.i(code, 0) as i16);
+    }
+    let text = ctx.i(290, 0) != 0;
+    o.d.b(text);
+    if text {
+        o.d.t(&ctx.s(304));
+        o.d.bd3(ctx.pt(11));
+        o.h.h(5, ctx.h(340));
+        o.d.bd3(ctx.pt(12));
+        o.d.bd3(ctx.pt_or(13, [1.0, 0.0, 0.0]));
+        for (code, default) in [(42, 0.0), (43, 0.0), (44, 0.0), (45, 1.0)] {
+            o.d.bd(ctx.f(code, default));
+        }
+        o.d.bs(ctx.i(170, 1) as i16);
+        o.d.cmc_raw(ctx.i(90, bylayer));
+        o.d.bs(ctx.i(171, 1) as i16);
+        o.d.bs(ctx.i(172, 5) as i16);
+        o.d.cmc_raw(ctx.i(91, bylayer));
+        o.d.bd(ctx.f(141, 0.0));
+        o.d.bl(ctx.i(92, 0) as i32);
+        o.d.b(ctx.i(291, 0) != 0);
+        o.d.b(ctx.i(292, 0) != 0);
+        o.d.bs(ctx.i(173, 0) as i16);
+        o.d.b(ctx.i(293, 0) != 0);
+        o.d.bd(ctx.f(142, 0.0));
+        o.d.bd(ctx.f(143, 0.0));
+        o.d.b(ctx.i(294, 0) != 0);
+        let heights: Vec<f64> = ctx.all(144).filter_map(|v| v.trim().parse().ok()).collect();
+        o.d.bl(heights.len() as i32);
+        for h in heights {
+            o.d.bd(h);
+        }
+        o.d.b(ctx.i(295, 0) != 0);
+        o.d.b(ctx.i(296, 0) != 0);
+    } else {
+        let block = ctx.i(296, 0) != 0;
+        o.d.b(block);
+        if block {
+            o.h.h(4, ctx.h(341));
+            o.d.bd3(ctx.pt_or(14, [0.0, 0.0, 1.0]));
+            o.d.bd3(ctx.pt(15));
+            o.d.bd3(ctx.pt_or(16, [1.0, 1.0, 1.0]));
+            o.d.bd(ctx.f(46, 0.0));
+            o.d.cmc_raw(ctx.i(93, bylayer));
+            let m: Vec<f64> = ctx.all(47).filter_map(|v| v.trim().parse().ok()).collect();
+            for k in 0..16 {
+                o.d.bd(m.get(k).copied().unwrap_or(if k % 5 == 0 { 1.0 } else { 0.0 }));
+            }
+        }
+    }
+    o.d.bd3(ctx.pt(110));
+    o.d.bd3(ctx.pt_or(111, [1.0, 0.0, 0.0]));
+    o.d.bd3(ctx.pt_or(112, [0.0, 1.0, 0.0]));
+    o.d.b(ctx.i(297, 0) != 0);
+    if r2010() {
+        o.d.bs(ctx.i(272, 9) as i16);
+        o.d.bs(ctx.i(273, 9) as i16);
+    }
+    for code in [340, 341, 342, 343, 344] {
+        o.h.h(5, ent.h(code));
+    }
+    o.d.bl(ent.i(90, 0) as i32);
+    o.d.bs(ent.i(170, 1) as i16);
+    o.d.cmc_raw(ent.i(91, bylayer));
+    o.d.bl(ent.i(171, -2) as i32);
+    o.d.b(ent.i(290, 1) != 0);
+    o.d.b(ent.i(291, 1) != 0);
+    o.d.bd(ent.f(41, 0.0));
+    o.d.bd(ent.f(42, 0.0));
+    o.d.bs(ent.i(172, 2) as i16);
+    o.d.bs(ent.i(173, 1) as i16);
+    o.d.bs(ent.i(95, 1) as i16);
+    o.d.bs(ent.i(174, 1) as i16);
+    o.d.bs(ent.i(175, 0) as i16);
+    o.d.cmc_raw(ent.i(92, bylayer));
+    o.d.b(ent.i(292, 0) != 0);
+    o.d.cmc_raw(ent.i(93, bylayer));
+    o.d.bd3(ent.pt_or(10, [1.0, 1.0, 1.0]));
+    o.d.bd(ent.f(43, 0.0));
+    o.d.bs(ent.i(176, 0) as i16);
+    o.d.b(ent.i(293, 0) != 0);
+    if !r2010() {
+        let list: Vec<(i64, u64)> = ent.all(94).filter_map(|v| v.trim().parse().ok()).zip(ent.all(345).map(|v| u64::from_str_radix(v.trim(), 16).unwrap_or(0))).collect();
+        o.d.bl(list.len() as i32);
+        for (b, h) in list {
+            o.d.b(b != 0);
+            o.h.h(5, h);
+        }
+    }
+    o.d.bl(0); // no block labels
+    o.d.b(ent.i(294, 0) != 0);
+    o.d.bs(ent.i(178, 0) as i16);
+    o.d.bs(ent.i(179, 1) as i16);
+    o.d.bd(ent.f(45, 1.0));
+    if r2010() {
+        o.d.bs(ent.i(271, 0) as i16);
+        o.d.bs(ent.i(272, 9) as i16);
+        o.d.bs(ent.i(273, 9) as i16);
+    }
+    if r2013() {
+        o.d.b(ent.i(295, 0) != 0);
+    }
 }
 
 fn viewport(o: &mut Obj, r: &Rec) {

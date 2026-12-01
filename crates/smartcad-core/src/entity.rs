@@ -464,6 +464,8 @@ pub struct Insert {
     pub row_spacing: f64,
     /// Attributes (ATTRIB) already placed in world coordinates.
     pub attributes: Vec<Attribute>,
+    /// The multileader this insert shows.
+    pub mleader: Option<std::sync::Arc<crate::mleader::MLeaderData>>,
 }
 
 impl Insert {
@@ -478,6 +480,7 @@ impl Insert {
             column_spacing: 0.0,
             row_spacing: 0.0,
             attributes: vec![],
+            mleader: None,
         }
     }
 

@@ -37,10 +37,10 @@ fn not(s: &[u8; 16]) -> [u8; 16] {
 }
 
 /// Entity types with an encoder (see [`enc::entity`]).
-const ENTITY_KINDS: [&str; 25] = [
+const ENTITY_KINDS: [&str; 26] = [
     "TEXT", "ATTRIB", "ATTDEF", "INSERT", "ARC", "CIRCLE", "LINE", "DIMENSION", "POINT", "SOLID", "VIEWPORT",
     "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "IMAGE", "MLINE", "TOLERANCE",
-    "SEQEND", "BLOCK",
+    "SEQEND", "BLOCK", "MULTILEADER",
 ];
 
 /// Writes the document as an AutoCAD 2000 DWG.
@@ -403,6 +403,7 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
             ("LAYOUT", Some(c)) => tables::layout(r, c),
             ("IMAGEDEF", Some(c)) => tables::imagedef(r, c),
             ("GROUP", _) => tables::group(r),
+            ("MLEADERSTYLE", Some(c)) => tables::mleader_style(r, c),
             ("DIMASSOC", Some(c)) => tables::dimassoc(r, c),
             ("MLINESTYLE", _) => tables::mlinestyle(r, &ctx),
             ("IMAGEDEF_REACTOR", Some(c)) => tables::imagedef_reactor(r, c),

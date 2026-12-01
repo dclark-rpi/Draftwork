@@ -159,6 +159,7 @@ pub struct Document {
     pub linetypes: Table<Linetype>,
     pub text_styles: Table<TextStyle>,
     pub dim_styles: Table<crate::dimension::DimStyle>,
+    pub mleader_styles: Vec<crate::mleader::MLeaderStyle>,
     /// Paper space layouts (tabs), in tab order.
     pub layouts: Vec<crate::entity::Layout>,
     /// Blocks and entities are shared: a copy of the document for a background
@@ -210,6 +211,7 @@ impl Document {
             linetypes,
             text_styles,
             dim_styles,
+            mleader_styles: vec![],
             layouts: vec![],
             blocks: IndexMap::new(),
             groups: vec![],
@@ -277,6 +279,7 @@ impl Document {
             linetypes: self.linetypes.clone(),
             text_styles: self.text_styles.clone(),
             dim_styles: self.dim_styles.clone(),
+            mleader_styles: vec![],
             layouts: self.layouts.clone(),
             blocks: self.blocks.clone(),
             groups: vec![],

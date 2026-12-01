@@ -175,19 +175,22 @@ Ordered by priority: first what protects the user's files, then what an AutoCAD 
 looks for every day, what drawings from other offices need, output, files, interface
 and automation.
 
-0. **No data loss** ⏳
-   1. A warning, as for the objects that are not read, before overwriting a file with
-      objects that change when saved: MULTILEADER (become blocks), merged cells and
-      styles of tables, arc length and jogged dimensions (become blocks), dynamic
-      blocks (lose their dynamic part).
-   2. Checks left behind: AUDIT of the local drawings with associative dimensions
-      after the last change of their reader; RAW_N16 after the changes to references,
-      dimensions and associations; MSPACE with layers frozen in viewports; Windows
-      printers; groups, references, dimensions and associations tried on screen; the
-      text of radius and diameter dimensions after AutoCAD draws them again.
-   3. MULTILEADER written as such (read as data, not as a block).
+0. **No data loss** 🚧
+   1. ✅ Warning before overwriting a file with objects that change when saved: tables,
+      arc length and jogged dimensions, dynamic blocks, 3D objects, multileaders with
+      block labels.
+   2. ✅ Every sample drawing of AutoCAD 2022 (96) and the local ones read, written and
+      audited; compared field by field with their originals, also through AutoCAD's
+      own DXF: fixed hatch patterns, leaders, properties of attributes, elevations,
+      text backgrounds, by-layer lineweights, linetype generation, orphan names of
+      references. To be checked by hand: MSPACE with layers frozen in viewports,
+      Windows printers, what was done last on screen.
+   3. ✅ MULTILEADER and its styles kept as they are (also when moved, rotated and
+      scaled), in DXF and DWG 2000 to 2018. Missing: those with block labels, editing
+      their text and leaders, their own style when created (MLEADER makes a LEADER).
    4. Objects that are not edited kept as they are in DWG and DXF: regions, 3D solids,
-      OLE objects, other programs' objects.
+      OLE objects, other programs' objects; extended data of other programs, MTEXT
+      columns, flags of attributes, annotative scales, hatch associativity.
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
    DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines),
@@ -218,15 +221,14 @@ and automation.
    dimension is (reported when the file is opened, lost when saving); per-dimension
    unit overrides and stacked fractions; text alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).
 5. **Blocks**, in this order:
-   1. Double click on a block, as AutoCAD: block editor, or attribute editor when it
-      has attributes (today only texts react).
-   2. A warning when a file has dynamic blocks, before it is overwritten (today their
-      dynamic part is lost without notice).
-   3. Blocks palette, docked: blocks of the drawing, recent ones and libraries from
-      other drawings, with drag and drop, edit, rename and count of the references.
+   1. ✅ Double click on a block, as AutoCAD: block editor, or attribute editor when it
+      has attributes.
+   2. ✅ A warning when a file has dynamic blocks, before it is overwritten.
+   3. ✅ Blocks palette (BLOCKSPALETTE): blocks of the drawing, recent ones and libraries
+      from other drawings, with drag and drop, edit, rename and count of the references.
    4. REFEDIT: a block edited in place, with the rest of the drawing in sight.
-   5. Dynamic blocks, first phase: kept when saving, visibility states (a sample
-      drawing with dynamic blocks is needed: none of the test drawings has any).
+   5. Dynamic blocks, first phase: kept when saving, visibility states (the samples of
+      AutoCAD, in Sample\Dynamic Blocks, are there to test them).
    6. Dynamic blocks, second phase: stretch, rotation and flip grips, lookup tables;
       then creating them in the block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also

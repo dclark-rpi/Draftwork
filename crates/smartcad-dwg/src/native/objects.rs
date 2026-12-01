@@ -388,6 +388,25 @@ pub fn lineweight(idx: u8) -> i64 {
     }
 }
 
+/// The values of a MLEADERSTYLE in their order: DXF code and kind (S short, L long,
+/// D double, B bit, T text, C color, H handle).
+pub const MLEADER_STYLE: &[(i32, char)] = &[
+    (170, 'S'), (171, 'S'), (172, 'S'), (90, 'L'), (40, 'D'), (41, 'D'), (173, 'S'), (91, 'C'), (340, 'H'), (92, 'L'), (290, 'B'), (42, 'D'), (291, 'B'), (43, 'D'), (3, 'T'),
+    (341, 'H'), (44, 'D'), (300, 'T'), (342, 'H'), (174, 'S'), (178, 'S'), (175, 'S'), (176, 'S'), (93, 'C'), (45, 'D'), (292, 'B'), (297, 'B'), (46, 'D'), (343, 'H'), (94, 'C'),
+    (47, 'D'), (49, 'D'), (140, 'D'), (293, 'B'), (141, 'D'), (294, 'B'), (177, 'S'), (142, 'D'), (295, 'B'), (296, 'B'), (143, 'D'),
+];
+
+/// A color as the long integer of the multileaders.
+fn raw_color(c: &super::bits::DwgColor) -> i64 {
+    let v: u32 = match (c.rgb, c.index) {
+        (Some(rgb), _) => 0xC200_0000 | rgb & 0xFF_FFFF,
+        (None, 256) => 0xC000_0000,
+        (None, 0) => 0xC100_0000,
+        (None, i) => 0xC300_0000 | (i.clamp(1, 255) as u32),
+    };
+    v as i32 as i64
+}
+
 /// Decoding context shared by all objects.
 pub struct Decoder<'a> {
     pub ver: Ver,
@@ -551,13 +570,14 @@ impl<'a> Decoder<'a> {
                 Some("WIPEOUT") => "WIPEOUT",
                 Some("IMAGEDEF") => "IMAGEDEF",
                 Some("DIMASSOC") => "DIMASSOC",
+                Some("MLEADERSTYLE") => "MLEADERSTYLE",
                 _ => return Ok(None),
             },
             _ => return Ok(None),
         };
         let is_entity = !matches!(
             kind,
-            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DICTIONARY" | "DIMASSOC"
+            "BLOCK_CONTROL" | "BLOCK_HEADER" | "LAYER" | "STYLE" | "LTYPE" | "DIMSTYLE" | "LAYOUT" | "APPID" | "IMAGEDEF" | "MLINESTYLE" | "GROUP" | "DICTIONARY" | "DIMASSOC" | "MLEADERSTYLE"
         );
         let mut obj = Obj {
             handle,
@@ -709,163 +729,195 @@ impl<'a> Decoder<'a> {
     }
 
     /// MULTILEADER (ODA 20.4.86): the leaders and the text of its annotation
-    /// context, written as the DXF CONTEXT_DATA groups the DXF reader draws. The
-    /// entity's own handles precede the common entity handles.
+    /// context, written as the DXF CONTEXT_DATA groups the DXF reader draws.
     fn mleader(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
         let ver = self.ver;
         let count = |n: i32| -> R<usize> { if (0..5000).contains(&n) { Ok(n as usize) } else { Err(Eof) } };
+        let pt = |v: &mut Vec<(i32, V)>, code: i32, p: [f64; 3]| v.extend([(code, V::F(p[0])), (code + 10, V::F(p[1])), (code + 20, V::F(p[2]))]);
+        let int = |n: i64| V::I(n);
         if ver >= Ver::R2010 {
             o.d.bs()?; // class version
         }
-        let mut handles = 0usize;
-        // Leaders.
+        // The common handles come first, then those met in the data.
+        self.entity_handles(o, obj, c)?;
         let mut leaders: Vec<(i32, V)> = vec![];
         for _ in 0..count(o.d.bl()?)? {
             leaders.push((302, V::S("LEADER{".into())));
             let has_last = o.d.b()?;
             let has_dogleg = o.d.b()?;
+            leaders.extend([(290, int(has_last as i64)), (291, int(has_dogleg as i64))]);
             if has_last {
-                let p = o.d.bd3()?;
-                leaders.extend([(10, V::F(p[0])), (20, V::F(p[1])), (30, V::F(p[2]))]);
+                pt(&mut leaders, 10, o.d.bd3()?);
             }
             if has_dogleg {
-                let v = o.d.bd3()?;
-                leaders.extend([(11, V::F(v[0])), (21, V::F(v[1])), (31, V::F(v[2]))]);
+                pt(&mut leaders, 11, o.d.bd3()?);
             }
             for _ in 0..count(o.d.bl()?)? {
-                o.d.bd3()?;
-                o.d.bd3()?;
+                pt(&mut leaders, 12, o.d.bd3()?);
+                pt(&mut leaders, 13, o.d.bd3()?);
             }
-            o.d.bl()?; // branch index
-            let dogleg = o.d.bd()?;
-            leaders.push((40, V::F(dogleg)));
+            leaders.push((90, int(o.d.bl()? as i64)));
+            leaders.push((40, V::F(o.d.bd()?)));
             for _ in 0..count(o.d.bl()?)? {
                 leaders.push((304, V::S("LEADER_LINE{".into())));
                 for _ in 0..count(o.d.bl()?)? {
-                    let p = o.d.bd3()?;
-                    leaders.extend([(10, V::F(p[0])), (20, V::F(p[1])), (30, V::F(p[2]))]);
+                    pt(&mut leaders, 10, o.d.bd3()?);
                 }
                 for _ in 0..count(o.d.bl()?)? {
-                    o.d.bd3()?;
-                    o.d.bd3()?;
+                    pt(&mut leaders, 11, o.d.bd3()?);
+                    pt(&mut leaders, 12, o.d.bd3()?);
                 }
-                o.d.bl()?; // line index
+                leaders.push((91, int(o.d.bl()? as i64)));
                 if ver >= Ver::R2010 {
-                    o.d.bs()?;
-                    o.cmc()?;
-                    handles += 1; // linetype
-                    o.d.bl()?;
-                    o.d.bd()?;
-                    handles += 1; // arrowhead
-                    o.d.bl()?;
+                    leaders.push((170, int(o.d.bs()? as i64)));
+                    let color = o.cmc()?;
+                    leaders.push((92, int(raw_color(&color))));
+                    leaders.push((340, V::H(o.href()?)));
+                    leaders.push((171, int(o.d.bl()? as i64)));
+                    leaders.push((40, V::F(o.d.bd()?)));
+                    leaders.push((341, V::H(o.href()?)));
+                    leaders.push((93, int(o.d.bl()? as i64)));
                 }
                 leaders.push((305, V::S("}".into())));
             }
             if ver >= Ver::R2010 {
-                o.d.bs()?;
+                leaders.push((271, int(o.d.bs()? as i64)));
             }
             leaders.push((303, V::S("}".into())));
         }
         // Context data.
+        obj.s(100, "AcDbMLeader".into());
+        obj.i(270, 2);
         obj.s(300, "CONTEXT_DATA{".into());
         obj.f(40, o.d.bd()?);
-        o.d.bd3()?; // content base
+        obj.pt(10, o.d.bd3()?);
         obj.f(41, o.d.bd()?);
         obj.f(140, o.d.bd()?);
-        o.d.bd()?; // landing gap
-        for _ in 0..4 {
-            o.d.bs()?;
+        obj.f(145, o.d.bd()?);
+        for code in 174..178 {
+            obj.i(code, o.d.bs()? as i64);
         }
-        if o.d.b()? {
-            let text = o.tv()?;
-            o.d.bd3()?; // normal
-            handles += 1; // text style
-            let loc = o.d.bd3()?;
-            obj.s(304, text);
-            obj.pt(12, loc);
-            o.d.bd3()?; // direction
-            for _ in 0..4 {
-                o.d.bd()?; // rotation, width, height, line spacing
+        let text = o.d.b()?;
+        obj.i(290, text as i64);
+        if text {
+            let t = o.tv()?;
+            obj.s(304, t);
+            obj.pt(11, o.d.bd3()?);
+            let h = o.href()?;
+            obj.push(340, V::H(h));
+            obj.pt(12, o.d.bd3()?);
+            obj.pt(13, o.d.bd3()?);
+            for code in [42, 43, 44, 45] {
+                obj.f(code, o.d.bd()?);
             }
-            o.d.bs()?;
-            o.cmc()?;
-            o.d.bs()?;
-            o.d.bs()?;
-            o.cmc()?;
-            o.d.bd()?;
-            o.d.bl()?;
-            o.d.b()?;
-            o.d.b()?;
-            o.d.bs()?;
-            o.d.b()?;
-            o.d.bd()?;
-            o.d.bd()?;
-            o.d.b()?;
+            obj.i(170, o.d.bs()? as i64);
+            let color = o.cmc()?;
+            obj.i(90, raw_color(&color));
+            obj.i(171, o.d.bs()? as i64);
+            obj.i(172, o.d.bs()? as i64);
+            let color = o.cmc()?;
+            obj.i(91, raw_color(&color));
+            obj.f(141, o.d.bd()?);
+            obj.i(92, o.d.bl()? as i64);
+            obj.i(291, o.d.b()? as i64);
+            obj.i(292, o.d.b()? as i64);
+            obj.i(173, o.d.bs()? as i64);
+            obj.i(293, o.d.b()? as i64);
+            obj.f(142, o.d.bd()?);
+            obj.f(143, o.d.bd()?);
+            obj.i(294, o.d.b()? as i64);
             for _ in 0..count(o.d.bl()?)? {
-                o.d.bd()?;
+                obj.f(144, o.d.bd()?);
             }
-            o.d.b()?;
-            o.d.b()?;
-        } else if o.d.b()? {
-            handles += 1; // block
-            o.d.bd3()?;
-            o.d.bd3()?;
-            o.d.bd3()?;
-            o.d.bd()?;
-            o.cmc()?;
-            for _ in 0..16 {
-                o.d.bd()?;
+            obj.i(295, o.d.b()? as i64);
+            obj.i(296, o.d.b()? as i64);
+        } else {
+            let block = o.d.b()?;
+            obj.i(296, block as i64);
+            if block {
+                let h = o.href()?;
+                obj.push(341, V::H(h));
+                obj.pt(14, o.d.bd3()?);
+                obj.pt(15, o.d.bd3()?);
+                obj.pt(16, o.d.bd3()?);
+                obj.f(46, o.d.bd()?);
+                let color = o.cmc()?;
+                obj.i(93, raw_color(&color));
+                for _ in 0..16 {
+                    obj.f(47, o.d.bd()?);
+                }
             }
         }
-        o.d.bd3()?; // base
-        o.d.bd3()?; // base direction
-        o.d.bd3()?; // base vertical
-        o.d.b()?; // normal reversed
-        if ver >= Ver::R2010 {
-            o.d.bs()?; // text top attachment
-            o.d.bs()?; // text bottom attachment
-        }
+        obj.pt(110, o.d.bd3()?);
+        obj.pt(111, o.d.bd3()?);
+        obj.pt(112, o.d.bd3()?);
+        obj.i(297, o.d.b()? as i64);
+        let attach = if ver >= Ver::R2010 { Some((o.d.bs()?, o.d.bs()?)) } else { None };
         obj.codes.extend(leaders);
-        obj.s(301, "}".into());
-        // The specific handles: those of the context, then mleader style, line
-        // linetype, arrowhead, text style and block style of the entity.
-        for _ in 0..handles + 5 {
-            o.href()?;
+        if let Some((top, bottom)) = attach {
+            obj.i(272, top as i64);
+            obj.i(273, bottom as i64);
         }
-        // The data up to the arrowheads and block labels, which own handles too.
-        o.d.bl()?; // override flags
-        o.d.bs()?;
-        o.cmc()?;
-        o.d.bl()?;
-        o.d.b()?;
-        o.d.b()?;
-        o.d.bd()?;
-        o.d.bd()?;
-        o.d.bs()?;
-        o.d.bs()?;
-        o.d.bs()?;
-        o.d.bs()?;
-        o.d.bs()?;
-        o.cmc()?;
-        o.d.b()?;
-        o.cmc()?;
-        o.d.bd3()?;
-        o.d.bd()?;
-        o.d.bs()?;
-        o.d.b()?;
+        obj.s(301, "}".into());
+        // The data of the entity: multileader style, line linetype, arrowhead, text
+        // style and block, in the order of the handles.
+        let handles = [o.href()?, o.href()?, o.href()?, o.href()?, o.href()?];
+        obj.push(340, V::H(handles[0]));
+        obj.i(90, o.d.bl()? as i64);
+        obj.i(170, o.d.bs()? as i64);
+        let color = o.cmc()?;
+        obj.i(91, raw_color(&color));
+        obj.push(341, V::H(handles[1]));
+        obj.i(171, o.d.bl()? as i64);
+        obj.i(290, o.d.b()? as i64);
+        obj.i(291, o.d.b()? as i64);
+        obj.f(41, o.d.bd()?);
+        obj.push(342, V::H(handles[2]));
+        obj.f(42, o.d.bd()?);
+        obj.i(172, o.d.bs()? as i64);
+        obj.push(343, V::H(handles[3]));
+        obj.i(173, o.d.bs()? as i64);
+        obj.i(95, o.d.bs()? as i64);
+        obj.i(174, o.d.bs()? as i64);
+        obj.i(175, o.d.bs()? as i64);
+        let color = o.cmc()?;
+        obj.i(92, raw_color(&color));
+        obj.i(292, o.d.b()? as i64);
+        obj.push(344, V::H(handles[4]));
+        let color = o.cmc()?;
+        obj.i(93, raw_color(&color));
+        obj.pt(10, o.d.bd3()?);
+        obj.f(43, o.d.bd()?);
+        obj.i(176, o.d.bs()? as i64);
+        obj.i(293, o.d.b()? as i64);
         if ver <= Ver::R2007 {
             for _ in 0..count(o.d.bl()?)? {
-                o.d.b()?;
-                o.href()?;
+                obj.i(94, o.d.b()? as i64);
+                let h = o.href()?;
+                obj.push(345, V::H(h));
             }
         }
         for _ in 0..count(o.d.bl()?)? {
-            o.href()?;
-            o.tv()?;
-            o.d.bs()?;
-            o.d.bd()?;
+            let h = o.href()?;
+            obj.push(330, V::H(h));
+            let t = o.tv()?;
+            obj.i(177, o.d.bs()? as i64);
+            obj.f(44, o.d.bd()?);
+            obj.s(302, t);
         }
-        self.entity_handles(o, obj, c)
+        obj.i(294, o.d.b()? as i64);
+        obj.i(178, o.d.bs()? as i64);
+        obj.i(179, o.d.bs()? as i64);
+        obj.f(45, o.d.bd()?);
+        if ver >= Ver::R2010 {
+            for code in [271, 272, 273] {
+                obj.i(code, o.d.bs()? as i64);
+            }
+        }
+        if ver >= Ver::R2013 {
+            obj.i(295, o.d.b()? as i64);
+        }
+        Ok(())
     }
 
     fn entity(&self, o: &mut O, obj: &mut Obj, typ: u16, c: &EntCommon) -> R<()> {
@@ -1984,6 +2036,41 @@ impl<'a> Decoder<'a> {
                 for _ in 0..n {
                     let h = o.href()?;
                     obj.push(340, V::H(h));
+                }
+            }
+            "MLEADERSTYLE" => {
+                if ver >= Ver::R2010 {
+                    o.d.bs()?; // class version
+                }
+                obj.s(100, "AcDbMLeaderStyle".into());
+                obj.i(179, 2);
+                for (code, kind) in MLEADER_STYLE {
+                    match kind {
+                        'S' => obj.i(*code, o.d.bs()? as i64),
+                        'L' => obj.i(*code, o.d.bl()? as i64),
+                        'D' => obj.f(*code, o.d.bd()?),
+                        'B' => obj.i(*code, o.d.b()? as i64),
+                        'T' => {
+                            let t = o.tv()?;
+                            obj.s(*code, t);
+                        }
+                        'C' => {
+                            let c = o.cmc()?;
+                            obj.i(*code, raw_color(&c));
+                        }
+                        _ => {
+                            let h = o.href()?;
+                            obj.push(*code, V::H(h));
+                        }
+                    }
+                }
+                if ver >= Ver::R2010 {
+                    for code in [271, 272, 273] {
+                        obj.i(code, o.d.bs()? as i64);
+                    }
+                }
+                if ver >= Ver::R2013 {
+                    obj.i(298, o.d.b()? as i64);
                 }
             }
             // Associative dimension: the points present (4 bits) and what they follow.

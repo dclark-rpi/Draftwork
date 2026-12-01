@@ -371,6 +371,36 @@ pub fn dimassoc(r: &Rec, typ: u16) -> Vec<u8> {
     finish(o)
 }
 
+/// A multileader style.
+pub fn mleader_style(r: &Rec, typ: u16) -> Vec<u8> {
+    let mut o = start(typ, r.handle());
+    object_common(&mut o, r.owner(), &reactors(r));
+    let b = r.after("AcDbMLeaderStyle");
+    if r2010() {
+        o.d.bs(2);
+    }
+    for (code, kind) in crate::native::objects::MLEADER_STYLE {
+        match kind {
+            'S' => o.d.bs(b.i(*code, 0) as i16),
+            'L' => o.d.bl(b.i(*code, 0) as i32),
+            'D' => o.d.bd(b.f(*code, 0.0)),
+            'B' => o.d.b(b.i(*code, 0) != 0),
+            'T' => o.d.t(&b.s(*code)),
+            'C' => o.d.cmc_raw(b.i(*code, -1056964608)),
+            _ => o.h.h(5, b.h(*code)),
+        }
+    }
+    if r2010() {
+        o.d.bs(b.i(271, 0) as i16);
+        o.d.bs(b.i(272, 9) as i16);
+        o.d.bs(b.i(273, 9) as i16);
+    }
+    if r2013() {
+        o.d.b(b.i(298, 0) != 0);
+    }
+    finish(o)
+}
+
 /// A group (its name is in the dictionary).
 pub fn group(r: &Rec) -> Vec<u8> {
     let mut o = start(72, r.handle());

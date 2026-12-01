@@ -7,6 +7,11 @@ use smartcad_geom::{Point2, ccw_sweep, rad_to_deg};
 use std::fmt::Write as _;
 
 struct W {
+    /// Multileader styles and their handles; handles of the table entries by name.
+    mleader_styles: Vec<(smartcad_core::mleader::MLeaderStyle, u64)>,
+    style_handles: std::collections::HashMap<String, u64>,
+    ltype_handles: std::collections::HashMap<String, u64>,
+    block_handles: std::collections::HashMap<String, u64>,
     /// Z of the object being written, also for its second point.
     z: f64,
     z11: bool,
@@ -45,7 +50,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
+        Self { mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -274,14 +279,23 @@ fn write(doc: &Document, mut w: W) -> W {
         .entities()
         .chain(doc.blocks().flat_map(|b| b.entities.iter()))
         .filter_map(|e| match &e.kind {
-            EntityKind::Insert(i) => Some(i.block.to_uppercase()),
+            // A multileader is not written as an insert.
+            EntityKind::Insert(i) if i.mleader.is_none() => Some(i.block.to_uppercase()),
             EntityKind::Dimension(d) => Some(d.block.to_uppercase()),
+            _ => None,
+        })
+        .collect();
+    let leaders: std::collections::HashSet<String> = doc
+        .entities()
+        .chain(doc.blocks().flat_map(|b| b.entities.iter()))
+        .filter_map(|e| match &e.kind {
+            EntityKind::Insert(i) if i.mleader.is_some() => Some(i.block.to_uppercase()),
             _ => None,
         })
         .collect();
     blocks.retain(|b| {
         let n = b.name.to_uppercase();
-        !(n.starts_with("*T") || n.starts_with("*D")) || used.contains(&n)
+        !(n.starts_with("*T") || n.starts_with("*D") || leaders.contains(&n)) || used.contains(&n)
     });
     let all_tables = doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter())).filter_map(|e| match &e.kind {
         EntityKind::Table(t) => Some(t.clone()),
@@ -323,6 +337,24 @@ fn write(doc: &Document, mut w: W) -> W {
         w.pair(90, 0);
         w.pair(280, 0);
         w.pair(281, 0);
+    }
+    if !leaders.is_empty() || !doc.mleader_styles.is_empty() {
+        for (name, cpp, app, flags, entity) in
+            [("MULTILEADER", "AcDbMLeader", "ACDB_MLEADER_CLASS", 1025, 1), ("MLEADERSTYLE", "AcDbMLeaderStyle", "ACDB_MLEADERSTYLE_CLASS", 4095, 0)]
+        {
+            w.pair(0, "CLASS");
+            w.pair(1, name);
+            w.pair(2, cpp);
+            w.pair(3, app);
+            w.pair(90, flags);
+            w.pair(280, 0);
+            w.pair(281, entity);
+        }
+        let mut styles = doc.mleader_styles.clone();
+        if !styles.iter().any(|s| s.name.eq_ignore_ascii_case("Standard")) {
+            styles.push(smartcad_core::mleader::MLeaderStyle::standard());
+        }
+        w.mleader_styles = styles.into_iter().map(|s| (s, w.next_handle())).collect();
     }
     // Associative dimensions (as written by AutoCAD).
     w.pair(0, "CLASS");
@@ -438,6 +470,11 @@ fn write(doc: &Document, mut w: W) -> W {
         w.pair(3, "ACAD_IMAGE_DICT");
         w.h(350, d);
     }
+    let mleader_dict = (!w.mleader_styles.is_empty()).then(|| w.next_handle());
+    if let Some(d) = mleader_dict {
+        w.pair(3, "ACAD_MLEADERSTYLE");
+        w.h(350, d);
+    }
     let mline_dict = w.next_handle();
     w.pair(3, "ACAD_MLINESTYLE");
     w.h(350, mline_dict);
@@ -446,6 +483,9 @@ fn write(doc: &Document, mut w: W) -> W {
         write_image_objects(&mut w, d);
     }
     write_mline_styles(&mut w, mline_dict);
+    if let Some(d) = mleader_dict {
+        write_mleader_styles(&mut w, d);
+    }
     w.pair(0, "DICTIONARY");
     w.h(5, hd::GROUP_DICT);
     reactors(&mut w, hd::ROOT_DICT);
@@ -653,7 +693,8 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     let lts: Vec<_> = doc.linetypes.iter().collect();
     table_start(w, "LTYPE", hd::LTYPE_TABLE, lts.len());
     for lt in lts {
-        record_start(w, "LTYPE", hd::LTYPE_TABLE, "AcDbLinetypeTableRecord");
+        let lh = record_start(w, "LTYPE", hd::LTYPE_TABLE, "AcDbLinetypeTableRecord");
+        w.ltype_handles.insert(lt.name.to_uppercase(), lh);
         w.s(2, &lt.name);
         w.pair(70, 0);
         w.s(3, &lt.description);
@@ -696,10 +737,12 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     // STYLE
     let styles: Vec<_> = doc.text_styles.iter().collect();
     table_start(w, "STYLE", hd::STYLE_TABLE, styles.len());
+    w.block_handles = block_records.iter().map(|(n, h)| (n.to_uppercase(), *h)).collect();
     let mut style_handles: Vec<(String, u64)> = vec![];
     for s in styles {
         let sh = record_start(w, "STYLE", hd::STYLE_TABLE, "AcDbTextStyleTableRecord");
         style_handles.push((s.name.to_uppercase(), sh));
+        w.style_handles.insert(s.name.to_uppercase(), sh);
         w.s(2, &s.name);
         w.pair(70, 0);
         w.f(40, s.height);
@@ -1106,6 +1149,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
         }
         EntityKind::Table(t) => write_table(w, e, t, owner),
         EntityKind::Spline(s) => write_spline(w, e, s, owner),
+        EntityKind::Insert(Insert { mleader: Some(m), .. }) => write_mleader(w, e, m, owner),
         EntityKind::Insert(ins) => {
             let h = entity_head(w, "INSERT", e, owner);
             w.pair(100, "AcDbBlockReference");
@@ -1513,6 +1557,68 @@ fn write_mline(w: &mut W, e: &Entity, ml: &MLine, owner: u64) {
             w.pair(75, f.len());
             for x in f {
                 w.f(42, *x);
+            }
+        }
+    }
+}
+
+/// The handle a multileader (or its style) writes for a name.
+fn mleader_handle(w: &W, kind: smartcad_core::mleader::Refers, name: &str) -> u64 {
+    use smartcad_core::mleader::Refers;
+    let n = name.to_uppercase();
+    match kind {
+        Refers::TextStyle => w.style_handles.get(&n).or_else(|| w.style_handles.get("STANDARD")).copied().unwrap_or(0),
+        Refers::Linetype => w.ltype_handles.get(&n).or_else(|| w.ltype_handles.get("BYLAYER")).copied().unwrap_or(0),
+        Refers::Block => w.block_handles.get(&n).copied().unwrap_or(0),
+        Refers::MLeaderStyle => {
+            let find = |n: &str| w.mleader_styles.iter().find(|s| s.0.name.eq_ignore_ascii_case(n)).map(|s| s.1);
+            find(name).or_else(|| find("Standard")).unwrap_or(0)
+        }
+    }
+}
+
+fn write_mleader(w: &mut W, e: &Entity, m: &smartcad_core::mleader::MLeaderData, owner: u64) {
+    use smartcad_core::mleader::Part;
+    entity_head(w, "MULTILEADER", e, owner);
+    w.pair(100, "AcDbMLeader");
+    let mut part = Part::Entity;
+    for (code, value) in m.placed() {
+        part = part.next(code, &value);
+        match part.refers(code) {
+            Some(kind) => {
+                let h = mleader_handle(w, kind, &value);
+                w.h(code, h);
+            }
+            None => w.s(code, &value),
+        }
+    }
+}
+
+fn write_mleader_styles(w: &mut W, dict: u64) {
+    let styles = std::mem::take(&mut w.mleader_styles);
+    w.pair(0, "DICTIONARY");
+    w.h(5, dict);
+    reactors(w, hd::ROOT_DICT);
+    w.h(330, hd::ROOT_DICT);
+    w.pair(100, "AcDbDictionary");
+    w.pair(281, 1);
+    for (s, h) in &styles {
+        w.s(3, &s.name);
+        w.h(350, *h);
+    }
+    for (s, h) in &styles {
+        w.pair(0, "MLEADERSTYLE");
+        w.h(5, *h);
+        reactors(w, dict);
+        w.h(330, dict);
+        w.pair(100, "AcDbMLeaderStyle");
+        for (code, value) in &s.groups {
+            match smartcad_core::mleader::style_refers(*code) {
+                Some(kind) => {
+                    let id = mleader_handle(w, kind, value);
+                    w.h(*code, id);
+                }
+                None => w.s(*code, value),
             }
         }
     }
