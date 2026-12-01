@@ -12,7 +12,7 @@ mod reader;
 mod writer;
 
 pub use reader::{ImportReport, read_bytes, read_bytes_with};
-pub use writer::{PolyVertices, write_string, write_string_apart};
+pub use writer::{PolyVertices, Written, write_string, write_string_apart};
 
 use smartcad_core::Document;
 use std::path::Path;

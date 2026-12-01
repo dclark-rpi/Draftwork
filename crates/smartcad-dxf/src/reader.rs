@@ -129,7 +129,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
                     let mut ids: HashMap<smartcad_core::EntityId, smartcad_core::EntityId> = HashMap::new();
                     for e in model {
                         let old = e.id;
-                        let id = doc.add(e);
+                        let id = doc.add_keeping(e);
                         if !report.group_members.is_empty() {
                             ids.insert(old, id);
                         }
@@ -711,6 +711,7 @@ fn read_blocks(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
                 doc.insert_block(block);
             } else if !name.is_empty() {
                 let mut block = Block::new(&name, head.pt0(10));
+                block.source = head.s(5).and_then(|h| u64::from_str_radix(h.trim(), 16).ok()).unwrap_or(0);
                 block.entities = read_entity_list(&pairs[body_start..end], report, true).0;
                 doc.insert_block(block);
             }
@@ -936,6 +937,8 @@ fn common_props(rec: &Rec, kind: EntityKind) -> Entity {
     e.linetype = rec.s(6).unwrap_or_else(|| "ByLayer".into());
     e.linetype_scale = rec.fd(48, 1.0);
     e.lineweight = rec.i(370).map(|v| LineWeight::from_dxf(v as i16)).unwrap_or(LineWeight::ByLayer);
+    e.source = rec.s(5).and_then(|h| u64::from_str_radix(h.trim(), 16).ok()).unwrap_or(0);
+    e.invisible = rec.i(60).unwrap_or(0) == 1 && rec.kind != "VIEWPORT";
     e.plinegen = rec.kind == "LWPOLYLINE" && rec.i(70).unwrap_or(0) & 128 != 0;
     if keeps_elevation(&e.kind) {
         let z = rec.fd(if rec.kind == "LWPOLYLINE" { 38 } else { 30 }, 0.0);
@@ -1283,6 +1286,7 @@ fn read_insert(rec: &Rec, attribs: &[&Rec]) -> Option<EntityKind> {
             tag: a.s(2).unwrap_or_default(),
             text: text_from_rec(a, 74),
             invisible: a.i(70).unwrap_or(0) & 1 != 0,
+            source: a.s(5).and_then(|h| u64::from_str_radix(h.trim(), 16).ok()).unwrap_or(0),
             props: Some(Props::of(&common_props(a, EntityKind::Text(Text::new(Point2::ZERO, 1.0, ""))))),
         })
         .collect();

@@ -105,6 +105,27 @@ pub fn object_map(data: &[u8], ver: Ver) -> Vec<(u64, usize)> {
 pub struct Class {
     pub dxf_name: String,
     pub is_entity: bool,
+    pub cpp: String,
+    pub app: String,
+    pub flags: i64,
+    pub zombie: bool,
+    pub version: i64,
+    pub maintenance: i64,
+}
+
+impl Class {
+    pub fn definition(&self) -> smartcad_core::preserve::ClassDef {
+        smartcad_core::preserve::ClassDef {
+            dxf: self.dxf_name.clone(),
+            cpp: self.cpp.clone(),
+            app: self.app.clone(),
+            flags: self.flags,
+            zombie: self.zombie,
+            entity: self.is_entity,
+            version: self.version,
+            maintenance: self.maintenance,
+        }
+    }
 }
 
 /// Reads the class definitions (AcDb:Classes), keyed by class number (500...).
@@ -142,17 +163,18 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
     }
     loop {
         let num = r.bs()? as u16;
-        let _flags = r.bs()?;
-        let (_app, _cpp, dxf) = match strings.as_mut() {
+        let flags = r.bs()? as u16 as i64;
+        let (app, cpp, dxf) = match strings.as_mut() {
             Some(s) => (s.tu()?, s.tu()?, s.tu()?),
             None => (r.t8()?, r.t8()?, r.t8()?),
         };
-        let _zombie = r.b()?;
+        let zombie = r.b()?;
         let id = r.bs()?;
+        let (mut version, mut maintenance) = (20, 0);
         if ver >= Ver::R2004 {
             r.bl()?;
-            r.bs()?;
-            r.bs()?;
+            version = r.bs()? as i64;
+            maintenance = r.bs()? as i64;
             r.bl()?;
             r.bl()?;
         }
@@ -161,6 +183,12 @@ fn read_classes(data: &[u8], ver: Ver, maint: u8, out: &mut HashMap<u16, Class>)
             Class {
                 dxf_name: dxf,
                 is_entity: id == 0x1F2,
+                cpp,
+                app,
+                flags,
+                zombie,
+                version,
+                maintenance,
             },
         );
         if r.end.saturating_sub(r.pos) < 16 {

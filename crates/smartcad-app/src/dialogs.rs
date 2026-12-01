@@ -860,7 +860,7 @@ fn lossy_prompt(app: &mut SmartCadApp, ctx: &Context) {
                 ui.vertical(|ui| {
                     ui.label(RichText::new(app.doc.title()).size(14.5).strong().color(theme::ACCENT));
                     ui.label(RichText::new(t!("The file contains objects that SmartCAD does not keep, or keeps in a simpler form:")).size(13.0));
-                    ui.label(RichText::new(crate::files::dropped_list(&app.doc)).size(13.0).strong());
+                    ui.label(RichText::new(crate::files::dropped_list(app)).size(13.0).strong());
                     ui.add_space(4.0);
                     ui.label(RichText::new(t!("Saving over the file loses them. Save with another name to keep the original.")).size(12.5).color(c.text_dim));
                 });

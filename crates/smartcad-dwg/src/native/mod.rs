@@ -40,6 +40,7 @@ impl Ver {
 pub mod emit;
 pub mod header;
 pub mod objects;
+pub mod preserve;
 pub mod write;
 
 /// Decoding statistics.
@@ -97,14 +98,14 @@ fn r2000_sections(data: &[u8]) -> Result<std::collections::HashMap<String, Vec<u
 
 /// Converts a DWG file image to DXF text.
 pub fn to_dxf(data: &[u8]) -> Result<(String, Stats), String> {
-    let (objs, stats, version, header) = decode(data)?;
+    let (objs, stats, version, header, _) = decode(data, false)?;
     Ok((emit::to_dxf(&version, &header, &objs, true), stats))
 }
 
-type Decoded = (Vec<objects::Obj>, Stats, String, Vec<header::HeaderVar>);
+type Decoded = (Vec<objects::Obj>, Stats, String, Vec<header::HeaderVar>, Option<smartcad_core::preserve::Preserved>);
 
 /// Decodes every object of a DWG file image (on all the processors).
-fn decode(data: &[u8]) -> Result<Decoded, String> {
+fn decode(data: &[u8], keep: bool) -> Result<Decoded, String> {
     let ver = Ver::from_magic(data).ok_or("unsupported DWG version")?;
     let maint = *data.get(0x0B).unwrap_or(&0);
     let sections = read_sections(data, ver)?;
@@ -167,14 +168,20 @@ fn decode(data: &[u8]) -> Result<Decoded, String> {
     }
     let version = String::from_utf8_lossy(&data[..6]).into_owned();
     let header = sections.get("AcDb:Header").map(|h| header::read(h, ver, maint)).unwrap_or_default();
-    Ok((objs, stats, version, header))
+    // 2007 files are written by converters: nothing can be put back in them.
+    let kept = (keep && ver != Ver::R2007).then(|| preserve::collect(&dec, &version, &offsets, &objs));
+    Ok((objs, stats, version, header, kept))
+}
+
+fn ver_of(data: &[u8]) -> Option<Ver> {
+    Ver::from_magic(data)
 }
 
 /// Reads a DWG file into a document with the native reader.
 pub fn read_document(
     data: &[u8],
 ) -> Result<(smartcad_core::Document, smartcad_dxf::ImportReport), String> {
-    let (mut objs, stats, version, header) = decode(data)?;
+    let (mut objs, stats, version, header, kept) = decode(data, true)?;
     if stats.decoded == 0 {
         return Err("no object could be decoded".into());
     }
@@ -201,6 +208,30 @@ pub fn read_document(
             .entry(smartcad_i18n::t!("undecodable objects").to_string())
             .or_default() += stats.failed;
     }
+    if let Some(p) = &kept {
+        doc.apply_draw_order(p);
+    }
     doc.dropped = report.losses();
+    if let Some(mut p) = kept {
+        // What comes back when the drawing is saved in the same version.
+        if ver_of(data) >= Some(Ver::R2004) {
+            p.kept.extend(report.unsupported.keys().filter(|k| !matches!(k.as_str(), "DIMASSOC" | "GROUP")).cloned());
+        }
+        let mut back = vec!["dynamic blocks"];
+        if ver_of(data) >= Some(Ver::R2004) {
+            back.extend(["multileaders", "arc length and jogged dimensions"]);
+            if data.len() < 24 << 20 {
+                back.push("3D objects (made flat)");
+            }
+        }
+        for k in back {
+            let k = smartcad_i18n::tf!("{} (simplified)", smartcad_i18n::tr(k)).to_string();
+            if doc.dropped.contains_key(&k) {
+                p.kept.insert(k);
+            }
+        }
+        doc.clear_touched();
+        doc.preserved = Some(std::sync::Arc::new(p));
+    }
     Ok((doc, report))
 }

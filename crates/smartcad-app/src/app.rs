@@ -132,6 +132,8 @@ pub struct SmartCadApp {
     /// SmartCAD does not keep, and the answer that allows it.
     pub lossy_prompt: bool,
     pub lossy_ok: bool,
+    /// What the save in progress leaves out.
+    pub lost: Vec<String>,
     pub job: Option<Job>,
     pub zoom_extents_pending: bool,
     pub keymap: crate::keys::KeyMap,
@@ -243,6 +245,7 @@ impl SmartCadApp {
             after_save: None,
             lossy_prompt: false,
             lossy_ok: false,
+            lost: vec![],
             job: None,
             zoom_extents_pending: false,
             keymap,

@@ -258,7 +258,10 @@ pub fn extract_document(doc: &Document, ids: &[EntityId], base: Point2) -> Docum
                     out.layers.insert(l.clone());
                 }
             }
-            out.insert_block(b.clone());
+            let mut b = b.clone();
+            b.source = 0;
+            b.entities.iter_mut().for_each(|e| e.source = 0);
+            out.insert_block(b);
         }
     }
     for lt in doc.linetypes.iter() {
@@ -315,7 +318,10 @@ pub fn import_block(dst: &mut Document, src: &Document, name: &str) -> bool {
                     NameKind::Block => {}
                 }
             }
-            new.push(b.clone());
+            let mut b = b.clone();
+            b.source = 0;
+            b.entities.iter_mut().for_each(|e| e.source = 0);
+            new.push(b);
         }
         d.insert_blocks(new);
     });

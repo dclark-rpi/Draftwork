@@ -889,6 +889,7 @@ impl Document {
                 x.block = name;
                 x.block_transform = smartcad_geom::Affine2::IDENTITY;
             }
+            e.touched = true;
             Some(e)
         };
         let model: Vec<Entity> = self.entities().filter_map(&mut bake).collect();

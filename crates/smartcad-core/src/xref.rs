@@ -183,6 +183,7 @@ impl Document {
                 _ => {}
             }
             let mut e = e.clone();
+            e.source = 0;
             names_mut(&mut e, &mut |k, n| *n = prefixed(k, n));
             Some(e)
         };
@@ -215,7 +216,7 @@ impl Document {
         let nested: Vec<Block> = source
             .blocks()
             .filter(|b| !is_space(&b.name) && !hidden.contains(&b.name.to_uppercase()))
-            .map(|b| Block { name: prefixed(NameKind::Block, &b.name), entities: b.entities.iter().filter_map(take).collect(), xref: None, ..b.clone() })
+            .map(|b| Block { name: prefixed(NameKind::Block, &b.name), entities: b.entities.iter().filter_map(take).collect(), xref: None, source: 0, ..b.clone() })
             .collect();
         block.entities = source.entities().filter_map(take).collect();
         if let Some(x) = &mut block.xref {

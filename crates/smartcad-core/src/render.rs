@@ -237,7 +237,7 @@ impl Document {
         } else {
             self.layer_or_default(&e.layer)
         };
-        if !layer.is_visible() {
+        if !layer.is_visible() || e.invisible {
             return;
         }
         let color = match e.color {

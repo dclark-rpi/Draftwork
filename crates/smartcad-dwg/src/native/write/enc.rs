@@ -81,7 +81,8 @@ pub fn start_eed(typ: u16, handle: u64, eed: &[(u64, Vec<u8>)]) -> Obj {
         d.rl(0); // size in bits, patched by `finish` (R2010+: the handle stream size)
     }
     d.h(0, handle);
-    for (app, data) in eed {
+    super::keep::set_current(handle);
+    for (app, data) in eed.iter().chain(&super::keep::eed(handle, eed)) {
         d.bs(data.len() as i16);
         d.h(5, *app);
         d.bytes(data);
@@ -210,18 +211,23 @@ fn patch_rl(w: &mut BitW, pos: usize, v: u32) {
 /// size (MS), handle stream size (R2010+) and CRC.
 pub fn finish(mut o: Obj) -> Vec<u8> {
     o.d.close_strings();
-    let endbit = o.d.pos;
+    finish_raw(o.d, &o.h, o.size_pos)
+}
+
+/// Ends an object whose strings are already in its data.
+pub fn finish_raw(mut d: BitW, h: &BitW, size_pos: usize) -> Vec<u8> {
+    let endbit = d.pos;
     if !r2010() {
-        patch_rl(&mut o.d, o.size_pos, endbit as u32);
+        patch_rl(&mut d, size_pos, endbit as u32);
     }
-    o.d.append(&o.h);
-    o.d.align();
+    d.append(h);
+    d.align();
     let mut out = BitW::new();
-    out.ms(o.d.buf.len() as u32);
+    out.ms(d.buf.len() as u32);
     if r2010() {
-        out.umc((o.d.buf.len() * 8 - endbit) as u64);
+        out.umc((d.buf.len() * 8 - endbit) as u64);
     }
-    out.bytes(&o.d.buf);
+    out.bytes(&d.buf);
     let crc = crc8(0xC0C1, &out.buf);
     out.rs(crc);
     out.buf
@@ -229,19 +235,23 @@ pub fn finish(mut o: Obj) -> Vec<u8> {
 
 /// Common part of non-entity objects: reactors and owner.
 pub fn object_common(o: &mut Obj, owner: u64, reactors: &[u64]) {
+    let xdic = super::keep::dictionary();
+    let mut all = reactors.to_vec();
+    all.extend(super::keep::reactors());
+    let reactors = all;
     o.d.bl(reactors.len() as i32);
     if r2004() {
-        o.d.b(true); // no extension dictionary
+        o.d.b(xdic == 0); // no extension dictionary
     }
     if r2013() {
         o.d.b(false); // no binary data storage
     }
     o.h.h(4, owner);
     for r in reactors {
-        o.h.h(4, *r);
+        o.h.h(4, r);
     }
-    if !r2004() {
-        o.h.h(3, 0); // no extension dictionary
+    if !r2004() || xdic != 0 {
+        o.h.h(3, xdic);
     }
 }
 
@@ -314,8 +324,12 @@ pub fn entity_common(o: &mut Obj, r: &Rec, ctx: &Ctx) {
     };
     o.d.b(false); // no graphic
     o.d.bb(entmode);
-    let groups: Vec<u64> = reactors(r).into_iter().filter(|h| ctx.groups.contains(h)).collect();
-    let xdic = extension_dictionary(r);
+    let mut groups: Vec<u64> = reactors(r).into_iter().filter(|h| ctx.groups.contains(h)).collect();
+    groups.extend(super::keep::reactors());
+    let xdic = match extension_dictionary(r) {
+        0 => super::keep::dictionary(),
+        own => own,
+    };
     o.d.bl(groups.len() as i32); // reactors
     if r2004() {
         o.d.b(xdic == 0); // no extension dictionary

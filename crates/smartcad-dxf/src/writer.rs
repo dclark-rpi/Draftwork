@@ -7,6 +7,10 @@ use smartcad_geom::{Point2, ccw_sweep, rad_to_deg};
 use std::fmt::Write as _;
 
 struct W {
+    /// Handles in the file the drawing comes from → handles written.
+    sources: std::collections::HashMap<u64, u64>,
+    /// Handles written of the objects nothing touched.
+    untouched: std::collections::HashSet<u64>,
     /// Multileader styles and their handles; handles of the table entries by name.
     mleader_styles: Vec<(smartcad_core::mleader::MLeaderStyle, u64)>,
     style_handles: std::collections::HashMap<String, u64>,
@@ -50,7 +54,7 @@ struct ImageDefOut {
 
 impl W {
     fn new() -> Self {
-        Self { mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
+        Self { sources: Default::default(), untouched: Default::default(), mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -151,7 +155,11 @@ fn plan_layouts(w: &mut W, doc: &Document) -> LayoutsOut {
             let record = if is_active { hd::PAPER_RECORD } else { w.next_handle() };
             let mut entities = doc.block(&layout.block).map(|b| b.entities.clone()).unwrap_or_default();
             // Every layout has its overall paper space viewport (id 1), as written by AutoCAD.
-            if !entities.iter().any(|e| matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1)) {
+            // It is the first object, whatever the draw order of the others.
+            let overall = |e: &Entity| matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1);
+            if let Some(i) = entities.iter().position(overall) {
+                entities[..=i].rotate_right(1);
+            } else {
                 let (pw, ph) = (layout.paper_width, layout.paper_height);
                 let c = Point2::new(pw / 2.0, ph / 2.0);
                 let overall = Viewport { center: c, width: pw, height: ph, view_center: c, view_height: ph, id: 1, ..Default::default() };
@@ -258,11 +266,21 @@ pub type PolyVertices = std::collections::HashMap<u64, Vec<PolyVertex>>;
 
 /// [`write_string`] with the vertices of the polylines apart, by handle: the native DWG
 /// writer does not turn them into text.
-pub fn write_string_apart(doc: &Document) -> (String, PolyVertices) {
+pub fn write_string_apart(doc: &Document) -> Written {
     let mut w = W::new();
     w.vertices = Some(PolyVertices::new());
     let w = write(doc, w);
-    (w.out, w.vertices.unwrap_or_default())
+    Written { text: w.out, vertices: w.vertices.unwrap_or_default(), sources: w.sources, untouched: w.untouched }
+}
+
+/// What [`write_string_apart`] returns.
+pub struct Written {
+    pub text: String,
+    pub vertices: PolyVertices,
+    /// Handles of the file the drawing was read from → handles written.
+    pub sources: std::collections::HashMap<u64, u64>,
+    /// Handles written of the objects nothing touched since they were read.
+    pub untouched: std::collections::HashSet<u64>,
 }
 
 fn write(doc: &Document, mut w: W) -> W {
@@ -324,6 +342,16 @@ fn write(doc: &Document, mut w: W) -> W {
         .map(|b| (b.name.clone(), w.next_handle()))
         .collect();
     let layouts = plan_layouts(&mut w, doc);
+    for (name, h) in &block_records {
+        if let Some(b) = blocks.iter().find(|b| b.name == *name).filter(|b| b.source != 0) {
+            w.sources.entry(b.source).or_insert(*h);
+        }
+    }
+    for l in &layouts.paper {
+        if let Some(b) = doc.block(&l.layout.block).filter(|b| b.source != 0) {
+            w.sources.entry(b.source).or_insert(l.record);
+        }
+    }
 
     write_header(&mut w, doc);
     w.pair(0, "SECTION");
@@ -760,8 +788,20 @@ fn write_tables(w: &mut W, doc: &Document, block_records: &[(String, u64)], layo
     table_start(w, "UCS", hd::UCS_TABLE, 0);
     w.pair(0, "ENDTAB");
 
-    table_start(w, "APPID", hd::APPID_TABLE, 3);
-    for app in ["ACAD", "AcadAnnotative", "SMARTCAD"] {
+    let mut apps: Vec<String> = ["ACAD", "AcadAnnotative", "SMARTCAD"].map(String::from).to_vec();
+    if let Some(p) = &doc.preserved {
+        let lists = p.eed.values().chain(p.objects.values().map(|o| &o.eed));
+        let mut more: Vec<String> = lists.flatten().map(|x| x.0.clone()).collect();
+        more.sort();
+        more.dedup();
+        for a in more {
+            if !apps.iter().any(|x| x.eq_ignore_ascii_case(&a)) {
+                apps.push(a);
+            }
+        }
+    }
+    table_start(w, "APPID", hd::APPID_TABLE, apps.len());
+    for app in &apps {
         record_start(w, "APPID", hd::APPID_TABLE, "AcDbRegAppTableRecord");
         w.pair(2, app);
         w.pair(70, 0);
@@ -920,6 +960,13 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     let h = w.next_handle();
     w.pair(0, kind);
     w.h(5, h);
+    if e.source != 0 {
+        let first = *w.sources.entry(e.source).or_insert(h) == h;
+        // In a group or tied to objects: what names them is written anew.
+        if first && !e.touched && !w.group_of.contains_key(&e.id) && !w.dim_dicts.contains_key(&e.id) {
+            w.untouched.insert(h);
+        }
+    }
     if let Some(dict) = w.dim_dicts.remove(&e.id) {
         w.pair(102, "{ACAD_XDICTIONARY");
         w.h(360, dict);
@@ -954,6 +1001,9 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     }
     if e.lineweight != LineWeight::ByLayer {
         w.pair(370, e.lineweight.to_dxf());
+    }
+    if e.invisible {
+        w.pair(60, 1);
     }
     if (e.linetype_scale - 1.0).abs() > 1e-12 {
         w.f(48, e.linetype_scale);
@@ -1170,10 +1220,12 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
             }
             if !ins.attributes.is_empty() {
                 for a in &ins.attributes {
-                    let ae = match &a.props {
+                    let mut ae = match &a.props {
                         Some(p) => p.entity(EntityKind::Text(a.text.clone())),
                         None => Entity::new(EntityKind::Text(a.text.clone())).with_props_of(e),
                     };
+                    // A copy of the insert is not that of the file, nor are its attributes.
+                    ae.source = if e.source != 0 { a.source } else { 0 };
                     entity_head(w, "ATTRIB", &ae, h);
                     w.pair(100, "AcDbText");
                     text_body(w, &a.text);
@@ -1876,6 +1928,7 @@ mod tests {
             text: Text::new(Point2::new(50.0, 52.0), 1.0, "M6"),
             invisible: false,
             props: None,
+            source: 0,
         });
         d.add(Entity::new(ins));
         d

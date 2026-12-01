@@ -64,6 +64,19 @@ impl DwgVersion {
         DwgVersion::R2018,
     ];
 
+    /// The version of a file, from its first six characters.
+    pub fn of_file(magic: &str) -> Option<Self> {
+        Some(match magic {
+            "AC1015" => Self::R2000,
+            "AC1018" => Self::R2004,
+            "AC1021" => Self::R2007,
+            "AC1024" => Self::R2010,
+            "AC1027" => Self::R2013,
+            "AC1032" => Self::R2018,
+            _ => return None,
+        })
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             DwgVersion::R2000 => "AutoCAD 2000",

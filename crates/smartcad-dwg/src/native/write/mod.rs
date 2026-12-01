@@ -17,6 +17,7 @@ pub mod bitw;
 pub mod dxfin;
 pub mod enc;
 pub mod hdr;
+pub mod keep;
 pub mod preview;
 pub mod r2004;
 pub mod tables;
@@ -45,11 +46,11 @@ const ENTITY_KINDS: [&str; 26] = [
 
 /// Writes the document as an AutoCAD 2000 DWG.
 pub fn write_r2000(doc: &smartcad_core::Document) -> Result<Vec<u8>, String> {
-    let (text, vertices) = smartcad_dxf::write_string_apart(doc);
-    let dxf = dxfin::parse(&text)?;
+    let written = smartcad_dxf::write_string_apart(doc);
+    let dxf = dxfin::parse(&written.text)?;
     let (w, h) = preview::BMP_SIZE;
     let image = preview::bmp(&preview::render(doc, w, h));
-    let p = build(dxf, vertices)?;
+    let p = build(dxf, written.vertices, doc.preserved.as_deref().filter(|p| p.version == "AC1015"), &written.sources, &written.untouched)?;
     Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &image))
 }
 
@@ -71,8 +72,8 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         return write_r2000(doc);
     }
     let ver = if ver == Ver::R2007 { Ver::R2004 } else { ver };
-    let (text, vertices) = smartcad_dxf::write_string_apart(doc);
-    let dxf = dxfin::parse(&text)?;
+    let written = smartcad_dxf::write_string_apart(doc);
+    let dxf = dxfin::parse(&written.text)?;
     // The preview: a BMP up to 2010, a PNG from 2013 (as AutoCAD writes them).
     let preview = if ver >= Ver::R2013 {
         let (w, h) = preview::PNG_SIZE;
@@ -82,14 +83,16 @@ pub fn write_version(doc: &smartcad_core::Document, ver: Ver) -> Result<Vec<u8>,
         (preview::bmp(&preview::render(doc, w, h)), false)
     };
     bitw::set_version(ver);
-    let parts = build(dxf, vertices);
+    let same = |p: &&smartcad_core::preserve::Preserved| Ver::from_magic(p.version.as_bytes()) == Some(ver);
+    let parts = build(dxf, written.vertices, doc.preserved.as_deref().filter(same), &written.sources, &written.untouched);
+    keep::set_hung(None);
     let file = parts.map(|p| assemble_r2004(&p, ver, &preview));
     bitw::set_version(Ver::R2000);
     file
 }
 
 /// Free handles above the DXF's handle seed.
-struct Handles(u64);
+pub(crate) struct Handles(u64);
 
 impl Handles {
     fn take(&mut self) -> u64 {
@@ -107,7 +110,7 @@ fn table_map(dxf: &Dxf, table: &str) -> HashMap<String, u64> {
 
 /// Encodes a parsed DXF as an AutoCAD 2000 file.
 pub fn encode(dxf: Dxf) -> Result<Vec<u8>, String> {
-    let p = build(dxf, Default::default())?;
+    let p = build(dxf, Default::default(), None, &Default::default(), &Default::default())?;
     Ok(assemble(&p.vars, &p.classes, &p.objects, p.objects.len() as u32, p.metric, &[]))
 }
 
@@ -121,7 +124,13 @@ struct Parts {
 }
 
 /// Encodes the objects and the header variables of a parsed DXF.
-fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, String> {
+fn build(
+    mut dxf: Dxf,
+    vertices: smartcad_dxf::PolyVertices,
+    preserved: Option<&smartcad_core::preserve::Preserved>,
+    sources: &HashMap<u64, u64>,
+    untouched: &std::collections::HashSet<u64>,
+) -> Result<Parts, String> {
     let max_handle = all_handles(&dxf).max().unwrap_or(0);
     let seed = dxf.header.get("$HANDSEED").map(|r| r.h(5)).unwrap_or(0).max(max_handle + 1);
     let mut next = Handles(seed);
@@ -138,6 +147,29 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
         vertices,
         ..Default::default()
     };
+    // What is kept of the file: chosen before anything is encoded, so that the objects
+    // can name their dictionaries and the blocks their entities.
+    let dictionaries: std::collections::HashSet<u64> = dxf
+        .entities
+        .iter()
+        .chain(dxf.blocks.iter())
+        .filter(|r| r.pairs.iter().any(|(c, v)| *c == 102 && v.starts_with("{ACAD_XDICTIONARY")))
+        .map(Rec::handle)
+        .collect();
+    let kept = preserved.map(|p| {
+        let mut k = keep::Keep::new(p, &dxf, sources, &|h| dictionaries.contains(&h), &mut next);
+        k.classes(&mut dxf);
+        k.hang_eed(&ctx.appids);
+        k
+    });
+    let (kept, shared) = match kept {
+        Some(mut k) => {
+            let h = std::sync::Arc::new(std::mem::take(&mut k.hung));
+            (Some(k), Some(h))
+        }
+        None => (None, None),
+    };
+    keep::set_hung(shared.clone());
     ctx.ltype_bylayer = ctx.ltype("ByLayer");
     ctx.ltype_byblock = ctx.ltype("ByBlock");
     ctx.ltype_continuous = ctx.ltype("Continuous");
@@ -230,6 +262,11 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
             info.first = list.first().copied().unwrap_or(0);
             info.last = list.last().copied().unwrap_or(0);
             info.entities = list.clone();
+        }
+    }
+    if let Some(k) = &kept {
+        for (record, info) in infos.iter_mut() {
+            info.entities.extend(k.entities_of(*record));
         }
     }
     if !skipped.is_empty() {
@@ -344,6 +381,14 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
         r.pairs.push((3, name.to_string()));
         r.pairs.push((350, format!("{h:X}")));
     };
+    for (name, h) in kept.iter().flat_map(|k| k.root.iter()) {
+        if item(&dxf, name) == 0 {
+            add_root(&mut dxf, name, *h);
+        }
+    }
+    if hh.dict_plotsettings == 0 {
+        hh.dict_plotsettings = item(&dxf, "ACAD_PLOTSETTINGS");
+    }
     if hh.dict_group == 0 {
         hh.dict_group = next.take();
         objects.insert(hh.dict_group, tables::dictionary_new(hh.dict_group, root, &[]));
@@ -417,7 +462,21 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
 
     // Entities.
     let ver = bitw::version();
-    let encoded = parallel(&entity_recs, || bitw::set_version(ver), |r| enc::entity(r, &ctx, &attribs));
+    let start = || {
+        bitw::set_version(ver);
+        keep::set_hung(shared.clone());
+    };
+    let origin: HashMap<u64, u64> = sources.iter().filter(|(_, n)| untouched.contains(n)).map(|(o, n)| (*n, *o)).collect();
+    let encoded = parallel(&entity_recs, start, |r| {
+        let copy = match (&kept, origin.get(&r.handle())) {
+            (Some(k), Some(old)) => k.copy(r, *old, &ctx.classes, &ctx.appids),
+            _ => None,
+        };
+        copy.or_else(|| enc::entity(r, &ctx, &attribs))
+    });
+    if let Some(k) = &kept {
+        k.write(&ctx.classes, &ctx.appids, &mut objects);
+    }
     for (r, bytes) in entity_recs.iter().zip(encoded) {
         match bytes {
             Some(bytes) => {
@@ -460,7 +519,7 @@ fn build(mut dxf: Dxf, vertices: smartcad_dxf::PolyVertices) -> Result<Parts, St
     }
     let mut classes = dxf.classes;
     for c in &mut classes {
-        let n = counts.get(&c.s(1).to_uppercase()).copied().unwrap_or(0);
+        let n = counts.get(&c.s(1).to_uppercase()).copied().unwrap_or(0) + c.i(91, 0);
         c.pairs.retain(|(code, _)| *code != 91);
         c.pairs.push((91, n.to_string()));
     }
@@ -710,7 +769,7 @@ fn classes_data_r2004(classes: &[Rec], ver: Ver) -> Vec<u8> {
             "IMAGEDEF_REACTOR" => (1, 20, 0),
             "LAYOUT" => (0, 20, 0),
             "ACDBPLACEHOLDER" => (0, 20, 0),
-            _ => (c.i(90, 0), 20, 0),
+            _ => (c.i(90, 0), c.i(9001, 20) as i16, c.i(9002, 0) as i16),
         };
         w.bs(500 + i as i16);
         w.bs(flags as i16);

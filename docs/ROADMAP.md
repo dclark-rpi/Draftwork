@@ -188,9 +188,16 @@ and automation.
    3. ✅ MULTILEADER and its styles kept as they are (also when moved, rotated and
       scaled), in DXF and DWG 2000 to 2018. Missing: those with block labels, editing
       their text and leaders, their own style when created (MLEADER makes a LEADER).
-   4. Objects that are not edited kept as they are in DWG and DXF: regions, 3D solids,
-      OLE objects, other programs' objects; extended data of other programs, MTEXT
-      columns, flags of attributes, annotative scales, hatch associativity.
+   4. 🚧 DWG 2004, 2010, 2013 and 2018 files saved in their own version (what saving
+      does now): what SmartCAD does not read comes back as it was, bit for bit (regions,
+      3D solids, OLE objects, other programs' objects and data, annotative scales,
+      fields, sheet and variable dictionaries, constraints, reactors), and so do the
+      objects nobody touched (MTEXT columns, hatch associativity...). Draw order and
+      invisible objects are read, shown and written. Checked with AutoCAD on files
+      opened and saved, and then edited. Missing: the same in AutoCAD 2007 files, when
+      the version changes and in DXF; unread entities of AutoCAD 2000 files; inserts
+      with attributes and images are written from what is read; constraints of a
+      block go when an object they tie is erased.
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
    DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines),
@@ -226,9 +233,11 @@ and automation.
    2. ✅ A warning when a file has dynamic blocks, before it is overwritten.
    3. ✅ Blocks palette (BLOCKSPALETTE): blocks of the drawing, recent ones and libraries
       from other drawings, with drag and drop, edit, rename and count of the references.
-   4. REFEDIT: a block edited in place, with the rest of the drawing in sight.
-   5. Dynamic blocks, first phase: kept when saving, visibility states (the samples of
-      AutoCAD, in Sample\Dynamic Blocks, are there to test them).
+   4. ✅ REFEDIT / REFCLOSE: a block edited in place, with the rest of the drawing in
+      sight.
+   5. 🚧 Dynamic blocks, first phase: kept when a file is saved in its own version (AutoCAD
+      resets and edits them as before; hidden visibility states stay hidden). Missing:
+      choosing the visibility state, saving them in another version.
    6. Dynamic blocks, second phase: stretch, rotation and flip grips, lookup tables;
       then creating them in the block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also

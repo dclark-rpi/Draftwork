@@ -22,6 +22,12 @@ pub struct Entity {
     pub elevation: f64,
     /// Polyline: the linetype goes on through the vertices.
     pub plinegen: bool,
+    /// Handle in the file it was read from (0: none), for what is kept of the file.
+    pub source: u64,
+    /// Changed since it was read.
+    pub touched: bool,
+    /// Not shown, whatever its layer (the hidden states of a dynamic block).
+    pub invisible: bool,
     pub kind: EntityKind,
 }
 
@@ -90,6 +96,9 @@ impl Entity {
             lineweight: LineWeight::ByLayer,
             elevation: 0.0,
             plinegen: false,
+            source: 0,
+            touched: false,
+            invisible: false,
             kind: kind.into(),
         }
     }
@@ -121,6 +130,7 @@ impl Entity {
     pub fn transformed(&self, t: &Affine2) -> Entity {
         let mut e = self.clone();
         e.kind.transform(t);
+        e.touched = true;
         e
     }
 }
@@ -501,6 +511,8 @@ pub struct Attribute {
     pub invisible: bool,
     /// Its own properties (`None`: those of the insert).
     pub props: Option<Props>,
+    /// Handle in the file it was read from (see `Entity::source`).
+    pub source: u64,
 }
 
 /// Attribute definition (ATTDEF): placed in a block definition, it gives every
@@ -558,7 +570,7 @@ impl AttDef {
         k.transform(xf);
         let EntityKind::Text(mut text) = k else { unreachable!() };
         text.value = value.to_string();
-        Attribute { tag: self.tag.clone(), text, invisible: self.invisible, props: None }
+        Attribute { tag: self.tag.clone(), text, invisible: self.invisible, props: None, source: 0 }
     }
 }
 

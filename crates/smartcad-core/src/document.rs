@@ -73,11 +73,13 @@ pub struct Block {
     pub description: String,
     /// An external reference (see `xref.rs`).
     pub xref: Option<crate::xref::Xref>,
+    /// Handle of its record in the file it was read from (0: none).
+    pub source: u64,
 }
 
 impl Block {
     pub fn new(name: &str, base: Point2) -> Self {
-        Self { name: name.into(), base, entities: vec![], description: String::new(), xref: None }
+        Self { name: name.into(), base, entities: vec![], description: String::new(), xref: None, source: 0 }
     }
 
     /// Attribute definitions whose value is asked for each insert (not constant).
@@ -183,6 +185,8 @@ pub struct Document {
     /// Name shown for drawings never saved (e.g. "Drawing2.dxf").
     pub display_name: Option<String>,
     pub modified: bool,
+    /// What the file has that is not read, to be written back.
+    pub preserved: Option<Arc<crate::preserve::Preserved>>,
     /// Objects of the opened file that SmartCAD does not keep (type → count):
     /// saving over the file removes them from it.
     pub dropped: std::collections::BTreeMap<String, usize>,
@@ -230,6 +234,7 @@ impl Document {
             file_path: None,
             display_name: None,
             modified: false,
+            preserved: None,
             dropped: Default::default(),
         }
     }
@@ -306,6 +311,7 @@ impl Document {
             file_path: self.file_path.clone(),
             display_name: None,
             modified: self.modified,
+            preserved: None,
             dropped: Default::default(),
         }
     }
@@ -366,7 +372,12 @@ impl Document {
     pub fn retain_block_entities(&mut self, mut f: impl FnMut(&mut Entity) -> bool) {
         for b in self.blocks.values_mut() {
             let mut list = b.entities.clone();
-            list.retain_mut(&mut f);
+            list.retain_mut(|e| {
+                let before = e.clone();
+                let keep = f(e);
+                e.touched |= *e != before;
+                keep
+            });
             if list != b.entities {
                 Arc::make_mut(b).entities = list;
             }
@@ -475,7 +486,7 @@ impl Document {
         d.display_name = self.display_name.clone();
         if let Some(b) = self.block(block) {
             for e in &b.entities {
-                d.add(e.clone());
+                d.add_keeping(e.clone());
             }
         }
         // A new document: the extents of everything.
@@ -597,6 +608,13 @@ impl Document {
 
     /// Adds an entity to the model space and returns its new id.
     pub fn add(&mut self, mut e: Entity) -> EntityId {
+        // A copy is not the object of the file.
+        e.source = 0;
+        self.add_keeping(e)
+    }
+
+    /// [`Document::add`] of an object that stays the one of the file.
+    pub fn add_keeping(&mut self, mut e: Entity) -> EntityId {
         let id = EntityId(self.next_id);
         self.next_id += 1;
         e.id = id;
@@ -630,6 +648,7 @@ impl Document {
         if old == new {
             return true;
         }
+        new.touched = true;
         self.ensure_layer(&new.layer.clone());
         self.bboxes.insert(id, self.compute_bbox(&new));
         self.entities.insert(id, Arc::new(new.clone()));
@@ -679,6 +698,34 @@ impl Document {
         self.touch_changes(&[None]);
     }
 
+    /// After reading: whatever the reader did to the objects, they are those of the file.
+    pub fn clear_touched(&mut self) {
+        for e in self.entities.values_mut().filter(|e| e.touched) {
+            Arc::make_mut(e).touched = false;
+        }
+        for b in self.blocks.values_mut().filter(|b| b.entities.iter().any(|e| e.touched)) {
+            Arc::make_mut(b).entities.iter_mut().for_each(|e| e.touched = false);
+        }
+    }
+
+    /// Puts the objects just read in the order of the draw order tables of the file.
+    pub fn apply_draw_order(&mut self, p: &crate::preserve::Preserved) {
+        for (record, order) in &p.order {
+            let place = |e: &Entity| order.get(&e.source).copied().unwrap_or(e.source);
+            let name = p.tables.get(record).map(|t| t.1.clone()).unwrap_or_default();
+            if name.eq_ignore_ascii_case("*Model_Space") {
+                self.entities.sort_by(|_, a, _, b| place(a).cmp(&place(b)));
+            } else if let Some(b) = self.blocks.values_mut().find(|b| b.source == *record) {
+                Arc::make_mut(b).entities.sort_by_key(place);
+            }
+        }
+        if !p.order.is_empty() {
+            let modified = self.modified;
+            self.touch();
+            self.modified = modified;
+        }
+    }
+
     /// Modifies an entity through a closure.
     pub fn modify(&mut self, id: EntityId, f: impl FnOnce(&mut Entity)) -> bool {
         let Some(mut e) = self.entities.get(&id).map(|e| (**e).clone()) else { return false };
@@ -713,7 +760,7 @@ impl Document {
 
     /// True if the entity is visible (layer on and thawed).
     pub fn is_visible(&self, e: &Entity) -> bool {
-        self.layer_or_default(&e.layer).is_visible() && !self.hidden_by_refedit(e.id)
+        self.layer_or_default(&e.layer).is_visible() && !e.invisible && !self.hidden_by_refedit(e.id)
     }
 
     // ---------------------------------------------------------------- geometry
@@ -787,6 +834,9 @@ impl Document {
         f: &mut dyn FnMut(&EntityKind),
     ) {
         if depth > 16 {
+            return;
+        }
+        if e.invisible {
             return;
         }
         // Inside inserts, attribute definitions are replaced by the insert attributes.

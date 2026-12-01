@@ -47,7 +47,7 @@ impl Document {
         let mark = self.history.len();
         let outside: HashSet<EntityId> = self.entities().map(|e| e.id).collect();
         for e in &b.entities {
-            self.add(e.transformed(&place));
+            self.add_keeping(e.transformed(&place));
         }
         self.set_refedit(Some(RefEdit { block: b.name.clone(), insert: id, place, outside: Arc::new(outside), mark }));
         Ok(())

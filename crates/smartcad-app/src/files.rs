@@ -135,17 +135,34 @@ pub fn open_async(path: PathBuf) -> Job {
     })
 }
 
+/// Version a DWG is saved in: that of the file when it is saved over itself, as AutoCAD
+/// does, otherwise the one of the options.
+fn dwg_version(app: &SmartCadApp, path: &Path) -> DwgVersion {
+    let chosen = DwgVersion::ALL[app.settings.dwg_version.min(DwgVersion::ALL.len() - 1)];
+    let own = app.full_document().preserved.as_ref().and_then(|p| DwgVersion::of_file(&p.version));
+    own.filter(|_| app.doc.file_path.as_deref() == Some(path)).unwrap_or(chosen)
+}
+
+/// What saving in this version loses: what was dropped, less what is kept of the file.
+fn lost(doc: &Document, path: &Path, version: DwgVersion) -> Vec<String> {
+    let back = doc.preserved.as_ref().filter(|p| is_dwg(path) && DwgVersion::of_file(&p.version) == Some(version));
+    doc.dropped.iter().filter(|(k, _)| !back.is_some_and(|p| p.kept.contains(*k))).map(|(k, n)| format!("{k} ×{n}")).collect()
+}
+
 /// "Type ×count" list of the objects of the opened file that SmartCAD does not keep.
-pub fn dropped_list(doc: &Document) -> String {
-    doc.dropped.iter().map(|(k, n)| format!("{k} ×{n}")).collect::<Vec<_>>().join(", ")
+pub fn dropped_list(app: &SmartCadApp) -> String {
+    let path = app.doc.file_path.clone().unwrap_or_default();
+    lost(&app.full_document(), &path, dwg_version(app, &path)).join(", ")
 }
 
 /// After a save: the objects of the opened file that were not written (the saved
 /// file never has them, so they are forgotten).
 pub fn report_dropped(app: &mut SmartCadApp) {
-    if !app.doc.dropped.is_empty() {
-        app.engine.print(tf!("Not saved, or simplified: {}", dropped_list(&app.doc)));
-        app.doc.dropped.clear();
+    let list = std::mem::take(&mut app.lost);
+    if !list.is_empty() {
+        app.engine.print(tf!("Not saved, or simplified: {}", list.join(", ")));
+        // The file has them no more.
+        app.doc.dropped.retain(|k, n| !list.contains(&format!("{k} ×{n}")));
     }
 }
 
@@ -181,16 +198,17 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
         }
     };
     // Saving over a file with objects SmartCAD does not keep: asked first.
-    if app.doc.file_path.as_ref() == Some(&path) && !app.doc.dropped.is_empty() && !app.lossy_ok {
+    let version = dwg_version(app, &path);
+    if app.doc.file_path.as_ref() == Some(&path) && !lost(&app.full_document(), &path, version).is_empty() && !app.lossy_ok {
         app.lossy_prompt = true;
         return;
     }
     app.lossy_ok = false;
+    app.lost = lost(&app.full_document(), &path, version);
     if is_dwg(&path) {
         // The whole drawing, with the paper space being edited stored back.
         let mut doc = app.full_document().into_owned();
         smartcad_dwg::rebase_xrefs(&mut doc, &path);
-        let version = DwgVersion::ALL[app.settings.dwg_version.min(DwgVersion::ALL.len() - 1)];
         app.engine.print(tf!("Saving DWG ({})...", version.label()));
         app.job = Some(spawn(move || match smartcad_dwg::write_file(&doc, &path, version) {
             Ok(b) => JobResult::Saved(path.clone(), tf!("Saved {} [{}]", path.display(), b)),
