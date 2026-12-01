@@ -478,6 +478,8 @@ pub struct Insert {
     pub mleader: Option<std::sync::Arc<crate::mleader::MLeaderData>>,
     /// The visibility state chosen, of a dynamic block.
     pub state: Option<String>,
+    /// The values given to its other parameters.
+    pub records: Vec<crate::dynamic::Record>,
 }
 
 impl Insert {
@@ -494,6 +496,7 @@ impl Insert {
             attributes: vec![],
             mleader: None,
             state: None,
+            records: vec![],
         }
     }
 

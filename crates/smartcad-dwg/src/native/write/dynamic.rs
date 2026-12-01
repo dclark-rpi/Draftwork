@@ -2,6 +2,7 @@
 //! know that their anonymous blocks are states of a dynamic block.
 
 use super::bitw::{BitW, encode_ansi, r2007, r2013};
+use smartcad_core::dynamic::{Kind, Record};
 use smartcad_core::preserve::{ClassDef, Opaque, Preserved};
 use smartcad_core::{Document, Entity, EntityKind};
 use std::borrow::Cow;
@@ -34,7 +35,8 @@ fn dictionary(owner: u64, items: &[(String, u64)]) -> Opaque {
     object(42, owner, body, items.iter().map(|i| (3, i.1)).collect())
 }
 
-fn record(owner: u64, point: [f64; 3], state: &str) -> Opaque {
+/// The value of a visibility parameter.
+fn state_record(owner: u64, point: [f64; 3], state: &str) -> Opaque {
     let mut x = BitW::new();
     for m in MARK {
         x.rs(1071);
@@ -57,6 +59,43 @@ fn record(owner: u64, point: [f64; 3], state: &str) -> Opaque {
         x.rc(30); // ANSI 1252
         x.bytes(&text);
     }
+    xrecord(owner, x)
+}
+
+/// The value of another parameter.
+fn value_record(owner: u64, r: &Record) -> Opaque {
+    let mark: [u32; 2] = match r.kind {
+        Kind::Linear => [18597260, 25303744],
+        Kind::Rotation => [50242585, 68333042],
+        _ => [6887019, 9372877],
+    };
+    let mut x = BitW::new();
+    for m in mark {
+        x.rs(1071);
+        x.rl(m);
+    }
+    for v in [25, 104] {
+        x.rs(70);
+        x.rs(v);
+    }
+    let mut point = |p: [f64; 3]| {
+        x.rs(10);
+        p.into_iter().for_each(|v| x.rd(v));
+    };
+    point([r.base.x, r.base.y, 0.0]);
+    point([r.end.x, r.end.y, 0.0]);
+    point([0.0, 0.0, -1.0]);
+    if r.kind == Kind::Rotation {
+        point([r.origin.x, r.origin.y, 0.0]);
+    }
+    if r.kind == Kind::Flip {
+        x.rs(70);
+        x.rs(r.value as u16);
+    }
+    xrecord(owner, x)
+}
+
+fn xrecord(owner: u64, x: BitW) -> Opaque {
     let body = |d: &mut BitW| {
         d.bl(x.buf.len() as i32);
         d.bytes(&x.buf);
@@ -90,7 +129,7 @@ fn tag(index: Option<i32>, handle: u64) -> Vec<u8> {
 
 /// The drawing with the states of its references among what is kept of the file.
 pub fn with_states(doc: &Document) -> Cow<'_, Document> {
-    let stateful = |e: &&Entity| matches!(&e.kind, EntityKind::Insert(i) if i.state.is_some());
+    let stateful = |e: &&Entity| matches!(&e.kind, EntityKind::Insert(i) if i.state.is_some() || !i.records.is_empty());
     let inserts: Vec<Entity> = doc.entities().filter(stateful).cloned().collect();
     let Some(p) = doc.preserved.as_deref().filter(|_| !inserts.is_empty()) else { return Cow::Borrowed(doc) };
     let mut p = p.clone();
@@ -105,8 +144,8 @@ pub fn with_states(doc: &Document) -> Cow<'_, Document> {
     let typ = class(&mut p);
     for e in inserts {
         let EntityKind::Insert(ins) = &e.kind else { continue };
-        let (Some(state), Some(block)) = (&ins.state, d.block(&ins.block).cloned()) else { continue };
-        let Some(v) = p.visibility.get(&block.dynamic).cloned() else { continue };
+        let Some(block) = d.block(&ins.block).cloned().filter(|b| b.dynamic != 0) else { continue };
+        let v = p.visibility.get(&block.dynamic).cloned();
         let source = if e.source != 0 { e.source } else { take() };
         // The block, once: copies of the reference share it.
         if block.source == 0 {
@@ -124,20 +163,28 @@ pub fn with_states(doc: &Document) -> Cow<'_, Document> {
             d.insert_block(nb);
         }
         let old = p.representations.get(&source).cloned().unwrap_or_default();
-        let (ext, rep, cache, values, info, value) = (take(), take(), take(), take(), take(), take());
+        let (ext, rep, cache, values, info) = (take(), take(), take(), take(), take());
+        // The values: the node and what it says.
+        let mut news: Vec<(String, u64, Opaque)> = vec![];
+        if let (Some(state), Some(v)) = (&ins.state, v) {
+            news.push((v.node.to_string(), take(), state_record(values, v.point, state)));
+        }
+        for r in &ins.records {
+            news.push((r.node.to_string(), take(), value_record(values, r)));
+        }
         // The other entries, that keep their objects, with one changed.
-        let with = |list: &[(String, u64)], name: &str, h: u64| {
-            let mut v: Vec<(String, u64)> = list.iter().filter(|x| x.0 != name && p.objects.contains_key(&x.1)).cloned().collect();
-            v.push((name.to_string(), h));
+        let with = |list: &[(String, u64)], new: &[(String, u64)]| {
+            let mut v: Vec<(String, u64)> = list.iter().filter(|x| !new.iter().any(|n| n.0 == x.0) && p.objects.contains_key(&x.1)).cloned().collect();
+            v.extend(new.iter().cloned());
             v.sort();
             v
         };
         // What AutoCAD remembers of how it got there does not hold any more.
         let dicts = [
-            (ext, source, with(&old.extension, "AcDbBlockRepresentation", rep)),
+            (ext, source, with(&old.extension, &[("AcDbBlockRepresentation".to_string(), rep)])),
             (rep, ext, vec![("AcDbRepData".to_string(), info), ("AppDataCache".to_string(), cache)]),
             (cache, rep, vec![("ACAD_ENHANCEDBLOCKDATA".to_string(), values)]),
-            (values, cache, with(&old.values, &v.node.to_string(), value)),
+            (values, cache, with(&old.values, &news.iter().map(|n| (n.0.clone(), n.1)).collect::<Vec<_>>())),
         ];
         for (h, owner, items) in dicts {
             for (_, x) in &items {
@@ -150,7 +197,9 @@ pub fn with_states(doc: &Document) -> Cow<'_, Document> {
             p.objects.insert(h, dictionary(owner, &items));
         }
         p.objects.insert(info, object(typ, rep, |d| d.bs(1), vec![(5, block.dynamic)]));
-        p.objects.insert(value, record(values, v.point, state));
+        for (_, h, o) in news {
+            p.objects.insert(h, o);
+        }
         p.dictionaries.insert(source, ext);
         if e.source == 0 {
             d.modify(e.id, |x| x.source = source);

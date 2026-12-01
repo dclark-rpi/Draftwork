@@ -240,8 +240,12 @@ and automation.
       visibility state is chosen in the Properties palette and AutoCAD knows it.
       Missing: the same in layouts, AutoCAD 2000 and 2007 files and other versions;
       blocks whose objects were edited or changed in number by other parameters.
-   6. Dynamic blocks, second phase: stretch, rotation and flip grips, lookup tables;
-      then creating them in the block editor.
+   6. 🚧 Dynamic blocks, second phase: linear, flip and rotation parameters changed in the
+      Properties palette (stretch, move, scale, flip and rotate actions), offered only
+      when SmartCAD draws the block exactly as AutoCAD left it. Missing: their grips on
+      screen, the other parameters (point, polar, XY, lookup, constraints) and actions
+      (array, polar stretch), a rotation and a flip together; then creating them in the
+      block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also
       inside blocks.
 6. **AutoCAD tables** 🚧: drawn as AutoCAD draws them and still tables when the file is

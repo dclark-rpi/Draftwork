@@ -61,6 +61,8 @@ pub struct Preserved {
     pub eed: HashMap<u64, Vec<(String, Vec<u8>)>>,
     /// Visibility parameters, by the block they are of.
     pub visibility: HashMap<u64, crate::dynamic::Visibility>,
+    /// Parameters and actions, by the block they are of.
+    pub graphs: HashMap<u64, crate::dynamic::Graph>,
     /// What is known of the references to dynamic blocks.
     pub representations: HashMap<u64, crate::dynamic::Representation>,
     /// Table entries by handle.

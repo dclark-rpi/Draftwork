@@ -532,6 +532,31 @@ fn properties_body(app: &mut SmartCadApp, ui: &mut Ui) {
                             }
                         });
                     }
+                    let params = app.doc.parameters(&e);
+                    if !params.is_empty() {
+                        let mut change = None;
+                        egui::CollapsingHeader::new(t!("Dynamic block parameters")).default_open(true).show(ui, |ui| {
+                            egui::Grid::new("dynamic_parameters").num_columns(2).show(ui, |ui| {
+                                for q in &params {
+                                    ui.label(&q.name);
+                                    if let Some(v) = dynamic_parameter(ui, q) {
+                                        change = Some((q.node, v));
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        });
+                        if let Some((node, v)) = change
+                            && !app.doc.is_locked(id)
+                        {
+                            app.doc.begin("PROPERTIES");
+                            let done = app.doc.set_parameter(id, node, v);
+                            app.doc.commit();
+                            if !done {
+                                app.engine.print(t!("The block cannot have that value here: its actions are not all supported yet."));
+                            }
+                        }
+                    }
                     if app.doc.table_of(&e).is_some() && ui.button(t!("Edit cells...")).clicked() {
                         crate::tabledlg::request_edit(ui);
                     }
@@ -1679,4 +1704,50 @@ fn dimstyle_manager(app: &mut SmartCadApp, ui: &mut Ui) {
         }
     }
     ui.data_mut(|d| d.insert_temp(sel_id, sel));
+}
+
+/// The value of a parameter of a dynamic block, when it is changed. Numbers are taken
+/// when the editing ends: every change is a block of its own.
+fn dynamic_parameter(ui: &mut egui::Ui, q: &smartcad_core::dynamic::Property) -> Option<f64> {
+    use smartcad_core::dynamic::Kind;
+    let id = egui::Id::NULL.with("dynamic_parameter").with(q.node);
+    match q.kind {
+        Kind::Flip => {
+            let now = usize::from(q.value != 0.0);
+            let mut chosen = None;
+            egui::ComboBox::from_id_salt(id).selected_text(&q.states[now]).show_ui(ui, |ui| {
+                for (i, s) in q.states.iter().enumerate() {
+                    if ui.selectable_label(i == now, s).clicked() && i != now {
+                        chosen = Some(i as f64);
+                    }
+                }
+            });
+            chosen
+        }
+        Kind::Linear if !q.list.is_empty() => {
+            let show = |v: f64| format!("{}", (v * 1e6).round() / 1e6);
+            let mut chosen = None;
+            egui::ComboBox::from_id_salt(id).selected_text(show(q.value)).show_ui(ui, |ui| {
+                for v in &q.list {
+                    if ui.selectable_label((v - q.value).abs() < 1e-9, show(*v)).clicked() && (v - q.value).abs() > 1e-9 {
+                        chosen = Some(*v);
+                    }
+                }
+            });
+            chosen
+        }
+        _ => {
+            let angle = q.kind == Kind::Rotation;
+            let shown = if angle { q.value.to_degrees() } else { q.value };
+            let mut v = ui.data(|d| d.get_temp(id)).unwrap_or(shown);
+            let r = ui.add(egui::DragValue::new(&mut v).speed(if angle { 1.0 } else { shown.abs().max(1.0) / 100.0 }).suffix(if angle { "°" } else { "" }).max_decimals(4));
+            if r.has_focus() || r.dragged() {
+                ui.data_mut(|d| d.insert_temp(id, v));
+                return None;
+            }
+            let was: Option<f64> = ui.data_mut(|d| d.remove_temp(id));
+            let v = if r.changed() { v } else { was? };
+            ((v - shown).abs() > 1e-9).then_some(if angle { v.to_radians() } else { v })
+        }
+    }
 }

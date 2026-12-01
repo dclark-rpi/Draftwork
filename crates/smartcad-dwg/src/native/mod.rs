@@ -40,6 +40,7 @@ impl Ver {
 pub mod emit;
 pub mod header;
 pub mod objects;
+mod dynamic;
 pub mod preserve;
 pub mod write;
 

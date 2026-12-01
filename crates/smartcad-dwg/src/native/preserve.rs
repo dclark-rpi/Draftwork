@@ -237,7 +237,44 @@ fn representation(kinds: &HashMap<u64, &Obj>, dict: u64) -> smartcad_core::dynam
     let extension = entries(dict);
     let cache = of(&of(&extension, "AcDbBlockRepresentation"), "AppDataCache");
     let values = of(&cache, "ACAD_ENHANCEDBLOCKDATA");
-    smartcad_core::dynamic::Representation { extension, values }
+    smartcad_core::dynamic::Representation { extension, values, ..Default::default() }
+}
+
+/// The points and the flags of an extension record.
+fn record(ver: Ver, o: &Opaque) -> Option<(Vec<smartcad_core::geom::Point2>, Vec<i16>)> {
+    let mut d = Bits::at(&o.data, ver, 0, o.bits);
+    d.bl().ok()?;
+    if ver >= Ver::R2004 {
+        d.b().ok()?;
+    }
+    if ver >= Ver::R2013 {
+        d.b().ok()?;
+    }
+    let n = d.bl().ok()?.clamp(0, 1 << 16) as usize;
+    let end = d.pos + n * 8;
+    let (mut points, mut flags) = (vec![], vec![]);
+    while d.pos < end {
+        match d.rs().ok()? as i16 {
+            10..=18 => {
+                let (x, y) = (d.rd().ok()?, d.rd().ok()?);
+                d.rd().ok()?;
+                points.push(smartcad_core::geom::Point2::new(x, y));
+            }
+            40..=59 => drop(d.rd().ok()?),
+            60..=79 => flags.push(d.rs().ok()? as i16),
+            90..=99 | 1071 => drop(d.rl().ok()?),
+            1 | 300..=309 => {
+                let n = d.rs().ok()? as usize;
+                let bytes = if ver >= Ver::R2007 { n * 2 } else { n + 1 };
+                for _ in 0..bytes {
+                    d.rc().ok()?;
+                }
+            }
+            _ => return None,
+        }
+    }
+    // What comes first says which class wrote it.
+    Some((points, flags))
 }
 
 /// Collects what is to be kept of a file. `objs` is what was read of it.
@@ -265,6 +302,7 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
     }
     let named = |eed: Vec<(u64, Vec<u8>)>| -> Vec<(String, Vec<u8>)> { eed.into_iter().filter_map(|(a, d)| Some((apps.get(&a)?.clone(), d))).collect() };
     let mut parameters = vec![];
+    let mut graphs: HashMap<u64, smartcad_core::dynamic::Graph> = HashMap::new();
     let mut root = None;
     let all = dec.data.len() < 24 << 20;
     for off in offsets {
@@ -334,6 +372,22 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
         {
             parameters.push((graph.1, v));
         }
+        if let Some(c) = class.map(|c| c.dxf_name.to_uppercase()).filter(|c| c.starts_with("BLOCK") && (c.ends_with("PARAMETER") || c.ends_with("ACTION")))
+            && let Some(graph) = p.handles.first()
+        {
+            let after = p.handles.iter().skip(p.reactors.1 + usize::from(p.dictionary.is_some())).map(|h| h.1).collect();
+            match super::dynamic::read(dec.ver, &c, &body, p.data.0, p.data.1, after) {
+                Some(super::dynamic::Node::Param(mut q)) => {
+                    q.handle = p.handle;
+                    if c.contains("CONSTRAINT") || c.starts_with("BLOCKUSER") {
+                        q.kind = smartcad_core::dynamic::Kind::Constraint;
+                    }
+                    graphs.entry(graph.1).or_default().params.push(q);
+                }
+                Some(super::dynamic::Node::Action(a)) => graphs.entry(graph.1).or_default().actions.push(a),
+                None => {}
+            }
+        }
         // Entities of a block. The older files link them to each other: not kept.
         if p.entity && !matches!(p.typ, 6 | 13 | 14) {
             if dec.ver < Ver::R2004 {
@@ -359,10 +413,22 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
             out.visibility.insert(*block, v);
         }
     }
-    if !out.visibility.is_empty() {
+    for (graph, g) in graphs {
+        let dict = out.objects.get(&graph).and_then(|o| o.handles.first()).map(|h| h.1);
+        if let Some((block, _)) = out.dictionaries.iter().find(|(b, d)| Some(**d) == dict && out.tables.contains_key(b)) {
+            out.graphs.insert(*block, g);
+        }
+    }
+    if !out.graphs.is_empty() || !out.visibility.is_empty() {
         for (h, d) in &out.dictionaries {
             if kinds.get(h).is_some_and(|o| o.kind == "INSERT") {
-                out.representations.insert(*h, representation(&kinds, *d));
+                let mut r = representation(&kinds, *d);
+                for (n, x) in &r.values {
+                    if let (Ok(n), Some(v)) = (n.parse(), out.objects.get(x).and_then(|o| record(dec.ver, o))) {
+                        r.points.insert(n, v);
+                    }
+                }
+                out.representations.insert(*h, r);
             }
         }
     }

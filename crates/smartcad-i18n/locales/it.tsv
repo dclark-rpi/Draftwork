@@ -1506,3 +1506,5 @@ str	Edit\nin Place	Modifica\nsul posto
 str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: modifica un blocco sul posto (REFCLOSE termina)
 str	The table is now a SmartCAD table, without the cell styles it had in AutoCAD (Undo brings it back).	La tabella è ora una tabella di SmartCAD, senza gli stili di cella che aveva in AutoCAD (Annulla la ripristina).
 str	Dynamic block	Blocco dinamico
+str	Dynamic block parameters	Parametri del blocco dinamico
+str	The block cannot have that value here: its actions are not all supported yet.	Il blocco non può avere quel valore qui: non tutte le sue azioni sono ancora gestite.

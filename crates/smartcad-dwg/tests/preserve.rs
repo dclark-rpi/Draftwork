@@ -152,3 +152,49 @@ fn visibility_states() {
     d.undo();
     assert_eq!(now(&d), Some(0));
 }
+
+#[test]
+fn dynamic_parameters() {
+    use smartcad_core::dynamic::{Act, Action, Graph, Kind, Param};
+    use smartcad_core::entity::{Circle, Insert, Line};
+    use smartcad_core::{Block, Entity};
+    let (mut d, p) = open(&sample("mleader_table_2018.dwg"));
+    // A door: its width stretches the line and moves the circle by half; it flips.
+    let mut b = Block::new("DOOR", Point2::ZERO);
+    b.source = 0x5000;
+    let mut line = Entity::new(Line { start: Point2::ZERO, end: Point2::new(10.0, 0.0) });
+    line.source = 0x5001;
+    let mut circle = Entity::new(Circle { center: Point2::new(5.0, 2.0), radius: 1.0 });
+    circle.source = 0x5002;
+    b.entities = vec![line, circle];
+    d.insert_block(b);
+    let width = Param { node: 1, handle: 0x5010, kind: Kind::Linear, shown: true, name: "Width".into(), end: Point2::new(10.0, 0.0), ..Default::default() };
+    let side = Param { node: 2, handle: 0x5011, kind: Kind::Flip, shown: true, name: "Side".into(), base: Point2::new(5.0, 0.0), end: Point2::new(5.0, 1.0), states: ["L".into(), "R".into()], ..Default::default() };
+    let action = |node, param, objects: Vec<u64>, act| Action { node, param, objects, act };
+    let actions = vec![
+        action(3, 1, vec![0x5001], Act::Stretch { points: vec![(0x5001, vec![1])], params: vec![], times: 1.0, turn: 0.0 }),
+        action(4, 1, vec![0x5002, 0x5011], Act::Move { times: 0.5, turn: 0.0 }),
+        action(5, 2, vec![0x5001, 0x5002, 0x5010], Act::Flip),
+    ];
+    let mut p = (*p).clone();
+    p.graphs.insert(0x5000, Graph { params: vec![width, side], actions });
+    d.preserved = Some(Arc::new(p));
+    let id = d.add(Entity::new(Insert::new("DOOR", Point2::ZERO)));
+    let shape = |d: &Document| {
+        let EntityKind::Insert(i) = &d.entity(id).unwrap().kind else { panic!() };
+        let e = &d.block(&i.block).unwrap().entities;
+        let (EntityKind::Line(l), EntityKind::Circle(c)) = (&e[0].kind, &e[1].kind) else { panic!() };
+        (l.start, l.end, c.center)
+    };
+    let near = |a: (Point2, Point2, Point2), b: [(f64, f64); 3]| [a.0, a.1, a.2].iter().zip(b).all(|(p, q)| p.distance(Point2::new(q.0, q.1)) < 1e-9);
+    assert!(d.set_parameter(id, 1, 16.0));
+    assert!(near(shape(&d), [(0.0, 0.0), (16.0, 0.0), (8.0, 2.0)]), "{:?}", shape(&d));
+    // The flip is about the axis, that the width has moved.
+    assert!(d.set_parameter(id, 2, 1.0));
+    assert!(near(shape(&d), [(16.0, 0.0), (0.0, 0.0), (8.0, 2.0)]), "{:?}", shape(&d));
+    let values: Vec<f64> = d.parameters(d.entity(id).unwrap()).iter().map(|p| p.value).collect();
+    assert_eq!(values, [16.0, 1.0]);
+    assert!(!d.set_parameter(id, 1, 0.0) && !d.set_parameter(id, 9, 1.0));
+    assert!(d.set_parameter(id, 2, 0.0) && d.set_parameter(id, 1, 10.0));
+    assert!(near(shape(&d), [(0.0, 0.0), (10.0, 0.0), (5.0, 2.0)]), "{:?}", shape(&d));
+}
