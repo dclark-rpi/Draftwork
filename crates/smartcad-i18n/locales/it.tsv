@@ -1637,3 +1637,42 @@ str	Point\nStyle	Stile\npunto
 str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): simbolo e dimensione dei punti
 str	Downloading SmartCAD {}…	Scaricamento di SmartCAD {}…
 str	Checking and installing…	Verifica e installazione…
+str	Reset Model space limits:	Ripristina limiti spazio modello:
+str	Specify lower left corner	Specificare angolo inferiore sinistro
+str	Specify upper right corner	Specificare angolo superiore destro
+str	The upper right corner must be above and to the right of the lower left one.	L'angolo superiore destro deve stare sopra e a destra di quello inferiore sinistro.
+str	**Outside limits	**Fuori dai limiti
+str	Drawing units: lengths, angles, insertion units	Unità di disegno: lunghezze, angoli, unità di inserimento
+str	Drawing limits and their check	Limiti del disegno e loro controllo
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): lunghezze, angoli e unità di inserimento del disegno
+str	Drawing Units	Unità di disegno
+str	Type:	Tipo:
+str	Precision:	Precisione:
+str	Clockwise	Senso orario
+str	Insertion scale	Scala di inserimento
+str	Units to scale inserted content:	Unità per scalare il contenuto inserito:
+str	Sample Output	Esempio di output
+str	Decimal Degrees	Gradi decimali
+str	Deg/Min/Sec	Gradi/minuti/secondi
+str	Grads	Gradienti
+str	Unitless	Senza unità
+str	Inches	Pollici
+str	Feet	Piedi
+str	Miles	Miglia
+str	Millimeters	Millimetri
+str	Centimeters	Centimetri
+str	Meters	Metri
+str	Kilometers	Chilometri
+str	Microinches	Micropollici
+str	Mils	Mil
+str	Yards	Iarde
+str	Angstroms	Angstrom
+str	Nanometers	Nanometri
+str	Microns	Micron
+str	Decimeters	Decimetri
+str	Decameters	Decametri
+str	Hectometers	Ettometri
+str	Gigameters	Gigametri
+str	Astronomical units	Unità astronomiche
+str	Light years	Anni luce
+str	Parsecs	Parsec

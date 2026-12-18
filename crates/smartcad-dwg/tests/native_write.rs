@@ -156,3 +156,20 @@ fn dimension_style_units_round_trip() {
         check(back, &format!("dwg {i}"));
     }
 }
+
+#[test]
+fn drawing_units_and_limits_round_trip() {
+    use smartcad_core::geom::Point2;
+    let mut doc = smartcad_core::Document::new();
+    let h = &mut doc.header;
+    (h.lunits, h.luprec, h.aunits, h.auprec, h.angdir, h.insunits) = (4, 3, 1, 4, true, 1);
+    (h.limmin, h.limmax, h.limcheck) = (Point2::new(-10.0, -5.0), Point2::new(500.0, 300.0), true);
+    doc.add(smartcad_core::Entity::new(smartcad_core::entity::Line::new(Point2::ZERO, Point2::new(10.0, 0.0))));
+    let want = doc.header.clone();
+    let dxf = smartcad_dxf::read_bytes(smartcad_dxf::write_string(&doc).as_bytes()).unwrap().0;
+    for back in round_trips(&doc).into_iter().chain([dxf]) {
+        let h = &back.header;
+        assert_eq!((h.lunits, h.luprec, h.aunits, h.auprec, h.angdir, h.insunits), (want.lunits, want.luprec, want.aunits, want.auprec, want.angdir, want.insunits));
+        assert_eq!((h.limmin, h.limmax, h.limcheck), (want.limmin, want.limmax, want.limcheck));
+    }
+}

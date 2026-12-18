@@ -39,6 +39,19 @@ pub struct Header {
     /// New dimensions follow the objects they measure (DIMASSOC 2; 1 = false).
     pub dim_assoc: bool,
     pub insbase: Point2,
+    /// Lengths: LUNITS (1 scientific, 2 decimal, 3 engineering, 4 architectural,
+    /// 5 fractional) and LUPREC (decimals, or 1/2^n for fractions).
+    pub lunits: i16,
+    pub luprec: i16,
+    /// Angles: AUNITS (0 degrees, 1 degrees minutes seconds, 2 gradians, 3 radians) and
+    /// AUPREC; ANGDIR: angles measured clockwise.
+    pub aunits: i16,
+    pub auprec: i16,
+    pub angdir: bool,
+    /// Drawing limits (LIMITS) and whether points outside them are refused (LIMCHECK).
+    pub limmin: Point2,
+    pub limmax: Point2,
+    pub limcheck: bool,
 }
 
 impl Default for Header {
@@ -62,6 +75,14 @@ impl Default for Header {
             fillet_radius: 0.0,
             dim_assoc: true,
             insbase: Point2::ZERO,
+            lunits: 2,
+            luprec: 4,
+            aunits: 0,
+            auprec: 0,
+            angdir: false,
+            limmin: Point2::ZERO,
+            limmax: Point2::new(420.0, 297.0),
+            limcheck: false,
         }
     }
 }

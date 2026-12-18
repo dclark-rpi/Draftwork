@@ -55,6 +55,8 @@ pub struct SmartCadApp {
     pub show_dimstyle: bool,
     /// The Point Style window (DDPTYPE).
     pub show_point_style: bool,
+    /// The Drawing Units window (UNITS).
+    pub show_units: bool,
     pub show_insert: bool,
     pub block_palette: crate::blockpal::BlockPalette,
     /// Quick select dialog (open) and the last settings used.
@@ -207,6 +209,7 @@ impl SmartCadApp {
             show_options: false,
             show_dimstyle: false,
             show_point_style: false,
+            show_units: false,
             show_insert: false,
             block_palette: Default::default(),
             quick_select: None,
@@ -502,6 +505,7 @@ impl SmartCadApp {
                 Request::TextEditor(id) => self.text_edit = crate::textedit::TextEdit::open(self, id),
                 Request::AttributeEditor(id) => self.att_edit = crate::attedit::AttEdit::open(self, id),
                 Request::PointStyle => self.show_point_style = true,
+                Request::Units => self.show_units = true,
                 Request::QuickSelect => self.quick_select = Some(self.last_quick_select.clone().unwrap_or_default()),
                 Request::PlotDialog => self.plot = Some(crate::plotdlg::PlotDialog::open(self)),
                 Request::Plot(area) => {
@@ -875,6 +879,7 @@ impl eframe::App for SmartCadApp {
         crate::qselect::show(self, &ctx);
         crate::tabledlg::show(self, &ctx);
         crate::pointstyle::show(self, &ctx);
+        crate::unitsdlg::show(self, &ctx);
         crate::attedit::show(self, &ctx);
         crate::textedit::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);

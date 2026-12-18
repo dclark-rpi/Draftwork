@@ -475,6 +475,14 @@ fn read_header(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
                 }
                 "$FILLETRAD" => h.fillet_radius = vals.fd(40, 0.0),
                 "$INSBASE" => h.insbase = vals.pt0(10),
+                "$LUNITS" => h.lunits = vals.i(70).unwrap_or(2).clamp(1, 5) as i16,
+                "$LUPREC" => h.luprec = vals.i(70).unwrap_or(4).clamp(0, 8) as i16,
+                "$AUNITS" => h.aunits = vals.i(70).unwrap_or(0).clamp(0, 4) as i16,
+                "$AUPREC" => h.auprec = vals.i(70).unwrap_or(0).clamp(0, 8) as i16,
+                "$ANGDIR" => h.angdir = vals.i(70).unwrap_or(0) == 1,
+                "$LIMMIN" => h.limmin = vals.pt0(10),
+                "$LIMMAX" => h.limmax = vals.pt0(10),
+                "$LIMCHECK" => h.limcheck = vals.i(70).unwrap_or(0) == 1,
                 "$TEXTSTYLE" => h.current_text_style = vals.s(7).unwrap_or_else(|| "Standard".into()),
                 "$DIMSTYLE" => h.current_dim_style = vals.s(2).unwrap_or_else(|| "ISO-25".into()),
                 _ => {}

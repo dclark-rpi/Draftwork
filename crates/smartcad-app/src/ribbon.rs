@@ -399,6 +399,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     split("Quick Select", "QSELECT / SELECTSIMILAR", SELECT_V),
                     b("calc", "Calculator", "CAL", "CAL: calculator on the command line"),
                     b("ptype", "Point\nStyle", "DDPTYPE", "DDPTYPE (PTYPE): symbol and size of the points"),
+                    b("units", "Units", "UNITS", "UNITS (UN): lengths, angles and insertion units of the drawing"),
                     b("id", "ID Point", "ID", "ID: coordinates of a point"),
                     b("list", "List", "LIST", "LIST (LI)"),
                 ],

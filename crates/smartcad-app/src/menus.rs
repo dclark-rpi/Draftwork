@@ -69,6 +69,7 @@ pub fn command_icon(name: &str) -> &'static str {
         "MOVE" => "move",
         "COPY" => "copy",
         "DDPTYPE" => "ptype",
+        "UNITS" => "units",
         "PASTECLIP" => "paste",
         "PASTEBLOCK" => "paste_block",
         "PASTEORIG" => "paste_orig",

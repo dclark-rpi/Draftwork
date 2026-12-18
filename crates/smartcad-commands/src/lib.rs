@@ -141,6 +141,8 @@ pub fn default_registry() -> Registry {
         cmd!("ID", [], "Displays the coordinates of a point", IdCmd),
         cmd!("LIST", ["LI", "LS"], "Lists object properties", ListCmd::default()),
         cmd!("LTSCALE", ["LTS"], "Global linetype scale factor", LtScaleCmd),
+        cmd!("UNITS", ["UN", "DDUNITS"], "Drawing units: lengths, angles, insertion units", RequestCmd(Request::Units)),
+        cmd!("LIMITS", [], "Drawing limits and their check", crate::utility::LimitsCmd::default()),
         cmd!("DDPTYPE", ["PTYPE"], "Point style: symbol and size of the points", RequestCmd(Request::PointStyle)),
         cmd!("PDMODE", [], "Symbol of the points", crate::utility::PointVarCmd(false)),
         cmd!("PDSIZE", [], "Size of the points", crate::utility::PointVarCmd(true)),
@@ -639,6 +641,20 @@ mod tests {
             h.type_(t);
         }
         assert_eq!(h.d.header.pdmode, 66);
+        // Limits: checked, a point outside is refused, one inside taken.
+        for t in ["LIMITS", "0,0", "100,100", "LIMITS", "ON"] {
+            h.type_(t);
+        }
+        assert!(h.d.header.limcheck && h.d.header.limmax == Point2::new(100.0, 100.0));
+        let before = h.d.entity_count();
+        for t in ["LINE", "10,10", "500,10", "50,10", ""] {
+            h.type_(t);
+        }
+        assert!(h.e.history.iter().any(|l| l.contains("Outside limits")));
+        assert_eq!(h.d.entity_count(), before + 1);
+        h.type_("LIMITS");
+        h.type_("OFF");
+        assert!(!h.d.header.limcheck);
         assert_eq!(crate::utility::annotation_scale_label(0.5), "2:1");
     }
 

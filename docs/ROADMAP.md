@@ -254,8 +254,10 @@ and automation.
    saved in its own version, also moved; the cell editor (double click) makes them
    SmartCAD tables. Missing: merged cells and cell styles in the editor; rotated,
    scaled and edited ones written as ACAD_TABLE.
-7. **Precision drawing**: UCS (moved and rotated, with its icon), UNITS and
-   LIMITS.
+7. **Precision drawing** 🚧: done UNITS (lengths, angles, insertion units: coordinates
+   and DIST, ID, LIST, AREA follow them) and LIMITS (with LIMCHECK), kept in DXF and DWG.
+   Missing: UCS (moved and rotated, with its icon), angles measured from another
+   direction (ANGBASE).
 8. **Output**: raster output (PNG), named page setups, editable plot style tables
    (CTB/STB), PUBLISH of several layouts, TrueType fonts embedded in PDF; preview
    image of the active layout in written DWG files.

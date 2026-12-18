@@ -13,11 +13,6 @@ use smartcad_i18n::tf;
 use std::collections::HashSet;
 use std::f64::consts::{PI, TAU};
 
-fn n(v: f64) -> String {
-    let s = format!("{v:.4}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
-}
-
 // ------------------------------------------------------------------ AREA
 
 /// Area and perimeter of a ring of points (closed).
@@ -93,12 +88,15 @@ impl AreaCmd {
     }
 
     fn report(&mut self, ctx: &mut Ctx, area: f64, length: f64) -> bool {
-        ctx.print(tf!("Area = {},  Perimeter = {}", n(area), n(length)));
+        let h = &ctx.doc.header;
+        let text = tf!("Area = {},  Perimeter = {}", h.format_area(area), h.format_length(length));
+        ctx.print(text);
         if self.sign == 0 {
             return false;
         }
         self.total += area * self.sign as f64;
-        ctx.print(tf!("Total area = {}", n(self.total)));
+        let text = tf!("Total area = {}", ctx.doc.header.format_area(self.total));
+        ctx.print(text);
         true
     }
 }
@@ -1174,10 +1172,10 @@ mod tests {
         assert!((ra - (100.0 - PI * 12.5)).abs() < 1e-9 && (rl - (30.0 + PI * 5.0)).abs() < 1e-9);
         let mut h = H::new();
         h.run(&["AREA", "0,0", "10,0", "10,10", "0,10", ""]);
-        assert!(h.said("Area = 100,  Perimeter = 40"), "{:?}", h.e.history);
+        assert!(h.said("Area = 100.0000,  Perimeter = 40.0000"), "{:?}", h.e.history);
         // Add a square, subtract a smaller one.
         h.run(&["AREA", "A", "0,0", "10,0", "10,10", "0,10", "", "S", "0,0", "2,0", "2,2", "0,2", ""]);
-        assert!(h.said("Total area = 96"), "{:?}", h.e.history);
+        assert!(h.said("Total area = 96.0000"), "{:?}", h.e.history);
     }
 
     #[test]

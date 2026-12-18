@@ -39,6 +39,7 @@ mod statusbar;
 mod tabs;
 mod pointstyle;
 mod textedit;
+mod unitsdlg;
 mod theme;
 mod view;
 

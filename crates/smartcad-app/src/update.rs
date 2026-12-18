@@ -434,10 +434,16 @@ pub fn window(app: &mut crate::app::SmartCadApp, ctx: &egui::Context) {
                 ui.add(bar.desired_width(420.0).fill(GREEN));
             }
             State::Ready(_, v) => {
-                ui.label(tf!("SmartCAD {} is installed. Restart to use it.", v));
-                if ui.button(t!("Restart now")).clicked() {
-                    action = Some(3);
-                }
+                ui.vertical_centered(|ui| {
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(tf!("SmartCAD {} is installed. Restart to use it.", v)).size(14.0));
+                    ui.add_space(10.0);
+                    let restart = egui::Button::new(egui::RichText::new(t!("Restart now")).color(egui::Color32::WHITE).size(16.0).strong()).fill(GREEN).min_size(egui::vec2(200.0, 38.0)).corner_radius(6.0);
+                    if ui.add(restart).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        action = Some(3);
+                    }
+                    ui.add_space(6.0);
+                });
             }
             State::Failed(e) => {
                 ui.colored_label(egui::Color32::from_rgb(230, 120, 80), tf!("The update failed: {}", e));

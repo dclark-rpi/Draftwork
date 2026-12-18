@@ -4,7 +4,6 @@
 
 use crate::draw::{ghost, rectangle};
 use crate::engine::{Command, Ctx, Request};
-use crate::modify::deg;
 use crate::prompt::{Input, Prompt, Step};
 use smartcad_core::entity::*;
 use smartcad_core::{Document, Entity, EntityId};
@@ -121,12 +120,11 @@ impl Command for DistCmd {
             }
             (Some(a), Input::Point(b)) => {
                 let d = b - a;
-                ctx.print(smartcad_i18n::tf!(
-                    "Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0",
-                    n(d.length()),
-                    deg(smartcad_geom::normalize_angle(d.angle()))
-                ));
-                ctx.print(format!("Delta X = {},  Delta Y = {},  Delta Z = 0", n(d.x), n(d.y)));
+                let h = &ctx.doc.header;
+                let text = smartcad_i18n::tf!("Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0", h.format_length(d.length()), h.format_angle(smartcad_geom::normalize_angle(d.angle())));
+                let delta = format!("Delta X = {},  Delta Y = {},  Delta Z = 0", h.format_length(d.x), h.format_length(d.y));
+                ctx.print(text);
+                ctx.print(delta);
                 Step::Done
             }
             _ => Step::Done,
@@ -148,7 +146,9 @@ impl Command for IdCmd {
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
         if let Input::Point(p) = input {
-            ctx.print(format!("X = {}     Y = {}     Z = 0", n(p.x), n(p.y)));
+            let h = &ctx.doc.header;
+            let text = format!("X = {}     Y = {}     Z = {}", h.format_length(p.x), h.format_length(p.y), h.format_length(0.0));
+            ctx.print(text);
         }
         Step::Done
     }
@@ -163,6 +163,8 @@ pub struct ListCmd {
 
 /// Text description of an entity (as the LIST command).
 pub fn describe(doc: &Document, e: &Entity) -> Vec<String> {
+    let n = |v: f64| doc.header.format_length(v);
+    let deg = |a: f64| doc.header.format_angle(a);
     let mut v = vec![smartcad_i18n::tf!(
         "{}  Layer: \"{}\"  Color: {}  Linetype: {}",
         e.type_name(),
@@ -257,6 +259,56 @@ impl Command for ListCmd {
 
 #[derive(Default)]
 pub struct LtScaleCmd;
+
+/// LIMITS: the corners of the drawing limits; ON / OFF turns their check on and off.
+#[derive(Default)]
+pub struct LimitsCmd {
+    lower: Option<Point2>,
+}
+
+impl Command for LimitsCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        ctx.print("Reset Model space limits:");
+        let p = ctx.doc.header.limmin;
+        Step::Prompt(Prompt::point("Specify lower left corner").keywords(&[("ON", "ON"), ("OFF", "OFF")]).with_default(format!("{},{}", n(p.x), n(p.y))))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let h = &mut ctx.doc.header;
+        match (self.lower, input) {
+            (None, Input::Keyword(k)) => {
+                h.limcheck = k == "ON";
+                ctx.doc.modified = true;
+                Step::Done
+            }
+            (None, Input::Point(p)) => {
+                self.lower = Some(p);
+                let q = h.limmax;
+                Step::Prompt(Prompt::point("Specify upper right corner").with_default(format!("{},{}", n(q.x), n(q.y))))
+            }
+            (None, Input::Enter) => {
+                self.lower = Some(h.limmin);
+                let q = h.limmax;
+                Step::Prompt(Prompt::point("Specify upper right corner").with_default(format!("{},{}", n(q.x), n(q.y))))
+            }
+            (Some(a), Input::Point(b)) => {
+                if b.x <= a.x || b.y <= a.y {
+                    ctx.print("The upper right corner must be above and to the right of the lower left one.");
+                    return Step::Prompt(Prompt::point("Specify upper right corner"));
+                }
+                (h.limmin, h.limmax) = (a, b);
+                ctx.doc.modified = true;
+                Step::Done
+            }
+            (Some(a), Input::Enter) => {
+                h.limmin = a;
+                ctx.doc.modified = true;
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+}
 
 /// PDMODE and PDSIZE: the symbol points are drawn with, and its size (negative: percent of
 /// the height of the screen).

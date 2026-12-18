@@ -42,6 +42,8 @@ pub enum Request {
     QuickSelect,
     /// Open the Point Style window (DDPTYPE).
     PointStyle,
+    /// Open the Drawing Units window (UNITS).
+    Units,
     /// Open the attribute editor of a block reference (ATTEDIT).
     AttributeEditor(EntityId),
     /// Attach an external reference (XATTACH) and reload them all (XREF Reload).
@@ -477,6 +479,14 @@ impl Engine {
     }
 
     fn deliver(&mut self, input: Input, doc: &mut Document, selection: &mut Vec<EntityId>, pick_tol: f64) {
+        // A point outside the limits, when they are checked (LIMCHECK): clicked or typed.
+        if let Input::Point(p) = &input
+            && self.prompt.as_ref().is_some_and(|q| q.mode == InputMode::Point)
+            && !doc.header.within_limits(*p)
+        {
+            self.print("**Outside limits");
+            return;
+        }
         self.inputs += 1;
         if let Input::Point(p) = &input {
             self.last_point = Some(*p);

@@ -142,16 +142,24 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
         x.href()?; // current VX (R13-R2000)
     }
     x.skip_b(2)?; // DIMASO, DIMSHO
-    x.skip_b(7)?; // PLINEGEN ... LIMCHECK
+    x.skip_b(6)?; // PLINEGEN ... PSLTSCALE
+    let limcheck = x.d.b()?;
+    out.push(("$LIMCHECK".into(), vec![(70, V::I(limcheck as i64))]));
     if ver >= Ver::R2004 {
         x.skip_b(1)?; // unknown (R2004+)
     }
-    x.skip_b(4)?; // USRTIMER, SKPOLY, ANGDIR, SPLFRAME
+    x.skip_b(2)?; // USRTIMER, SKPOLY
+    let angdir = x.d.b()?;
+    out.push(("$ANGDIR".into(), vec![(70, V::I(angdir as i64))]));
+    x.skip_b(1)?; // SPLFRAME
     x.skip_b(2)?; // MIRRTEXT, WORLDVIEW
     x.skip_b(3)?; // TILEMODE, PLIMCHECK, VISRETAIN
     x.skip_b(2)?; // DISPSILH, PELLIPSE
     x.skip_bs(2)?; // PROXYGRAPHICS, TREEDEPTH
-    x.skip_bs(4)?; // LUNITS, LUPREC, AUNITS, AUPREC
+    for name in ["$LUNITS", "$LUPREC", "$AUNITS", "$AUPREC"] {
+        let v = x.d.bs()?;
+        out.push((name.into(), vec![(70, V::I(v as i64))]));
+    }
     x.skip_bs(1)?; // ATTMODE
     let pdmode = x.d.bs()?;
     if ver >= Ver::R2004 {
@@ -210,8 +218,10 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
     let insbase = x.d.bd3()?;
     out.push(("$INSBASE".into(), vec![(10, f(insbase[0])), (20, f(insbase[1])), (30, f(insbase[2]))]));
     x.skip_3bd(2)?; // EXTMIN, EXTMAX
-    x.d.rd2()?;
-    x.d.rd2()?;
+    for name in ["$LIMMIN", "$LIMMAX"] {
+        let p = x.d.rd2()?;
+        out.push((name.into(), vec![(10, f(p[0])), (20, f(p[1]))]));
+    }
     x.skip_bd(1)?;
     x.skip_3bd(3)?;
     x.href()?; // UCSNAME

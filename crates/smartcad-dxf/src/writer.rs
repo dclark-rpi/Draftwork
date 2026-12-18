@@ -647,6 +647,14 @@ fn write_header(w: &mut W, doc: &Document) {
     w.f(40, h.fillet_radius);
     w.pair(9, "$INSUNITS");
     w.pair(70, h.insunits);
+    for (name, v) in [("$LUNITS", h.lunits), ("$LUPREC", h.luprec), ("$AUNITS", h.aunits), ("$AUPREC", h.auprec), ("$ANGDIR", h.angdir as i16), ("$LIMCHECK", h.limcheck as i16)] {
+        w.pair(9, name);
+        w.pair(70, v);
+    }
+    w.pair(9, "$LIMMIN");
+    w.pt(10, h.limmin);
+    w.pair(9, "$LIMMAX");
+    w.pt(10, h.limmax);
     w.pair(9, "$MEASUREMENT");
     w.pair(70, h.measurement);
     w.pair(0, "ENDSEC");

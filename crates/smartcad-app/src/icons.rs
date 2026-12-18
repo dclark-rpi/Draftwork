@@ -388,6 +388,13 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
                 p.poly(&[(0.5, 0.5), (0.8, 0.65), (0.5, 0.8), (0.2, 0.65)], true, DIM);
             }
         }
+        "units" => {
+            p.line((0.1, 0.7), (0.9, 0.7), FG);
+            for (i, x) in [0.1, 0.3, 0.5, 0.7, 0.9].into_iter().enumerate() {
+                p.line((x, 0.7), (x, if i % 2 == 0 { 0.45 } else { 0.57 }), FG);
+            }
+            p.text((0.5, 0.25), "mm", 0.3, BLUE);
+        }
         "ptype" => {
             for (i, (x, y)) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)].into_iter().enumerate() {
                 p.line((x - 0.12, y), (x + 0.12, y), FG);
