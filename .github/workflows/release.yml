@@ -26,7 +26,7 @@ jobs:
       # The C runtime inside the executable: nothing to install, not even vcruntime140.dll.
       RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The tag is the version of Cargo.toml
         if: github.ref_type == 'tag'
         shell: bash
@@ -35,8 +35,13 @@ jobs:
           test "${{ github.ref_name }}" = "v$version" || { echo "Tag ${{ github.ref_name }} but Cargo.toml says $version"; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # rc.exe on the PATH, for the icon of the executable.
-      - uses: ilammy/msvc-dev-cmd@v1
+      # rc.exe (Windows SDK) on the PATH, for the icon of the executable.
+      - name: Resource compiler
+        shell: pwsh
+        run: |
+          $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" | Sort-Object FullName | Select-Object -Last 1
+          if (-not $rc) { throw "rc.exe not found" }
+          $rc.DirectoryName >> $env:GITHUB_PATH
       - name: Build
         run: cargo build --release --locked -p smartcad-app
       - name: Portable package
@@ -49,7 +54,7 @@ jobs:
           Copy-Item README.md, LICENSE $name
           Copy-Item docs/THIRD_PARTY.md, docs/COMMANDS.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: SmartCAD-*.zip
@@ -59,7 +64,7 @@ jobs:
     runs-on: ubuntu-22.04
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: System libraries
         run: |
           sudo apt-get update
@@ -76,7 +81,7 @@ jobs:
           cp target/release/smartcad $name/SmartCAD
           cp README.md LICENSE docs/THIRD_PARTY.md docs/COMMANDS.md $name/
           tar czf $name.tar.gz $name
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-x64
           path: SmartCAD-*.tar.gz
@@ -87,14 +92,14 @@ jobs:
     if: always() && github.ref_type == 'tag' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: packages
           merge-multiple: true
       - name: Checksums
         working-directory: packages
         run: sha256sum SmartCAD-* > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: packages/*
           generate_release_notes: true
