@@ -1614,7 +1614,6 @@ str	Download	Scarica
 str	Skip this version	Salta questa versione
 str	Remind me later	Ricordamelo più tardi
 str	Checking for updates…	Controllo degli aggiornamenti…
-str	Downloading and checking SmartCAD {}…	Scaricamento e verifica di SmartCAD {}…
 str	SmartCAD {} is installed. Restart to use it.	SmartCAD {} è installato. Riavvia per usarlo.
 str	Restart now	Riavvia ora
 str	The update failed: {}	L'aggiornamento non è riuscito: {}
@@ -1636,3 +1635,5 @@ str	Symbol of the points	Simbolo dei punti
 str	Size of the points	Dimensione dei punti
 str	Point\nStyle	Stile\npunto
 str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): simbolo e dimensione dei punti
+str	Downloading SmartCAD {}…	Scaricamento di SmartCAD {}…
+str	Checking and installing…	Verifica e installazione…

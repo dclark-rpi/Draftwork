@@ -19,6 +19,8 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 const LATEST_API: &str = "https://api.github.com/repos/manufino/SmartCAD/releases/latest";
@@ -43,6 +45,8 @@ pub struct Release {
     pub notes: String,
     /// The portable package for this system and the list of checksums, if the release has them.
     pub package: Option<(String, String)>,
+    /// The size of the package, as the release says.
+    pub size: u64,
     pub sums: Option<String>,
 }
 
@@ -53,10 +57,17 @@ pub enum State {
     Idle,
     Checking(Receiver<Result<Option<Release>, String>>),
     Available(Release),
-    Downloading(Receiver<Result<PathBuf, String>>, Release),
+    Downloading(Receiver<Result<PathBuf, String>>, Release, Arc<Progress>),
     /// The new version is in place: restart to use it.
     Ready(PathBuf, String),
     Failed(String),
+}
+
+/// How far the download is: bytes received and expected (0: not known yet).
+#[derive(Default)]
+pub struct Progress {
+    pub done: AtomicU64,
+    pub total: AtomicU64,
 }
 
 #[derive(Default)]
@@ -110,20 +121,22 @@ pub fn parse_release(json: &serde_json::Value) -> Option<Release> {
         return None;
     }
     let notes: String = json.get("body").and_then(|b| b.as_str()).unwrap_or_default().chars().take(MAX_NOTES).collect();
-    let assets: Vec<(String, String)> = json
+    let assets: Vec<(String, String, u64)> = json
         .get("assets")
         .and_then(|a| a.as_array())
         .map(|a| {
             a.iter()
                 .take(200)
-                .filter_map(|x| Some((x.get("name")?.as_str()?.to_string(), x.get("browser_download_url")?.as_str()?.to_string())))
-                .filter(|(_, url)| url.starts_with(RELEASE_PREFIX))
+                .filter_map(|x| Some((x.get("name")?.as_str()?.to_string(), x.get("browser_download_url")?.as_str()?.to_string(), x.get("size").and_then(|s| s.as_u64()).unwrap_or(0))))
+                .filter(|(_, url, _)| url.starts_with(RELEASE_PREFIX))
                 .collect()
         })
         .unwrap_or_default();
-    let package = package_suffix().and_then(|s| assets.iter().find(|(n, _)| n.ends_with(s)).cloned());
-    let sums = assets.iter().find(|(n, _)| n == SUMS).map(|(_, u)| u.clone());
-    Some(Release { version: tag.trim_start_matches('v').to_string(), page, notes, package, sums })
+    let found = package_suffix().and_then(|s| assets.iter().find(|(n, ..)| n.ends_with(s)));
+    let package = found.map(|(n, u, _)| (n.clone(), u.clone()));
+    let size = found.map_or(0, |x| x.2);
+    let sums = assets.iter().find(|(n, ..)| n == SUMS).map(|(_, u, _)| u.clone());
+    Some(Release { version: tag.trim_start_matches('v').to_string(), page, notes, package, size, sums })
 }
 
 fn agent() -> ureq::Agent {
@@ -132,11 +145,30 @@ fn agent() -> ureq::Agent {
 }
 
 fn get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
+    get_counting(url, limit, None)
+}
+
+/// A download that says how far it is.
+fn get_counting(url: &str, limit: u64, progress: Option<&Progress>) -> Result<Vec<u8>, String> {
     let mut resp = agent().get(url).header("User-Agent", "SmartCAD-updater").header("Accept", "application/vnd.github+json").call().map_err(|e| e.to_string())?;
+    if let (Some(p), Some(n)) = (progress, resp.body().content_length()) {
+        p.total.store(n, Ordering::Relaxed);
+    }
+    let mut reader = resp.body_mut().as_reader();
     let mut out = vec![];
-    resp.body_mut().as_reader().take(limit + 1).read_to_end(&mut out).map_err(|e| e.to_string())?;
-    if out.len() as u64 > limit {
-        return Err("the answer is too big".into());
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut chunk).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        out.extend_from_slice(&chunk[..n]);
+        if out.len() as u64 > limit {
+            return Err("the answer is too big".into());
+        }
+        if let Some(p) = progress {
+            p.done.store(out.len() as u64, Ordering::Relaxed);
+        }
     }
     Ok(out)
 }
@@ -176,12 +208,12 @@ pub fn program_in_zip(zip: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Downloads, checks and puts the new version in place of the running program.
-fn install(release: &Release) -> Result<PathBuf, String> {
+fn install(release: &Release, progress: &Progress) -> Result<PathBuf, String> {
     use sha2::Digest;
     let (name, url) = release.package.clone().ok_or("no package for this system")?;
     let sums = String::from_utf8(get(release.sums.as_deref().ok_or("the release has no checksums")?, 1 << 20)?).map_err(|e| e.to_string())?;
     let want = sum_of(&sums, &name).ok_or("the package is not in the checksums")?;
-    let package = get(&url, MAX_PACKAGE)?;
+    let package = get_counting(&url, MAX_PACKAGE, Some(progress))?;
     if hex(&sha2::Sha256::digest(&package)) != want {
         return Err("the package does not match its checksum: nothing was changed".into());
     }
@@ -252,10 +284,12 @@ impl Updater {
         }
         let (tx, rx) = channel();
         let r = release.clone();
+        let progress = Arc::new(Progress { done: AtomicU64::new(0), total: AtomicU64::new(release.size) });
+        let p = progress.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(install(&r));
+            let _ = tx.send(install(&r, &p));
         });
-        self.state = State::Downloading(rx, release);
+        self.state = State::Downloading(rx, release, progress);
     }
 
     /// The release to tell the user about, if it is not one they skipped or put off.
@@ -298,14 +332,27 @@ pub fn tick(app: &mut crate::app::SmartCadApp, ctx: &egui::Context) {
             Err(TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(250)),
             Err(TryRecvError::Disconnected) => u.state = State::Idle,
         },
-        State::Downloading(rx, r) => match rx.try_recv() {
+        State::Downloading(rx, r, _) => match rx.try_recv() {
             Ok(Ok(exe)) => u.state = State::Ready(exe, r.version.clone()),
             Ok(Err(e)) => u.state = State::Failed(e),
-            Err(TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(250)),
+            Err(TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             Err(TryRecvError::Disconnected) => u.state = State::Failed("interrupted".into()),
         },
         _ => {}
     }
+}
+
+const GREEN: egui::Color32 = egui::Color32::from_rgb(38, 150, 64);
+const GREEN_HOVER: egui::Color32 = egui::Color32::from_rgb(48, 172, 78);
+
+/// An arrow going down into a tray, centered at `c`.
+fn download_glyph(painter: &egui::Painter, c: egui::Pos2, color: egui::Color32) {
+    use egui::{Stroke, pos2};
+    let s = Stroke::new(1.6, color);
+    painter.line_segment([pos2(c.x, c.y - 6.0), pos2(c.x, c.y + 2.0)], s);
+    painter.line_segment([pos2(c.x - 3.5, c.y - 1.5), pos2(c.x, c.y + 2.0)], s);
+    painter.line_segment([pos2(c.x + 3.5, c.y - 1.5), pos2(c.x, c.y + 2.0)], s);
+    painter.add(egui::Shape::line(vec![pos2(c.x - 6.0, c.y + 1.0), pos2(c.x - 6.0, c.y + 5.5), pos2(c.x + 6.0, c.y + 5.5), pos2(c.x + 6.0, c.y + 1.0)], s));
 }
 
 /// The button of the title bar, when there is something to say.
@@ -318,9 +365,17 @@ pub fn title_button(app: &mut crate::app::SmartCadApp, ui: &mut egui::Ui) {
             None => return,
         },
     };
-    let green = egui::Color32::from_rgb(46, 160, 67);
-    let button = egui::Button::new(egui::RichText::new(format!("⬆ {label}")).color(egui::Color32::WHITE).size(12.0)).fill(green).corner_radius(10.0);
-    if ui.add(button).on_hover_text(smartcad_i18n::t!("A new version of SmartCAD is available")).clicked() {
+    let font = egui::FontId::proportional(12.0);
+    let text = ui.painter().layout_no_wrap(label, font, egui::Color32::WHITE);
+    let size = egui::vec2(text.size().x + 34.0, 22.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let fill = if resp.hovered() { GREEN_HOVER } else { GREEN };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 11.0, fill);
+    download_glyph(painter, egui::pos2(rect.left() + 15.0, rect.center().y), egui::Color32::WHITE);
+    painter.galley(egui::pos2(rect.left() + 26.0, rect.center().y - text.size().y / 2.0), text, egui::Color32::WHITE);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(smartcad_i18n::t!("A new version of SmartCAD is available"));
+    if resp.clicked() {
         app.updater.window = true;
     }
 }
@@ -333,7 +388,8 @@ pub fn window(app: &mut crate::app::SmartCadApp, ctx: &egui::Context) {
     }
     let mut open = true;
     let mut action = None;
-    egui::Window::new(t!("Update SmartCAD")).open(&mut open).collapsible(false).resizable(true).default_width(460.0).show(ctx, |ui| {
+    let window = egui::Window::new(t!("Update SmartCAD")).open(&mut open).collapsible(false).resizable(true).default_width(460.0);
+    crate::dialogs::centered(window, ctx, "update").show(ctx, |ui| {
         match &app.updater.state {
             State::Available(r) => {
                 ui.heading(tf!("SmartCAD {} is available", r.version));
@@ -346,7 +402,8 @@ pub fn window(app: &mut crate::app::SmartCadApp, ctx: &egui::Context) {
                 ui.separator();
                 ui.horizontal(|ui| {
                     let now = if r.package.is_some() { t!("Update now") } else { t!("Download") };
-                    if ui.button(now).clicked() {
+                    let green = egui::Button::new(egui::RichText::new(now).color(egui::Color32::WHITE).strong()).fill(GREEN);
+                    if ui.add(green).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         action = Some(0);
                     }
                     if ui.button(t!("Skip this version")).clicked() {
@@ -363,11 +420,18 @@ pub fn window(app: &mut crate::app::SmartCadApp, ctx: &egui::Context) {
                     ui.label(t!("Checking for updates…"));
                 });
             }
-            State::Downloading(_, r) => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(tf!("Downloading and checking SmartCAD {}…", r.version));
-                });
+            State::Downloading(_, r, p) => {
+                let (done, total) = (p.done.load(Ordering::Relaxed), p.total.load(Ordering::Relaxed));
+                ui.label(tf!("Downloading SmartCAD {}…", r.version));
+                let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
+                let bar = if total > 0 {
+                    let f = (done as f32 / total as f32).clamp(0.0, 1.0);
+                    let text = if done >= total { t!("Checking and installing…").to_string() } else { format!("{:.0}%  —  {:.1} / {:.1} MB", f * 100.0, mb(done), mb(total)) };
+                    egui::ProgressBar::new(f).text(text)
+                } else {
+                    egui::ProgressBar::new(0.0).animate(true).text(format!("{:.1} MB", mb(done)))
+                };
+                ui.add(bar.desired_width(420.0).fill(GREEN));
             }
             State::Ready(_, v) => {
                 ui.label(tf!("SmartCAD {} is installed. Restart to use it.", v));
