@@ -1624,3 +1624,15 @@ str	Updates	Aggiornamenti
 str	Check for updates at startup	Controlla gli aggiornamenti all'avvio
 str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	A GitHub viene chiesta solo la versione dell'ultima release: non viene inviato nulla su di te o sui tuoi disegni.
 str	Check now	Controlla ora
+str	Point Style	Stile punto
+str	Point Size:	Dimensione punto:
+str	Set Size Relative to Screen	Imposta dimensione relativa allo schermo
+str	Set Size in Absolute Units	Imposta dimensione in unità assolute
+str	Enter new value for PDSIZE	Immettere il nuovo valore per PDSIZE
+str	Enter new value for PDMODE	Immettere il nuovo valore per PDMODE
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	Richiede 0-4, più 32 (cerchio) e/o 64 (quadrato).
+str	Point style: symbol and size of the points	Stile punto: simbolo e dimensione dei punti
+str	Symbol of the points	Simbolo dei punti
+str	Size of the points	Dimensione dei punti
+str	Point\nStyle	Stile\npunto
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): simbolo e dimensione dei punti

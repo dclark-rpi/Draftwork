@@ -68,6 +68,7 @@ pub fn command_icon(name: &str) -> &'static str {
         "REVCLOUD" => "revcloud",
         "MOVE" => "move",
         "COPY" => "copy",
+        "DDPTYPE" => "ptype",
         "PASTECLIP" => "paste",
         "PASTEBLOCK" => "paste_block",
         "PASTEORIG" => "paste_orig",

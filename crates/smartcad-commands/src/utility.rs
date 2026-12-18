@@ -258,6 +258,38 @@ impl Command for ListCmd {
 #[derive(Default)]
 pub struct LtScaleCmd;
 
+/// PDMODE and PDSIZE: the symbol points are drawn with, and its size (negative: percent of
+/// the height of the screen).
+pub struct PointVarCmd(pub bool);
+
+impl Command for PointVarCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let h = &ctx.doc.header;
+        Step::Prompt(if self.0 {
+            Prompt::value("Enter new value for PDSIZE").with_default(n(h.pdsize))
+        } else {
+            Prompt::value("Enter new value for PDMODE").with_default(h.pdmode)
+        })
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        let Input::Value(v) = input else { return Step::Done };
+        if self.0 {
+            ctx.doc.header.pdsize = v;
+        } else {
+            let m = v as i32;
+            if v.fract() != 0.0 || !matches!(m & !96, 0..=4) || m < 0 {
+                ctx.print("Requires 0-4, plus 32 (circle) and/or 64 (square).");
+                return self.start(ctx);
+            }
+            ctx.doc.header.pdmode = m;
+        }
+        ctx.doc.modified = true;
+        ctx.requests.push(Request::Regen);
+        Step::Done
+    }
+}
+
 impl Command for LtScaleCmd {
     fn start(&mut self, ctx: &mut Ctx) -> Step {
         Step::Prompt(

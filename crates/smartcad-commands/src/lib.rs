@@ -141,6 +141,9 @@ pub fn default_registry() -> Registry {
         cmd!("ID", [], "Displays the coordinates of a point", IdCmd),
         cmd!("LIST", ["LI", "LS"], "Lists object properties", ListCmd::default()),
         cmd!("LTSCALE", ["LTS"], "Global linetype scale factor", LtScaleCmd),
+        cmd!("DDPTYPE", ["PTYPE"], "Point style: symbol and size of the points", RequestCmd(Request::PointStyle)),
+        cmd!("PDMODE", [], "Symbol of the points", crate::utility::PointVarCmd(false)),
+        cmd!("PDSIZE", [], "Size of the points", crate::utility::PointVarCmd(true)),
         cmd!("REGEN", ["RE", "REGENALL"], "Regenerates the drawing", RequestCmd(Request::Regen)),
         cmd!("LAYER", ["LA"], "Layer properties manager", RequestCmd(Request::LayerManager)),
         cmd!("PROPERTIES", ["PR", "CH", "MO", "PROPS"], "Properties palette", RequestCmd(Request::Properties)),
@@ -627,6 +630,15 @@ mod tests {
         h.type_("CANNOSCALE");
         h.type_("1:50");
         assert_eq!(h.d.header.annotation_scale, 50.0);
+        // Point style: a valid symbol, a wrong one (asked again), a size relative to the screen.
+        for t in ["PDMODE", "35", "PDSIZE", "-10"] {
+            h.type_(t);
+        }
+        assert_eq!((h.d.header.pdmode, h.d.header.pdsize), (35, -10.0));
+        for t in ["PDMODE", "5", "66"] {
+            h.type_(t);
+        }
+        assert_eq!(h.d.header.pdmode, 66);
         assert_eq!(crate::utility::annotation_scale_label(0.5), "2:1");
     }
 

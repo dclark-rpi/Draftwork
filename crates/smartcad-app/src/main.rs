@@ -37,6 +37,7 @@ mod ribbon;
 mod settings;
 mod statusbar;
 mod tabs;
+mod pointstyle;
 mod textedit;
 mod theme;
 mod view;

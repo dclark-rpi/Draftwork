@@ -40,6 +40,8 @@ pub enum Request {
     InsertDialog,
     /// Open the quick select dialog (QSELECT).
     QuickSelect,
+    /// Open the Point Style window (DDPTYPE).
+    PointStyle,
     /// Open the attribute editor of a block reference (ATTEDIT).
     AttributeEditor(EntityId),
     /// Attach an external reference (XATTACH) and reload them all (XREF Reload).

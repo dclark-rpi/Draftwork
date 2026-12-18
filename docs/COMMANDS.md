@@ -70,6 +70,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | -PLOT | | plot area on the command line: Extents, Display, Window |
 | COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |
 | COPYBASE / PASTEORIG | | copy with a base point, paste at the original coordinates |
+| DDPTYPE | PTYPE | point style: the 20 symbols and their size (also PDMODE, PDSIZE) |
 | PASTEBLOCK | Ctrl+Shift+V | pastes the clipboard as a block (named `A$C…` as in AutoCAD) |
 | SCALETEXT | | new height or Scale factor of the selected texts |
 | QSELECT | | quick select dialog: type, property, operator, value, include/exclude |

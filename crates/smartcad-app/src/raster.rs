@@ -5,7 +5,7 @@
 use crate::theme;
 use crate::view::View;
 use egui::epaint::{Mesh, PathShape, PathStroke, TextShape};
-use egui::{Color32, FontId, Painter, Pos2, Shape, Stroke, pos2};
+use egui::{Color32, FontId, Painter, Pos2, Shape, Stroke};
 use smartcad_core::render::{DrawItem, Prim, TextVPos, dash_polyline};
 use smartcad_core::{Document, Entity, EntityId, Rgb};
 use smartcad_geom::{BBox, Point2, Vec2};
@@ -684,31 +684,7 @@ impl<'a> Raster<'a> {
         } else {
             self.view.rect.height() * 0.05
         };
-        let h = size / 2.0;
-        let st = Stroke::new(1.0, color);
-        match self.style.pdmode & 7 {
-            0 => {
-                self.painter.circle_filled(p, 1.5, color);
-            }
-            1 => {}
-            2 => {
-                self.painter.line_segment([pos2(p.x - h, p.y), pos2(p.x + h, p.y)], st);
-                self.painter.line_segment([pos2(p.x, p.y - h), pos2(p.x, p.y + h)], st);
-            }
-            3 => {
-                self.painter.line_segment([pos2(p.x - h, p.y - h), pos2(p.x + h, p.y + h)], st);
-                self.painter.line_segment([pos2(p.x - h, p.y + h), pos2(p.x + h, p.y - h)], st);
-            }
-            _ => {
-                self.painter.line_segment([p, pos2(p.x, p.y - h)], st);
-            }
-        }
-        if self.style.pdmode & 32 != 0 {
-            self.painter.circle_stroke(p, h, st);
-        }
-        if self.style.pdmode & 64 != 0 {
-            self.painter.rect_stroke(egui::Rect::from_center_size(p, egui::vec2(size, size)), 0.0, st, egui::StrokeKind::Middle);
-        }
+        crate::pointstyle::paint(&self.painter, p, size, self.style.pdmode, color);
     }
 }
 
