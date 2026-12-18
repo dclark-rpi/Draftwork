@@ -241,9 +241,11 @@ and automation.
       Missing: the same in layouts, AutoCAD 2000 and 2007 files and other versions;
       blocks whose objects were edited or changed in number by other parameters.
    6. 🚧 Dynamic blocks, second phase: linear, flip and rotation parameters changed in the
-      Properties palette (stretch, move, scale, flip and rotate actions), offered only
-      when SmartCAD draws the block exactly as AutoCAD left it. Missing: their grips on
-      screen, the other parameters (point, polar, XY, lookup, constraints) and actions
+      Properties palette and with their grips on screen, as AutoCAD draws them (arrow,
+      flip arrows, circle; a click on the triangle lists the visibility states), with a
+      preview while dragging and the values of their lists (stretch, move, scale, flip
+      and rotate actions), offered only when SmartCAD draws the block exactly as AutoCAD
+      left it. Missing: the other parameters (point, polar, XY, lookup, constraints) and actions
       (array, polar stretch), a rotation and a flip together; then creating them in the
       block editor.
    7. Multiline attributes, BATTMAN, WBLOCK to DWG; layers frozen in a viewport also

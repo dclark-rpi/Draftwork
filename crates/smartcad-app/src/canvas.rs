@@ -74,6 +74,7 @@ pub fn show(app: &mut SmartCadApp, ui: &mut egui::Ui) {
         }
         let painter = ui.painter_at(rect);
         draw(app, &painter, resp.hovered());
+        visibility_menu(app, ui);
     });
 }
 
@@ -403,6 +404,26 @@ fn click_select(app: &mut SmartCadApp, pos: Pos2, shift: bool, tol: f64) {
     }
     if mode(app).is_none() {
         if let Some((id, index, origin)) = grip_at(app, pos) {
+            // Those of a dynamic block that are clicked, not dragged.
+            if index >= crate::grips::DYNAMIC
+                && let Some(e) = app.doc.entity(id).cloned()
+                && let Some(d) = app.doc.dynamic_grips(&e).get(index - crate::grips::DYNAMIC).cloned()
+            {
+                match d.kind {
+                    smartcad_core::dynamic::GripKind::Flip => {
+                        let now = app.doc.parameters(&e).iter().find(|p| p.node == d.node).map_or(0.0, |p| p.value);
+                        app.doc.begin("GRIP_FLIP");
+                        app.doc.set_parameter(id, d.node, if now == 0.0 { 1.0 } else { 0.0 });
+                        app.doc.commit();
+                        return;
+                    }
+                    smartcad_core::dynamic::GripKind::Visibility => {
+                        app.visibility_menu = Some((id, pos));
+                        return;
+                    }
+                    _ => {}
+                }
+            }
             app.grip = Some(GripDrag { id, index, origin });
             app.engine.print("** STRETCH ** Specify stretch point:");
             return;
@@ -446,6 +467,11 @@ fn grip_at(app: &SmartCadApp, p: Pos2) -> Option<(smartcad_core::EntityId, usize
         for (i, g) in grip_points(&e.kind).into_iter().enumerate() {
             if app.view.w2s(g).distance(p) <= app.settings.pickbox * 0.6 + 2.0 {
                 return Some((*id, i, g));
+            }
+        }
+        for (i, g) in app.doc.dynamic_grips(e).into_iter().enumerate() {
+            if app.view.w2s(g.at).distance(p) <= app.settings.pickbox * 0.8 + 2.0 {
+                return Some((*id, crate::grips::DYNAMIC + i, g.at));
             }
         }
     }
@@ -594,7 +620,14 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
         let mut prev: Vec<Entity> = app.engine.preview(&app.doc, c);
         if let Some(g) = app.grip {
             if let Some(e) = app.doc.entity(g.id) {
-                if let Some(k) = apply_grip(&e.kind, g.index, c) {
+                if g.index >= crate::grips::DYNAMIC {
+                    let grips = app.doc.dynamic_grips(e);
+                    if let Some(d) = grips.get(g.index - crate::grips::DYNAMIC)
+                        && let Some(v) = app.doc.grip_value(e, d.node, c)
+                    {
+                        prev.extend(app.doc.parameter_preview(e, d.node, v));
+                    }
+                } else if let Some(k) = apply_grip(&e.kind, g.index, c) {
                     prev.extend(crate::grips::preview_entities(&app.doc, e, k));
                 }
             }
@@ -718,6 +751,71 @@ fn draw_grips(app: &SmartCadApp, painter: &Painter) {
             painter.rect_filled(r, 0.0, if hot { theme::GRIP_HOT } else { theme::GRIP });
             painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::from_rgb(10, 20, 40)), egui::StrokeKind::Outside);
         }
+        for (i, g) in app.doc.dynamic_grips(e).into_iter().enumerate() {
+            let p = app.view.w2s(g.at);
+            let hot = app.grip.is_some_and(|gd| gd.id == *id && gd.index == crate::grips::DYNAMIC + i)
+                || hover.is_some_and(|h| h.distance(p) <= app.settings.pickbox * 0.8 + 2.0);
+            dynamic_grip(painter, p, s * 1.25, g.kind, if hot { theme::GRIP_HOT } else { theme::DYNAMIC_GRIP });
+        }
+    }
+}
+
+/// The grips of the parameters of dynamic blocks, as AutoCAD draws them.
+fn dynamic_grip(painter: &Painter, p: Pos2, s: f32, kind: smartcad_core::dynamic::GripKind, fill: Color32) {
+    use smartcad_core::dynamic::GripKind;
+    let ink = Stroke::new(1.0, Color32::from_rgb(10, 20, 40));
+    let h = s / 2.0;
+    let poly = |pts: Vec<Pos2>| {
+        painter.add(Shape::convex_polygon(pts, fill, ink));
+    };
+    match kind {
+        GripKind::Linear { dir } => {
+            // An arrow along the parameter (the screen has y downwards).
+            let d = vec2(dir.x as f32, -dir.y as f32);
+            let n = vec2(-d.y, d.x);
+            poly(vec![p + d * h * 1.2, p - d * h * 0.8 + n * h, p - d * h * 0.8 - n * h]);
+        }
+        GripKind::Rotation => {
+            painter.circle_filled(p, h, fill);
+            painter.circle_stroke(p, h, ink);
+        }
+        GripKind::Flip => {
+            // Two arrows, back to back.
+            poly(vec![pos2(p.x - h * 1.3, p.y), pos2(p.x - h * 0.2, p.y - h), pos2(p.x - h * 0.2, p.y + h)]);
+            poly(vec![pos2(p.x + h * 1.3, p.y), pos2(p.x + h * 0.2, p.y + h), pos2(p.x + h * 0.2, p.y - h)]);
+        }
+        GripKind::Visibility => {
+            poly(vec![pos2(p.x - h, p.y - h * 0.6), pos2(p.x + h, p.y - h * 0.6), pos2(p.x, p.y + h * 0.8)]);
+        }
+    }
+}
+
+/// The list of the visibility states, opened by the grip of a dynamic block.
+fn visibility_menu(app: &mut SmartCadApp, ui: &egui::Ui) {
+    let Some((id, pos)) = app.visibility_menu else { return };
+    let Some((_, states, now)) = app.doc.entity(id).and_then(|e| app.doc.visibility(e)) else {
+        app.visibility_menu = None;
+        return;
+    };
+    let mut chosen = None;
+    let area = egui::Area::new(egui::Id::NULL.with("visibility_menu")).order(egui::Order::Foreground).fixed_pos(pos + vec2(10.0, 10.0)).show(ui.ctx(), |ui| {
+        egui::Frame::menu(ui.style()).show(ui, |ui| {
+            ui.set_min_width(160.0);
+            for (i, s) in states.iter().enumerate() {
+                let mark = if now == Some(i) { "✔ " } else { "    " };
+                if ui.selectable_label(now == Some(i), format!("{mark}{s}")).clicked() {
+                    chosen = Some(s.clone());
+                }
+            }
+        });
+    });
+    if let Some(s) = chosen {
+        app.doc.begin("PROPERTIES");
+        app.doc.set_visibility(id, &s);
+        app.doc.commit();
+        app.visibility_menu = None;
+    } else if ui.ctx().input(|i| i.pointer.any_pressed()) && !area.response.contains_pointer() || ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.visibility_menu = None;
     }
 }
 

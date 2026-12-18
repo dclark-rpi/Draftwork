@@ -182,6 +182,21 @@ fn dynamic_parameters() {
     p.graphs.insert(0x5000, Graph { params: vec![width, side], actions });
     d.preserved = Some(Arc::new(p));
     let id = d.add(Entity::new(Insert::new("DOOR", Point2::ZERO)));
+    // The grips: the end of the width, the flip between its points.
+    {
+        use smartcad_core::dynamic::GripKind;
+        let e = d.entity(id).unwrap().clone();
+        let grips = d.dynamic_grips(&e);
+        assert_eq!(grips.len(), 2, "{grips:?}");
+        assert!(matches!(grips[0].kind, GripKind::Linear { .. }) && grips[0].at.distance(Point2::new(10.0, 0.0)) < 1e-9);
+        assert!(grips[1].kind == GripKind::Flip && grips[1].at.distance(Point2::new(5.0, 0.5)) < 1e-9);
+        // Dragged to 14 (off the line too): 14, and its shape.
+        assert_eq!(d.grip_value(&e, 1, Point2::new(14.0, 3.0)), Some(14.0));
+        let shape = d.parameter_preview(&e, 1, 14.0);
+        assert!(shape.iter().any(|x| matches!(&x.kind, EntityKind::Line(l) if l.end.distance(Point2::new(14.0, 0.0)) < 1e-9)));
+        // Behind its base, the width would be negative: no value.
+        assert_eq!(d.grip_value(&e, 1, Point2::new(-3.0, 0.0)), None);
+    }
     let shape = |d: &Document| {
         let EntityKind::Insert(i) = &d.entity(id).unwrap().kind else { panic!() };
         let e = &d.block(&i.block).unwrap().entities;

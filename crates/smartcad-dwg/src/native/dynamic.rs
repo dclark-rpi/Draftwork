@@ -213,7 +213,7 @@ fn one(o: &mut Rd, class: &str) -> R<Node> {
             p.name = o.text()?;
             o.text()?;
             p.states = [o.text()?, o.text()?];
-            o.d.bd3()?;
+            p.origin = o.pt()?;
             o.link()?;
             p.kind = Kind::Flip;
             Node::Param(p)

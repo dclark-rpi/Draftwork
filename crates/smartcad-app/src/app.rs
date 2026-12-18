@@ -129,6 +129,9 @@ pub struct SmartCadApp {
     pub plot_scene: Option<std::sync::Arc<crate::gpu::Scene>>,
     pub plot_scene_key: Option<crate::gpu::SceneKey>,
     pub grip: Option<GripDrag>,
+    /// The list of the visibility states, opened by the grip of a dynamic block (its
+    /// reference and where on the screen).
+    pub visibility_menu: Option<(EntityId, egui::Pos2)>,
     pub pending: Option<Pending>,
     /// Action to run once saving has finished.
     pub after_save: Option<Pending>,
@@ -253,6 +256,7 @@ impl SmartCadApp {
             plot_scene: None,
             plot_scene_key: None,
             grip: None,
+            visibility_menu: None,
             pending: None,
             after_save: None,
             lossy_prompt: false,
@@ -355,6 +359,23 @@ impl SmartCadApp {
     }
 
     pub fn finish_grip(&mut self, to: Point2) {
+        // A grip of a parameter of a dynamic block.
+        if let Some(g) = self.grip.filter(|g| g.index >= crate::grips::DYNAMIC) {
+            self.grip = None;
+            let Some(e) = self.doc.entity(g.id).cloned() else { return };
+            let grips = self.doc.dynamic_grips(&e);
+            if let Some(d) = grips.get(g.index - crate::grips::DYNAMIC)
+                && let Some(v) = self.doc.grip_value(&e, d.node, to)
+            {
+                self.doc.begin("GRIP_STRETCH");
+                let done = self.doc.set_parameter(g.id, d.node, v);
+                self.doc.commit();
+                if !done {
+                    self.engine.print(t!("The block cannot have that value here: its actions are not all supported yet."));
+                }
+            }
+            return;
+        }
         if let Some(g) = self.grip.take() {
             if let Some(e) = self.doc.entity(g.id).cloned() {
                 if let Some(k) = crate::grips::apply_grip(&e.kind, g.index, to) {

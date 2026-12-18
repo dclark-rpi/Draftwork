@@ -56,7 +56,7 @@ pub struct Param {
     pub name: String,
     pub base: Point2,
     pub end: Point2,
-    /// Rotation: where the angle is zero.
+    /// Rotation: where the angle is zero. Flip: where its grip is.
     pub origin: Point2,
     /// The base is in the middle: both ends move.
     pub middle: bool,
@@ -129,6 +129,27 @@ pub struct Property {
     pub value: f64,
     pub states: [String; 2],
     pub list: Vec<f64>,
+}
+
+/// A grip of a dynamic block reference, in the coordinates of the drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DynGrip {
+    /// The node of its parameter (-1: the visibility states).
+    pub node: i32,
+    pub kind: GripKind,
+    pub at: Point2,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GripKind {
+    /// Dragged along the direction from the base.
+    Linear { dir: Vec2 },
+    /// Turned around the base.
+    Rotation,
+    /// Clicked: the other side.
+    Flip,
+    /// Clicked: the list of the states.
+    Visibility,
 }
 
 /// Points that tell where an object is; `None` for objects that are not followed.
@@ -450,13 +471,119 @@ impl Document {
         self.followed(e).is_some()
     }
 
+    /// The parameters that can be changed, their graph, the definition, the objects of the
+    /// reference and the values they have.
+    fn changeable(&self, e: &Entity) -> Option<(&Graph, &Block, Vec<&Entity>, HashMap<i32, f64>, Vec<i32>)> {
+        let (g, def, list, values) = self.followed(e)?;
+        let acts = |q: &Param| g.actions.iter().any(|a| a.param == q.node && a.act != Act::Base);
+        let nodes = g.params.iter().filter(|q| q.shown && !q.middle && matches!(q.kind, Kind::Linear | Kind::Rotation | Kind::Flip) && acts(q)).map(|q| q.node).collect();
+        Some((g, def, list, values, nodes))
+    }
+
+    /// The shape of a reference with one of its parameters at `value`: the objects of its
+    /// block and its parameters. `None` if that cannot be followed.
+    fn shape_with(&self, e: &Entity, node: i32, value: f64) -> Option<(Vec<Entity>, Vec<Param>, HashMap<i32, f64>)> {
+        let (g, def, _, mut values, _) = self.changeable(e)?;
+        let q = g.params.iter().find(|q| q.node == node)?;
+        if !value.is_finite() || q.kind == Kind::Linear && value <= 1e-9 {
+            return None;
+        }
+        values.insert(node, value);
+        // Which way a mirrored angle runs is not known.
+        let turned = g.params.iter().any(|q| q.kind == Kind::Rotation && (values[&q.node] - q.value()).abs() > 1e-9);
+        if turned && g.params.iter().any(|q| q.kind == Kind::Flip && values[&q.node] != 0.0) {
+            return None;
+        }
+        let (now, params) = evaluate(g, &def.entities, &values)?;
+        Some((now, params, values))
+    }
+
+    /// From the coordinates of the block to those of the drawing.
+    fn placement(&self, e: &Entity) -> Option<Affine2> {
+        let EntityKind::Insert(i) = &e.kind else { return None };
+        Some(i.transform(self.block(&i.block)?.base, 0, 0))
+    }
+
+    /// The grips of the parameters of a dynamic block reference.
+    pub fn dynamic_grips(&self, e: &Entity) -> Vec<DynGrip> {
+        let mut out = vec![];
+        let Some(xf) = self.placement(e) else { return out };
+        if let Some((g, def, _, values, nodes)) = self.changeable(e)
+            && let Some((_, params)) = evaluate(g, &def.entities, &values)
+        {
+            for q in params.iter().filter(|q| nodes.contains(&q.node)) {
+                let (kind, at) = match q.kind {
+                    Kind::Linear => (GripKind::Linear { dir: (xf.apply(q.end) - xf.apply(q.base)).normalize() }, q.end),
+                    Kind::Rotation => (GripKind::Rotation, q.end),
+                    // Where the file puts its grip, or halfway along its axis.
+                    _ => (GripKind::Flip, if q.origin != Point2::ZERO { q.origin } else { q.base.midpoint(q.end) }),
+                };
+                out.push(DynGrip { node: q.node, kind, at: xf.apply(at) });
+            }
+        }
+        if self.visibility(e).is_some()
+            && let Some(v) = self.preserved.as_deref().and_then(|p| {
+                let EntityKind::Insert(i) = &e.kind else { return None };
+                p.visibility.get(&definition(p, self.block(&i.block)?)?)
+            })
+        {
+            out.push(DynGrip { node: -1, kind: GripKind::Visibility, at: xf.apply(Point2::new(v.point[0], v.point[1])) });
+        }
+        out
+    }
+
+    /// The value a parameter takes when its grip is dragged to `to` (drawing coordinates).
+    pub fn grip_value(&self, e: &Entity, node: i32, to: Point2) -> Option<f64> {
+        let (g, def, _, values, nodes) = self.changeable(e)?;
+        if !nodes.contains(&node) {
+            return None;
+        }
+        let (_, params) = evaluate(g, &def.entities, &values)?;
+        let q = params.iter().find(|q| q.node == node)?;
+        let local = self.placement(e)?.inverse()?.apply(to);
+        match q.kind {
+            Kind::Linear => {
+                let dir = (q.end - q.base).normalize();
+                let v = (local - q.base).dot(dir);
+                let d = g.params.iter().find(|d| d.node == node)?;
+                // A value of its list, the nearest.
+                let v = if d.limits & 8 != 0 && !d.list.is_empty() { d.list.iter().copied().min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()))? } else { v };
+                (v > 1e-9).then_some(v)
+            }
+            Kind::Rotation => {
+                let d = g.params.iter().find(|d| d.node == node)?;
+                Some(smartcad_geom::normalize_angle(q.base.angle_to(local) - d.base.angle_to(d.origin)))
+            }
+            _ => None,
+        }
+    }
+
+    /// The objects of a reference with a parameter at `value`, in drawing coordinates: what
+    /// dragging its grip would make.
+    pub fn parameter_preview(&self, e: &Entity, node: i32, value: f64) -> Vec<Entity> {
+        let (Some((now, _, _)), Some(xf)) = (self.shape_with(e, node, value), self.placement(e)) else { return vec![] };
+        let Some((_, _, list, _, _)) = self.changeable(e) else { return vec![] };
+        now.into_iter()
+            .zip(list)
+            .filter(|(_, old)| !old.invisible && !matches!(old.kind, EntityKind::AttDef(_)))
+            .map(|(x, old)| {
+                let mut n = old.clone();
+                n.kind = x.kind;
+                n.kind.transform(&xf);
+                if n.layer == "0" {
+                    n.layer = e.layer.clone();
+                }
+                n
+            })
+            .collect()
+    }
+
     /// The parameters of a block reference that can be changed.
     pub fn parameters(&self, e: &Entity) -> Vec<Property> {
-        let Some((g, _, _, values)) = self.followed(e) else { return vec![] };
-        let acts = |q: &Param| g.actions.iter().any(|a| a.param == q.node && a.act != Act::Base);
+        let Some((g, _, _, values, nodes)) = self.changeable(e) else { return vec![] };
         g.params
             .iter()
-            .filter(|q| q.shown && !q.middle && matches!(q.kind, Kind::Linear | Kind::Rotation | Kind::Flip) && acts(q))
+            .filter(|q| nodes.contains(&q.node))
             .map(|q| Property { node: q.node, kind: q.kind, name: q.name.clone(), value: values[&q.node], states: q.states.clone(), list: if q.limits & 8 != 0 { q.list.clone() } else { vec![] } })
             .collect()
     }
@@ -464,18 +591,8 @@ impl Document {
     /// Changes a parameter of a block reference, which gets a block of its own.
     pub fn set_parameter(&mut self, id: EntityId, node: i32, value: f64) -> bool {
         let Some(mut e) = self.entity(id).cloned() else { return false };
-        let Some((g, def, list, mut values)) = self.followed(&e) else { return false };
-        let Some(q) = g.params.iter().find(|q| q.node == node) else { return false };
-        if !value.is_finite() || q.kind == Kind::Linear && value <= 1e-9 {
-            return false;
-        }
-        values.insert(node, value);
-        // Which way a mirrored angle runs is not known.
-        let turned = g.params.iter().any(|q| q.kind == Kind::Rotation && (values[&q.node] - q.value()).abs() > 1e-9);
-        if turned && g.params.iter().any(|q| q.kind == Kind::Flip && values[&q.node] != 0.0) {
-            return false;
-        }
-        let Some((now, params)) = evaluate(g, &def.entities, &values) else { return false };
+        let Some((now, params, values)) = self.shape_with(&e, node, value) else { return false };
+        let Some((g, def, list, _)) = self.followed(&e) else { return false };
         let mut nb = def.clone();
         (nb.dynamic, nb.source) = (def.source, 0);
         // The place from the parameters, the rest (what is shown too) from what there is.

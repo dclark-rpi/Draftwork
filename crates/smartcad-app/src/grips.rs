@@ -6,6 +6,9 @@ use smartcad_core::entity::*;
 use smartcad_geom::{Point2, Vec2, arc_from_3_points, arc_midpoint, normalize_angle};
 use std::f64::consts::FRAC_PI_2;
 
+/// Grips of the parameters of dynamic blocks are numbered from here.
+pub const DYNAMIC: usize = 1000;
+
 /// Grip points of an entity.
 pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
     match k {

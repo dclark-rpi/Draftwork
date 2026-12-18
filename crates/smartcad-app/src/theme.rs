@@ -14,6 +14,8 @@ pub const ACCENT: Color32 = Color32::from_rgb(58, 136, 238);
 pub const SNAP_MARKER: Color32 = Color32::from_rgb(220, 255, 0);
 pub const GRIP: Color32 = Color32::from_rgb(30, 110, 255);
 pub const GRIP_HOT: Color32 = Color32::from_rgb(255, 40, 40);
+/// Grips of the parameters of dynamic blocks (AutoCAD draws them in cyan).
+pub const DYNAMIC_GRIP: Color32 = Color32::from_rgb(0, 200, 255);
 pub const SELECT_GLOW: Color32 = Color32::from_rgba_premultiplied(40, 110, 220, 110);
 pub const HOVER_GLOW: Color32 = Color32::from_rgba_premultiplied(120, 140, 170, 80);
 pub const WINDOW_FILL: Color32 = Color32::from_rgba_premultiplied(20, 40, 110, 60);
