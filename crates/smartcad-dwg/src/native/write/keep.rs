@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Writing back what was kept of the file the drawing comes from: objects copied bit by
 //! bit with their handles renumbered, extension dictionaries and extended data.
 

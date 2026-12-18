@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Options window, after SolidCraft's preferences window (design adapted, see
 //! docs/THIRD_PARTY.md): pages listed on the left under section headings, a search
 //! that narrows them, page title and subtitle, collapsible sections of label / control
@@ -298,6 +300,7 @@ fn reset_page(app: &mut SmartCadApp, page: usize) {
             s.language = d.language;
             s.dwg_version = d.dwg_version;
             s.autosave_minutes = d.autosave_minutes;
+            s.check_updates = d.check_updates;
         }
         1 => {
             s.theme = d.theme;
@@ -425,6 +428,19 @@ fn page_body(app: &mut SmartCadApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
                     ui.add(DragValue::new(&mut s.autosave_minutes).range(0..=120).suffix(" min"));
                     ui.label(RichText::new(t!("(0 = off)")).color(c.text_dim));
                 });
+            });
+            section(ui, c, "Updates", |ui| {
+                ui.checkbox(&mut s.check_updates, t!("Check for updates at startup"));
+                hint(ui, c, "Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.");
+            });
+            ui.horizontal(|ui| {
+                if ui.button(t!("Check now")).clicked() {
+                    app.updater.check_now(true);
+                    app.updater.window = true;
+                }
+                if let Some(m) = &app.updater.message {
+                    ui.label(m.clone());
+                }
             });
             section(ui, c, "Detected DWG converters", |ui| {
                 let b = smartcad_dwg::available_backends();

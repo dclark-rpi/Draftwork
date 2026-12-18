@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Reading of the ASCII DXF written by `smartcad-dxf` (the input of the DWG writer):
 //! sections, records and group-code access.
 

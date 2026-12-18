@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Drawing area: mouse interaction and rendering.
 
 use crate::app::{GripDrag, SmartCadApp};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Multileaders (MULTILEADER) and their styles, kept as they are in the file.
 //!
 //! A multileader is drawn as an insert of a generated block; its DXF groups come with

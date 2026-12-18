@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! AutoCAD SHX shape fonts ("shapes 1.0" and "unifont 1.0"): the glyphs are vector
 //! programs turned into polylines, so SHX texts look the same on screen, in PDF and on
 //! printers. The fonts are read from the AutoCAD installation or from the folders set

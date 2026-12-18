@@ -276,8 +276,9 @@ and automation.
 
       Goal: not slower than AutoCAD on the last two. The comparison with the two
       windows open, and those of saving, zooming, selecting and memory, are to be made.
-10. **Cross-platform (Windows, Linux, macOS)**: continuous builds and tests on the
-    three systems; settings, shortcuts, crash log and automatic saves in each
+10. **Cross-platform (Windows, Linux, macOS)** 🚧: done: build and tests on Windows at
+    every push (GitHub Actions), a Linux build on trial at every release. Missing:
+    tests on Linux and builds on macOS; settings, shortcuts, crash log and automatic saves in each
     system's folders (today `%APPDATA%`, with `HOME` as a fallback); printing on
     Linux and macOS (today Windows printers only, PDF everywhere); system fonts
     found on every system (the PDF writer looks in the Windows folder); free SHX
@@ -285,7 +286,8 @@ and automation.
     opened where AutoCAD is not installed; the external DWG converters looked for
     on Linux and macOS too; menus, shortcuts (Cmd on macOS), file dialogs and
     high-DPI screens checked on each system.
-11. **Release**: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
+11. **Release** 🚧: done: a release with the portable package (zip) at every version
+    tag, the icon of the executable. Missing: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
     DWG and DXF file associations with the preview image, automatic updates, user
     guide and help (F1), more interface languages.
 12. **Interface**: tool palettes and DesignCenter (layers and styles from other drawings),
@@ -293,6 +295,12 @@ and automation.
     customization.
 13. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
     WASM).
+14. **AutoCAD commands still missing** (beyond those named above): PASTESPEC (paste
+    special: as text, as image) and PASTEASHYPERLINK with hyperlinks (HYPERLINK);
+    gradient hatches; MEASUREGEOM (radius, angle, volume); point style (DDPTYPE /
+    PTYPE); SELECTALL in the ribbon; tiled viewports of the model space (VPORTS) and
+    named views (VIEW); the QuickCalc palette; data extraction (DATAEXTRACTION);
+    COMPARE of two drawings.
 
 ## Architectural principles
 1. **Clear separation**: geometry → model → formats → commands → UI.

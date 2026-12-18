@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! More drawing and utility commands: DONUT, REVCLOUD, SPLINE, SCALETEXT, CAL.
 
 use crate::draw::ghost;

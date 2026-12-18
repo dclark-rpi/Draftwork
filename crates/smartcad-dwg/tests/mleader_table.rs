@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! MULTILEADER and ACAD_TABLE in the native reader. The files of `tests/data` were
 //! made with AutoCAD: two multileaders ("Hello leader" from 10,10 to 40,30 and
 //! "Second") and a 3 x 2 table at 100,0 whose cells read "Cell 1", "Cell 2"...

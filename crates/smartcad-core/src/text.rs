@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Handling of AutoCAD text special codes.
 
 /// Decodes the `%%` codes of TEXT (`%%c` Ø, `%%d` °, `%%p` ±, `%%u`/`%%o` ignored).

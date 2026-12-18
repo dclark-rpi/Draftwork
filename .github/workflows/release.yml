@@ -1,0 +1,100 @@
+# Builds SmartCAD and publishes a release with the portable packages and their checksums
+# when a version tag (v0.1.0, v0.2.0...) is pushed. The tag must be the version of
+# Cargo.toml: the programs compare it with their own to offer the update.
+# Run by hand from the Actions tab to try the build: the packages are then attached to
+# the run, and no release is made.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # The builds of the releases look for updates (those made from the sources do not).
+  SMARTCAD_RELEASE: "1"
+
+jobs:
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    env:
+      # The C runtime inside the executable: nothing to install, not even vcruntime140.dll.
+      RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version of Cargo.toml
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          test "${{ github.ref_name }}" = "v$version" || { echo "Tag ${{ github.ref_name }} but Cargo.toml says $version"; exit 1; }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # rc.exe on the PATH, for the icon of the executable.
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build
+        run: cargo build --release --locked -p smartcad-app
+      - name: Portable package
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "dev" }
+          $name = "SmartCAD-$version-windows-x64-portable"
+          New-Item -ItemType Directory -Force $name | Out-Null
+          Copy-Item target/release/smartcad.exe "$name/SmartCAD.exe"
+          Copy-Item README.md, LICENSE $name
+          Copy-Item docs/THIRD_PARTY.md, docs/COMMANDS.md $name
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: SmartCAD-*.zip
+
+  linux:
+    name: Linux (x64, experimental)
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libxrandr-dev libxi-dev libxcursor-dev libgl1-mesa-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked -p smartcad-app
+      - name: Portable package
+        run: |
+          version=${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+          name=SmartCAD-$version-linux-x64-portable
+          mkdir -p $name
+          cp target/release/smartcad $name/SmartCAD
+          cp README.md LICENSE docs/THIRD_PARTY.md docs/COMMANDS.md $name/
+          tar czf $name.tar.gz $name
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: SmartCAD-*.tar.gz
+
+  release:
+    name: Release
+    needs: [windows, linux]
+    if: always() && github.ref_type == 'tag' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Checksums
+        working-directory: packages
+        run: sha256sum SmartCAD-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: packages/*
+          generate_release_notes: true

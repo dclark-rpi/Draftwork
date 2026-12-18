@@ -4,6 +4,7 @@
 |---|---|---|---|
 | IBM Plex Sans (variable, unmodified) | `crates/smartcad-app/assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf` | IBM Corp., https://github.com/IBM/plex; licence text next to the font (`OFL.txt`) | SIL Open Font License 1.1 |
 | Ribbon fitting algorithm (`fit`) and interface design ideas (application bar, ribbon, preferences window, colour palette) | `crates/smartcad-app/src/ribbon.rs`, `appbar.rs`, `theme.rs`, `dialogs.rs` | SolidCraft, https://github.com/bherbruck/solidcraft (`crates/ui-kit`, `crates/theme`), adapted | MIT OR Apache-2.0 |
+| How updates are found, offered and put in place (release check, title bar button, checksum, executable swap) | `crates/smartcad-app/src/update.rs` | SolidCraft (`crates/ui-egui/src/update.rs`, `update/install.rs`), approach followed, code written anew | MIT OR Apache-2.0 |
 
 SolidCraft's name, logo and icon artwork are not used: SmartCAD's icons are its own,
 drawn in code (`crates/smartcad-app/src/icons.rs`).

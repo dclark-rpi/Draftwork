@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Paper space layouts: tabs, layout management, editing of the paper space and
 //! drawing of the sheet with the model seen through the viewports.
 //!

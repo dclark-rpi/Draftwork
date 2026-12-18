@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Text encoding: UTF-8, Windows-1252 and `\U+XXXX` sequences.
 
 /// Windows-1252 characters for bytes 0x80..=0x9F.

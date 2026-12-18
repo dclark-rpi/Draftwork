@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Clipped viewports and layers frozen in a viewport, read from an AutoCAD 2018 file
 //! (a polygonal viewport with the layer MASCHERE frozen, a viewport clipped by a
 //! circle), then written and read back in every version.

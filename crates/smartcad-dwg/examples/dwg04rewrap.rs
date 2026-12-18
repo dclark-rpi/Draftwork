@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: rewrites the sections of an AutoCAD 2004 file with the native R2004
 //! container (to check the container apart from the section contents).
 //!

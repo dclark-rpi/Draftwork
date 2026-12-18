@@ -21,6 +21,11 @@ smartcad-plot.workspace = true
 eframe.workspace = true
 bytemuck = { version = "1", features = ["derive"] }
 ab_glyph = "0.2"
+png = "0.18"
+ureq = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+serde_json = "1"
 egui.workspace = true
 rfd.workspace = true
 log.workspace = true

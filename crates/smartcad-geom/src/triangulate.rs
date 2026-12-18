@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Triangulation of polygons with holes (even-odd rule), used for solid fills.
 //!
 //! Holes are merged into their outer ring with "bridge" edges, then the

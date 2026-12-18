@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Lists the Windows printers and prints a DXF (model extents, A4 landscape, fit)
 //! to a printer, optionally to a file.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Customizable keyboard shortcuts and command aliases (persisted in `%APPDATA%\SmartCAD`).
 //!
 //! A binding maps a key combination to an action: either a command name (e.g. `QSAVE`)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: where a text appears in a DWG (raw bytes and decompressed sections,
 //! 8-bit, UTF-16 and shifted by any number of bits).
 //!

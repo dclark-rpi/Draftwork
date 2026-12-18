@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Application bar: the window's title bar, after SolidCraft's (design adapted, see
 //! docs/THIRD_PARTY.md). One row with the logo and name, the File menu, save / undo /
 //! redo, the drawing tabs, and on the right options, help, the version and the window
@@ -220,6 +222,7 @@ fn right(app: &mut SmartCadApp, ui: &mut Ui, c: &theme::Ui) {
     }
     ui.label(egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(11.5).color(c.app_bar_text.gamma_multiply(0.6)));
     ui.add_space(6.0);
+    crate::update::title_button(app, ui);
     if icon_button(ui, "help", &format!("{} (F1)", t!("Command list")), c) {
         app.show_help = true;
     }

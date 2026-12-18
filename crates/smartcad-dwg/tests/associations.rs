@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Associative dimensions in every DWG version. `SMARTCAD_OUT=folder` keeps the files.
 
 use smartcad_core::dimension::DimGeom;

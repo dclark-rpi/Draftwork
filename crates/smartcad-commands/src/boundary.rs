@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Boundary detection for HATCH "pick internal point" (AutoCAD BOUNDARY logic).
 //!
 //! 1. All visible geometry is flattened into line segments.

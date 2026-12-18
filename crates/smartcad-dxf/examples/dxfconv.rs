@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Converts/rewrites a DXF with SmartCAD (read + write R2000).
 //!
 //! ```sh

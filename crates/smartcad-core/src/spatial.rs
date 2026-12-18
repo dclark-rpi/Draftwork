@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Uniform grid spatial index of the model space, rebuilt lazily when the document changes.
 
 use crate::document::Document;

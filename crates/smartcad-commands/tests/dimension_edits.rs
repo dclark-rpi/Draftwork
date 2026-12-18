@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Dimensions keep their meaning when they are copied, transformed and undone.
 
 use smartcad_commands::{Engine, default_registry};

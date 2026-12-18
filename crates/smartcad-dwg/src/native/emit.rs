@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Writes the decoded objects as an in-memory ASCII DXF for the DXF reader.
 
 use super::objects::{Obj, V};

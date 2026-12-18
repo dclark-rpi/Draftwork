@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Windows and panels: Properties, Layer manager, Options, OSNAP, commands, save prompt.
 
 use crate::app::{Pending, SmartCadApp};

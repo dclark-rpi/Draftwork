@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! R2007 (AC1021) file container (ODA specification, chapter 5): Reed-Solomon
 //! interleaved pages, a dedicated LZ77 variant, 64-bit page and section maps.
 //!

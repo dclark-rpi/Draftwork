@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: display list cost of the texts of drawings (SHX characters and
 //! TrueType characters).
 //!

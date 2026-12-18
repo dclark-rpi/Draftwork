@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Geometric tolerances (AutoCAD TOLERANCE, feature control frames): rows of
 //! compartments separated by `%%v` in the text, symbols in the GDT font
 //! (`{\Fgdt;j}`), sized by the dimension style as AutoCAD does: rows `h + 4 gap`

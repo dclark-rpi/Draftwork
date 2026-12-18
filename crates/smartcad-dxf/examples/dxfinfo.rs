@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: reads one or more DXF files, prints a summary and checks the round-trip.
 //!
 //! ```sh

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! A block edited in place (REFEDIT): the contents of an insert become objects of the
 //! drawing, the insert is hidden and the other objects cannot be edited until the end.
 

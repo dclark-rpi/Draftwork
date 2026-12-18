@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! MLINE (with its MLINESTYLE) and TOLERANCE in the native reader and writer. The
 //! files of `tests/data` were made with AutoCAD 2000 to 2018: an open multiline
 //! 0,0 40,0 40,20 and a closed one at scale 4 on layer MULTI, two tolerances on

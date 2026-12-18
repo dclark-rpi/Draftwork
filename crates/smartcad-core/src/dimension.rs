@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Native dimensions: dimension styles and generation of the dimension geometry.
 //!
 //! As in AutoCAD, the visible geometry of a dimension (extension lines, dimension

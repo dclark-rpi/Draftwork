@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Preview image of a written DWG (the thumbnail AutoCAD and Windows Explorer show
 //! when a file is chosen): the model space drawn on a black background, stored as
 //! a 8-bit BMP (up to AutoCAD 2010) or a PNG (2013 on) in the preview section.

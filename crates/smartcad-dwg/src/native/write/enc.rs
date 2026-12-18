@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Encoding of the objects of a DWG (R2000, with the differences of the later
 //! versions) from the DXF records written by SmartCAD (ODA specification, chapter
 //! 20). Every object keeps the handle of its DXF record.

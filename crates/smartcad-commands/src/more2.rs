@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! JOIN, LENGTHEN, ALIGN, ARRAYPATH and polyline corner editing (fillet/chamfer).
 
 use crate::draw::ghost;

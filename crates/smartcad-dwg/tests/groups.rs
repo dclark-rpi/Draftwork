@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Groups written to and read from DWG files of every version, with a closed spline
 //! and a fitted polyline. `SMARTCAD_OUT=folder` keeps the files.
 

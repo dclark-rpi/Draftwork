@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Reads the DWG files of the local test folder `dxf_dwg/` (not versioned) with the
 //! native reader. The test does nothing when the folder is missing.
 

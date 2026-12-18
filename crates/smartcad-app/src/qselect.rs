@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! QSELECT: quick selection by object type and property, as the AutoCAD dialog.
 
 use crate::app::SmartCadApp;

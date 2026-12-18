@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Table objects (controls and entries), block headers, dictionaries and layouts of
 //! a DWG, R2000 and later (ODA specification, chapter 20.4).
 

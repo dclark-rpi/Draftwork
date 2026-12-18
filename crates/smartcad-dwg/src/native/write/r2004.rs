@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! R2004 file container (AC1018) for the native writer: encrypted file header,
 //! data section pages (masked headers, checksums, LZ77 compression), section map
 //! and section page map, as described in chapter 4 of the ODA specification and

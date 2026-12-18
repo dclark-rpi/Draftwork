@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Writes a DXF with native dimensions (used to validate the output with AutoCAD).
 
 use smartcad_core::{DimGeom, Document};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! The parameters and the actions of the dynamic blocks (ACAD_EVALUATION_GRAPH).
 
 use super::Ver;

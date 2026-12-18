@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Converts a DXF (or DWG) file to an AutoCAD 2000 DWG with the native writer
 //! (another version with `SMARTCAD_DWG_VERSION` = 2004, 2010, 2013 or 2018).
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! XREF: lists, reloads, unloads, binds and detaches the external references; the
 //! placing of XATTACH.
 

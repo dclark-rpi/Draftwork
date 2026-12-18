@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 use crate::angle::{ccw_sweep, normalize_angle};
 use crate::vec2::Point2;
 use std::f64::consts::TAU;

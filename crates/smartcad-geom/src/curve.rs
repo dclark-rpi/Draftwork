@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 use crate::angle::{angle_in_arc, ccw_sweep, normalize_angle};
 use crate::arc::{arc_midpoint, tessellate_arc};
 use crate::bbox::BBox;

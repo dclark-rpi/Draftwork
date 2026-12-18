@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: an R2004 file made of the sections of `base`, some of them taken from
 //! `other` instead (to find which section of a native file AutoCAD rejects).
 //!

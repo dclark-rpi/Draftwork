@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! More everyday commands: COPYBASE, PASTEORIG, BOUNDARY, HATCHEDIT, SPLINEDIT, RENAME
 //! and TEXTEDIT.
 
@@ -24,6 +26,7 @@ impl CopyBaseCmd {
             let c = make_clip_at(ctx.doc, ids, base);
             ctx.print(tf!("{} objects copied to the clipboard.", c.entities.len()));
             ctx.vars.clipboard = Some(c);
+            ctx.vars.clipboard_new = true;
         }
         Step::Done
     }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Ribbon: a card with the tab row (pill tabs and the command search) and one row of
 //! command groups. Design and fitting after SolidCraft's ribbon (`crates/ui-kit`,
 //! MIT OR Apache-2.0, see docs/THIRD_PARTY.md):
@@ -283,6 +285,22 @@ const FILLET_V: &[Variant] = &[("fillet", "Fillet", &["FILLET"]), ("chamfer", "C
 const ARRAY_V: &[Variant] = &[("array", "Rectangular Array", &["ARRAYRECT"]), ("arraypolar", "Polar Array", &["ARRAYPOLAR"]), ("arraypath", "Path Array", &["ARRAYPATH"])];
 const BREAK_V: &[Variant] = &[("break", "Break", &["BREAK"]), ("break", "Break at Point", &["BREAKATPOINT"])];
 const TEXT_V: &[Variant] = &[("mtext", "Multiline Text", &["MTEXT"]), ("text", "Single Line Text", &["TEXT"])];
+const PASTE_V: &[Variant] = &[
+    ("paste", "Paste", &["PASTECLIP"]),
+    ("paste_block", "Paste as Block", &["PASTEBLOCK"]),
+    ("paste_orig", "Paste to Original Coordinates", &["PASTEORIG"]),
+];
+const HATCH_V: &[Variant] = &[("hatch", "Hatch", &["HATCH"]), ("boundary", "Boundary", &["BOUNDARY"])];
+const POINT_V: &[Variant] = &[("point", "Multiple Points", &["POINT"]), ("divide", "Divide", &["DIVIDE"]), ("measure", "Measure", &["MEASURE"])];
+const EDIT_V: &[Variant] = &[("pedit", "Edit Polyline", &["PEDIT"]), ("splinedit", "Edit Spline", &["SPLINEDIT"]), ("hatchedit", "Edit Hatch", &["HATCHEDIT"])];
+const MEASURE_V: &[Variant] = &[("dist", "Distance", &["DIST"]), ("area", "Area", &["AREA"])];
+const ISO_V: &[Variant] = &[("layiso", "Isolate", &["LAYISO"]), ("layuniso", "Unisolate", &["LAYUNISO"])];
+const MERGE_V: &[Variant] = &[("laymrg", "Merge", &["LAYMRG"]), ("laydel", "Delete", &["LAYDEL"])];
+const SELECT_V: &[Variant] = &[("qselect", "Quick Select", &["QSELECT"]), ("selectsimilar", "Select Similar", &["SELECTSIMILAR"])];
+const CENTER_V: &[Variant] = &[("centermark", "Center Mark", &["CENTERMARK"]), ("centerline", "Centerline", &["CENTERLINE"])];
+const ASSOC_V: &[Variant] = &[("dimreassoc", "Reassociate", &["DIMREASSOCIATE"]), ("dimdisassoc", "Disassociate", &["DIMDISASSOCIATE"])];
+const DIMEDIT_V: &[Variant] = &[("dimedit", "Oblique", &["DIMEDIT", "O"]), ("dimtedit", "Text Angle", &["DIMTEDIT"])];
+const COPYCLIP_V: &[Variant] = &[("copyclip", "Copy Clip", &["COPYCLIP"]), ("copybase", "Copy with Base Point", &["COPYBASE"])];
 const DIM_V: &[Variant] = &[
     ("dim_lin", "Linear", &["DIMLINEAR"]),
     ("dim_ali", "Aligned", &["DIMALIGNED"]),
@@ -291,6 +309,7 @@ const DIM_V: &[Variant] = &[
     ("dim_dia", "Diameter", &["DIMDIAMETER"]),
     ("dim_cont", "Continue", &["DIMCONTINUE"]),
     ("dim_base", "Baseline", &["DIMBASELINE"]),
+    ("dim_ord", "Ordinate", &["DIMORDINATE"]),
 ];
 
 fn tab_groups(tab: usize) -> Vec<Group> {
@@ -306,9 +325,9 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     split("Arc", "ARC (A)", ARC_V),
                     split("Rectangle", "RECTANG (REC)", RECT_V),
                     split("Ellipse", "ELLIPSE (EL)", ELLIPSE_V),
-                    b("hatch", "Hatch", "HATCH", "HATCH (H): select closed boundaries"),
+                    split("Hatch", "HATCH (H): select closed boundaries / BOUNDARY (BO)", HATCH_V),
                     b("spline", "Spline", "SPLINE", "SPLINE (SPL): spline through fit points or control vertices"),
-                    b("point", "Point", "POINT", "POINT (PO): multiple points"),
+                    split("Point", "POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)", POINT_V),
                     b("xline", "Xline", "XLINE", "XLINE (XL): construction line"),
                     b("xline", "Ray", "RAY", "RAY: semi-infinite line"),
                     b("donut", "Donut", "DONUT", "DONUT (DO): filled rings"),
@@ -336,6 +355,9 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     b("lengthen", "Lengthen", "LENGTHEN", "LENGTHEN (LEN)"),
                     b("align", "Align", "ALIGN", "ALIGN (AL)"),
                     b("matchprop", "Match Prop.", "MATCHPROP", "MATCHPROP (MA)"),
+                    b("draworder", "Draw\nOrder", "DRAWORDER", "DRAWORDER (DR): front, back, above or under other objects"),
+                    split("Edit", "PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)", EDIT_V),
+                    b("overkill", "Delete\nDuplicates", "OVERKILL", "OVERKILL: deletes duplicate and overlapping objects"),
                 ],
             },
             Group {
@@ -354,16 +376,39 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 items: vec![
                     app_b("layers", "Layer\nProperties", |a| a.show_layers = true, "LAYER (LA): layer properties manager"),
                     widget("layer_tools", 210.0, layer_tools),
+                    split("Isolate", "LAYISO / LAYUNISO: isolates the layers of the selected objects", ISO_V),
+                    split("Merge", "LAYMRG / LAYDEL: merges layers, deletes a layer with its objects", MERGE_V),
                 ],
             },
             Group { label: "Properties", icon: "matchprop", items: vec![widget("current_props", 150.0, current_props)] },
             Group {
+                label: "Groups",
+                icon: "group",
+                items: vec![
+                    b("group", "Group", "GROUP", "GROUP (G): makes a group of the selected objects"),
+                    b("ungroup", "Ungroup", "UNGROUP", "UNGROUP: removes groups"),
+                    b("groupedit", "Group\nEdit", "GROUPEDIT", "GROUPEDIT: adds and removes objects, renames"),
+                    b("pickstyle", "Group\nSelection", "PICKSTYLE", "PICKSTYLE: picking an object selects its whole group, or not"),
+                ],
+            },
+            Group {
                 label: "Utilities",
                 icon: "dist",
                 items: vec![
-                    b("dist", "Distance", "DIST", "DIST (DI): measures distance"),
+                    split("Measure", "DIST (DI) / AREA (AA)", MEASURE_V),
+                    split("Quick Select", "QSELECT / SELECTSIMILAR", SELECT_V),
+                    b("calc", "Calculator", "CAL", "CAL: calculator on the command line"),
                     b("id", "ID Point", "ID", "ID: coordinates of a point"),
                     b("list", "List", "LIST", "LIST (LI)"),
+                ],
+            },
+            Group {
+                label: "Clipboard",
+                icon: "paste",
+                items: vec![
+                    split("Paste", "PASTECLIP (Ctrl+V): pastes the objects of the clipboard", PASTE_V),
+                    split("Copy Clip", "COPYCLIP (Ctrl+C): copies the selected objects to the clipboard", COPYCLIP_V),
+                    b("cut", "Cut", "CUTCLIP", "CUTCLIP (Ctrl+X): moves the selected objects to the clipboard"),
                 ],
             },
         ],
@@ -377,6 +422,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     b("block_create", "Create", "BLOCK", "BLOCK (B): creates a block from the selected objects"),
                     b("block_edit", "Block\nEditor", "BEDIT", "BEDIT (BE): edits a block definition"),
                     b("block_edit", "Edit\nin Place", "REFEDIT", "REFEDIT: edits a block in place (REFCLOSE ends)"),
+                    b("refclose", "Close\nReference", "REFCLOSE", "REFCLOSE: ends the editing in place, saving or discarding the changes"),
                     b("block_write", "Write Block", "WBLOCK", "WBLOCK (W): saves objects to a DXF file"),
                     b("explode", "Explode", "EXPLODE", "EXPLODE (X)"),
                     b("purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers"),
@@ -391,12 +437,26 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     b("repeat", "Sync\nAttributes", "ATTSYNC", "ATTSYNC: updates the attributes of the block references to the definitions"),
                 ],
             },
+            Group {
+                label: "Reference",
+                icon: "xattach",
+                items: vec![
+                    b("xattach", "Attach", "XATTACH", "XATTACH (XA): attaches a drawing as an external reference"),
+                    b("xref", "External\nReferences", "XREF", "XREF (XR): external references of the drawing"),
+                ],
+            },
         ],
         2 => vec![
             Group {
                 label: "Text",
                 icon: "mtext",
-                items: vec![b("mtext", "Multiline\nText", "MTEXT", "MTEXT (T)"), b("text", "Single\nLine", "TEXT", "TEXT (DT)")],
+                items: vec![
+                    b("mtext", "Multiline\nText", "MTEXT", "MTEXT (T)"),
+                    b("text", "Single\nLine", "TEXT", "TEXT (DT)"),
+                    b("textedit", "Edit\nText", "TEXTEDIT", "TEXTEDIT (ED): edits a text in place"),
+                    b("find", "Find", "FIND", "FIND: finds and replaces text"),
+                    b("scaletext", "Scale\nText", "SCALETEXT", "SCALETEXT: new height for the selected texts"),
+                ],
             },
             Group { label: "Hatch", icon: "hatch", items: vec![b("hatch", "Hatch", "HATCH", "HATCH (H)"), widget("hatch_pattern", 140.0, hatch_pattern)] },
             Group {
@@ -406,6 +466,10 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     split("Dimension", "DIMLINEAR (DLI) and other dimensions", DIM_V),
                     b("dim_cont", "Continue", "DIMCONTINUE", "DIMCONTINUE (DCO)"),
                     b("dim_base", "Baseline", "DIMBASELINE", "DIMBASELINE (DBA)"),
+                    b("qdim", "Quick\nDimension", "QDIM", "QDIM: dimensions the selected objects at once"),
+                    b("dimspace", "Adjust\nSpace", "DIMSPACE", "DIMSPACE: equal spacing of parallel dimensions"),
+                    split("Oblique", "DIMEDIT (DED) / DIMTEDIT (DIMTED)", DIMEDIT_V),
+                    split("Reassociate", "DIMREASSOCIATE / DIMDISASSOCIATE", ASSOC_V),
                     b("dimstyle", "Dim Styles", "DIMSTYLE", "DIMSTYLE (D)"),
                     widget("dim_style", 150.0, dim_style),
                 ],
@@ -415,6 +479,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 icon: "leader",
                 items: vec![b("leader", "Leader", "MLEADER", "MLEADER (MLD): leader with text"), b("table", "Table", "TABLE", "TABLE (TB): table with editable cells")],
             },
+            Group { label: "Centerlines", icon: "centermark", items: vec![split("Center Mark", "CENTERMARK / CENTERLINE", CENTER_V)] },
         ],
         3 => vec![
             Group {
@@ -432,6 +497,10 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 items: vec![
                     app_b("layers", "New\nLayout", |a| a.new_layout(), "New layout (A3): draw in paper space, add viewports with MVIEW"),
                     b("zoom_win", "Viewport", "MVIEW", "MVIEW (MV): creates a viewport in the active layout"),
+                    b("vpclip", "Clip", "VPCLIP", "VPCLIP: clips a viewport by an object or a polygon"),
+                    b("vplayer", "Viewport\nLayers", "VPLAYER", "VPLAYER: layers frozen in a viewport"),
+                    b("mspace", "Model\nSpace", "MSPACE", "MSPACE (MS): edits the model through a viewport"),
+                    b("pspace", "Paper\nSpace", "PSPACE", "PSPACE (PS): back to the paper space"),
                 ],
             },
             Group {
@@ -457,6 +526,15 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                         "Customize shortcut keys and command aliases",
                     ),
                     app_b("help", "Command\nList", |a| a.show_help = true, "List of commands and aliases (F1)"),
+                ],
+            },
+            Group {
+                label: "Cleanup",
+                icon: "purge",
+                items: vec![
+                    b("purge", "Purge", "PURGE", "PURGE (PU): removes unused blocks and layers"),
+                    b("overkill", "Delete\nDuplicates", "OVERKILL", "OVERKILL: deletes duplicate and overlapping objects"),
+                    b("rename", "Rename", "RENAME", "RENAME (REN): renames layers, blocks, styles"),
                 ],
             },
             Group { label: "Application", icon: "repeat", items: vec![b("repeat", "Regen", "REGEN", "REGEN (RE)")] },
@@ -777,6 +855,12 @@ fn draw_button(app: &mut SmartCadApp, ui: &mut Ui, slot: Rect, btn: &Button, c: 
     let id = Id::NULL.with(("ribbon_button", btn.label, btn.icon));
     let main = ui.interact(main_rect, id, Sense::click());
     let more = is_split.then(|| ui.interact(lower, id.with("more"), Sense::click()));
+    // A picture for the documentation with this menu open.
+    if let (Some(m), Some(open)) = (&more, app.shot.as_ref().and_then(|s| s.open.as_deref()))
+        && open == btn.label
+    {
+        egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(m));
+    }
     let more_open = more.as_ref().is_some_and(|m| egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(m)));
     let hovered = main.hovered() || more.as_ref().is_some_and(|m| m.hovered()) || more_open;
     if hovered {

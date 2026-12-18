@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Native DWG writer: AutoCAD 2000 (AC1015) files, with no external tools.
 //!
 //! The document is first written as DXF by `smartcad-dxf` (the same records AutoCAD

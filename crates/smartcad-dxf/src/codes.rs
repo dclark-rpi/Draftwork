@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! DXF code/value pairs and ASCII/binary tokenization.
 
 use crate::encoding::decode_text;

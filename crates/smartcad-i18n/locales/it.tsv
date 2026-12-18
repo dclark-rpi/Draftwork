@@ -1508,3 +1508,119 @@ str	The table is now a SmartCAD table, without the cell styles it had in AutoCAD
 str	Dynamic block	Blocco dinamico
 str	Dynamic block parameters	Parametri del blocco dinamico
 str	The block cannot have that value here: its actions are not all supported yet.	Il blocco non può avere quel valore qui: non tutte le sue azioni sono ancora gestite.
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	Incolla gli appunti come blocco (Ctrl+Maiusc+V)
+str	Paste	Incolla
+str	Paste as Block	Incolla come blocco
+str	Paste to Original Coordinates	Incolla sulle coordinate originali
+str	Copy Clip	Copia negli Appunti
+str	Copy with Base Point	Copia con punto base
+str	Cut	Taglia
+str	Clipboard	Appunti
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	INCOLLAAPP (Ctrl+V): incolla gli oggetti degli appunti
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPIAAPP (Ctrl+C): copia gli oggetti selezionati negli appunti
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	TAGLIAAPP (Ctrl+X): sposta gli oggetti selezionati negli appunti
+str	Block "{}" inserted.	Blocco "{}" inserito.
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: aggiorna gli attributi dei riferimenti di blocco alle definizioni
+str	Adjust\nSpace	Regola\nspaziatura
+str	Area	Area
+str	Attach	Associa
+str	Boundary	Contorno
+str	CAL: calculator on the command line	CAL: calcolatrice sulla riga di comando
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	Calcolatrice
+str	Center Mark	Contrassegno centro
+str	Centerline	Linea d'asse
+str	Centerlines	Linee d'asse
+str	Cleanup	Pulizia
+str	Clip	Ritaglia
+str	Close\nReference	Chiudi\nriferimento
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: spaziatura uguale delle quote parallele
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): in primo piano, sullo sfondo, sopra o sotto altri oggetti
+str	Delete\nDuplicates	Elimina\nduplicati
+str	Disassociate	Dissocia
+str	Divide	Dividi
+str	Draw\nOrder	Ordine di\nvisualizzazione
+str	Edit	Modifica
+str	Edit\nText	Modifica\ntesto
+str	Edit Hatch	Modifica tratteggio
+str	Edit Polyline	Modifica polilinea
+str	Edit Spline	Modifica spline
+str	External\nReferences	Riferimenti\nesterni
+str	FIND: finds and replaces text	FIND: trova e sostituisce testo
+str	Find	Trova
+str	GROUP (G): makes a group of the selected objects	GROUP (G): crea un gruppo con gli oggetti selezionati
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: aggiunge e rimuove oggetti, rinomina
+str	Group	Gruppo
+str	Group\nEdit	Modifica\ngruppo
+str	Group\nSelection	Selezione\ngruppo
+str	Groups	Gruppi
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): selezionare contorni chiusi / BOUNDARY (BO)
+str	Isolate	Isola
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: isola i layer degli oggetti selezionati
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: unisce layer, elimina un layer con i suoi oggetti
+str	Layer	Layer
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): modifica il modello attraverso una finestra
+str	Measure	Misura
+str	Merge	Unisci
+str	Model\nSpace	Spazio\nmodello
+str	Multiple Points	Punti multipli
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: elimina oggetti duplicati e sovrapposti
+str	Oblique	Obliqua
+str	Offset	Offset
+str	Ordinate	Coordinata
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: selezionando un oggetto si seleziona o no tutto il gruppo
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): punti multipli / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): torna allo spazio carta
+str	Paper\nSpace	Spazio\ncarta
+str	QDIM: dimensions the selected objects at once	QDIM: quota gli oggetti selezionati in una volta
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	Quota\nrapida
+str	Quick Select	Selezione rapida
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: termina la modifica sul posto, salvando o scartando le modifiche
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): rinomina layer, blocchi, stili
+str	Reassociate	Riassocia
+str	Reference	Riferimento
+str	SCALETEXT: new height for the selected texts	SCALETEXT: nuova altezza per i testi selezionati
+str	Scale\nText	Scala\ntesto
+str	Select Similar	Seleziona simili
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): modifica un testo sul posto
+str	Text Angle	Angolo testo
+str	UNGROUP: removes groups	UNGROUP: rimuove i gruppi
+str	Ungroup	Separa
+str	Unisolate	Annulla isolamento
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: ritaglia una finestra con un oggetto o un poligono
+str	VPLAYER: layers frozen in a viewport	VPLAYER: layer congelati in una finestra
+str	Viewport\nLayers	Layer\nfinestra
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): associa un disegno come riferimento esterno
+str	XREF (XR): external references of the drawing	XREF (XR): riferimenti esterni del disegno
+str	SmartCAD {} is the latest version.	SmartCAD {} è l'ultima versione.
+str	The check failed: {}	Il controllo non è riuscito: {}
+str	Restart to update	Riavvia per aggiornare
+str	Updating…	Aggiornamento…
+str	Update {}	Aggiorna {}
+str	A new version of SmartCAD is available	È disponibile una nuova versione di SmartCAD
+str	Update SmartCAD	Aggiorna SmartCAD
+str	SmartCAD {} is available	È disponibile SmartCAD {}
+str	You have version {}.	Hai la versione {}.
+str	No release notes.	Nessuna nota di rilascio.
+str	The release on GitHub	La release su GitHub
+str	Update now	Aggiorna ora
+str	Download	Scarica
+str	Skip this version	Salta questa versione
+str	Remind me later	Ricordamelo più tardi
+str	Checking for updates…	Controllo degli aggiornamenti…
+str	Downloading and checking SmartCAD {}…	Scaricamento e verifica di SmartCAD {}…
+str	SmartCAD {} is installed. Restart to use it.	SmartCAD {} è installato. Riavvia per usarlo.
+str	Restart now	Riavvia ora
+str	The update failed: {}	L'aggiornamento non è riuscito: {}
+str	Try again	Riprova
+str	No update to install.	Nessun aggiornamento da installare.
+str	Updates	Aggiornamenti
+str	Check for updates at startup	Controlla gli aggiornamenti all'avvio
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	A GitHub viene chiesta solo la versione dell'ultima release: non viene inviato nulla su di te o sui tuoi disegni.
+str	Check now	Controlla ora

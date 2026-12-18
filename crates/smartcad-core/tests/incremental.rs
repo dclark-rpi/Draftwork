@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Change log of the document and the spatial index kept up to date with it.
 
 use smartcad_core::geom::{BBox, Point2};

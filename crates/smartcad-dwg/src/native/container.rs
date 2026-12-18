@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! R2004-style file container (AC1018, AC1024, AC1027, AC1032): encrypted file
 //! header, section page map, section map, masked page headers and LZ77
 //! decompression (ODA specification, chapter 4).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Native DWG reader (no external tools), written from the Open Design Alliance
 //! "Open Design Specification for .dwg files".
 //!

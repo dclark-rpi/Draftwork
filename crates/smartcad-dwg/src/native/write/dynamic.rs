@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! References to dynamic blocks whose visibility state was changed: what AutoCAD needs to
 //! know that their anonymous blocks are states of a dynamic block.
 

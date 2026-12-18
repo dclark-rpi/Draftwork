@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! GPU drawing of the drawing (wgpu, through an egui paint callback).
 //!
 //! The lines, fills and texts of the display list are uploaded once to GPU buffers, in

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Command engine: registry, context, prompt/input loop.
 
 use crate::coords::{parse_number, parse_point};
@@ -94,6 +96,9 @@ pub struct Vars {
     pub lengthen_value: f64,
     /// Clipboard shared by all open drawings.
     pub clipboard: Option<crate::clipboard::Clip>,
+    /// Set when a command puts objects on the clipboard (the application then marks the
+    /// system clipboard, so that Ctrl+V pastes them).
+    pub clipboard_new: bool,
     /// Paper space being edited: sheet size and model extents (set by the application;
     /// `None` in the model space).
     pub paper: Option<PaperInfo>,
@@ -147,6 +152,7 @@ impl Default for Vars {
             insert_rotation: 0.0,
             lengthen_value: 10.0,
             clipboard: None,
+            clipboard_new: false,
             paper: None,
             donut: (0.5, 1.0),
             revcloud_arc: 15.0,

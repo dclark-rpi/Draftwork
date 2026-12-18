@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! IMAGE and WIPEOUT in the native reader. The files of `tests/data` were made with
 //! AutoCAD in every version from 2000 to 2018: a wipeout 0,0 - 10,10 on layer
 //! MASCHERE, a 64 x 32 pixel image ".\test.png" at 20,0 scaled 16 on layer IMMAGINI,

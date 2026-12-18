@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: opens a drawing, loads its external references and saves it again as
 //! AutoCAD 2018 (the contents of the references must not be written).
 //!

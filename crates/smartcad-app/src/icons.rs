@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Vector icons drawn on the fly (CAD style, no external resources).
 
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
@@ -184,6 +186,216 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             for (a, b, c) in [((0.5, 0.1), (0.4, 0.22), (0.6, 0.22)), ((0.5, 0.9), (0.4, 0.78), (0.6, 0.78)), ((0.1, 0.5), (0.22, 0.4), (0.22, 0.6)), ((0.9, 0.5), (0.78, 0.4), (0.78, 0.6))] {
                 p.poly(&[b, a, c], false, FG);
             }
+        }
+        "paste" | "paste_block" | "paste_orig" => {
+            // A clipboard with a sheet on it.
+            p.fill_rect((0.12, 0.14), (0.72, 0.95), Color32::from_rgb(196, 150, 90));
+            p.fill_rect((0.3, 0.06), (0.54, 0.2), DIM);
+            p.fill_rect((0.4, 0.34), (0.92, 0.95), Color32::from_rgb(236, 238, 242));
+            match name {
+                "paste_block" => {
+                    p.poly(&[(0.5, 0.55), (0.82, 0.55), (0.82, 0.85), (0.5, 0.85)], true, BLUE);
+                    p.dot((0.5, 0.85), YEL);
+                }
+                "paste_orig" => p.text((0.66, 0.66), "XY", 0.32, Color32::from_rgb(40, 90, 170)),
+                _ => {
+                    for y in [0.5, 0.64, 0.78] {
+                        p.line((0.5, y), (0.82, y), DIM);
+                    }
+                }
+            }
+        }
+        "cut" => {
+            p.circle((0.27, 0.78), 0.14, FG);
+            p.circle((0.73, 0.78), 0.14, FG);
+            p.line((0.35, 0.67), (0.72, 0.08), FG);
+            p.line((0.65, 0.67), (0.28, 0.08), FG);
+        }
+        "copyclip" | "copybase" => {
+            p.poly(&[(0.12, 0.3), (0.6, 0.3), (0.6, 0.92), (0.12, 0.92)], true, DIM);
+            p.fill_rect((0.4, 0.08), (0.9, 0.7), Color32::from_rgb(236, 238, 242));
+            p.poly(&[(0.4, 0.08), (0.9, 0.08), (0.9, 0.7), (0.4, 0.7)], true, FG);
+            if name == "copybase" {
+                p.dot((0.4, 0.7), YEL);
+            }
+        }
+        "boundary" => {
+            p.poly(&[(0.12, 0.2), (0.88, 0.2), (0.88, 0.85), (0.12, 0.85)], true, BLUE);
+            p.circle((0.5, 0.52), 0.16, DIM);
+            p.dot((0.28, 0.4), YEL);
+        }
+        "divide" | "measure" => {
+            p.line((0.08, 0.6), (0.92, 0.6), FG);
+            let marks: &[f32] = if name == "divide" { &[0.08, 0.36, 0.64, 0.92] } else { &[0.08, 0.3, 0.52, 0.74] };
+            for x in marks {
+                p.line((*x, 0.45), (*x, 0.75), BLUE);
+            }
+            p.text((0.5, 0.25), if name == "divide" { "÷" } else { "↔" }, 0.38, YEL);
+        }
+        "draworder" => {
+            p.fill_rect((0.1, 0.42), (0.6, 0.9), DIM);
+            p.fill_rect((0.38, 0.12), (0.9, 0.6), BLUE);
+            p.poly(&[(0.38, 0.12), (0.9, 0.12), (0.9, 0.6), (0.38, 0.6)], true, FG);
+        }
+        "pedit" | "splinedit" | "hatchedit" => {
+            match name {
+                "pedit" => p.poly(&[(0.08, 0.85), (0.3, 0.35), (0.55, 0.6), (0.8, 0.15)], false, FG),
+                "splinedit" => p.arc((0.45, 0.75), 0.36, 0.2, PI - 0.2, FG),
+                _ => {
+                    p.poly(&[(0.1, 0.25), (0.7, 0.25), (0.7, 0.85), (0.1, 0.85)], true, FG);
+                    for k in 0..4 {
+                        let o = k as f32 * 0.15;
+                        p.line((0.1 + o, 0.85), (0.1, 0.85 - o * 1.0), DIM);
+                    }
+                }
+            }
+            // A pencil.
+            p.line((0.62, 0.62), (0.9, 0.34), YEL);
+            p.line((0.55, 0.69), (0.62, 0.62), RED);
+        }
+        "overkill" => {
+            p.line((0.1, 0.4), (0.9, 0.4), FG);
+            p.line((0.1, 0.62), (0.9, 0.62), DIM);
+            p.line((0.6, 0.75), (0.85, 0.95), RED);
+            p.line((0.85, 0.75), (0.6, 0.95), RED);
+        }
+        "group" | "ungroup" | "groupedit" | "pickstyle" => {
+            p.dashed((0.08, 0.1), (0.92, 0.1), BLUE);
+            p.dashed((0.92, 0.1), (0.92, 0.9), BLUE);
+            p.dashed((0.92, 0.9), (0.08, 0.9), BLUE);
+            p.dashed((0.08, 0.9), (0.08, 0.1), BLUE);
+            p.circle((0.35, 0.4), 0.14, FG);
+            p.poly(&[(0.5, 0.5), (0.8, 0.5), (0.8, 0.78), (0.5, 0.78)], true, FG);
+            match name {
+                "ungroup" => {
+                    p.line((0.6, 0.12), (0.85, 0.38), RED);
+                    p.line((0.85, 0.12), (0.6, 0.38), RED);
+                }
+                "groupedit" => p.line((0.2, 0.85), (0.45, 0.6), YEL),
+                "pickstyle" => p.dot((0.2, 0.8), YEL),
+                _ => {}
+            }
+        }
+        "layiso" | "layuniso" | "laymrg" | "laydel" => {
+            for (i, c) in [DIM, BLUE, DIM].iter().enumerate() {
+                let y = 0.3 + i as f32 * 0.2;
+                let c = if name == "layuniso" { BLUE } else { *c };
+                p.poly(&[(0.45, y - 0.13), (0.8, y), (0.45, y + 0.13), (0.1, y)], true, c);
+            }
+            match name {
+                "laymrg" => p.text((0.82, 0.2), "+", 0.4, GRN),
+                "laydel" => {
+                    p.line((0.68, 0.06), (0.94, 0.32), RED);
+                    p.line((0.94, 0.06), (0.68, 0.32), RED);
+                }
+                _ => {}
+            }
+        }
+        "area" => {
+            p.fill_rect((0.15, 0.25), (0.85, 0.8), Color32::from_rgba_unmultiplied(86, 180, 255, 70));
+            p.poly(&[(0.15, 0.25), (0.85, 0.25), (0.85, 0.8), (0.15, 0.8)], true, FG);
+            p.text((0.5, 0.53), "m²", 0.32, YEL);
+        }
+        "qselect" | "selectsimilar" => {
+            p.poly(&[(0.1, 0.1), (0.55, 0.1), (0.55, 0.55), (0.1, 0.55)], true, BLUE);
+            p.poly(&[(0.45, 0.45), (0.9, 0.45), (0.9, 0.9), (0.45, 0.9)], true, if name == "qselect" { DIM } else { BLUE });
+            p.text((0.72, 0.25), if name == "qselect" { "?" } else { "=" }, 0.38, YEL);
+        }
+        "calc" => {
+            p.poly(&[(0.2, 0.08), (0.8, 0.08), (0.8, 0.92), (0.2, 0.92)], true, FG);
+            p.fill_rect((0.28, 0.16), (0.72, 0.34), BLUE);
+            for (x, y) in [(0.33, 0.48), (0.5, 0.48), (0.67, 0.48), (0.33, 0.64), (0.5, 0.64), (0.67, 0.64), (0.33, 0.8), (0.5, 0.8), (0.67, 0.8)] {
+                p.dot((x, y), DIM);
+            }
+        }
+        "xattach" | "xref" => {
+            p.poly(&[(0.12, 0.08), (0.62, 0.08), (0.78, 0.24), (0.78, 0.92), (0.12, 0.92)], true, FG);
+            p.circle((0.45, 0.55), 0.17, BLUE);
+            if name == "xattach" {
+                p.text((0.82, 0.22), "+", 0.4, GRN);
+            } else {
+                p.line((0.3, 0.55), (0.6, 0.55), BLUE);
+            }
+        }
+        "refclose" => {
+            p.poly(&[(0.12, 0.2), (0.7, 0.2), (0.7, 0.85), (0.12, 0.85)], true, FG);
+            p.poly(&[(0.6, 0.55), (0.92, 0.55), (0.92, 0.9), (0.6, 0.9)], true, GRN);
+            p.poly(&[(0.66, 0.73), (0.74, 0.82), (0.88, 0.62)], false, GRN);
+        }
+        "find" => {
+            p.text((0.3, 0.3), "A", 0.42, FG);
+            p.circle((0.6, 0.6), 0.2, BLUE);
+            p.line((0.75, 0.75), (0.95, 0.95), BLUE);
+        }
+        "scaletext" | "textedit" => {
+            p.text((0.32, 0.55), "A", if name == "scaletext" { 0.4 } else { 0.6 }, FG);
+            if name == "scaletext" {
+                p.text((0.72, 0.5), "A", 0.7, FG);
+            } else {
+                p.line((0.62, 0.85), (0.92, 0.25), YEL);
+            }
+        }
+        "dim_ord" => {
+            p.line((0.15, 0.85), (0.15, 0.15), DIM);
+            p.line((0.15, 0.85), (0.85, 0.85), DIM);
+            for x in [0.35, 0.55, 0.75] {
+                p.line((x, 0.85), (x, 0.3), FG);
+            }
+            p.text((0.55, 0.16), "x", 0.3, BLUE);
+        }
+        "qdim" => {
+            p.line((0.1, 0.3), (0.9, 0.3), BLUE);
+            for x in [0.1, 0.37, 0.63, 0.9] {
+                p.line((x, 0.2), (x, 0.9), FG);
+            }
+            p.text((0.5, 0.65), "⚡", 0.34, YEL);
+        }
+        "dimspace" | "dimedit" | "dimtedit" => {
+            p.line((0.1, 0.3), (0.9, 0.3), BLUE);
+            p.line((0.1, 0.65), (0.9, 0.65), BLUE);
+            p.line((0.1, 0.15), (0.1, 0.85), FG);
+            p.line((0.9, 0.15), (0.9, 0.85), FG);
+            match name {
+                "dimspace" => p.poly(&[(0.5, 0.36), (0.5, 0.6)], false, YEL),
+                "dimedit" => p.line((0.3, 0.9), (0.6, 0.45), YEL),
+                _ => p.text((0.5, 0.48), "T", 0.3, YEL),
+            }
+        }
+        "dimreassoc" | "dimdisassoc" => {
+            p.line((0.1, 0.3), (0.9, 0.3), BLUE);
+            p.line((0.1, 0.2), (0.1, 0.75), FG);
+            p.line((0.9, 0.2), (0.9, 0.75), FG);
+            p.circle((0.1, 0.8), 0.07, if name == "dimreassoc" { GRN } else { RED });
+            p.circle((0.9, 0.8), 0.07, if name == "dimreassoc" { GRN } else { RED });
+        }
+        "centermark" | "centerline" => {
+            if name == "centermark" {
+                p.circle((0.5, 0.5), 0.32, FG);
+                p.line((0.5, 0.05), (0.5, 0.95), BLUE);
+                p.line((0.05, 0.5), (0.95, 0.5), BLUE);
+            } else {
+                p.line((0.1, 0.2), (0.9, 0.2), FG);
+                p.line((0.1, 0.8), (0.9, 0.8), FG);
+                p.dashed((0.05, 0.5), (0.95, 0.5), BLUE);
+            }
+        }
+        "vpclip" | "vplayer" => {
+            p.poly(&[(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)], true, FG);
+            if name == "vpclip" {
+                p.poly(&[(0.25, 0.25), (0.75, 0.3), (0.7, 0.75), (0.3, 0.7)], true, BLUE);
+            } else {
+                p.poly(&[(0.5, 0.3), (0.8, 0.45), (0.5, 0.6), (0.2, 0.45)], true, BLUE);
+                p.poly(&[(0.5, 0.5), (0.8, 0.65), (0.5, 0.8), (0.2, 0.65)], true, DIM);
+            }
+        }
+        "rename" => {
+            p.poly(&[(0.08, 0.3), (0.92, 0.3), (0.92, 0.7), (0.08, 0.7)], true, FG);
+            p.text((0.35, 0.5), "ab", 0.3, BLUE);
+            p.line((0.72, 0.2), (0.72, 0.8), YEL);
+        }
+        "mspace" | "pspace" => {
+            p.poly(&[(0.1, 0.15), (0.9, 0.15), (0.9, 0.85), (0.1, 0.85)], true, FG);
+            p.text((0.5, 0.5), if name == "mspace" { "M" } else { "P" }, 0.4, BLUE);
         }
         "copy" => {
             p.poly(&[(0.1, 0.35), (0.55, 0.35), (0.55, 0.9), (0.1, 0.9)], true, DIM);
@@ -722,9 +934,13 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
 // (window/taskbar icon): a blue rounded tile with a white circle, a yellow
 // diagonal "drafting line" and a crosshair, in unit coordinates 0..1.
 
-const ICON_BG: Color32 = Color32::from_rgb(28, 112, 208);
-const ICON_BG_DARK: Color32 = Color32::from_rgb(16, 70, 140);
-const ICON_LINE: Color32 = Color32::from_rgb(255, 200, 40);
+const ICON_BG: Color32 = rgb(crate::appicon::BG);
+const ICON_BG_DARK: Color32 = rgb(crate::appicon::BG_DARK);
+const ICON_LINE: Color32 = rgb(crate::appicon::LINE);
+
+const fn rgb(c: [u8; 3]) -> Color32 {
+    Color32::from_rgb(c[0], c[1], c[2])
+}
 
 /// Vector application icon.
 pub fn paint_app_icon(painter: &Painter, rect: Rect) {
@@ -740,66 +956,9 @@ pub fn paint_app_icon(painter: &Painter, rect: Rect) {
     painter.circle_filled(at(0.8, 0.2), s * 0.07, ICON_LINE);
 }
 
-/// Distance from point `p` to segment `a-b`.
-fn seg_dist(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
-    ((p.0 - a.0 - t * dx).powi(2) + (p.1 - a.1 - t * dy).powi(2)).sqrt()
-}
-
-/// Color of the raster icon at unit coordinates (x, y), or None if transparent.
-fn icon_sample(x: f32, y: f32) -> Option<Color32> {
-    // Rounded tile.
-    let rr = 0.2;
-    let (cx, cy) = (x.clamp(rr, 1.0 - rr), y.clamp(rr, 1.0 - rr));
-    if ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() > rr {
-        return None;
-    }
-    let inner_r = 0.16;
-    let (ix, iy) = (x.clamp(0.06 + inner_r, 0.94 - inner_r), y.clamp(0.06 + inner_r, 0.94 - inner_r));
-    let inner = ((x - ix).powi(2) + (y - iy).powi(2)).sqrt() <= inner_r;
-    let d_center = ((x - 0.5).powi(2) + (y - 0.5).powi(2)).sqrt();
-    if seg_dist((x, y), (0.2, 0.8), (0.8, 0.2)) < 0.045 || ((x - 0.8).powi(2) + (y - 0.2).powi(2)).sqrt() < 0.07 {
-        return Some(ICON_LINE);
-    }
-    if (d_center - 0.26).abs() < 0.04 {
-        return Some(Color32::WHITE);
-    }
-    if ((x - 0.5).abs() < 0.02 && (0.2..0.8).contains(&y)) || ((y - 0.5).abs() < 0.02 && (0.2..0.8).contains(&x)) {
-        return Some(Color32::WHITE);
-    }
-    Some(if inner { ICON_BG } else { ICON_BG_DARK })
-}
-
-/// Raster application icon (64×64 RGBA, 4×4 supersampled).
+/// Raster application icon (64×64 RGBA).
 pub fn app_icon() -> egui::IconData {
-    let n = 64usize;
-    let ss = 4;
-    let mut rgba = vec![0u8; n * n * 4];
-    for py in 0..n {
-        for px in 0..n {
-            let (mut r, mut g, mut b, mut a) = (0u32, 0u32, 0u32, 0u32);
-            for sy in 0..ss {
-                for sx in 0..ss {
-                    let x = (px as f32 + (sx as f32 + 0.5) / ss as f32) / n as f32;
-                    let y = (py as f32 + (sy as f32 + 0.5) / ss as f32) / n as f32;
-                    if let Some(c) = icon_sample(x, y) {
-                        r += c.r() as u32;
-                        g += c.g() as u32;
-                        b += c.b() as u32;
-                        a += 255;
-                    }
-                }
-            }
-            let k = (ss * ss) as u32;
-            let i = (py * n + px) * 4;
-            if a > 0 {
-                let cnt = a / 255;
-                rgba[i..i + 4].copy_from_slice(&[(r / cnt) as u8, (g / cnt) as u8, (b / cnt) as u8, (a / k) as u8]);
-            }
-        }
-    }
-    egui::IconData { rgba, width: n as u32, height: n as u32 }
+    egui::IconData { rgba: crate::appicon::rgba(64), width: 64, height: 64 }
 }
 
 /// Menu entry with icon, label and right-aligned shortcut text.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Glyph atlas for the GPU text: every glyph is rasterized once as a signed
 //! distance field (SDF), so that the GPU draws it sharp and antialiased at any size
 //! and rotation. Texts are laid out here in world coordinates with the same rules

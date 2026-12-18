@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Multileaders stay multileaders in every DWG version and in DXF, also when moved.
 
 use smartcad_core::geom::{Affine2, Point2};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Application state and main loop.
 
 use crate::files::{self, Job, JobResult};
@@ -161,6 +163,12 @@ pub struct SmartCadApp {
     /// System title bar active in this session.
     native_titlebar: bool,
     last_title: String,
+    /// A picture of the window for the documentation (see `shot.rs`).
+    pub shot: Option<crate::shot::Shot>,
+    /// New releases (see `update.rs`).
+    pub updater: crate::update::Updater,
+    /// The program to start once this one has closed: the version just installed.
+    pub restart_into: Option<PathBuf>,
 }
 
 impl SmartCadApp {
@@ -217,7 +225,8 @@ impl SmartCadApp {
             untitled_counter: 1,
             autosaved_rev: 0,
             last_autosave: 0.0,
-            recovery: crate::tabs::orphan_autosaves(),
+            // Pictures for the documentation show none of the user's own copies.
+            recovery: if std::env::var_os("SMARTCAD_SCREENSHOT").is_some() { vec![] } else { crate::tabs::orphan_autosaves() },
             applied_theme: applied,
             cursor: None,
             raw_cursor: None,
@@ -264,7 +273,16 @@ impl SmartCadApp {
             allow_close: false,
             native_titlebar: settings_native,
             last_title: String::new(),
+            shot: crate::shot::Shot::from_env(),
+            updater: Default::default(),
+            restart_into: None,
         };
+        crate::update::clean_up();
+        // A picture in another language says everything in it, from the start.
+        if let Some(l) = app.shot.as_ref().and_then(|s| s.language()) {
+            app.settings.language = l;
+            app.settings.apply_language();
+        }
         app.doc.display_name = Some(t!("Drawing1.dxf").into());
         if let Some(f) = file {
             app.job = Some(files::open_async(f));
@@ -639,6 +657,10 @@ impl SmartCadApp {
         if self.pending.is_some() {
             return;
         }
+        // Objects put on the clipboard by a command: Ctrl+V pastes them.
+        if std::mem::take(&mut self.engine.vars.clipboard_new) {
+            ctx.copy_text(CLIP_MARKER.to_string());
+        }
         let events = ctx.input(|i| i.events.clone());
         let typing_elsewhere = ctx.egui_wants_keyboard_input();
         for ev in events {
@@ -702,7 +724,9 @@ impl SmartCadApp {
                 Event::Paste(t) => {
                     // Our own clipboard marker: paste the copied drawing objects.
                     if t == CLIP_MARKER && self.engine.vars.clipboard.is_some() {
-                        self.run_command("PASTECLIP");
+                        // Ctrl+Shift+V: as a block.
+                        let block = ctx.input(|i| i.modifiers.shift);
+                        self.run_command(if block { "PASTEBLOCK" } else { "PASTECLIP" });
                     } else {
                         self.input.push_str(t.trim_end_matches(['\r', '\n']));
                     }
@@ -759,8 +783,14 @@ fn toggle(v: &mut bool, name: &str, engine: &mut Engine) {
 
 impl eframe::App for SmartCadApp {
     fn on_exit(&mut self) {
+        if self.shot.is_some() {
+            return;
+        }
         self.settings.save();
         self.clear_autosaves();
+        if let Some(exe) = self.restart_into.take() {
+            let _ = std::process::Command::new(exe).spawn();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -822,7 +852,12 @@ impl eframe::App for SmartCadApp {
         crate::attedit::show(self, &ctx);
         crate::textedit::show(self, &ctx);
         crate::tabs::show_recovery(self, &ctx);
-        self.autosave_tick();
+        if self.shot.is_none() {
+            self.autosave_tick();
+        }
+        crate::shot::tick(self, &ctx);
+        crate::update::tick(self, &ctx);
+        crate::update::window(self, &ctx);
         if !self.native_titlebar {
             ribbon::resize_borders(&ctx);
         }

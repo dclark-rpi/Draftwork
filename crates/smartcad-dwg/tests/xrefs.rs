@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! External references: kept by DXF and every DWG version, read from the folder of the
 //! drawing, never written with their contents.
 

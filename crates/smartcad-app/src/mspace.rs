@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Model space inside a layout viewport (MSPACE / PSPACE), as in AutoCAD.
 //!
 //! While a viewport is active, `app.doc` is the model again (every command, selection,

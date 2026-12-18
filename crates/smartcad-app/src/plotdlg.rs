@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! AutoCAD-style plot dialog ("Plot - Model" / "Plot - Layout"): page setup,
 //! printer/plotter, paper size, plot area, offset, scale, plot style table,
 //! plot options, drawing orientation, partial and full preview. Output to PDF.

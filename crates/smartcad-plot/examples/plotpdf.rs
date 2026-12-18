@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Plots a DXF to PDF: model extents (A3 landscape, fit) or, with a third argument,
 //! the first paper space layout at 1:1.
 //!

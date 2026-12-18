@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! More dimension commands: DIMORDINATE, QDIM, DIMEDIT, DIMTEDIT, DIMSPACE, DIMCENTER,
 //! CENTERMARK and CENTERLINE.
 

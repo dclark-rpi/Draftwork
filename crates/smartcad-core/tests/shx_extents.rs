@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Extents of texts with an SHX font: measured on the glyphs, not estimated.
 
 use smartcad_core::geom::{BBox, Point2};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Multiple open drawings (file tabs), autosave and crash recovery.
 //!
 //! The active drawing lives in the `SmartCadApp` fields (`doc`, `view`, ...); the other

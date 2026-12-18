@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Object decoding (ODA specification, chapters 20 and 23): object map, classes,
 //! common object/entity data and the prescriptions of the supported types.
 //! Every object becomes an [`Obj`] holding DXF group codes, so the DXF reader can

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! In-place editor of TEXT and MTEXT (TEXTEDIT, double click): a box over the text.
 //! Enter (Ctrl+Enter in an MTEXT) or a click elsewhere accepts, Esc cancels.
 

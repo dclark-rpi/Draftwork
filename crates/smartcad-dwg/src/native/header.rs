@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Header variables (AcDb:Header section, ODA specification chapter 9).
 //!
 //! The variables are stored in a fixed order that depends on the version; only the

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Diagnostics: an AutoCAD 2004 file with one page recompressed by the native
 //! compressor (everything else unchanged), to test the compressor alone.
 //!

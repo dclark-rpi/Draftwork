@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Writes a sample drawing with two paper space layouts, a table, a leader and a
 //! block with an attribute (used
 //! to validate the written DXF with AutoCAD).

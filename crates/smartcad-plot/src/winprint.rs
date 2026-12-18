@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Plotting to Windows printers through GDI: the sheet operations are drawn on the
 //! printer device context in device units (vector output, as the PDF).
 

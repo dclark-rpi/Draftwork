@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Drawing settings and user interface preferences (persisted on disk).
 
 use smartcad_core::OsnapModes;
@@ -65,6 +67,12 @@ pub struct DraftSettings {
     pub autosave_minutes: u32,
     /// User interface language: "auto" (system), "en" or "it".
     pub language: String,
+    /// Look for a new release at startup, and once a day.
+    pub check_updates: bool,
+    /// The release the user chose to skip.
+    pub skip_version: String,
+    /// Remind me later: no reminder before this time (seconds since 1970).
+    pub remind_after: u64,
 }
 
 impl Default for DraftSettings {
@@ -104,6 +112,9 @@ impl Default for DraftSettings {
             axis_magnet: true,
             autosave_minutes: 10,
             language: "auto".into(),
+            check_updates: true,
+            skip_version: String::new(),
+            remind_after: 0,
         }
     }
 }
@@ -178,6 +189,9 @@ impl DraftSettings {
                 "axis_magnet" => s.axis_magnet = b,
                 "autosave_minutes" => s.autosave_minutes = v.parse().unwrap_or(s.autosave_minutes),
                 "language" => s.language = v.to_string(),
+                "check_updates" => s.check_updates = b,
+                "skip_version" => s.skip_version = v.to_string(),
+                "remind_after" => s.remind_after = v.parse().unwrap_or(0),
                 _ => {}
             }
         }
@@ -223,6 +237,9 @@ impl DraftSettings {
             ("axis_magnet", b(self.axis_magnet)),
             ("autosave_minutes", self.autosave_minutes.to_string()),
             ("language", self.language.clone()),
+            ("check_updates", b(self.check_updates)),
+            ("skip_version", self.skip_version.clone()),
+            ("remind_after", self.remind_after.to_string()),
         ];
         let mut text = String::from("# SmartCAD settings\n");
         for (k, v) in entries {

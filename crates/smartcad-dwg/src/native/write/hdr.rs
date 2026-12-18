@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Header variables of a DWG, R2000 and later, in file order (ODA specification,
 //! chapter 9; the field order follows LibreDWG's `header_variables.spec`).
 

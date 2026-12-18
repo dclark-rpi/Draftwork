@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Shortcut (right-click) menus of the drawing area, AutoCAD style.
 
 use crate::app::SmartCadApp;
@@ -66,6 +68,12 @@ pub fn command_icon(name: &str) -> &'static str {
         "REVCLOUD" => "revcloud",
         "MOVE" => "move",
         "COPY" => "copy",
+        "PASTECLIP" => "paste",
+        "PASTEBLOCK" => "paste_block",
+        "PASTEORIG" => "paste_orig",
+        "COPYCLIP" => "copyclip",
+        "COPYBASE" => "copybase",
+        "CUTCLIP" => "cut",
         "ROTATE" => "rotate",
         "SCALE" => "scale",
         "MIRROR" => "mirror",
@@ -184,6 +192,25 @@ pub fn canvas_menu(app: &mut SmartCadApp, ui: &mut Ui) {
         }
         ui.separator();
     }
+    // As AutoCAD: what goes to and comes from the clipboard.
+    let full = app.engine.vars.clipboard.is_some();
+    let some = !app.selection.is_empty();
+    ui.menu_button(t!("Clipboard"), |ui| {
+        for (icon, label, cmd, keys, on) in [
+            ("cut", "Cut", "CUTCLIP", "Ctrl+X", some),
+            ("copyclip", "Copy", "COPYCLIP", "Ctrl+C", some),
+            ("copybase", "Copy with Base Point", "COPYBASE", "", true),
+            ("paste", "Paste", "PASTECLIP", "Ctrl+V", full),
+            ("paste_block", "Paste as Block", "PASTEBLOCK", "Ctrl+Shift+V", full),
+            ("paste_orig", "Paste to Original Coordinates", "PASTEORIG", "", full),
+        ] {
+            if ui.add_enabled_ui(on, |ui| menu_item(ui, icon, label, keys)).inner.clicked() {
+                app.run_command(cmd);
+                ui.close();
+            }
+        }
+    });
+    ui.separator();
     if menu_item(ui, "undo", "Undo", &app.shortcut_label("U")).clicked() {
         app.run_command("U");
         ui.close();

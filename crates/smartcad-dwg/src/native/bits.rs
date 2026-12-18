@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Bit-level reader for the DWG compressed data types (ODA specification, chapter 2).
 
 use super::Ver;

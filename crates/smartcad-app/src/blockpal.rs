@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Blocks palette: the blocks of the drawing, those used last and libraries (blocks of
 //! other drawings), inserted with a click, a double click or by dragging them.
 

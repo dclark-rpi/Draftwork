@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! Bit-level writer for the DWG data types (inverse of `native::bits`) and the 8-bit
 //! table CRC of the R13-R2000 format (ODA specification, chapters 2 and 2.14.1).
 

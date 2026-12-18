@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! # smartcad-commands
 //!
 //! AutoCAD-style command engine: prompts with keywords, coordinate parsing,
@@ -199,6 +201,7 @@ pub fn default_registry() -> Registry {
         cmd!("COPYCLIP", [], "Copies the selection to the clipboard (Ctrl+C)", CopyClipCmd::default()),
         cmd!("CUTCLIP", [], "Cuts the selection to the clipboard (Ctrl+X)", CopyClipCmd::cut()),
         cmd!("PASTECLIP", [], "Pastes from the clipboard (Ctrl+V)", PasteClipCmd::default()),
+        cmd!("PASTEBLOCK", [], "Pastes the clipboard as a block (Ctrl+Shift+V)", crate::clipboard::PasteBlockCmd::default()),
         cmd!("PLOT", ["PRINT"], "Plots the drawing (plot dialog)", RequestCmd(Request::PlotDialog)),
         cmd!("-PLOT", [], "Plots the drawing choosing the area on the command line", PlotCmd::default()),
         cmd!("QUIT", ["EXIT"], "Exits the application", RequestCmd(Request::Exit)),

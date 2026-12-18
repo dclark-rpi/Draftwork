@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
 //! External references: blocks whose contents are the model space of another drawing.
 //!
 //! The contents are copied into the block when the drawing is opened, with the names
