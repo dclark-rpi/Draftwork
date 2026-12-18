@@ -388,6 +388,25 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
                 p.poly(&[(0.5, 0.5), (0.8, 0.65), (0.5, 0.8), (0.2, 0.65)], true, DIM);
             }
         }
+        "radius" => {
+            p.circle((0.5, 0.5), 0.38, FG);
+            p.line((0.5, 0.5), (0.77, 0.23), BLUE);
+            p.dot((0.5, 0.5), YEL);
+        }
+        "angle" => {
+            p.line((0.12, 0.85), (0.9, 0.85), FG);
+            p.line((0.12, 0.85), (0.7, 0.15), FG);
+            p.arc((0.12, 0.85), 0.45, 0.0, 0.88, BLUE);
+        }
+        "selectall" => {
+            p.dashed((0.08, 0.08), (0.92, 0.08), BLUE);
+            p.dashed((0.92, 0.08), (0.92, 0.92), BLUE);
+            p.dashed((0.92, 0.92), (0.08, 0.92), BLUE);
+            p.dashed((0.08, 0.92), (0.08, 0.08), BLUE);
+            p.circle((0.35, 0.4), 0.13, FG);
+            p.line((0.25, 0.75), (0.75, 0.6), FG);
+            p.poly(&[(0.55, 0.22), (0.8, 0.22), (0.8, 0.45)], false, FG);
+        }
         "units" => {
             p.line((0.1, 0.7), (0.9, 0.7), FG);
             for (i, x) in [0.1, 0.3, 0.5, 0.7, 0.9].into_iter().enumerate() {

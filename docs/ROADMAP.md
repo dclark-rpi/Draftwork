@@ -301,7 +301,7 @@ and automation.
     WASM).
 14. **AutoCAD commands still missing** (beyond those named above): PASTESPEC (paste
     special: as text, as image) and PASTEASHYPERLINK with hyperlinks (HYPERLINK);
-    gradient hatches; MEASUREGEOM (radius, angle, volume); SELECTALL in the ribbon; tiled viewports of the model space (VPORTS) and
+    gradient hatches; MEASUREGEOM volume; tiled viewports of the model space (VPORTS) and
     named views (VIEW); the QuickCalc palette; data extraction (DATAEXTRACTION);
     COMPARE of two drawings.
 

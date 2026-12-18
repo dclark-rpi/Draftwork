@@ -141,6 +141,7 @@ pub fn default_registry() -> Registry {
         cmd!("ID", [], "Displays the coordinates of a point", IdCmd),
         cmd!("LIST", ["LI", "LS"], "Lists object properties", ListCmd::default()),
         cmd!("LTSCALE", ["LTS"], "Global linetype scale factor", LtScaleCmd),
+        cmd!("MEASUREGEOM", ["MEA"], "Measures distance, radius, angle or area", crate::utility::MeasureGeomCmd::default()),
         cmd!("UNITS", ["UN", "DDUNITS"], "Drawing units: lengths, angles, insertion units", RequestCmd(Request::Units)),
         cmd!("LIMITS", [], "Drawing limits and their check", crate::utility::LimitsCmd::default()),
         cmd!("DDPTYPE", ["PTYPE"], "Point style: symbol and size of the points", RequestCmd(Request::PointStyle)),
@@ -655,6 +656,16 @@ mod tests {
         h.type_("LIMITS");
         h.type_("OFF");
         assert!(!h.d.header.limcheck);
+        // Measures: the radius of a circle, the angle of three points.
+        h.d.add(Entity::new(smartcad_core::entity::Circle { center: Point2::new(500.0, 500.0), radius: 7.5 }));
+        h.type_("MEASUREGEOM");
+        h.type_("R");
+        h.click(507.5, 500.0);
+        assert!(h.e.history.iter().any(|l| l.contains("Diameter = 15.0000")), "{:?}", h.e.history);
+        for t in ["MEASUREGEOM", "A", "", "0,0", "10,0", "0,10"] {
+            h.type_(t);
+        }
+        assert!(h.e.history.iter().any(|l| l.contains("Angle = 90")), "{:?}", h.e.history);
         assert_eq!(crate::utility::annotation_scale_label(0.5), "2:1");
     }
 

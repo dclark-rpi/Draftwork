@@ -1676,3 +1676,17 @@ str	Gigameters	Gigametri
 str	Astronomical units	Unità astronomiche
 str	Light years	Anni luce
 str	Parsecs	Parsec
+str	Measures distance, radius, angle or area	Misura distanza, raggio, angolo o area
+str	Select an arc or a circle.	Selezionare un arco o un cerchio.
+str	Select arc or circle	Selezionare arco o cerchio
+str	Radius = {}\nDiameter = {}	Raggio = {}\nDiametro = {}
+str	Specify angle vertex	Specificare vertice angolo
+str	Specify first angle endpoint	Specificare primo punto finale angolo
+str	Specify second angle endpoint	Specificare secondo punto finale angolo
+str	Select an arc or a line.	Selezionare un arco o una linea.
+str	Select arc, circle, line, or <specify vertex>	Selezionare arco, cerchio, linea o <specificare vertice>
+str	specify vertex	specificare vertice
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): distanza, raggio, angolo, area
+str	Select\nAll	Seleziona\ntutto
+str	Select All (Ctrl+A)	Seleziona tutto (Ctrl+A)
+kw	ARea	ARea	AR

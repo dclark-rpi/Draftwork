@@ -293,7 +293,7 @@ const PASTE_V: &[Variant] = &[
 const HATCH_V: &[Variant] = &[("hatch", "Hatch", &["HATCH"]), ("boundary", "Boundary", &["BOUNDARY"])];
 const POINT_V: &[Variant] = &[("point", "Multiple Points", &["POINT"]), ("divide", "Divide", &["DIVIDE"]), ("measure", "Measure", &["MEASURE"])];
 const EDIT_V: &[Variant] = &[("pedit", "Edit Polyline", &["PEDIT"]), ("splinedit", "Edit Spline", &["SPLINEDIT"]), ("hatchedit", "Edit Hatch", &["HATCHEDIT"])];
-const MEASURE_V: &[Variant] = &[("dist", "Distance", &["DIST"]), ("area", "Area", &["AREA"])];
+const MEASURE_V: &[Variant] = &[("dist", "Distance", &["DIST"]), ("radius", "Radius", &["MEASUREGEOM", "R"]), ("angle", "Angle", &["MEASUREGEOM", "A"]), ("area", "Area", &["AREA"])];
 const ISO_V: &[Variant] = &[("layiso", "Isolate", &["LAYISO"]), ("layuniso", "Unisolate", &["LAYUNISO"])];
 const MERGE_V: &[Variant] = &[("laymrg", "Merge", &["LAYMRG"]), ("laydel", "Delete", &["LAYDEL"])];
 const SELECT_V: &[Variant] = &[("qselect", "Quick Select", &["QSELECT"]), ("selectsimilar", "Select Similar", &["SELECTSIMILAR"])];
@@ -395,9 +395,10 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 label: "Utilities",
                 icon: "dist",
                 items: vec![
-                    split("Measure", "DIST (DI) / AREA (AA)", MEASURE_V),
+                    split("Measure", "MEASUREGEOM (MEA): distance, radius, angle, area", MEASURE_V),
                     split("Quick Select", "QSELECT / SELECTSIMILAR", SELECT_V),
                     b("calc", "Calculator", "CAL", "CAL: calculator on the command line"),
+                    app_b("selectall", "Select\nAll", |a| a.do_action("@selectall"), "Select All (Ctrl+A)"),
                     b("ptype", "Point\nStyle", "DDPTYPE", "DDPTYPE (PTYPE): symbol and size of the points"),
                     b("units", "Units", "UNITS", "UNITS (UN): lengths, angles and insertion units of the drawing"),
                     b("id", "ID Point", "ID", "ID: coordinates of a point"),

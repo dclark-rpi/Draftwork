@@ -260,6 +260,128 @@ impl Command for ListCmd {
 #[derive(Default)]
 pub struct LtScaleCmd;
 
+/// MEASUREGEOM: distance, radius, angle or area, as one command.
+#[derive(Default)]
+pub struct MeasureGeomCmd {
+    /// Distance and area are those of DIST and AREA.
+    inner: Option<Box<dyn Command>>,
+    /// Radius: waiting for the object; angle: the first line, or the points of a vertex.
+    radius: bool,
+    angle: bool,
+    line: Option<(Point2, Point2)>,
+    vertex: Vec<Point2>,
+}
+
+impl MeasureGeomCmd {
+    fn options() -> Step {
+        Step::Prompt(
+            Prompt::new("Enter an option", crate::prompt::InputMode::Keyword)
+                .keywords(&[("Distance", "D"), ("Radius", "R"), ("Angle", "A"), ("ARea", "AR")])
+                .with_default("Distance"),
+        )
+    }
+
+    fn report_angle(ctx: &mut Ctx, a: f64) -> Step {
+        let text = smartcad_i18n::tf!("Angle = {}", ctx.doc.header.format_angle(a));
+        ctx.print(text);
+        Step::Done
+    }
+}
+
+impl Command for MeasureGeomCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Self::options()
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        if let Some(inner) = self.inner.as_mut() {
+            return inner.input(ctx, input);
+        }
+        if self.radius {
+            let Input::Entity(id, _) = input else { return Step::Done };
+            let r = match ctx.doc.entity(id).map(|e| &e.kind) {
+                Some(EntityKind::Circle(c)) => c.radius,
+                Some(EntityKind::Arc(a)) => a.radius,
+                _ => {
+                    ctx.print("Select an arc or a circle.");
+                    return Step::Prompt(Prompt::entity("Select arc or circle"));
+                }
+            };
+            let h = &ctx.doc.header;
+            let text = smartcad_i18n::tf!("Radius = {}\nDiameter = {}", h.format_length(r), h.format_length(2.0 * r));
+            for l in text.lines().map(str::to_string).collect::<Vec<_>>() {
+                ctx.print(l);
+            }
+            return Step::Done;
+        }
+        if self.angle {
+            match (self.line, input) {
+                // A vertex and two points.
+                (None, Input::Enter) if self.vertex.is_empty() => return Step::Prompt(Prompt::point("Specify angle vertex")),
+                (None, Input::Point(p)) => {
+                    self.vertex.push(p);
+                    return match self.vertex.as_slice() {
+                        [v] => Step::Prompt(Prompt::point("Specify first angle endpoint").with_base(*v)),
+                        [v, _] => Step::Prompt(Prompt::point("Specify second angle endpoint").with_base(*v)),
+                        [v, a, b] => Self::report_angle(ctx, smartcad_geom::ccw_sweep(v.angle_to(*a), v.angle_to(*b))),
+                        _ => Step::Done,
+                    };
+                }
+                (None, Input::Entity(id, _)) => match ctx.doc.entity(id).map(|e| e.kind.clone()) {
+                    Some(EntityKind::Arc(a)) => return Self::report_angle(ctx, smartcad_geom::ccw_sweep(a.start_angle, a.end_angle)),
+                    Some(EntityKind::Line(l)) => {
+                        self.line = Some((l.start, l.end));
+                        return Step::Prompt(Prompt::entity("Select second line"));
+                    }
+                    _ => {
+                        ctx.print("Select an arc or a line.");
+                        return Step::Prompt(Prompt::entity("Select arc, circle, line, or <specify vertex>").with_default("specify vertex"));
+                    }
+                },
+                (Some((a1, a2)), Input::Entity(id, _)) => {
+                    let Some(EntityKind::Line(l)) = ctx.doc.entity(id).map(|e| e.kind.clone()) else {
+                        return Step::Prompt(Prompt::entity("Select second line"));
+                    };
+                    // The angle between the two directions, not more than a right angle and a half.
+                    let mut a = (a1.angle_to(a2) - l.start.angle_to(l.end)).rem_euclid(std::f64::consts::PI);
+                    if a > std::f64::consts::FRAC_PI_2 {
+                        a = std::f64::consts::PI - a;
+                    }
+                    return Self::report_angle(ctx, a);
+                }
+                _ => return Step::Done,
+            }
+        }
+        match input {
+            Input::Keyword(k) if k == "R" => {
+                self.radius = true;
+                Step::Prompt(Prompt::entity("Select arc or circle"))
+            }
+            Input::Keyword(k) if k == "A" => {
+                self.angle = true;
+                Step::Prompt(Prompt::entity("Select arc, circle, line, or <specify vertex>").with_default("specify vertex"))
+            }
+            Input::Keyword(k) if k == "AR" => {
+                let mut c: Box<dyn Command> = Box::new(crate::everyday::AreaCmd::default());
+                let step = c.start(ctx);
+                self.inner = Some(c);
+                step
+            }
+            Input::Keyword(_) | Input::Enter => {
+                let mut c: Box<dyn Command> = Box::new(DistCmd::default());
+                let step = c.start(ctx);
+                self.inner = Some(c);
+                step
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        self.inner.as_ref().map_or_else(Vec::new, |c| c.preview(doc, cursor))
+    }
+}
+
 /// LIMITS: the corners of the drawing limits; ON / OFF turns their check on and off.
 #[derive(Default)]
 pub struct LimitsCmd {
