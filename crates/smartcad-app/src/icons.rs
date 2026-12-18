@@ -388,6 +388,14 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
                 p.poly(&[(0.5, 0.5), (0.8, 0.65), (0.5, 0.8), (0.2, 0.65)], true, DIM);
             }
         }
+        "gradient" => {
+            for k in 0..8 {
+                let x = 0.12 + k as f32 * 0.1;
+                let c = Color32::from_rgb((30.0 + 220.0 * k as f32 / 7.0) as u8, (60.0 + 180.0 * k as f32 / 7.0) as u8, (230.0 - 200.0 * k as f32 / 7.0) as u8);
+                p.fill_rect((x, 0.15), (x + 0.1, 0.85), c);
+            }
+            p.poly(&[(0.12, 0.15), (0.92, 0.15), (0.92, 0.85), (0.12, 0.85)], true, FG);
+        }
         "radius" => {
             p.circle((0.5, 0.5), 0.38, FG);
             p.line((0.5, 0.5), (0.77, 0.23), BLUE);

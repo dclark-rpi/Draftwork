@@ -290,7 +290,7 @@ const PASTE_V: &[Variant] = &[
     ("paste_block", "Paste as Block", &["PASTEBLOCK"]),
     ("paste_orig", "Paste to Original Coordinates", &["PASTEORIG"]),
 ];
-const HATCH_V: &[Variant] = &[("hatch", "Hatch", &["HATCH"]), ("boundary", "Boundary", &["BOUNDARY"])];
+const HATCH_V: &[Variant] = &[("hatch", "Hatch", &["HATCH"]), ("gradient", "Gradient", &["GRADIENT"]), ("boundary", "Boundary", &["BOUNDARY"])];
 const POINT_V: &[Variant] = &[("point", "Multiple Points", &["POINT"]), ("divide", "Divide", &["DIVIDE"]), ("measure", "Measure", &["MEASURE"])];
 const EDIT_V: &[Variant] = &[("pedit", "Edit Polyline", &["PEDIT"]), ("splinedit", "Edit Spline", &["SPLINEDIT"]), ("hatchedit", "Edit Hatch", &["HATCHEDIT"])];
 const MEASURE_V: &[Variant] = &[("dist", "Distance", &["DIST"]), ("radius", "Radius", &["MEASUREGEOM", "R"]), ("angle", "Angle", &["MEASUREGEOM", "A"]), ("area", "Area", &["AREA"])];
@@ -325,7 +325,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     split("Arc", "ARC (A)", ARC_V),
                     split("Rectangle", "RECTANG (REC)", RECT_V),
                     split("Ellipse", "ELLIPSE (EL)", ELLIPSE_V),
-                    split("Hatch", "HATCH (H): select closed boundaries / BOUNDARY (BO)", HATCH_V),
+                    split("Hatch", "HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)", HATCH_V),
                     b("spline", "Spline", "SPLINE", "SPLINE (SPL): spline through fit points or control vertices"),
                     split("Point", "POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)", POINT_V),
                     b("xline", "Xline", "XLINE", "XLINE (XL): construction line"),

@@ -544,6 +544,10 @@ impl Document {
                     .collect();
                 if h.pattern == WIPEOUT_PATTERN {
                     out.push(DrawItem { color: MASK_RGB, pattern: None, lineweight_mm: 0.0, prim: Prim::Fill { loops } });
+                } else if let Some(g) = &h.gradient {
+                    for (tri, rgb) in gradient_pieces(&loops, g) {
+                        out.push(DrawItem { color: rgb, pattern: None, lineweight_mm: 0.0, prim: Prim::Fill { loops: vec![tri] } });
+                    }
                 } else if h.solid {
                     push(Prim::Fill { loops }, None);
                 } else {
@@ -895,3 +899,50 @@ mod tests {
         assert!(segs.len() >= 9 && segs.len() <= 11);
     }
 }
+
+/// A gradient fill as small triangles, each with its colour: every way of drawing (screen,
+/// GPU, PDF, printers) knows how to fill them.
+fn gradient_pieces(loops: &[Vec<Point2>], g: &crate::entity::Gradient) -> Vec<(Vec<Point2>, Rgb)> {
+    let (pts, tris) = smartcad_geom::triangulate::triangulate(loops);
+    if tris.is_empty() {
+        return vec![];
+    }
+    // The frame of the gradient: along its angle, and across.
+    let (along, across) = (smartcad_geom::Vec2::from_angle(g.angle), smartcad_geom::Vec2::from_angle(g.angle + std::f64::consts::FRAC_PI_2));
+    let (mut u0, mut u1, mut v0, mut v1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for p in &pts {
+        let (u, v) = (p.dot(along), p.dot(across));
+        (u0, u1, v0, v1) = (u0.min(u), u1.max(u), v0.min(v), v1.max(v));
+    }
+    let (du, dv) = ((u1 - u0).max(1e-12), (v1 - v0).max(1e-12));
+    // Pieces small enough for the colour to look smooth.
+    let size = du.max(dv) / 48.0;
+    let mut out = vec![];
+    let mut stack: Vec<[Point2; 3]> = tris.iter().map(|t| [pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]]).collect();
+    while let Some([a, b, c]) = stack.pop() {
+        let (ab, bc, ca) = (a.distance(b), b.distance(c), c.distance(a));
+        let longest = ab.max(bc).max(ca);
+        if longest > size && out.len() + stack.len() < 60_000 {
+            // Halved across its longest side.
+            if longest == ab {
+                let m = a.midpoint(b);
+                stack.push([a, m, c]);
+                stack.push([m, b, c]);
+            } else if longest == bc {
+                let m = b.midpoint(c);
+                stack.push([a, b, m]);
+                stack.push([a, m, c]);
+            } else {
+                let m = c.midpoint(a);
+                stack.push([a, b, m]);
+                stack.push([m, b, c]);
+            }
+            continue;
+        }
+        let m = Point2::new((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0);
+        let t = g.amount((m.dot(along) - u0) / du, (m.dot(across) - v0) / dv);
+        out.push((vec![a, b, c], g.color_at(t)));
+    }
+    out
+}
+

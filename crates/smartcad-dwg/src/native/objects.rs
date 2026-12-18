@@ -1714,21 +1714,26 @@ impl<'a> Decoder<'a> {
 
     fn hatch(&self, o: &mut O, obj: &mut Obj, c: &EntCommon) -> R<()> {
         let ver = self.ver;
+        // The gradient: put after everything else, as DXF has it.
+        let mut gradient: Vec<(i32, V)> = vec![];
         if ver >= Ver::R2004 {
-            let _gradient = o.d.bl()?;
-            o.d.bl()?;
-            o.d.bd()?;
-            o.d.bd()?;
-            o.d.bl()?;
-            o.d.bd()?;
+            let on = o.d.bl()?;
+            let reserved = o.d.bl()?;
+            let angle = o.d.bd()?;
+            let shift = o.d.bd()?;
+            let one = o.d.bl()?;
+            let tint = o.d.bd()?;
             let n = o.d.bl()?;
+            gradient.extend([(450, V::I(on as i64)), (451, V::I(reserved as i64)), (452, V::I(one as i64)), (453, V::I(n.clamp(0, 1 << 16) as i64))]);
             for _ in 0..n.clamp(0, 1 << 16) {
-                o.d.bd()?;
+                let value = o.d.bd()?;
                 o.d.bs()?;
-                o.d.bl()?;
+                let rgb = o.d.bl()?;
                 o.d.rc()?;
+                gradient.extend([(463, V::F(value)), (63, V::I(5)), (421, V::I((rgb & 0xFF_FFFF) as i64))]);
             }
-            o.tv()?;
+            let name = o.tv()?;
+            gradient.extend([(460, V::F(angle)), (461, V::F(shift)), (462, V::F(tint)), (470, V::S(name))]);
         }
         let _z = o.d.bd()?;
         let ext = o.d.bd3()?;
@@ -1855,6 +1860,11 @@ impl<'a> Decoder<'a> {
             o.d.bd()?;
         }
         obj.extrusion(ext);
+        if gradient.first().is_some_and(|g| matches!(g.1, V::I(1))) {
+            for (code, v) in gradient {
+                obj.push(code, v);
+            }
+        }
         self.entity_handles(o, obj, c)?;
         Ok(())
     }

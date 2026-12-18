@@ -17,10 +17,10 @@ fn patterns() {
     };
     let mut d = Document::new();
     let lines = vec![line(0.0, (0.0, 0.0), (0.0, 3.75), &[]), line(0.5, (1.5, 2.5), (-1.25, 3.75), &[1.25, -1.25, 0.0]), line(1.0, (-3.0, 4.0), (2.0, 1.0), &[0.5, -0.25])];
-    let h = Hatch { pattern: "INSUL".into(), solid: false, angle: 0.25, scale: 10.0, loops: vec![sq(0.0)], pattern_lines: lines, flags: smartcad_core::HatchFlags { style: 2, kind: 2, double: false } };
+    let h = Hatch { pattern: "INSUL".into(), solid: false, angle: 0.25, scale: 10.0, loops: vec![sq(0.0)], pattern_lines: lines, flags: smartcad_core::HatchFlags { style: 2, kind: 2, double: false }, gradient: None };
     d.add(Entity::new(h));
     // Two hatches: what follows the first one is read from its place.
-    d.add(Entity::new(Hatch { pattern: "ANSI31".into(), solid: false, angle: 0.0, scale: 2.0, loops: vec![sq(50.0)], pattern_lines: vec![], flags: smartcad_core::HatchFlags { style: 1, kind: 1, double: false } }));
+    d.add(Entity::new(Hatch { pattern: "ANSI31".into(), solid: false, angle: 0.0, scale: 2.0, loops: vec![sq(50.0)], pattern_lines: vec![], flags: smartcad_core::HatchFlags { style: 1, kind: 1, double: false }, gradient: None }));
     let get = |d: &Document| -> Vec<Hatch> {
         d.entities()
             .filter_map(|e| match &e.kind {
@@ -43,4 +43,37 @@ fn patterns() {
             }
         }
     }
+}
+
+#[test]
+fn gradients() {
+    use smartcad_core::color::Rgb;
+    use smartcad_core::entity::Gradient;
+    let sq = |x: f64| HatchLoop { vertices: Polyline::from_points(&[Point2::new(x, 0.0), Point2::new(x + 10.0, 0.0), Point2::new(x + 10.0, 10.0), Point2::new(x, 10.0)], true).vertices };
+    let mut d = smartcad_core::Document::new();
+    let g = Gradient { name: "CYLINDER".into(), color1: Rgb(10, 60, 200), color2: Rgb(250, 240, 20), angle: 0.5, shift: 0.0, one_color: false, tint: 1.0 };
+    let h = Hatch { pattern: "SOLID".into(), solid: true, angle: 0.0, scale: 1.0, loops: vec![sq(0.0)], pattern_lines: vec![], flags: Default::default(), gradient: Some(Box::new(g.clone())) };
+    d.add(Entity::new(h));
+    let dxf = smartcad_dxf::read_bytes(smartcad_dxf::write_string(&d).as_bytes()).unwrap().0;
+    let back = [Ver::R2004, Ver::R2010, Ver::R2018]
+        .into_iter()
+        .map(|v| read_document(&write_version(&d, v).unwrap()).unwrap().0);
+    for r in std::iter::once(dxf).chain(back) {
+        let found: Vec<Gradient> = r.entities().filter_map(|e| match &e.kind {
+            EntityKind::Hatch(h) => h.gradient.as_deref().cloned(),
+            _ => None,
+        }).collect();
+        assert_eq!(found.len(), 1);
+        let f = &found[0];
+        assert_eq!((f.name.as_str(), f.color1, f.color2), ("CYLINDER", g.color1, g.color2));
+        assert!((f.angle - g.angle).abs() < 1e-9);
+    }
+    // Drawn as pieces of the two colours and of those between: the edges of a cylinder
+    // are the first, its middle the second.
+    let mut items = vec![];
+    let e = d.entities().next().unwrap().clone();
+    d.draw_items(&e, 0.01, &mut items);
+    let colors: std::collections::HashSet<(u8, u8, u8)> = items.iter().map(|i| (i.color.0, i.color.1, i.color.2)).collect();
+    assert!(colors.len() > 10, "{}", colors.len());
+    assert_eq!((g.color_at(g.amount(0.0, 0.5)), g.color_at(g.amount(0.5, 0.5))), (g.color1, g.color2));
 }

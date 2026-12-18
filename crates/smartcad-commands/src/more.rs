@@ -48,6 +48,8 @@ pub fn boundary_of(e: &EntityKind) -> Option<HatchLoop> {
 
 pub struct HatchCmd {
     stage: u8,
+    /// GRADIENT: a gradient fill.
+    gradient: bool,
     /// Boundaries collected by picking internal points.
     loops: Vec<HatchLoop>,
 }
@@ -72,7 +74,8 @@ impl HatchCmd {
             ctx.print("No valid closed boundary.");
             return Step::Done;
         }
-        let solid = ctx.vars.hatch_pattern.eq_ignore_ascii_case("SOLID");
+        let gradient = ctx.vars.gradient_on;
+        let solid = gradient || ctx.vars.hatch_pattern.eq_ignore_ascii_case("SOLID");
         let h = Hatch {
             pattern: ctx.vars.hatch_pattern.clone(),
             solid,
@@ -81,6 +84,7 @@ impl HatchCmd {
             loops,
             pattern_lines: vec![],
             flags: Default::default(),
+            gradient: gradient.then(|| Box::new(ctx.vars.gradient.clone())),
         };
         ctx.doc.add(ctx.doc.new_entity(h));
         Step::Done
@@ -92,14 +96,26 @@ impl HatchCmd {
     }
 }
 
+impl HatchCmd {
+    pub fn gradient() -> Self {
+        Self { gradient: true, ..Self::default() }
+    }
+}
+
 impl Default for HatchCmd {
     fn default() -> Self {
-        Self { stage: 0, loops: vec![] }
+        Self { stage: 0, gradient: false, loops: vec![] }
     }
 }
 
 impl Command for HatchCmd {
     fn start(&mut self, ctx: &mut Ctx) -> Step {
+        ctx.vars.gradient_on = self.gradient;
+        if self.gradient {
+            let g = &ctx.vars.gradient;
+            let line = smartcad_i18n::tf!("Gradient: {} from {} to {}, angle {}", g.name, rgb_name(g.color1), rgb_name(g.color2), deg_label(g.angle));
+            ctx.print(line);
+        }
         let mut ids = vec![];
         if pre_or_select(ctx, &mut ids) {
             return Self::create(ctx, ids);
@@ -761,4 +777,12 @@ impl Command for LayerToolCmd {
         }
         Step::Done
     }
+}
+
+fn rgb_name(c: smartcad_core::color::Rgb) -> String {
+    format!("{},{},{}", c.0, c.1, c.2)
+}
+
+fn deg_label(a: f64) -> String {
+    format!("{}", (a.to_degrees() * 100.0).round() / 100.0)
 }

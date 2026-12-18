@@ -127,6 +127,7 @@ pub fn default_registry() -> Registry {
         cmd!("STRETCH", ["S", "ST"], "Stretches the objects crossed by a crossing window", StretchCmd::default()),
         cmd!("MATCHPROP", ["MA", "PAINTER"], "Copies properties from one object to others", MatchPropCmd::default()),
         cmd!("HATCH", ["H", "BH"], "Hatches closed boundaries", HatchCmd::default()),
+        cmd!("GRADIENT", ["GD"], "Fills closed boundaries with a gradient", HatchCmd::gradient()),
         cmd!("RECTANGCENTER", ["RECC"], "Rectangle from the center point", RectangCmd::centered()),
         cmd!("LAYOFF", ["LOFF"], "Turns off the layer of the selected object", LayerToolCmd(LayerTool::Off)),
         cmd!("LAYFRZ", ["LFRZ"], "Freezes the layer of the selected object", LayerToolCmd(LayerTool::Freeze)),

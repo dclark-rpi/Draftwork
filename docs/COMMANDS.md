@@ -70,6 +70,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | -PLOT | | plot area on the command line: Extents, Display, Window |
 | COPYCLIP / CUTCLIP / PASTECLIP | Ctrl+C / X / V | across drawings too |
 | COPYBASE / PASTEORIG | | copy with a base point, paste at the original coordinates |
+| GRADIENT | GD | gradient fill of closed boundaries (kept in DXF and DWG) |
 | MEASUREGEOM | MEA | distance, radius, angle (of an arc, between two lines, of three points), area |
 | UNITS | UN | drawing units: lengths, angles, insertion units |
 | LIMITS | | drawing limits; ON / OFF checks them |

@@ -1899,6 +1899,22 @@ fn write_hatch(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
         }
     }
     w.pair(98, 0);
+    if let Some(g) = &h.gradient {
+        let true_color = |c: smartcad_core::color::Rgb| (c.0 as i64) << 16 | (c.1 as i64) << 8 | c.2 as i64;
+        w.pair(450, 1);
+        w.pair(451, 0);
+        w.pair(452, g.one_color as i32);
+        w.pair(453, 2);
+        for (i, c) in [g.color1, g.color2].into_iter().enumerate() {
+            w.f(463, i as f64);
+            w.pair(63, 5);
+            w.pair(421, true_color(c));
+        }
+        w.f(460, g.angle);
+        w.f(461, g.shift);
+        w.f(462, g.tint);
+        w.s(470, &g.name);
+    }
 }
 
 #[cfg(test)]
@@ -1943,7 +1959,7 @@ mod tests {
                 ],
             }],
             pattern_lines: vec![],
-            flags: Default::default(),
+            flags: Default::default(), gradient: None,
         }));
         let mut b = Block::new("SCREW", Point2::ZERO);
         b.entities.push(Entity::new(Circle { center: Point2::ZERO, radius: 1.0 }));
@@ -2067,6 +2083,7 @@ MTEXT
             loops: vec![HatchLoop { vertices: poly.iter().map(|p| PolyVertex::new(*p)).collect() }],
             pattern_lines: vec![],
             flags: Default::default(),
+            gradient: None,
         }));
         let s = write_string(&d);
         assert!(s.contains("

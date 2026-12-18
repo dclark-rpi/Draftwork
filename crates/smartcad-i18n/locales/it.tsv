@@ -1690,3 +1690,7 @@ str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): distanza
 str	Select\nAll	Seleziona\ntutto
 str	Select All (Ctrl+A)	Seleziona tutto (Ctrl+A)
 kw	ARea	ARea	AR
+str	Fills closed boundaries with a gradient	Riempie contorni chiusi con una sfumatura
+str	Gradient: {} from {} to {}, angle {}	Sfumatura: {} da {} a {}, angolo {}
+str	Gradient	Sfumatura
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)

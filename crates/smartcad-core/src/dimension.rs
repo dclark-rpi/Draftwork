@@ -537,7 +537,7 @@ impl Builder<'_> {
                             ],
                         }],
                         pattern_lines: vec![],
-                        flags: Default::default(),
+                        flags: Default::default(), gradient: None,
                     })
                     .with_color(self.st.line_color),
                 );

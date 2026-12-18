@@ -1439,7 +1439,38 @@ fn read_hatch(rec: &Rec) -> EntityKind {
     }
     let after = |code: i32, default: u8| rec.pairs.iter().rev().find(|p| p.code == code).map_or(default, |p| p.i().clamp(0, 255) as u8);
     let flags = HatchFlags { style: after(75, 0), kind: after(76, 1), double: after(77, 0) != 0 };
-    EntityKind::Hatch(Hatch { pattern, solid, angle, scale, loops, pattern_lines, flags })
+    EntityKind::Hatch(Hatch { pattern, solid, angle, scale, loops, pattern_lines, flags, gradient: read_gradient(rec) })
+}
+
+/// The gradient of a hatch (codes 450 to 470).
+fn read_gradient(rec: &Rec) -> Option<Box<smartcad_core::entity::Gradient>> {
+    if rec.i(450).unwrap_or(0) != 1 {
+        return None;
+    }
+    let rgb = |v: i64| smartcad_core::color::Rgb((v >> 16 & 255) as u8, (v >> 8 & 255) as u8, (v & 255) as u8);
+    // Each colour: 463, then 63 (index) and 421 (true colour).
+    let mut colors = vec![];
+    for (k, p) in rec.pairs.iter().enumerate().filter(|(_, p)| p.code == 463) {
+        let rest = &rec.pairs[k + 1..];
+        let end = rest.iter().position(|q| q.code == 463 || q.code == 460 || q.code == 470).unwrap_or(rest.len());
+        let _ = p;
+        let c = match (rest[..end].iter().find(|q| q.code == 421), rest[..end].iter().find(|q| q.code == 63)) {
+            (Some(t), _) => rgb(t.i()),
+            (None, Some(i)) => smartcad_core::color::aci_to_rgb(i.i().clamp(1, 255) as u8),
+            _ => continue,
+        };
+        colors.push(c);
+    }
+    let first = *colors.first()?;
+    Some(Box::new(smartcad_core::entity::Gradient {
+        name: rec.s(470).unwrap_or_else(|| "LINEAR".into()).to_ascii_uppercase(),
+        color1: first,
+        color2: colors.get(1).copied().unwrap_or(first),
+        angle: rec.fd(460, 0.0),
+        shift: rec.fd(461, 0.0),
+        one_color: rec.i(452).unwrap_or(0) == 1,
+        tint: rec.fd(462, 1.0),
+    }))
 }
 
 fn read_hatch_edge(c: &mut Cursor, edge_type: i64, verts: &mut Vec<PolyVertex>) {
@@ -2035,6 +2066,6 @@ fn read_wipeout(rec: &Rec) -> Option<EntityKind> {
         scale: 1.0,
         loops: vec![HatchLoop { vertices: world }],
         pattern_lines: vec![],
-        flags: Default::default(),
+        flags: Default::default(), gradient: None,
     }))
 }

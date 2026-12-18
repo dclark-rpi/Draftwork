@@ -88,6 +88,9 @@ pub struct Vars {
     pub array_col_dist: f64,
     pub array_count: u32,
     pub hatch_pattern: String,
+    /// GRADIENT: the next hatches are gradients, with these colours.
+    pub gradient_on: bool,
+    pub gradient: smartcad_core::entity::Gradient,
     pub hatch_scale: f64,
     pub hatch_angle: f64,
     /// Last dimension created (for DIMCONTINUE / DIMBASELINE).
@@ -147,6 +150,17 @@ impl Default for Vars {
             array_col_dist: 10.0,
             array_count: 6,
             hatch_pattern: "ANSI31".into(),
+            gradient_on: false,
+            // As AutoCAD: blue to yellow, linear.
+            gradient: smartcad_core::entity::Gradient {
+                name: "LINEAR".into(),
+                color1: smartcad_core::color::Rgb(0, 0, 255),
+                color2: smartcad_core::color::Rgb(255, 255, 0),
+                angle: 0.0,
+                shift: 0.0,
+                one_color: false,
+                tint: 1.0,
+            },
             hatch_scale: 1.0,
             hatch_angle: 0.0,
             last_dim: None,

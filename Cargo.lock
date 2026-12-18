@@ -3501,7 +3501,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "smartcad-app"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -3526,7 +3526,7 @@ dependencies = [
 
 [[package]]
 name = "smartcad-commands"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "indexmap",
  "smartcad-core",
@@ -3536,7 +3536,7 @@ dependencies = [
 
 [[package]]
 name = "smartcad-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "indexmap",
  "smartcad-geom",
@@ -3545,7 +3545,7 @@ dependencies = [
 
 [[package]]
 name = "smartcad-dwg"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "log",
  "png",
@@ -3559,7 +3559,7 @@ dependencies = [
 
 [[package]]
 name = "smartcad-dxf"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "dxf",
  "smartcad-core",
@@ -3571,18 +3571,18 @@ dependencies = [
 
 [[package]]
 name = "smartcad-geom"
-version = "0.2.4"
+version = "0.2.5"
 
 [[package]]
 name = "smartcad-i18n"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "sys-locale",
 ]
 
 [[package]]
 name = "smartcad-plot"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "flate2",
  "image",

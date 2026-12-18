@@ -611,6 +611,64 @@ pub struct Hatch {
     /// Islands (0 normal, 1 outermost, 2 ignored), pattern type (0 user, 1 predefined,
     /// 2 custom) and double lines: kept as in the file.
     pub flags: HatchFlags,
+    /// A gradient fill instead of a pattern.
+    pub gradient: Option<Box<Gradient>>,
+}
+
+/// A gradient fill: the colours blend over the area of the hatch.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gradient {
+    /// LINEAR, CYLINDER, INVCYLINDER, SPHERICAL, INVSPHERICAL, HEMISPHERICAL,
+    /// INVHEMISPHERICAL, CURVED, INVCURVED.
+    pub name: String,
+    pub color1: crate::color::Rgb,
+    pub color2: crate::color::Rgb,
+    /// Radians.
+    pub angle: f64,
+    /// 0: centered; 0.25 and more moves the light towards one side.
+    pub shift: f64,
+    /// One colour blended with white or black, as `tint` says (0 dark, 1 light).
+    pub one_color: bool,
+    pub tint: f64,
+}
+
+impl Gradient {
+    pub const NAMES: [&'static str; 9] = ["LINEAR", "CYLINDER", "INVCYLINDER", "SPHERICAL", "INVSPHERICAL", "HEMISPHERICAL", "INVHEMISPHERICAL", "CURVED", "INVCURVED"];
+
+    /// The second colour, also when there is only one.
+    pub fn second(&self) -> crate::color::Rgb {
+        if !self.one_color {
+            return self.color2;
+        }
+        let c = self.color1;
+        let (to, k) = if self.tint >= 0.5 { (255.0, (self.tint - 0.5) * 2.0) } else { (0.0, (0.5 - self.tint) * 2.0) };
+        let mix = |v: u8| (v as f64 + (to - v as f64) * k).round().clamp(0.0, 255.0) as u8;
+        crate::color::Rgb(mix(c.0), mix(c.1), mix(c.2))
+    }
+
+    /// Where a point of the area is between the first colour (0) and the second (1):
+    /// `u` along the direction of the gradient and `v` across it, both 0..1 over the area.
+    pub fn amount(&self, u: f64, v: f64) -> f64 {
+        let c = 0.5 - self.shift.clamp(-0.5, 0.5);
+        let t = match self.name.to_ascii_uppercase().as_str() {
+            "CYLINDER" => 1.0 - ((u - c).abs() / c.max(1.0 - c)),
+            "INVCYLINDER" => (u - c).abs() / c.max(1.0 - c),
+            "SPHERICAL" => 1.0 - ((u - c).hypot(v - 0.5) / 0.75),
+            "INVSPHERICAL" => (u - c).hypot(v - 0.5) / 0.75,
+            "HEMISPHERICAL" => 1.0 - ((u - c).hypot(v) / 1.1),
+            "INVHEMISPHERICAL" => (u - c).hypot(v) / 1.1,
+            "CURVED" => 1.0 - (1.0 - v).powi(2),
+            "INVCURVED" => (1.0 - v).powi(2),
+            _ => u,
+        };
+        t.clamp(0.0, 1.0)
+    }
+
+    pub fn color_at(&self, t: f64) -> crate::color::Rgb {
+        let (a, b) = (self.color1, self.second());
+        let mix = |x: u8, y: u8| (x as f64 + (y as f64 - x as f64) * t).round().clamp(0.0, 255.0) as u8;
+        crate::color::Rgb(mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -919,15 +919,23 @@ fn hatch(o: &mut Obj, r: &Rec) {
     let num = |v: &str| v.parse::<f64>().unwrap_or(0.0);
     let solid = r.i(70, 0) == 1;
     if r2004() {
-        // No gradient: flag, reserved, angle, shift, single colour, tint, colours, name.
+        // The gradient: flag, reserved, angle, shift, single colour, tint, colours, name.
+        let on = r.i(450, 0) == 1;
+        o.d.bl(on as i32);
         o.d.bl(0);
-        o.d.bl(0);
-        o.d.bd(0.0);
-        o.d.bd(0.0);
-        o.d.bl(0);
-        o.d.bd(0.0);
-        o.d.bl(0);
-        o.d.t("");
+        o.d.bd(if on { r.f(460, 0.0) } else { 0.0 });
+        o.d.bd(if on { r.f(461, 0.0) } else { 0.0 });
+        o.d.bl(if on { r.i(452, 0) as i32 } else { 0 });
+        o.d.bd(if on { r.f(462, 0.0) } else { 0.0 });
+        let colors: Vec<i64> = if on { p.iter().filter(|(c, _)| *c == 421).map(|(_, v)| v.trim().parse().unwrap_or(0)).collect() } else { vec![] };
+        o.d.bl(colors.len() as i32);
+        for (i, c) in colors.iter().enumerate() {
+            o.d.bd(i as f64);
+            o.d.bs(0);
+            o.d.bl((0xC200_0000u32 | (*c as u32 & 0xFF_FFFF)) as i32);
+            o.d.rc(0);
+        }
+        o.d.t(if on { r.s(470) } else { String::new() }.as_str());
     }
     o.d.bd(r.f(30, 0.0));
     o.d.bd3(ext(r));
