@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (simplificado)
 str	multileaders	linhas de chamada múltiplas
 str	tables	tabelas
 str	dynamic blocks	blocos dinâmicos
-str	arc length and jogged dimensions	cotas de comprimento de arco e com quebra
+str	jogged radius dimensions	cotas de raio com quebra
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	O desenho tem objetos que o Draftwork não mantém ou que são salvos de forma simplificada:
 str	Saving over the file loses them. Save with another name to keep the original.	Salvar por cima do arquivo faz perdê-los. Salve com outro nome para manter o original.
 str	Not saved, or simplified: {}	Não salvo ou simplificado: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	Imagens (*.png, *.jpg, *.bmp, *.tif)
 str	The image could not be read: {}	Não foi possível ler a imagem: {}
 str	Image	Imagem
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): anexa uma imagem raster
+str	Arc length dimension	Cota de comprimento de arco
+str	Select arc or polyline arc segment	Selecione arco ou segmento de arco de polilinha
+str	The selected object is not an arc or a polyline arc segment.	O objeto selecionado não é um arco nem um segmento de arco de polilinha.
+str	Specify arc length dimension location	Especifique a posição da cota de comprimento de arco
+str	Partial	Parcial
+str	No leader	Sem linha de chamada
+str	Specify first point for arc length dimension	Especifique o primeiro ponto da cota de comprimento de arco
+str	Specify second point for arc length dimension	Especifique o segundo ponto da cota de comprimento de arco
+str	Arc Length	Comprimento de arco

@@ -509,7 +509,7 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
         "POLYLINE" => 15,
         "VERTEX" => 10,
         "HATCH" => 78,
-        "WIPEOUT" | "IMAGE" => *ctx.classes.get(r.kind.as_str())?,
+        "WIPEOUT" | "IMAGE" | "ARC_DIMENSION" => *ctx.classes.get(r.kind.as_str())?,
         "TOLERANCE" => 46,
         "MULTILEADER" => *ctx.classes.get("MULTILEADER")?,
         "MLINE" => 47,
@@ -730,6 +730,7 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
         "LWPOLYLINE" => lwpolyline(&mut o, r, ctx),
         "HATCH" => hatch(&mut o, r),
         "DIMENSION" => dimension(&mut o, r, typ, ctx),
+        "ARC_DIMENSION" => dimension(&mut o, r, 0, ctx),
         "LEADER" => leader(&mut o, r, ctx),
         "VIEWPORT" => viewport(&mut o, r),
         // Image entities: their image definition and its reactor after the common
@@ -1073,6 +1074,11 @@ fn hatch(o: &mut Obj, r: &Rec) {
 }
 
 fn dimension(o: &mut Obj, r: &Rec, typ: u16, ctx: &Ctx) {
+    // An arc length dimension uses some codes again after the common ones.
+    let all = r;
+    let cut = r.pairs.iter().position(|(c, v)| *c == 100 && v == "AcDbArcDimension").unwrap_or(r.pairs.len());
+    let head = Rec { kind: r.kind.clone(), pairs: r.pairs[..cut].to_vec() };
+    let r = &head;
     let flags70 = r.i(70, 0);
     let mid = r.pt(11);
     if r2010() {
@@ -1139,6 +1145,20 @@ fn dimension(o: &mut Obj, r: &Rec, typ: u16, ctx: &Ctx) {
             o.d.bd3(r.pt(10));
             o.d.bd3(r.pt(15));
             o.d.bd(r.f(40, 0.0));
+        }
+        // Arc length: its own codes after the common ones.
+        0 => {
+            o.d.bd3(r.pt(10));
+            let a = all.after("AcDbArcDimension");
+            for c in [13, 14, 15] {
+                o.d.bd3(a.pt(c));
+            }
+            o.d.b(a.i(70, 0) != 0);
+            o.d.bd(a.f(40, 0.0));
+            o.d.bd(a.f(41, 0.0));
+            o.d.b(a.i(71, 0) != 0);
+            o.d.bd3(a.pt(16));
+            o.d.bd3(a.pt(17));
         }
         _ => {
             o.d.bd3(r.pt(15));

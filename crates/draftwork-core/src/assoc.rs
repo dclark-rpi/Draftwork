@@ -339,7 +339,7 @@ impl Document {
                     n.text_mid_point += n.def_point4 - d.def_point4;
                 }
             }
-            DimensionType::Angular => {}
+            DimensionType::Angular | DimensionType::ArcLength => {}
         }
         n
     }

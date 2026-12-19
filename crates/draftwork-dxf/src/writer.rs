@@ -448,6 +448,17 @@ fn write(doc: &Document, mut w: W) -> W {
     w.pair(90, 127);
     w.pair(280, 0);
     w.pair(281, 1);
+    // Arc length dimensions (as written by AutoCAD).
+    let arc_length = |e: &Entity| matches!(&e.kind, EntityKind::Dimension(d) if d.dim_type == DimensionType::ArcLength);
+    if doc.entities().chain(doc.blocks().flat_map(|b| b.entities.iter())).any(arc_length) {
+        w.pair(0, "CLASS");
+        w.pair(1, "ARC_DIMENSION");
+        w.pair(2, "AcDbArcDimension");
+        w.pair(3, "ObjectDBX Classes");
+        w.pair(90, 1025);
+        w.pair(280, 0);
+        w.pair(281, 1);
+    }
     // Raster images (as written by AutoCAD).
     for (name, cpp, flags, entity) in [("IMAGE", "AcDbRasterImage", 127, 1), ("IMAGEDEF", "AcDbRasterImageDef", 0, 0), ("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, 0)] {
         w.pair(0, "CLASS");
@@ -1367,7 +1378,8 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
         }
         EntityKind::Dimension(d) => {
             let block = d.block.clone();
-            entity_head(w, "DIMENSION", e, owner);
+            let arc = d.dim_type == DimensionType::ArcLength;
+            entity_head(w, if arc { "ARC_DIMENSION" } else { "DIMENSION" }, e, owner);
             w.pair(100, "AcDbDimension");
             w.s(2, &block);
             w.pt(10, d.definition_point);
@@ -1378,7 +1390,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
                 DimensionType::Angular => 2,
                 DimensionType::Diameter => 3,
                 DimensionType::Radius => 4,
-                DimensionType::Angular3Point => 5,
+                DimensionType::Angular3Point | DimensionType::ArcLength => 5,
                 DimensionType::Ordinate => 6,
             };
             let ordinate_x = d.dim_type == DimensionType::Ordinate && d.ordinate_x;
@@ -1429,6 +1441,19 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
                     w.pair(100, "AcDbOrdinateDimension");
                     w.pt(13, d.def_point2);
                     w.pt(14, d.def_point3);
+                }
+                DimensionType::ArcLength => {
+                    let c = d.def_point4;
+                    w.pair(100, "AcDbArcDimension");
+                    w.pt(13, d.def_point2);
+                    w.pt(14, d.def_point3);
+                    w.pt(15, c);
+                    w.pair(70, d.arc_partial as i32);
+                    w.f(40, draftwork_geom::normalize_angle((d.def_point2 - c).angle()));
+                    w.f(41, draftwork_geom::normalize_angle((d.def_point3 - c).angle()));
+                    w.pair(71, d.arc_leader as i32);
+                    w.pt(16, d.def_point2);
+                    w.pt(17, d.def_point3);
                 }
             }
             // Dimension style overrides, as AutoCAD writes them (ACAD xdata, DSTYLE list).

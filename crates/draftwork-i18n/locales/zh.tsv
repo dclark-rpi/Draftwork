@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (已简化)
 str	multileaders	多重引线
 str	tables	表格
 str	dynamic blocks	动态块
-str	arc length and jogged dimensions	弧长标注和折弯标注
+str	jogged radius dimensions	折弯半径标注
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	图形中有 Draftwork 不保留或以简化形式保存的对象:
 str	Saving over the file loses them. Save with another name to keep the original.	覆盖保存文件会丢失它们。请用其他名称保存以保留原文件。
 str	Not saved, or simplified: {}	未保存或已简化: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	图像 (*.png, *.jpg, *.bmp, *.tif)
 str	The image could not be read: {}	无法读取图像: {}
 str	Image	图像
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): 附着光栅图像
+str	Arc length dimension	弧长标注
+str	Select arc or polyline arc segment	选择弧线段或多段线圆弧段
+str	The selected object is not an arc or a polyline arc segment.	所选对象不是圆弧或多段线圆弧段。
+str	Specify arc length dimension location	指定弧长标注位置
+str	Partial	部分
+str	No leader	无引线
+str	Specify first point for arc length dimension	指定弧长标注的第一个点
+str	Specify second point for arc length dimension	指定弧长标注的第二个点
+str	Arc Length	弧长

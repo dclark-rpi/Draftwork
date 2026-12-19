@@ -437,6 +437,9 @@ pub enum DimGeom {
     Angular { vertex: Point2, a1: f64, a2: f64, arc_point: Point2 },
     /// Distance of `feature` from `origin` along X or Y; the leader ends at `end`.
     Ordinate { origin: Point2, feature: Point2, end: Point2, x: bool },
+    /// Length of the arc of `center` and `radius` from `a1` counter-clockwise to `a2`;
+    /// the dimension arc passes through `arc_point`.
+    ArcLength { center: Point2, radius: f64, a1: f64, a2: f64, arc_point: Point2, partial: bool, leader: bool },
 }
 
 /// What a dimension may change of its usual look.
@@ -727,6 +730,61 @@ fn build_plain(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, obliq
             b.text(tp, mid_a - FRAC_PI_2, &txt, false);
             (sweep, txt, tp)
         }
+        DimGeom::ArcLength { center, radius, a1, a2, arc_point, leader, .. } => {
+            let sweep = ccw_sweep(a1, a2);
+            let rd = center.distance(arc_point).max(1e-9);
+            let mid = a1 + sweep / 2.0;
+            let out = if rd >= radius { 1.0 } else { -1.0 };
+            // Extension lines: radial, or parallel to the middle of the arc when it is
+            // less than a right angle (as AutoCAD draws them).
+            let foot = |a: f64| -> (Point2, Point2, Vec2) {
+                let p = center.polar(a, radius);
+                if sweep < FRAC_PI_2 {
+                    let u = Vec2::from_angle(mid) * out;
+                    let w = p - center;
+                    let (b, c) = (w.dot(u), w.dot(w) - rd * rd);
+                    let disc = b * b - c;
+                    if disc >= 0.0 {
+                        let t = if out > 0.0 { -b + disc.sqrt() } else { -b - disc.sqrt() };
+                        return (p, p + u * t, u);
+                    }
+                }
+                (p, center.polar(a, rd), Vec2::from_angle(a) * out)
+            };
+            let (f1, f2) = (foot(a1), foot(a2));
+            for ((p, q, u), suppressed) in [(f1, st.suppress_ext1), (f2, st.suppress_ext2)] {
+                let len = (q - p).dot(u);
+                if !suppressed && len > 1e-9 {
+                    b.line(p + u * (st.ext_offset * s).min(len), q + u * (st.ext_extend * s));
+                }
+            }
+            let (b1, b2) = ((f1.1 - center).angle(), (f2.1 - center).angle());
+            b.out.push(
+                Entity::new(Arc { center, radius: rd, start_angle: normalize_angle(b1), end_angle: normalize_angle(b2) }).with_color(st.line_color),
+            );
+            b.arrow(f1.1, -Vec2::from_angle(b1 + FRAC_PI_2));
+            b.arrow(f2.1, Vec2::from_angle(b2 + FRAC_PI_2));
+            if leader {
+                let (from, to) = (center.polar(mid, rd), center.polar(mid, radius));
+                if from.distance(to) > 1e-9 {
+                    b.line(from, to);
+                    b.arrow(to, to - from);
+                }
+            }
+            let value = radius * sweep;
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            b.measure = text_override.is_none().then_some(value);
+            let tp = center.polar(mid, rd);
+            b.text(tp, mid - FRAC_PI_2, &txt, false);
+            // The arc symbol before the text (DIMARCSYM 0), on its base line.
+            let a = readable(mid - FRAC_PI_2);
+            let (dir, up) = (Vec2::from_angle(a), Vec2::from_angle(a).perp());
+            let h = st.text_height * s;
+            let r = h * 0.96;
+            let at = tp + up * (st.text_gap * s) - dir * (b.text_width(&txt) / 2.0 + r);
+            b.out.push(Entity::new(Arc { center: at, radius: r, start_angle: a, end_angle: normalize_angle(a + PI) }).with_color(st.text_color));
+            (value, txt, tp)
+        }
         DimGeom::Ordinate { origin, feature, end, x } => {
             let d = feature - origin;
             let value = if x { d.x.abs() } else { d.y.abs() };
@@ -763,6 +821,7 @@ fn build_plain(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, obliq
 fn vertex_of(g: &DimGeom) -> Point2 {
     match *g {
         DimGeom::Angular { vertex, .. } => vertex,
+        DimGeom::ArcLength { center, .. } => center,
         _ => Point2::ZERO,
     }
 }
@@ -791,6 +850,18 @@ pub fn geom_of(d: &Dimension) -> Option<DimGeom> {
         }
         DimensionType::Angular => return angular_between([d.def_point2, d.def_point3], [d.def_point4, d.definition_point], d.def_point5),
         DimensionType::Ordinate => DimGeom::Ordinate { origin: d.definition_point, feature: d.def_point2, end: d.def_point3, x: d.ordinate_x },
+        DimensionType::ArcLength => {
+            let c = d.def_point4;
+            DimGeom::ArcLength {
+                center: c,
+                radius: c.distance(d.def_point2),
+                a1: (d.def_point2 - c).angle(),
+                a2: (d.def_point3 - c).angle(),
+                arc_point: d.definition_point,
+                partial: d.arc_partial,
+                leader: d.arc_leader,
+            }
+        }
     })
 }
 
@@ -991,6 +1062,9 @@ impl Document {
                 (DimensionType::Angular3Point, arc_point, vertex.polar(a1, r), vertex.polar(a2, r), 0.0)
             }
             DimGeom::Ordinate { origin, feature, end, .. } => (DimensionType::Ordinate, origin, feature, end, 0.0),
+            DimGeom::ArcLength { center, radius, a1, a2, arc_point, .. } => {
+                (DimensionType::ArcLength, arc_point, center.polar(a1, radius), center.polar(a2, radius), 0.0)
+            }
         };
         let dim = Dimension {
             dim_type,
@@ -1013,6 +1087,8 @@ impl Document {
             rotation,
             block_transform: draftwork_geom::Affine2::IDENTITY,
             overrides: Default::default(),
+            arc_partial: matches!(geom, DimGeom::ArcLength { partial: true, .. }),
+            arc_leader: matches!(geom, DimGeom::ArcLength { leader: true, .. }),
         };
         let refs = if self.header.dim_assoc { self.find_references(&dim) } else { vec![] };
         let mut e = self.new_entity(dim);

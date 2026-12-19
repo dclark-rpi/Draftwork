@@ -783,6 +783,14 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.arc((0.12, 0.88), 0.55, 0.0, 0.9, FG);
             p.text((0.68, 0.55), "°", 0.4, BLUE);
         }
+        "dim_arc" => {
+            p.arc((0.5, 0.98), 0.4, 0.5, PI - 0.5, DIM);
+            p.arc((0.5, 0.98), 0.62, 0.55, PI - 0.55, FG);
+            for a in [0.5f32, PI - 0.5] {
+                p.line((0.5 + 0.44 * a.cos(), 0.98 - 0.44 * a.sin()), (0.5 + 0.68 * a.cos(), 0.98 - 0.68 * a.sin()), FG);
+            }
+            p.arc((0.5, 0.24), 0.13, 0.0, PI, BLUE);
+        }
         "dim_rad" | "dim_dia" => {
             p.circle((0.45, 0.55), 0.33, DIM);
             if name == "dim_rad" {

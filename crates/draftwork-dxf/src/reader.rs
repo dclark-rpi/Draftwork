@@ -767,8 +767,8 @@ fn read_entity_list(pairs: &[Pair], report: &mut ImportReport, in_block: bool) -
                 }
                 kind
             }
-            "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
-                report.add_converted("arc length and jogged dimensions", 1);
+            "LARGE_RADIAL_DIMENSION" => {
+                report.add_converted("jogged radius dimensions", 1);
                 rec.s(2).map(|b| EntityKind::Insert(Insert::new(&b, Point2::ZERO)))
             }
             "ATTDEF" => Some(read_attdef(rec)),
@@ -1048,8 +1048,7 @@ fn read_entity(rec: &Rec) -> Option<EntityKind> {
                 text_props: None,
             })
         }
-        // Arc length dimension: displayed through its anonymous block.
-        "ARC_DIMENSION" => EntityKind::Insert(Insert::new(&rec.s(2)?, Point2::ZERO)),
+        "ARC_DIMENSION" => read_dimension(rec),
         "MULTILEADER" | "MLEADER" => return None,
         "WIPEOUT" => return read_wipeout(rec),
         "ACAD_TABLE" => {
@@ -1345,8 +1344,20 @@ fn read_dimension(rec: &Rec) -> EntityKind {
         6 => DimensionType::Ordinate,
         _ => DimensionType::Linear,
     };
-    let (p2, p3) = match dim_type {
-        DimensionType::Radius | DimensionType::Diameter => (rec.pt0(15), rec.pt0(15)),
+    // Arc length: its own codes come after the common ones (some are the same).
+    let arc = (rec.kind == "ARC_DIMENSION").then(|| {
+        let at = rec.pairs.iter().rposition(|p| p.is(100, "AcDbArcDimension")).unwrap_or(0);
+        Rec { kind: rec.kind.clone(), pairs: &rec.pairs[at..] }
+    });
+    let dim_type = if arc.is_some() { DimensionType::ArcLength } else { dim_type };
+    let (p2, p3) = match (dim_type, &arc) {
+        (DimensionType::Radius | DimensionType::Diameter, _) => (rec.pt0(15), rec.pt0(15)),
+        // The ends at the angles measured, counter-clockwise.
+        (_, Some(a)) => {
+            let c = a.pt0(15);
+            let r = c.distance(a.pt0(13));
+            (c.polar(a.fd(40, 0.0), r), c.polar(a.fd(41, 0.0), r))
+        }
         _ => (rec.pt0(13), rec.pt0(14)),
     };
     EntityKind::Dimension(Dimension {
@@ -1369,6 +1380,8 @@ fn read_dimension(rec: &Rec) -> EntityKind {
         rotation: deg_to_rad(rec.fd(50, 0.0)),
         block_transform: draftwork_geom::Affine2::IDENTITY,
         overrides: dim_overrides(rec),
+        arc_partial: arc.as_ref().is_some_and(|a| a.i(70) == Some(1)),
+        arc_leader: arc.as_ref().is_some_and(|a| a.i(71) == Some(1)),
     })
 }
 

@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (簡略化)
 str	multileaders	マルチ引出線
 str	tables	表
 str	dynamic blocks	ダイナミック ブロック
-str	arc length and jogged dimensions	弧長寸法と折り曲げ寸法
+str	jogged radius dimensions	折り曲げ半径寸法
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	図面には、Draftwork が保持しない、または簡略化して保存するオブジェクトがあります:
 str	Saving over the file loses them. Save with another name to keep the original.	ファイルに上書き保存すると失われます。元のファイルを残すには別名で保存してください。
 str	Not saved, or simplified: {}	保存されない、または簡略化: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	イメージ (*.png, *.jpg, *.bmp, *.tif
 str	The image could not be read: {}	イメージを読み込めませんでした: {}
 str	Image	イメージ
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): ラスター イメージをアタッチします
+str	Arc length dimension	弧長寸法
+str	Select arc or polyline arc segment	円弧またはポリライン円弧セグメントを選択
+str	The selected object is not an arc or a polyline arc segment.	選択したオブジェクトは円弧またはポリライン円弧セグメントではありません。
+str	Specify arc length dimension location	弧長寸法の位置を指定
+str	Partial	部分
+str	No leader	引出線なし
+str	Specify first point for arc length dimension	弧長寸法の 1 点目を指定
+str	Specify second point for arc length dimension	弧長寸法の 2 点目を指定
+str	Arc Length	弧長

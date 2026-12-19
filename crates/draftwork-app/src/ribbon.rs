@@ -305,6 +305,7 @@ const DIM_V: &[Variant] = &[
     ("dim_lin", "Linear", &["DIMLINEAR"]),
     ("dim_ali", "Aligned", &["DIMALIGNED"]),
     ("dim_ang", "Angular", &["DIMANGULAR"]),
+    ("dim_arc", "Arc Length", &["DIMARC"]),
     ("dim_rad", "Radius", &["DIMRADIUS"]),
     ("dim_dia", "Diameter", &["DIMDIAMETER"]),
     ("dim_cont", "Continue", &["DIMCONTINUE"]),

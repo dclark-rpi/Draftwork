@@ -1460,15 +1460,16 @@ impl<'a> Decoder<'a> {
                 obj.s(1, text.replace('^', "^ ").replace("\r\n", "^J").replace(['\n', '\r'], "^J"));
                 obj.push(3, V::Name(style));
             }
-            // Arc length and jogged radius dimensions: shown through their block, which is
-            // the last handle (the type-specific data is not needed).
-            "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
+            // Arc length dimensions: the common dimension data, then their own.
+            "ARC_DIMENSION" => self.dimension(o, obj, 0, c)?,
+            // Jogged radius dimensions: shown through their block, which is the last
+            // handle (the type-specific data is not needed).
+            "LARGE_RADIAL_DIMENSION" => {
                 self.entity_handles(o, obj, c)?;
                 let style = o.href()?;
                 let block = o.href()?;
                 obj.push(3, V::Name(style));
                 obj.push(2, V::Name(block));
-                obj.kind = "ARC_DIMENSION".into();
             }
             _ => {}
         }
@@ -1636,7 +1637,9 @@ impl<'a> Decoder<'a> {
             o.d.b()?;
         }
         let _p12 = o.d.rd2()?;
+        let mut arc = None;
         let mut dxf_type: i64 = match typ {
+            0 => 5,
             20 => 6,
             21 => 0,
             22 => 1,
@@ -1691,6 +1694,23 @@ impl<'a> Decoder<'a> {
                 obj.pt(15, o.d.bd3()?);
                 obj.f(40, o.d.bd()?);
             }
+            // Arc length (ARC_DIMENSION): arc location, ends, center, partial flag,
+            // measured angles, leader flag and two more points.
+            0 => {
+                obj.pt(10, o.d.bd3()?);
+                let mut a = Obj::default();
+                a.s(100, "AcDbArcDimension".into());
+                a.pt(13, o.d.bd3()?);
+                a.pt(14, o.d.bd3()?);
+                a.pt(15, o.d.bd3()?);
+                a.i(70, o.d.b()? as i64);
+                a.f(40, o.d.bd()?);
+                a.f(41, o.d.bd()?);
+                a.i(71, o.d.b()? as i64);
+                a.pt(16, o.d.bd3()?);
+                a.pt(17, o.d.bd3()?);
+                arc = Some(a);
+            }
             _ => {
                 obj.pt(15, o.d.bd3()?);
                 obj.pt(10, o.d.bd3()?);
@@ -1705,6 +1725,10 @@ impl<'a> Decoder<'a> {
         }
         obj.i(70, dxf_type);
         obj.extrusion(ext);
+        // After the common data: their codes are used again.
+        if let Some(a) = arc {
+            obj.codes.extend(a.codes);
+        }
         self.entity_handles(o, obj, c)?;
         let style = o.href()?;
         let block = o.href()?;

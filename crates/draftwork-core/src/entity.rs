@@ -781,6 +781,8 @@ pub enum DimensionType {
     Radius,
     Angular3Point,
     Ordinate,
+    /// Length of an arc (AutoCAD ARC_DIMENSION).
+    ArcLength,
 }
 
 /// Dimension. The displayed geometry lives in the anonymous block (*D...).
@@ -814,6 +816,10 @@ pub struct Dimension {
     pub block_transform: Affine2,
     /// Dimension style overrides of this dimension only (as AutoCAD DIMOVERRIDE).
     pub overrides: DimOverrides,
+    /// Arc length of a part of the arc only (DIMARC Partial).
+    pub arc_partial: bool,
+    /// Arc length with a leader to the arc (DIMARC Leader).
+    pub arc_leader: bool,
 }
 
 /// Per-dimension overrides of the dimension style; `None` uses the style value.

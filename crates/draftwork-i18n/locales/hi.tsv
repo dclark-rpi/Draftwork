@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (सरलीकृत)
 str	multileaders	मल्टीलीडर
 str	tables	तालिकाएँ
 str	dynamic blocks	डायनामिक ब्लॉक
-str	arc length and jogged dimensions	चाप लंबाई और जॉग्ड आयाम
+str	jogged radius dimensions	जॉग्ड त्रिज्या आयाम
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	ड्रॉइंग में ऐसे ऑब्जेक्ट हैं जिन्हें Draftwork नहीं रखता या सरल रूप में सहेजता है:
 str	Saving over the file loses them. Save with another name to keep the original.	फ़ाइल पर ही सहेजने से वे खो जाएँगे। मूल फ़ाइल रखने के लिए दूसरे नाम से सहेजें।
 str	Not saved, or simplified: {}	सहेजा नहीं गया या सरलीकृत: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	छवियाँ (*.png, *.jpg, *.bmp,
 str	The image could not be read: {}	छवि पढ़ी नहीं जा सकी: {}
 str	Image	छवि
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): एक रास्टर छवि संलग्न करता है
+str	Arc length dimension	चाप लंबाई आयाम
+str	Select arc or polyline arc segment	चाप या पॉलीलाइन चाप खंड चुनें
+str	The selected object is not an arc or a polyline arc segment.	चयनित ऑब्जेक्ट चाप या पॉलीलाइन चाप खंड नहीं है।
+str	Specify arc length dimension location	चाप लंबाई आयाम का स्थान निर्दिष्ट करें
+str	Partial	आंशिक
+str	No leader	कोई लीडर नहीं
+str	Specify first point for arc length dimension	चाप लंबाई आयाम का पहला बिंदु निर्दिष्ट करें
+str	Specify second point for arc length dimension	चाप लंबाई आयाम का दूसरा बिंदु निर्दिष्ट करें
+str	Arc Length	चाप लंबाई

@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (uproszczone)
 str	multileaders	multiodnośniki
 str	tables	tabele
 str	dynamic blocks	bloki dynamiczne
-str	arc length and jogged dimensions	wymiary długości łuku i łamane
+str	jogged radius dimensions	łamane wymiary promienia
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	Rysunek zawiera obiekty, których Draftwork nie zachowuje lub które zapisuje w prostszej postaci:
 str	Saving over the file loses them. Save with another name to keep the original.	Zapisanie na pliku spowoduje ich utratę. Zapisz pod inną nazwą, aby zachować oryginał.
 str	Not saved, or simplified: {}	Niezapisane lub uproszczone: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	Obrazy (*.png, *.jpg, *.bmp, *.tif)
 str	The image could not be read: {}	Nie można odczytać obrazu: {}
 str	Image	Obraz
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): dołącza obraz rastrowy
+str	Arc length dimension	Wymiar długości łuku
+str	Select arc or polyline arc segment	Wskaż łuk lub łukowy segment polilinii
+str	The selected object is not an arc or a polyline arc segment.	Wskazany obiekt nie jest łukiem ani łukowym segmentem polilinii.
+str	Specify arc length dimension location	Określ położenie wymiaru długości łuku
+str	Partial	Częściowy
+str	No leader	Bez odnośnika
+str	Specify first point for arc length dimension	Określ pierwszy punkt wymiaru długości łuku
+str	Specify second point for arc length dimension	Określ drugi punkt wymiaru długości łuku
+str	Arc Length	Długość łuku

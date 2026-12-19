@@ -35,7 +35,7 @@ pub fn grip_points(k: &EntityKind) -> Vec<Point2> {
         EntityKind::Solid(s) => s.points.to_vec(),
         EntityKind::Dimension(d) => match d.dim_type {
             DimensionType::Linear | DimensionType::Aligned => vec![d.def_point2, d.def_point3, d.definition_point, d.text_mid_point],
-            DimensionType::Angular3Point => vec![d.definition_point],
+            DimensionType::Angular3Point | DimensionType::ArcLength => vec![d.definition_point],
             DimensionType::Angular => vec![d.def_point5],
             DimensionType::Ordinate => vec![d.def_point2, d.def_point3],
             _ => vec![d.text_mid_point],
@@ -139,7 +139,7 @@ pub fn apply_grip(k: &EntityKind, idx: usize, to: Point2) -> Option<EntityKind> 
             (DimensionType::Linear | DimensionType::Aligned, 0) => d.def_point2 = to,
             (DimensionType::Linear | DimensionType::Aligned, 1) => d.def_point3 = to,
             (DimensionType::Linear | DimensionType::Aligned, _) => d.definition_point = to,
-            (DimensionType::Angular3Point, _) => d.definition_point = to,
+            (DimensionType::Angular3Point | DimensionType::ArcLength, _) => d.definition_point = to,
             (DimensionType::Angular, _) => d.def_point5 = to,
             (DimensionType::Ordinate, 0) => d.def_point2 = to,
             (DimensionType::Ordinate, _) => d.def_point3 = to,

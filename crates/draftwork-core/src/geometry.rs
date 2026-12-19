@@ -373,6 +373,10 @@ impl EntityKind {
                 d.def_point3 = t.apply(d.def_point3);
                 d.def_point4 = t.apply(d.def_point4);
                 d.def_point5 = t.apply(d.def_point5);
+                // An arc runs counter-clockwise from its first end: mirrored, from the other.
+                if d.dim_type == DimensionType::ArcLength && t.determinant() < 0.0 {
+                    std::mem::swap(&mut d.def_point2, &mut d.def_point3);
+                }
                 let turned = |a: f64| t.apply_vec(Vec2::from_angle(a)).angle();
                 // A dimension line has no sense: kept in the range of readable texts.
                 d.rotation = turned(d.rotation);

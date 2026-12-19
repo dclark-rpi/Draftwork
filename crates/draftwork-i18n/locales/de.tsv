@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (vereinfacht)
 str	multileaders	Multi-Führungslinien
 str	tables	Tabellen
 str	dynamic blocks	dynamische Blöcke
-str	arc length and jogged dimensions	Bogenlängen- und verkürzte Bemaßungen
+str	jogged radius dimensions	verkürzte Radiusbemaßungen
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	Die Zeichnung enthält Objekte, die Draftwork nicht beibehält oder vereinfacht speichert:
 str	Saving over the file loses them. Save with another name to keep the original.	Beim Überschreiben der Datei gehen sie verloren. Speichern Sie unter einem anderen Namen, um das Original zu behalten.
 str	Not saved, or simplified: {}	Nicht gespeichert oder vereinfacht: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	Bilder (*.png, *.jpg, *.bmp, *.tif)
 str	The image could not be read: {}	Das Bild konnte nicht gelesen werden: {}
 str	Image	Bild
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): hängt ein Rasterbild an
+str	Arc length dimension	Bogenlängenbemaßung
+str	Select arc or polyline arc segment	Bogen oder Polylinienbogensegment wählen
+str	The selected object is not an arc or a polyline arc segment.	Das gewählte Objekt ist kein Bogen und kein Polylinienbogensegment.
+str	Specify arc length dimension location	Position der Bogenlängenbemaßung angeben
+str	Partial	Teilweise
+str	No leader	Keine Führung
+str	Specify first point for arc length dimension	Ersten Punkt der Bogenlängenbemaßung angeben
+str	Specify second point for arc length dimension	Zweiten Punkt der Bogenlängenbemaßung angeben
+str	Arc Length	Bogenlänge

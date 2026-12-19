@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (단순화됨)
 str	multileaders	다중 지시선
 str	tables	테이블
 str	dynamic blocks	동적 블록
-str	arc length and jogged dimensions	호 길이 및 꺾기 치수
+str	jogged radius dimensions	꺾기 반지름 치수
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	도면에 Draftwork가 유지하지 않거나 단순한 형태로 저장하는 객체가 있습니다:
 str	Saving over the file loses them. Save with another name to keep the original.	파일을 덮어쓰면 이 객체가 손실됩니다. 원본을 유지하려면 다른 이름으로 저장하십시오.
 str	Not saved, or simplified: {}	저장되지 않거나 단순화됨: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	이미지 (*.png, *.jpg, *.bmp, *.tif)
 str	The image could not be read: {}	이미지를 읽을 수 없습니다: {}
 str	Image	이미지
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): 래스터 이미지를 부착합니다
+str	Arc length dimension	호 길이 치수
+str	Select arc or polyline arc segment	호 또는 폴리선 호 세그먼트 선택
+str	The selected object is not an arc or a polyline arc segment.	선택한 객체는 호 또는 폴리선 호 세그먼트가 아닙니다.
+str	Specify arc length dimension location	호 길이 치수 위치 지정
+str	Partial	부분
+str	No leader	지시선 없음
+str	Specify first point for arc length dimension	호 길이 치수의 첫 번째 점 지정
+str	Specify second point for arc length dimension	호 길이 치수의 두 번째 점 지정
+str	Arc Length	호 길이

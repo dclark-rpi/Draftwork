@@ -254,8 +254,11 @@ and automation.
    lines, not linked to the objects); all the definition points kept in DXF and DWG;
    dimensions drawn again when scaled, mirrored and stretched; associative dimensions
    (DIMASSOC, DIMDISASSOCIATE, DIMREASSOCIATE; ends, midpoints, centers, quadrants,
-   insertion points, intersections, points on curves), kept in DXF and DWG. Missing:
-   DIMARC, DIMJOGGED (read as blocks), DIMBREAK; associations in layouts, with objects
+   insertion points, intersections, points on curves), kept in DXF and DWG. DIMARC
+   (arcs and arc segments of polylines; whole, partial, with a leader), kept in DXF and
+   DWG 2000 to 2018 with those of AutoCAD. Missing: arc length dimensions tied to their
+   arc, the arc symbol above the text or none (DIMARCSYM), DIMJOGGED (read as blocks),
+   DIMBREAK; associations in layouts, with objects
    inside blocks, of angles between two lines and of points that are not where their
    dimension is (reported when the file is opened, lost when saving); per-dimension
    unit overrides and stacked fractions; text alignment (left, right) in DIMTEDIT; FIELD in texts (date, file name, area...).

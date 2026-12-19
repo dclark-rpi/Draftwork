@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 Manuel Finessi. See LICENSE.
-//! Dimension commands: linear, aligned, radius, diameter, angular, continue, baseline.
+//! Dimension commands: linear, aligned, radius, diameter, angular, arc length,
+//! continue, baseline.
 
 use crate::engine::{Command, Ctx};
 use crate::prompt::{Input, Prompt, Step};
@@ -251,6 +252,134 @@ impl Command for DimAngularCmd {
     }
 }
 
+// ------------------------------------------------------------------ DIMARC
+
+/// The arc of an arc or of the arc segment of a polyline nearest to `p`: center,
+/// radius, start and end angle (counter-clockwise).
+fn arc_at(kind: &EntityKind, p: Point2) -> Option<(Point2, f64, f64, f64)> {
+    match kind {
+        EntityKind::Arc(a) => Some((a.center, a.radius, a.start_angle, a.end_angle)),
+        EntityKind::Polyline(pl) => {
+            let dist = |i: usize| {
+                let (v1, v2) = pl.segment(i);
+                match draftwork_geom::arc::bulge_to_arc(v1.pos, v2.pos, v1.bulge) {
+                    Some((c, r, start, sweep)) => {
+                        let inside = draftwork_geom::normalize_angle(((p - c).angle() - start) * sweep.signum()) <= sweep.abs();
+                        if inside { (p.distance(c) - r).abs() } else { p.distance(v1.pos).min(p.distance(v2.pos)) }
+                    }
+                    None => {
+                        let d = v2.pos - v1.pos;
+                        let t = if d.length() > 0.0 { ((p - v1.pos).dot(d) / d.dot(d)).clamp(0.0, 1.0) } else { 0.0 };
+                        p.distance(v1.pos + d * t)
+                    }
+                }
+            };
+            let i = (0..pl.segment_count()).min_by(|a, b| dist(*a).total_cmp(&dist(*b)))?;
+            let (v1, v2) = pl.segment(i);
+            let (c, r, start, sweep) = draftwork_geom::arc::bulge_to_arc(v1.pos, v2.pos, v1.bulge)?;
+            Some(if sweep > 0.0 { (c, r, start, start + sweep) } else { (c, r, start + sweep, start) })
+        }
+        _ => None,
+    }
+}
+
+/// DIMARC: the length of an arc, of all of it or of a part (AutoCAD ARC_DIMENSION).
+#[derive(Default)]
+pub struct DimArcCmd {
+    arc: Option<(Point2, f64, f64, f64)>,
+    /// The ends of a partial dimension, as angles.
+    part: Option<(f64, f64)>,
+    /// First point of a partial dimension being picked.
+    first: Option<f64>,
+    picking: bool,
+    leader: bool,
+}
+
+impl DimArcCmd {
+    fn geom(&self, p: Point2) -> Option<DimGeom> {
+        let (center, radius, a1, a2) = self.arc?;
+        let (a1, a2) = self.part.unwrap_or((a1, a2));
+        Some(DimGeom::ArcLength { center, radius, a1, a2, arc_point: p, partial: self.part.is_some(), leader: self.leader })
+    }
+
+    fn location(&self) -> Step {
+        let Some((c, _, a1, a2)) = self.arc else { return Step::Done };
+        let (a1, a2) = self.part.unwrap_or((a1, a2));
+        // A leader only for arcs of more than a right angle, as AutoCAD offers it.
+        let mut kws = vec![("Partial", "P")];
+        if draftwork_geom::ccw_sweep(a1, a2) > FRAC_PI_2 {
+            kws.push(if self.leader { ("No leader", "N") } else { ("Leader", "L") });
+        }
+        Step::Prompt(Prompt::point("Specify arc length dimension location").keywords(&kws).with_base(c))
+    }
+
+    /// Angle of `p` on the arc, kept between its ends.
+    fn on_arc(&self, p: Point2) -> Option<f64> {
+        let (c, _, a1, a2) = self.arc?;
+        let sweep = draftwork_geom::ccw_sweep(a1, a2);
+        let t = draftwork_geom::normalize_angle((p - c).angle() - a1);
+        // Outside the arc: the nearer end.
+        let t = if t <= sweep { t } else if t - sweep < 2.0 * PI - t { sweep } else { 0.0 };
+        Some(a1 + t)
+    }
+}
+
+impl Command for DimArcCmd {
+    fn start(&mut self, _ctx: &mut Ctx) -> Step {
+        Step::Prompt(Prompt::entity("Select arc or polyline arc segment"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match input {
+            Input::Entity(id, p) => {
+                self.arc = ctx.doc.entity(id).and_then(|e| arc_at(&e.kind, p));
+                if self.arc.is_none() {
+                    ctx.print("The selected object is not an arc or a polyline arc segment.");
+                    return Step::Prompt(Prompt::entity("Select arc or polyline arc segment"));
+                }
+                self.location()
+            }
+            Input::Keyword(k) if k == "P" => {
+                self.picking = true;
+                self.first = None;
+                Step::Prompt(Prompt::point("Specify first point for arc length dimension"))
+            }
+            Input::Keyword(k) if k == "L" || k == "N" => {
+                self.leader = k == "L";
+                self.location()
+            }
+            Input::Point(p) if self.picking => {
+                let Some(t) = self.on_arc(p) else { return Step::Done };
+                let Some(first) = self.first else {
+                    self.first = Some(t);
+                    return Step::Prompt(Prompt::point("Specify second point for arc length dimension"));
+                };
+                self.picking = false;
+                // From the end nearer the start of the arc.
+                let a1 = self.arc.map(|a| a.2).unwrap_or(0.0);
+                let from = |a: f64| draftwork_geom::normalize_angle(a - a1);
+                self.part = Some(if from(first) <= from(t) { (first, t) } else { (t, first) });
+                self.location()
+            }
+            Input::Point(p) => {
+                if let Some(g) = self.geom(p) {
+                    let id = ctx.doc.create_dimension(g);
+                    ctx.print(fmt_measure(ctx.doc, id));
+                }
+                Step::Done
+            }
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, doc: &Document, cursor: Point2) -> Vec<Entity> {
+        if self.picking {
+            return vec![];
+        }
+        self.geom(cursor).map(|g| preview_of(doc, &g)).unwrap_or_default()
+    }
+}
+
 // ------------------------------------------------------------------ DIMCONTINUE / DIMBASELINE
 
 /// Continued or baseline linear dimensions starting from the last one.
@@ -361,5 +490,35 @@ mod tests {
             })
             .collect();
         assert_eq!(dims, vec![100.0, 50.0, 100.0]);
+    }
+
+    /// DIMARC: a whole arc, a part of it with a leader, the arc segment of a polyline.
+    #[test]
+    fn arc_length_dimensions() {
+        use draftwork_core::entity::{Arc, Polyline};
+        use draftwork_core::{DimensionType, Entity};
+        use std::f64::consts::PI;
+        let mut e = Engine::new(default_registry());
+        let mut d = Document::new();
+        let mut s = vec![];
+        d.add(Entity::new(Arc { center: Point2::ZERO, radius: 10.0, start_angle: 0.0, end_angle: PI }));
+        let mut pl = Polyline::from_points(&[Point2::new(20.0, 0.0), Point2::new(40.0, 0.0), Point2::new(60.0, 0.0)], false);
+        pl.vertices[0].bulge = 1.0;
+        d.add(Entity::new(pl));
+        let c = Point2::ZERO;
+        let on = |a: f64| format!("{},{}", 10.0 * f64::cos(a.to_radians()), 10.0 * f64::sin(a.to_radians()));
+        let steps = ["DAR".to_string(), "0,10".into(), "0,15".into(), "DAR".into(), "0,10".into(), "P".into(), on(150.0), on(30.0), "L".into(), "0,20".into(), "DAR".into(), "30,-10".into(), "30,-15".into()];
+        for t in &steps {
+            e.text(t, c, &mut d, &mut s, 0.1);
+        }
+        let dims: Vec<_> = d
+            .entities()
+            .filter_map(|x| match &x.kind {
+                EntityKind::Dimension(dm) if dm.dim_type == DimensionType::ArcLength => Some(((dm.measurement * 1000.0).round() as i64, dm.arc_partial, dm.arc_leader)),
+                _ => None,
+            })
+            .collect();
+        let mm = |v: f64| (v * 1000.0).round() as i64;
+        assert_eq!(dims, vec![(mm(10.0 * PI), false, false), (mm(10.0 * PI * 2.0 / 3.0), true, true), (mm(10.0 * PI), false, false)]);
     }
 }

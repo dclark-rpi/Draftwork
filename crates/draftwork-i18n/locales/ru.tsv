@@ -1255,7 +1255,7 @@ str	{} (simplified)	{} (упрощено)
 str	multileaders	мультивыноски
 str	tables	таблицы
 str	dynamic blocks	динамические блоки
-str	arc length and jogged dimensions	размеры длины дуги и с изломом
+str	jogged radius dimensions	размеры радиуса с изломом
 str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	В чертеже есть объекты, которые Draftwork не сохраняет или сохраняет в упрощённом виде:
 str	Saving over the file loses them. Save with another name to keep the original.	При сохранении поверх файла они будут потеряны. Сохраните под другим именем, чтобы сохранить оригинал.
 str	Not saved, or simplified: {}	Не сохранено или упрощено: {}
@@ -1594,3 +1594,12 @@ str	Images (*.png, *.jpg, *.bmp, *.tif)	Изображения (*.png, *.jpg, *.
 str	The image could not be read: {}	Не удалось прочитать изображение: {}
 str	Image	Изображение
 str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): присоединяет растровое изображение
+str	Arc length dimension	Размер длины дуги
+str	Select arc or polyline arc segment	Выберите дугу или дуговой сегмент полилинии
+str	The selected object is not an arc or a polyline arc segment.	Выбранный объект не является дугой или дуговым сегментом полилинии.
+str	Specify arc length dimension location	Положение размера длины дуги
+str	Partial	Частичный
+str	No leader	Без выноски
+str	Specify first point for arc length dimension	Первая точка размера длины дуги
+str	Specify second point for arc length dimension	Вторая точка размера длины дуги
+str	Arc Length	Длина дуги
