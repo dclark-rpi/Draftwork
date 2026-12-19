@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	Namen des einzufügenden Blocks eingeb
 str	Align block with object?	Block am Objekt ausrichten?
 str	{} blocks inserted.	{} Blöcke eingefügt.
 str	{} collinear lines joined.	{} kollineare Linien verbunden.
+str	{} overlapping arcs joined.	{} überlappende Bögen verbunden.
 str	Enter a vertex editing option	Option zur Scheitelpunktbearbeitung eingeben
 str	Specify location for new vertex	Position für neuen Scheitelpunkt angeben
 str	Specify new location for marked vertex	Neue Position für markierten Scheitelpunkt angeben

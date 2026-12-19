@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	输入要插入的块名
 str	Align block with object?	是否将块与对象对齐?
 str	{} blocks inserted.	已插入 {} 个块。
 str	{} collinear lines joined.	已合并 {} 条共线直线。
+str	{} overlapping arcs joined.	已合并 {} 条重叠圆弧。
 str	Enter a vertex editing option	输入顶点编辑选项
 str	Specify location for new vertex	指定新顶点的位置
 str	Specify new location for marked vertex	指定标记顶点的新位置

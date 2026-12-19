@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	Введите имя вставляе
 str	Align block with object?	Выровнять блок по объекту?
 str	{} blocks inserted.	Вставлено блоков: {}.
 str	{} collinear lines joined.	Соединено коллинеарных отрезков: {}.
+str	{} overlapping arcs joined.	Соединено перекрывающихся дуг: {}.
 str	Enter a vertex editing option	Введите параметр редактирования вершин
 str	Specify location for new vertex	Укажите положение новой вершины
 str	Specify new location for marked vertex	Укажите новое положение отмеченной вершины

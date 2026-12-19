@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	Wprowadź nazwę bloku do wstawienia
 str	Align block with object?	Wyrównać blok do obiektu?
 str	{} blocks inserted.	Wstawiono {} bloków.
 str	{} collinear lines joined.	Połączono {} współliniowych linii.
+str	{} overlapping arcs joined.	Połączono {} nakładających się łuków.
 str	Enter a vertex editing option	Wprowadź opcję edycji wierzchołków
 str	Specify location for new vertex	Określ położenie nowego wierzchołka
 str	Specify new location for marked vertex	Określ nowe położenie zaznaczonego wierzchołka

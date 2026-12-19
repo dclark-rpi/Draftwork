@@ -449,8 +449,97 @@ pub fn collinear(doc: &Document, ids: &[EntityId]) -> Vec<(EntityId, Line, Vec<E
     out
 }
 
+/// Arcs with the same center, radius and properties that overlap or touch: the object
+/// that takes their place (an arc, or a circle when they go all round) and those to
+/// delete. Arcs on a circle of the same kind go into the circle.
+pub fn overlapping_arcs(doc: &Document, ids: &[EntityId]) -> Vec<(EntityId, EntityKind, Vec<EntityId>)> {
+    const TOL: f64 = 1e-6;
+    const ANG: f64 = 1e-9;
+    let props = |a: &Entity, b: &Entity| {
+        a.color == b.color && a.linetype.eq_ignore_ascii_case(&b.linetype) && a.linetype_scale == b.linetype_scale && a.lineweight == b.lineweight
+    };
+    let round = |v: f64| (v / TOL).round() as i64;
+    // Same layer, center and radius (rounded); then the same properties.
+    let mut groups: std::collections::HashMap<(String, i64, i64, i64), Vec<Vec<(EntityId, &Entity)>>> = Default::default();
+    for id in ids {
+        let Some(e) = doc.entity(*id) else { continue };
+        let (c, r) = match &e.kind {
+            EntityKind::Arc(a) => (a.center, a.radius),
+            EntityKind::Circle(c) => (c.center, c.radius),
+            _ => continue,
+        };
+        let lists = groups.entry((e.layer.to_uppercase(), round(c.x), round(c.y), round(r))).or_default();
+        match lists.iter_mut().find(|l| props(l[0].1, e)) {
+            Some(l) => l.push((*id, e)),
+            None => lists.push(vec![(*id, e)]),
+        }
+    }
+    let mut out = vec![];
+    let mut groups: Vec<_> = groups.into_values().flatten().filter(|l| l.len() > 1).collect();
+    // In the order of the drawing, as the first object of each group is kept.
+    groups.iter_mut().for_each(|l| l.sort_by_key(|(id, _)| doc.entity_position(*id)));
+    groups.sort_by_key(|l| doc.entity_position(l[0].0));
+    for list in groups {
+        if let Some((circle, _)) = list.iter().find(|(_, e)| matches!(e.kind, EntityKind::Circle(_))) {
+            // The circle stays (duplicate circles are taken by the duplicates).
+            let gone: Vec<EntityId> = list.iter().filter(|(_, e)| matches!(e.kind, EntityKind::Arc(_))).map(|(id, _)| *id).collect();
+            if !gone.is_empty() {
+                out.push((*circle, doc.entity(*circle).unwrap().kind.clone(), gone));
+            }
+            continue;
+        }
+        // Spans from the start angle, counter-clockwise, sorted by their start.
+        let mut spans: Vec<(f64, f64, Vec<EntityId>, Arc)> = list
+            .iter()
+            .filter_map(|(id, e)| {
+                let EntityKind::Arc(a) = &e.kind else { return None };
+                let s = a.start_angle.rem_euclid(TAU);
+                let mut sweep = (a.end_angle - a.start_angle).rem_euclid(TAU);
+                if sweep < ANG {
+                    sweep = TAU;
+                }
+                Some((s, s + sweep, vec![*id], *a))
+            })
+            .collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut merged: Vec<(f64, f64, Vec<EntityId>, Arc)> = vec![];
+        for s in spans {
+            match merged.last_mut() {
+                Some(m) if s.0 <= m.1 + ANG => {
+                    m.1 = m.1.max(s.1);
+                    m.2.extend(s.2);
+                }
+                _ => merged.push(s),
+            }
+        }
+        // The last one may go on past the full turn into the first.
+        if merged.len() > 1 && merged.last().unwrap().1 - TAU >= merged[0].0 - ANG {
+            let last = merged.pop().unwrap();
+            let first = &mut merged[0];
+            first.1 = (first.1 + TAU).max(last.1);
+            first.0 = last.0;
+            first.2.extend(last.2);
+        }
+        for (s, e, mut members, arc) in merged {
+            if members.len() < 2 {
+                continue;
+            }
+            // The first in the drawing takes the place of the others.
+            members.sort_by_key(|id| doc.entity_position(*id));
+            let keep = members.remove(0);
+            let kind = if e - s >= TAU - ANG {
+                EntityKind::Circle(Circle { center: arc.center, radius: arc.radius })
+            } else {
+                EntityKind::Arc(Arc { start_angle: s.rem_euclid(TAU), end_angle: e.rem_euclid(TAU), ..arc })
+            };
+            out.push((keep, kind, members));
+        }
+    }
+    out
+}
+
 /// OVERKILL: removes duplicate objects and lines without length, and joins the
-/// collinear lines that overlap or touch.
+/// collinear lines and the arcs that overlap or touch.
 #[derive(Default)]
 pub struct OverkillCmd;
 
@@ -470,6 +559,18 @@ impl OverkillCmd {
             ctx.doc.modify(id, |e| e.kind = EntityKind::Line(line));
         }
         ctx.print(tf!("{} collinear lines joined.", joined));
+        let ids: Vec<EntityId> = ids.into_iter().filter(|id| ctx.doc.entity(*id).is_some()).collect();
+        let mut arcs = 0;
+        for (id, kind, gone) in overlapping_arcs(ctx.doc, &ids) {
+            for g in &gone {
+                ctx.doc.erase(*g);
+            }
+            arcs += gone.len();
+            ctx.doc.modify(id, |e| e.kind = kind);
+        }
+        if arcs > 0 {
+            ctx.print(tf!("{} overlapping arcs joined.", arcs));
+        }
         Step::Done
     }
 }
@@ -1375,6 +1476,34 @@ mod tests {
         let EntityKind::Line(l) = &h.d.entities().next().unwrap().kind else { panic!() };
         assert!(l.start.approx_eq(Point2::new(1000.0, 0.0), 1e-9) && l.end.approx_eq(Point2::new(1020.0, 20.0), 1e-9));
         assert!((h.d.bbox_of(v).height() - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn overkill_joins_overlapping_arcs() {
+        let mut h = H::new();
+        let deg = |d: f64| d.to_radians();
+        // On a circle.
+        let c = h.d.add(Entity::new(Circle { center: Point2::new(200.0, 0.0), radius: 5.0 }));
+        let mut add = |cx: f64, r: f64, s: f64, e: f64| h.d.add(Entity::new(Arc { center: Point2::new(cx, 0.0), radius: r, start_angle: deg(s), end_angle: deg(e) }));
+        // Overlapping and touching across 0°, one apart; another radius.
+        let a = add(0.0, 10.0, 300.0, 20.0);
+        add(0.0, 10.0, 10.0, 90.0);
+        add(0.0, 10.0, 90.0, 120.0);
+        let apart = add(0.0, 10.0, 150.0, 200.0);
+        add(0.0, 12.0, 100.0, 150.0);
+        // All round: a circle.
+        let b = add(100.0, 5.0, 0.0, 200.0);
+        add(100.0, 5.0, 180.0, 10.0);
+        add(200.0, 5.0, 30.0, 60.0);
+        h.s = h.ids();
+        h.run(&["OVERKILL"]);
+        assert_eq!(h.d.entity_count(), 5);
+        let EntityKind::Arc(x) = &h.d.entity(a).unwrap().kind else { panic!() };
+        assert!((x.start_angle - deg(300.0)).abs() < 1e-9 && (x.end_angle - deg(120.0)).abs() < 1e-9, "{x:?}");
+        assert!(h.d.entity(apart).is_some());
+        assert!(matches!(h.d.entity(b).unwrap().kind, EntityKind::Circle(_)));
+        assert!(matches!(h.d.entity(c).unwrap().kind, EntityKind::Circle(_)));
+        assert!(h.said("4 overlapping arcs joined"));
     }
 
     #[test]

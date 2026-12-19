@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	Eklenecek bloğun adını girin
 str	Align block with object?	Blok nesneye hizalansın mı?
 str	{} blocks inserted.	{} blok eklendi.
 str	{} collinear lines joined.	{} doğrusal çizgi birleştirildi.
+str	{} overlapping arcs joined.	{} çakışan yay birleştirildi.
 str	Enter a vertex editing option	Bir köşe düzenleme seçeneği girin
 str	Specify location for new vertex	Yeni köşenin konumunu belirtin
 str	Specify new location for marked vertex	İşaretli köşenin yeni konumunu belirtin

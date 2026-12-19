@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	挿入するブロックの名前を�
 str	Align block with object?	ブロックをオブジェクトに位置合わせしますか?
 str	{} blocks inserted.	{} 個のブロックを挿入しました。
 str	{} collinear lines joined.	{} 本の同一直線上の線分を結合しました。
+str	{} overlapping arcs joined.	{} 個の重なった円弧を結合しました。
 str	Enter a vertex editing option	頂点編集オプションを入力
 str	Specify location for new vertex	新しい頂点の位置を指定
 str	Specify new location for marked vertex	マークした頂点の新しい位置を指定

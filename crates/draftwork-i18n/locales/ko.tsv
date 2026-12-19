@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	삽입할 블록 이름 입력
 str	Align block with object?	블록을 객체에 정렬하시겠습니까?
 str	{} blocks inserted.	블록 {}개가 삽입되었습니다.
 str	{} collinear lines joined.	동일 직선상의 선 {}개가 결합되었습니다.
+str	{} overlapping arcs joined.	겹치는 호 {}개가 결합되었습니다.
 str	Enter a vertex editing option	정점 편집 옵션 입력
 str	Specify location for new vertex	새 정점 위치 지정
 str	Specify new location for marked vertex	표시된 정점의 새 위치 지정

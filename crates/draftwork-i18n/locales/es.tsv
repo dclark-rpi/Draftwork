@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	Indique el nombre del bloque que inser
 str	Align block with object?	¿Alinear el bloque con el objeto?
 str	{} blocks inserted.	{} bloques insertados.
 str	{} collinear lines joined.	{} líneas colineales unidas.
+str	{} overlapping arcs joined.	{} arcos superpuestos unidos.
 str	Enter a vertex editing option	Indique una opción de edición de vértices
 str	Specify location for new vertex	Precise la ubicación del nuevo vértice
 str	Specify new location for marked vertex	Precise la nueva ubicación del vértice marcado

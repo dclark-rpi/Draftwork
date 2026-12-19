@@ -1193,6 +1193,7 @@ str	Enter the name of the block to insert	डालने वाले ब्ल
 str	Align block with object?	ब्लॉक को ऑब्जेक्ट के साथ संरेखित करें?
 str	{} blocks inserted.	{} ब्लॉक डाले गए।
 str	{} collinear lines joined.	{} संरेख रेखाएँ जोड़ी गईं।
+str	{} overlapping arcs joined.	{} ओवरलैप होते चाप जोड़े गए।
 str	Enter a vertex editing option	शीर्ष संपादन विकल्प दर्ज करें
 str	Specify location for new vertex	नए शीर्ष का स्थान निर्दिष्ट करें
 str	Specify new location for marked vertex	चिह्नित शीर्ष का नया स्थान निर्दिष्ट करें

@@ -210,8 +210,9 @@ and automation.
       3D faces nobody touched come back as they were, with their Z, also inside
       blocks (checked with AutoCAD on two samples, AutoCAD 2000 and 2004).
       Missing: the same in AutoCAD 2007 files and when the version changes; inserts
-      with attributes and images are written from what is read; constraints of a
-      block go when an object they tie is erased.
+      with attributes and images are written from what is read; when an object tied
+      by constraints is erased in a block, all its constraints and dynamic parameters
+      go (the file stays sound: checked with AutoCAD), not only those of that object.
    5. ✅ DXF files (R12 to 2018) saved in DXF: the entities Draftwork does not read (3D
       solids, regions, OLE objects, proxies...), the objects of other programs and of
       AutoCAD (dictionaries, records, styles, materials...), the extended data and the
@@ -228,7 +229,7 @@ and automation.
       blocks: invalid block name) and "Mechanical - Text and Tables".
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
-   DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines),
+   DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines, overlapping arcs),
    PEDIT (close, open, join, width, vertices, fit, spline, decurve, reverse), FIND
    (replace, without preview), SELECTSIMILAR, COPYBASE, PASTEORIG, BOUNDARY
    (polylines), HATCHEDIT (pattern, scale, angle, boundaries), SPLINEDIT (close, open,
@@ -236,7 +237,7 @@ and automation.
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
    GROUPEDIT, PICKSTYLE (groups of model space objects, kept in DXF and DWG).
    Missing: groups in layouts and in the clipboard, the frame of fitted and splined
-   polylines (decurve does not bring the original vertices back), overlapping arcs in OVERKILL, opening closed splines rewritten by
+   polylines (decurve does not bring the original vertices back), opening closed splines rewritten by
    AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
