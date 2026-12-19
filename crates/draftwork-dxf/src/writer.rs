@@ -43,6 +43,15 @@ struct W {
     dim_dicts: std::collections::HashMap<EntityId, u64>,
     /// Handles of the objects named in `group_of`.
     member_handles: std::collections::HashMap<EntityId, u64>,
+    /// Groups of the objects of the layouts, by layout (place in `LayoutsOut::paper`)
+    /// and place of the object in its layout block.
+    layout_members: std::collections::HashMap<(usize, usize), Vec<u64>>,
+    /// The layout being written, and the place in its block of each object written.
+    layout_places: Option<(usize, Vec<Option<usize>>)>,
+    /// The groups of the next object written, and where it is.
+    pending_member: Option<((usize, usize), Vec<u64>)>,
+    /// Handles of the objects of the layouts in groups.
+    layout_member_handles: std::collections::HashMap<(usize, usize), u64>,
     /// `Some`: the vertices of the polylines go here, by handle, instead of the text.
     vertices: Option<PolyVertices>,
     /// What the DXF file read has that is not read, put back (DXF files only).
@@ -58,8 +67,19 @@ struct ImageDefOut {
 }
 
 impl W {
+    /// Before writing the object `i` of the layout being written: its groups.
+    fn mark_member(&mut self, i: usize) {
+        self.pending_member = None;
+        let Some((p, places)) = &self.layout_places else { return };
+        if let Some(at) = places.get(i).copied().flatten().map(|m| (*p, m))
+            && let Some(groups) = self.layout_members.get(&at)
+        {
+            self.pending_member = Some((at, groups.clone()));
+        }
+    }
+
     fn new() -> Self {
-        Self { sources: Default::default(), untouched: Default::default(), preserved: None, mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), vertices: None, dxf_kept: None }
+        Self { sources: Default::default(), untouched: Default::default(), preserved: None, mleader_styles: vec![], style_handles: Default::default(), ltype_handles: Default::default(), block_handles: Default::default(), z: 0.0, z11: false, out: String::with_capacity(1 << 20), handle: 0x20, paper: false, tables: vec![], image_defs: vec![], image_reactors: vec![], mline_styles: vec![], layer_handles: Default::default(), group_of: Default::default(), dim_dicts: Default::default(), member_handles: Default::default(), layout_members: Default::default(), layout_places: None, pending_member: None, layout_member_handles: Default::default(), vertices: None, dxf_kept: None }
     }
 
     fn next_handle(&mut self) -> u64 {
@@ -128,6 +148,8 @@ struct PaperOut {
     handle: u64,
     active: bool,
     entities: Vec<Entity>,
+    /// Place of each entity in the layout block (none for the overall viewport added).
+    places: Vec<Option<usize>>,
 }
 
 struct LayoutsOut {
@@ -159,18 +181,21 @@ fn plan_layouts(w: &mut W, doc: &Document) -> LayoutsOut {
             };
             let record = if is_active { hd::PAPER_RECORD } else { w.next_handle() };
             let mut entities = doc.block(&layout.block).map(|b| b.entities.clone()).unwrap_or_default();
+            let mut places: Vec<Option<usize>> = (0..entities.len()).map(Some).collect();
             // Every layout has its overall paper space viewport (id 1), as written by AutoCAD.
             // It is the first object, whatever the draw order of the others.
             let overall = |e: &Entity| matches!(&e.kind, EntityKind::Viewport(v) if v.id <= 1);
             if let Some(i) = entities.iter().position(overall) {
                 entities[..=i].rotate_right(1);
+                places[..=i].rotate_right(1);
             } else {
                 let (pw, ph) = (layout.paper_width, layout.paper_height);
                 let c = Point2::new(pw / 2.0, ph / 2.0);
                 let overall = Viewport { center: c, width: pw, height: ph, view_center: c, view_height: ph, id: 1, ..Default::default() };
                 entities.insert(0, Entity::new(overall));
+                places.insert(0, None);
             }
-            PaperOut { layout, block, record, handle: w.next_handle(), active: is_active, entities }
+            PaperOut { layout, block, record, handle: w.next_handle(), active: is_active, entities, places }
         })
         .collect();
     LayoutsOut { model_handle, paper }
@@ -350,6 +375,21 @@ fn write(doc: &Document, mut w: W) -> W {
         .map(|b| (b.name.clone(), w.next_handle()))
         .collect();
     let layouts = plan_layouts(&mut w, doc);
+    // Groups of the objects of the layouts: the members name them as reactors.
+    let mut layout_groups: Vec<(draftwork_core::Group, u64, usize, Vec<usize>)> = vec![];
+    for g in doc.layout_groups() {
+        let Some(p) = layouts.paper.iter().position(|l| l.layout.block.eq_ignore_ascii_case(&g.block)) else { continue };
+        let n = layouts.paper[p].places.iter().flatten().count();
+        let members: Vec<usize> = g.members.iter().copied().filter(|m| *m < n).collect();
+        if members.is_empty() {
+            continue;
+        }
+        let h = w.next_handle();
+        for m in &members {
+            w.layout_members.entry((p, *m)).or_default().push(h);
+        }
+        layout_groups.push((g.group.clone(), h, p, members));
+    }
     for (name, h) in &block_records {
         if let Some(b) = blocks.iter().find(|b| b.name == *name).filter(|b| b.source != 0) {
             w.sources.entry(b.source).or_insert(*h);
@@ -426,10 +466,12 @@ fn write(doc: &Document, mut w: W) -> W {
     w.pair(0, "SECTION");
     w.pair(2, "BLOCKS");
     write_block_def(&mut w, "*Model_Space", Point2::ZERO, hd::MODEL_RECORD, &[], doc);
-    for l in &layouts.paper {
+    for (p, l) in layouts.paper.iter().enumerate() {
         w.paper = true;
         let ents: &[Entity] = if l.active { &[] } else { &l.entities };
+        w.layout_places = Some((p, l.places.clone()));
         write_block_def(&mut w, &l.block, Point2::ZERO, l.record, ents, doc);
+        w.layout_places = None;
         w.paper = false;
     }
     for (name, rec_h) in &block_records {
@@ -478,11 +520,14 @@ fn write(doc: &Document, mut w: W) -> W {
     w.group_of.clear();
     w.dim_dicts.clear();
     // Paper space of the active layout.
-    if let Some(l) = layouts.paper.iter().find(|l| l.active) {
+    if let Some((p, l)) = layouts.paper.iter().enumerate().find(|(_, l)| l.active) {
         w.paper = true;
-        for e in &l.entities {
+        w.layout_places = Some((p, l.places.clone()));
+        for (i, e) in l.entities.iter().enumerate() {
+            w.mark_member(i);
             write_entity(&mut w, e, hd::PAPER_RECORD);
         }
+        w.layout_places = None;
         w.paper = false;
     }
     w.pair(0, "ENDSEC");
@@ -528,11 +573,26 @@ fn write(doc: &Document, mut w: W) -> W {
     w.h(330, hd::ROOT_DICT);
     w.pair(100, "AcDbDictionary");
     w.pair(281, 1);
-    for (g, h) in &groups {
+    // The groups of the layouts too; the names are made unique (they were given in
+    // separate spaces).
+    let mut all: Vec<(draftwork_core::Group, u64, Vec<u64>)> =
+        groups.iter().map(|(g, h)| ((*g).clone(), *h, g.members.iter().filter_map(|m| w.member_handles.get(m).copied()).collect())).collect();
+    for (g, h, p, members) in &layout_groups {
+        all.push((g.clone(), *h, members.iter().filter_map(|m| w.layout_member_handles.get(&(*p, *m)).copied()).collect()));
+    }
+    let mut taken = std::collections::HashSet::new();
+    for (g, ..) in &mut all {
+        if !taken.insert(g.name.to_uppercase()) {
+            let (base, start) = if g.is_unnamed() { ("*A".to_string(), 1) } else { (g.name.clone(), 2) };
+            g.name = (start..).map(|i| format!("{base}{i}")).find(|n| !taken.contains(&n.to_uppercase())).unwrap_or_default();
+            taken.insert(g.name.to_uppercase());
+        }
+    }
+    for (g, h, _) in &all {
         w.s(3, &g.name);
         w.h(350, *h);
     }
-    for (g, h) in &groups {
+    for (g, h, members) in &all {
         w.pair(0, "GROUP");
         w.h(5, *h);
         reactors(&mut w, hd::GROUP_DICT);
@@ -541,10 +601,8 @@ fn write(doc: &Document, mut w: W) -> W {
         w.s(300, &g.description);
         w.pair(70, g.is_unnamed() as i32);
         w.pair(71, g.selectable as i32);
-        for m in &g.members {
-            if let Some(m) = w.member_handles.get(m).copied() {
-                w.h(340, m);
-            }
+        for m in members {
+            w.h(340, *m);
         }
     }
     for (e, refs, dict, assoc) in &assocs {
@@ -973,7 +1031,8 @@ fn write_block_def(
     w.pt(10, base);
     w.s(3, name);
     w.s(1, xref.map_or("", |x| x.path.as_str()));
-    for e in entities {
+    for (i, e) in entities.iter().enumerate() {
+        w.mark_member(i);
         write_entity(w, e, record);
     }
     let h = w.next_handle();
@@ -1002,10 +1061,12 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     let h = w.next_handle();
     w.pair(0, kind);
     w.h(5, h);
+    // An object of a layout in groups: the first record written for it.
+    let layout_member = w.pending_member.take();
     if e.source != 0 {
         let first = *w.sources.entry(e.source).or_insert(h) == h;
         // In a group or tied to objects: what names them is written anew.
-        if first && (!e.touched || w.only_moved(e)) && !w.group_of.contains_key(&e.id) && !w.dim_dicts.contains_key(&e.id) {
+        if first && (!e.touched || w.only_moved(e)) && !w.group_of.contains_key(&e.id) && !w.dim_dicts.contains_key(&e.id) && layout_member.is_none() {
             w.untouched.insert(h);
         }
     }
@@ -1017,6 +1078,13 @@ fn entity_head(w: &mut W, kind: &str, e: &Entity, owner: u64) -> u64 {
     // The first record of the entity is the member (attributes and texts follow).
     if let Some(groups) = w.group_of.remove(&e.id) {
         w.member_handles.insert(e.id, h);
+        w.pair(102, "{ACAD_REACTORS");
+        for g in groups {
+            w.h(330, g);
+        }
+        w.pair(102, "}");
+    } else if let Some((at, groups)) = layout_member {
+        w.layout_member_handles.insert(at, h);
         w.pair(102, "{ACAD_REACTORS");
         for g in groups {
             w.h(330, g);
@@ -2292,6 +2360,55 @@ WIPEOUT
         let g: Vec<_> = r.groups().iter().map(|g| (g.name.as_str(), g.description.as_str(), g.selectable, g.members.iter().map(y).collect::<Vec<_>>())).collect();
         assert_eq!(g, [("Port\u{e0} 1", "x", true, vec![3.0, 1.0]), ("*A1", "", false, vec![2.0, 3.0])]);
         assert!(r.dropped.is_empty() && !r.can_undo());
+    }
+
+    /// Groups of the objects of the layouts, the active one and another: by place in
+    /// their layout, with unique names.
+    #[test]
+    fn roundtrip_preserves_layout_groups() {
+        use draftwork_core::{Group, LayoutGroup};
+        let line = |y: f64| Entity::new(Line::new(Point2::new(0.0, y), Point2::new(5.0, y)));
+        let group = |selectable| Group { name: "*A1".into(), description: "d".into(), selectable, members: vec![] };
+        let mut d = Document::new();
+        let id = d.add(line(0.0));
+        d.edit_groups(|g| g.push(Group { members: vec![id], ..group(true) }));
+        for (name, block, tab) in [("Uno", "*Paper_Space", 1), ("Due", "*Paper_Space7", 2)] {
+            d.layouts.push(Layout { name: name.into(), block: block.into(), paper_width: 420.0, paper_height: 297.0, tab_order: tab });
+            let mut b = Block::new(block, Point2::ZERO);
+            b.entities = (0..3).map(|i| line(10.0 * tab as f64 + i as f64)).collect();
+            d.insert_block(b);
+        }
+        d.set_layout_groups(vec![
+            LayoutGroup { block: "*Paper_Space".into(), group: group(true), members: vec![0, 2] },
+            LayoutGroup { block: "*Paper_Space7".into(), group: group(false), members: vec![1] },
+        ]);
+        let (r, _) = crate::read_bytes(write_string(&d).as_bytes()).unwrap();
+        let mut got: Vec<(String, String, bool, Vec<f64>)> = r
+            .layout_groups()
+            .iter()
+            .map(|g| {
+                let layout = r.layouts.iter().find(|l| l.block.eq_ignore_ascii_case(&g.block)).unwrap().name.clone();
+                let ents = &r.block(&g.block).unwrap().entities;
+                let ys = g.members.iter().map(|m| match &ents[*m].kind {
+                    EntityKind::Line(l) => l.start.y,
+                    _ => -1.0,
+                });
+                (layout, g.group.name.clone(), g.group.selectable, ys.collect())
+            })
+            .collect();
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(got, [("Due".to_string(), "*A3".to_string(), false, vec![21.0]), ("Uno".to_string(), "*A2".to_string(), true, vec![10.0, 12.0])]);
+        assert_eq!(r.groups().len(), 1);
+        assert_eq!(r.groups()[0].name, "*A1");
+        // Edited as a document of its own and stored back.
+        let mut paper = r.extract_space("*Paper_Space");
+        assert_eq!(paper.groups().len(), 1);
+        let members = paper.groups()[0].members.clone();
+        paper.erase(members[0]);
+        let mut back = r.clone();
+        back.merge_space("*Paper_Space", &paper);
+        let g = back.layout_groups().iter().find(|g| g.block.eq_ignore_ascii_case("*Paper_Space")).unwrap();
+        assert_eq!(g.members.len(), 1);
     }
 
     #[test]

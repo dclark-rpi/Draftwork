@@ -3,7 +3,7 @@
 //! More everyday commands: COPYBASE, PASTEORIG, BOUNDARY, HATCHEDIT, SPLINEDIT, RENAME
 //! and TEXTEDIT.
 
-use crate::clipboard::{Clip, make_clip_at};
+use crate::clipboard::make_clip_at;
 use crate::engine::{Command, Ctx, Request};
 use crate::prompt::{Input, InputMode, Prompt, Step};
 use draftwork_core::entity::*;
@@ -58,20 +58,17 @@ pub struct PasteOrigCmd;
 
 impl Command for PasteOrigCmd {
     fn start(&mut self, ctx: &mut Ctx) -> Step {
-        let Some(Clip { entities, blocks, origin }) = ctx.vars.clipboard.clone() else {
+        let Some(clip) = ctx.vars.clipboard.clone() else {
             ctx.print("The clipboard is empty.");
             return Step::Done;
         };
-        for b in blocks {
+        for b in &clip.blocks {
             if ctx.doc.block(&b.name).is_none() {
-                ctx.doc.insert_block(b);
+                ctx.doc.insert_block(b.clone());
             }
         }
-        let t = Affine2::translation(origin - Point2::ZERO);
-        for e in &entities {
-            ctx.doc.add(e.transformed(&t));
-        }
-        ctx.print(tf!("{} objects pasted.", entities.len()));
+        let ids = crate::clipboard::paste(ctx.doc, &clip, &Affine2::translation(clip.origin - Point2::ZERO));
+        ctx.print(tf!("{} objects pasted.", ids.len()));
         Step::Done
     }
 

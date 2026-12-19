@@ -170,9 +170,33 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
     leader_sizes(&mut doc);
     doc.mleader_styles = mleader_styles;
     let mut kept = vec![];
+    // The objects of the layouts: layout block and place, by handle.
+    let mut in_layouts: HashMap<u64, (String, usize)> = HashMap::new();
+    if groups.iter().any(|(_, m)| !m.is_empty()) {
+        for l in &doc.layouts {
+            for (i, e) in doc.block(&l.block).into_iter().flat_map(|b| b.entities.iter()).enumerate() {
+                if e.source != 0 {
+                    in_layouts.insert(e.source, (l.block.clone(), i));
+                }
+            }
+        }
+    }
+    let mut layout_groups = vec![];
     for (mut g, members) in groups {
         g.members = members.iter().filter_map(|h| report.group_members.get(h).copied().flatten()).collect();
-        // Groups of paper space objects are not kept.
+        if g.members.is_empty() {
+            // Objects of one layout.
+            let places: Vec<&(String, usize)> = members.iter().filter_map(|h| in_layouts.get(&u64::from_str_radix(h.trim(), 16).ok()?)).collect();
+            if !places.is_empty() && places.iter().all(|p| p.0 == places[0].0) {
+                if places.len() < members.len() {
+                    *report.unsupported.entry("GROUP".into()).or_default() += 1;
+                }
+                let block = places[0].0.clone();
+                layout_groups.push(draftwork_core::LayoutGroup { block, members: places.iter().map(|p| p.1).collect(), group: g });
+                continue;
+            }
+        }
+        // Groups of objects of several spaces are not kept.
         if g.members.len() < members.len() {
             *report.unsupported.entry("GROUP".into()).or_default() += 1;
         }
@@ -181,6 +205,7 @@ pub fn read_bytes_with(bytes: &[u8], vertices: HashMap<String, Vec<PolyVertex>>)
         }
     }
     doc.edit_groups(|list| *list = kept);
+    doc.set_layout_groups(layout_groups);
     for (dim, count, refs) in assocs {
         let of = |h: &str| report.group_members.get(h).copied().flatten();
         let found: Vec<draftwork_core::DimRef> = refs

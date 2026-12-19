@@ -14,6 +14,9 @@ pub struct Clip {
     pub blocks: Vec<Block>,
     /// Where the base point was in the drawing (PASTEORIG).
     pub origin: Point2,
+    /// The groups copied whole (description, selectable, places in `entities`): pasted
+    /// as unnamed groups, as AutoCAD does.
+    pub groups: Vec<(String, bool, Vec<usize>)>,
 }
 
 /// Copies the selection to a clip (base point = lower-left corner, as AutoCAD).
@@ -28,7 +31,32 @@ pub fn make_clip(doc: &Document, ids: &[EntityId]) -> Option<Clip> {
 /// Copies the selection to a clip with the given base point.
 pub fn make_clip_at(doc: &Document, ids: &[EntityId], base: Point2) -> Clip {
     let sub = crate::blocks::extract_document(doc, ids, base);
-    Clip { entities: sub.entities().cloned().collect(), blocks: sub.blocks().cloned().collect(), origin: base }
+    // The copies are in the order of `ids`, without those that are not there.
+    let place: std::collections::HashMap<EntityId, usize> = ids.iter().filter(|id| doc.entity(**id).is_some()).enumerate().map(|(i, id)| (*id, i)).collect();
+    let groups = doc
+        .groups()
+        .iter()
+        .filter_map(|g| {
+            let live: Option<Vec<usize>> = g.members.iter().filter(|m| doc.entity(**m).is_some()).map(|m| place.get(m).copied()).collect();
+            live.filter(|l| !l.is_empty()).map(|l| (g.description.clone(), g.selectable, l))
+        })
+        .collect();
+    Clip { entities: sub.entities().cloned().collect(), blocks: sub.blocks().cloned().collect(), origin: base, groups }
+}
+
+/// Adds the objects of a clip moved by `t`, with their layers and groups; the new ones.
+pub fn paste(doc: &mut Document, c: &Clip, t: &Affine2) -> Vec<EntityId> {
+    let mut ids = vec![];
+    for e in &c.entities {
+        doc.ensure_layer(&e.layer);
+        ids.push(doc.add(e.transformed(t)));
+    }
+    for (description, selectable, members) in &c.groups {
+        let members: Vec<EntityId> = members.iter().filter_map(|i| ids.get(*i).copied()).collect();
+        let name = doc.free_group_name();
+        doc.edit_groups(|list| list.push(draftwork_core::group::Group { name, description: description.clone(), selectable: *selectable, members }));
+    }
+    ids
 }
 
 #[derive(Default)]
@@ -97,12 +125,7 @@ impl Command for PasteClipCmd {
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
         if let (Input::Point(p), Some(c)) = (input, &self.clip) {
-            let t = Affine2::translation(p - Point2::ZERO);
-            let mut ids = vec![];
-            for e in &c.entities {
-                ctx.doc.ensure_layer(&e.layer);
-                ids.push(ctx.doc.add(e.transformed(&t)));
-            }
+            let ids = paste(ctx.doc, c, &Affine2::translation(p - Point2::ZERO));
             ctx.print(draftwork_i18n::tf!("{} objects pasted.", ids.len()));
         }
         Step::Done
@@ -216,5 +239,38 @@ mod tests {
             _ => None,
         }).collect();
         assert_eq!(names.len(), 2);
+    }
+
+    /// Groups copied whole come back as unnamed groups of the pasted objects; those
+    /// copied in part do not.
+    #[test]
+    fn groups_go_through_the_clipboard() {
+        use draftwork_core::Group;
+        let mut e = Engine::new(default_registry());
+        let mut a = Document::new();
+        let mut b = Document::new();
+        let mut s = vec![];
+        let c = Point2::ZERO;
+        for t in ["C", "10,10", "5", "C", "30,10", "5", "L", "0,0", "20,0", "", "L", "0,5", "20,5", ""] {
+            e.text(t, c, &mut a, &mut s, 0.1);
+        }
+        let ids: Vec<_> = a.entities().map(|x| x.id).collect();
+        a.edit_groups(|g| {
+            g.push(Group { name: "WHEELS".into(), description: "two".into(), selectable: true, members: vec![ids[0], ids[1]] });
+            g.push(Group { name: "LINES".into(), description: String::new(), selectable: false, members: vec![ids[2], ids[3]] });
+        });
+        s = vec![ids[0], ids[1], ids[2]];
+        e.text("COPYCLIP", c, &mut a, &mut s, 0.1);
+        e.text("PASTECLIP", c, &mut b, &mut s, 0.1);
+        e.text("100,0", c, &mut b, &mut s, 0.1);
+        assert_eq!(b.entity_count(), 3);
+        assert_eq!(b.groups().len(), 1);
+        let g = &b.groups()[0];
+        assert!(g.is_unnamed() && g.selectable && g.description == "two");
+        assert!(g.members.iter().all(|m| matches!(b.entity(*m).unwrap().kind, draftwork_core::EntityKind::Circle(_))));
+        // Where they were, in the same drawing: another group.
+        e.text("PASTEORIG", c, &mut a, &mut s, 0.1);
+        assert_eq!(a.groups().len(), 3);
+        assert_eq!(a.groups()[2].members.len(), 2);
     }
 }

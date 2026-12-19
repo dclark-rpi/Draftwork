@@ -196,6 +196,8 @@ pub struct Document {
     /// thread copies one pointer each, an edit copies only what it changes.
     blocks: IndexMap<String, Arc<Block>>,
     pub(crate) groups: Vec<crate::group::Group>,
+    /// The groups of the objects of the layouts (see [`crate::group::LayoutGroup`]).
+    pub(crate) layout_groups: Vec<crate::group::LayoutGroup>,
     /// A block being edited in place (REFEDIT).
     pub refedit: Option<crate::refedit::RefEdit>,
     entities: IndexMap<EntityId, Arc<Entity>>,
@@ -251,6 +253,7 @@ impl Document {
             layouts: vec![],
             blocks: IndexMap::new(),
             groups: vec![],
+            layout_groups: vec![],
             refedit: None,
             entities: IndexMap::new(),
             bboxes: HashMap::new(),
@@ -328,6 +331,7 @@ impl Document {
             layouts: self.layouts.clone(),
             blocks: self.blocks.clone(),
             groups: vec![],
+            layout_groups: vec![],
             refedit: self.refedit.clone(),
             entities: self.entities.clone(),
             bboxes: self.bboxes.clone(),
@@ -517,9 +521,14 @@ impl Document {
         d.file_path = self.file_path.clone();
         d.display_name = self.display_name.clone();
         if let Some(b) = self.block(block) {
-            for e in &b.entities {
-                d.add_keeping(e.clone());
-            }
+            let ids: Vec<EntityId> = b.entities.iter().map(|e| d.add_keeping(e.clone())).collect();
+            // The groups of the layout, as groups of this document.
+            d.groups = self
+                .layout_groups
+                .iter()
+                .filter(|g| g.block.eq_ignore_ascii_case(block))
+                .map(|g| crate::group::Group { members: g.members.iter().filter_map(|i| ids.get(*i).copied()).collect(), ..g.group.clone() })
+                .collect();
         }
         // A new document: the extents of everything.
         d.bboxes = d.entities.values().map(|e| (e.id, d.compute_bbox(e))).collect();
@@ -543,6 +552,15 @@ impl Document {
         }
         let mut b = self.block(block).cloned().unwrap_or_else(|| Block::new(block, Point2::ZERO));
         b.entities = paper.entities.values().map(|e| (**e).clone()).collect();
+        // Its groups, by the places of their objects in the block.
+        let place: HashMap<EntityId, usize> = paper.entities.keys().enumerate().map(|(i, id)| (*id, i)).collect();
+        self.layout_groups.retain(|g| !g.block.eq_ignore_ascii_case(block));
+        for g in &paper.groups {
+            let members: Vec<usize> = g.members.iter().filter_map(|m| place.get(m).copied()).collect();
+            if !members.is_empty() {
+                self.layout_groups.push(crate::group::LayoutGroup { block: block.to_string(), group: crate::group::Group { members: vec![], ..g.clone() }, members });
+            }
+        }
         self.blocks.insert(block.to_uppercase(), Arc::new(b));
         self.recompute_bboxes();
         let modified = self.modified;

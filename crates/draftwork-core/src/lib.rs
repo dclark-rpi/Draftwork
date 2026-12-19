@@ -35,7 +35,7 @@ pub use dimension::{AngleUnit, ArrowKind, DimGeom, DimStyle, LinearUnit};
 pub use document::{Block, Document, Header};
 pub use entity::*;
 pub use geometry::SnapKind;
-pub use group::{Group, change_selection};
+pub use group::{Group, LayoutGroup, change_selection};
 pub use snap::{OsnapModes, SnapHit};
 pub use style::{Layer, LineWeight, Linetype, TextStyle};
 pub use units::Ucs;

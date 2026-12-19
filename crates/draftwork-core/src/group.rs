@@ -23,9 +23,32 @@ impl Group {
     }
 }
 
+/// A group of the objects of a layout, kept while another space is edited: the members
+/// are the places of the objects in the layout block. While the layout is edited it is
+/// a group of its document (see [`Document::extract_space`] and
+/// [`Document::merge_space`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayoutGroup {
+    /// The layout block.
+    pub block: String,
+    /// Name, description and selectable (no members).
+    pub group: Group,
+    pub members: Vec<usize>,
+}
+
 impl Document {
     pub fn groups(&self) -> &[Group] {
         &self.groups
+    }
+
+    /// The groups of the layouts that are not being edited.
+    pub fn layout_groups(&self) -> &[LayoutGroup] {
+        &self.layout_groups
+    }
+
+    /// The groups of the layouts, as read from a file.
+    pub fn set_layout_groups(&mut self, list: Vec<LayoutGroup>) {
+        self.layout_groups = list;
     }
 
     pub fn group(&self, name: &str) -> Option<&Group> {

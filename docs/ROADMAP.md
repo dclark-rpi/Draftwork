@@ -237,8 +237,9 @@ and automation.
    (polylines), HATCHEDIT (pattern, scale, angle, boundaries), SPLINEDIT (close, open,
    reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
-   GROUPEDIT, PICKSTYLE (groups of model space objects, kept in DXF and DWG).
-   Missing: groups in layouts and in the clipboard, opening closed splines rewritten by
+   GROUPEDIT, PICKSTYLE (groups of the objects of the model and of each layout, kept in DXF
+   and DWG; copied whole through the clipboard, they come back as unnamed groups).
+   Missing: opening closed splines rewritten by
    AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from

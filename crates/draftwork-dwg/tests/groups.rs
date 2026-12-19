@@ -38,3 +38,50 @@ fn groups_in_every_version() {
         }
     }
 }
+
+/// Groups of the objects of two layouts (the active one and another), with the same
+/// name as a group of the model: kept with unique names.
+#[test]
+fn layout_groups_in_every_version() {
+    use draftwork_core::{Block, Layout, LayoutGroup};
+    let line = |y: f64| Entity::new(Line::new(Point2::new(0.0, y), Point2::new(5.0, y)));
+    let group = |selectable| Group { name: "*A1".into(), description: "d".into(), selectable, members: vec![] };
+    let mut d = Document::new();
+    let id = d.add(line(0.0));
+    d.edit_groups(|g| g.push(Group { members: vec![id], ..group(true) }));
+    for (name, block, tab) in [("Uno", "*Paper_Space", 1), ("Due", "*Paper_Space7", 2)] {
+        d.layouts.push(Layout { name: name.into(), block: block.into(), paper_width: 420.0, paper_height: 297.0, tab_order: tab });
+        let mut b = Block::new(block, Point2::ZERO);
+        b.entities = (0..3).map(|i| line(10.0 * tab as f64 + i as f64)).collect();
+        d.insert_block(b);
+    }
+    d.set_layout_groups(vec![
+        LayoutGroup { block: "*Paper_Space".into(), group: group(true), members: vec![0, 2] },
+        LayoutGroup { block: "*Paper_Space7".into(), group: group(false), members: vec![1] },
+    ]);
+    let dir = std::env::var_os("DRAFTWORK_OUT").map(Into::into).unwrap_or_else(std::env::temp_dir);
+    for v in [DwgVersion::R2000, DwgVersion::R2004, DwgVersion::R2018] {
+        let path = dir.join(format!("draftwork_layout_groups_{v:?}.dwg"));
+        draftwork_dwg::write_native(&d, &path, v).unwrap();
+        let (r, _, _) = draftwork_dwg::read_file(&path).unwrap();
+        let mut got: Vec<(String, String, bool, Vec<f64>)> = r
+            .layout_groups()
+            .iter()
+            .map(|g| {
+                let layout = r.layouts.iter().find(|l| l.block.eq_ignore_ascii_case(&g.block)).unwrap().name.clone();
+                let ents = &r.block(&g.block).unwrap().entities;
+                let ys = g.members.iter().map(|m| match &ents[*m].kind {
+                    EntityKind::Line(l) => l.start.y,
+                    _ => -1.0,
+                });
+                (layout, g.group.name.clone(), g.group.selectable, ys.collect())
+            })
+            .collect();
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(got, [("Due".to_string(), "*A3".to_string(), false, vec![21.0]), ("Uno".to_string(), "*A2".to_string(), true, vec![10.0, 12.0])], "{v:?}");
+        assert_eq!(r.groups().len(), 1, "{v:?}");
+        if std::env::var_os("DRAFTWORK_OUT").is_none() {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
