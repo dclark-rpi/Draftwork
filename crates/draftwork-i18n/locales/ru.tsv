@@ -1587,3 +1587,10 @@ str	License	Лицензия
 str	Third-party components	Сторонние компоненты
 str	Check for updates	Проверить обновления
 str	Version, license and links of the program	Версия, лицензия и ссылки программы
+str	Attaches a raster image	Присоединяет растровое изображение
+str	This command does not work in the block editor.	Эта команда не работает в редакторе блоков.
+str	Select Image File	Выберите файл изображения
+str	Images (*.png, *.jpg, *.bmp, *.tif)	Изображения (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	Не удалось прочитать изображение: {}
+str	Image	Изображение
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): присоединяет растровое изображение

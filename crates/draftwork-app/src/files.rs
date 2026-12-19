@@ -98,6 +98,27 @@ pub fn attach_xref(app: &mut DraftworkApp) {
     app.run_command("XATTACH");
 }
 
+/// IMAGEATTACH: asks for an image file and runs the command again to place it; the
+/// path is stored relative to the drawing when it has a folder, as AutoCAD does.
+pub fn attach_image(app: &mut DraftworkApp) {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title(t!("Select Image File"))
+        .add_filter(t!("Images (*.png, *.jpg, *.bmp, *.tif)"), &["png", "jpg", "jpeg", "bmp", "tif", "tiff"])
+        .pick_file()
+    else {
+        return;
+    };
+    let Some((w, h)) = draftwork_plot::images::size(&path) else {
+        app.engine.print(tf!("The image could not be read: {}", path.display()));
+        return;
+    };
+    let folder = app.doc.file_path.as_ref().and_then(|p| p.parent()).and_then(|p| p.canonicalize().ok());
+    let full = path.canonicalize().ok();
+    let stored = full.zip(folder).and_then(|(f, d)| draftwork_dwg::relative_path(&f, &d)).unwrap_or_else(|| path.to_string_lossy().into_owned());
+    app.engine.vars.placing_image = Some((stored, w as f64, h as f64));
+    app.run_command("IMAGEATTACH");
+}
+
 /// Reloads every external reference.
 pub fn reload_xrefs(app: &mut DraftworkApp) {
     if app.in_layout() || app.in_block_editor() {

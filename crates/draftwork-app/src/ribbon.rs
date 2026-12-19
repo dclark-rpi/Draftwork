@@ -445,6 +445,7 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 icon: "xattach",
                 items: vec![
                     b("xattach", "Attach", "XATTACH", "XATTACH (XA): attaches a drawing as an external reference"),
+                    b("imageattach", "Image", "IMAGEATTACH", "IMAGEATTACH (IAT): attaches a raster image"),
                     b("xref", "External\nReferences", "XREF", "XREF (XR): external references of the drawing"),
                 ],
             },

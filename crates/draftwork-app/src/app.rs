@@ -601,6 +601,7 @@ impl DraftworkApp {
                 Request::BlockEditorSave => self.save_block_editor(),
                 Request::BlockEditorClose(save) => self.close_block_editor(save),
                 Request::XrefAttach => files::attach_xref(self),
+                Request::ImageAttach => files::attach_image(self),
                 Request::XrefReload => files::reload_xrefs(self),
                 Request::TextEditor(id) => self.text_edit = crate::textedit::TextEdit::open(self, id),
                 Request::AttributeEditor(id) => self.att_edit = crate::attedit::AttEdit::open(self, id),

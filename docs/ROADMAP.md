@@ -246,9 +246,9 @@ and automation.
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
    their files (also nested), XATTACH (point, scale, rotation, overlay; relative path),
    XREF (list, reload, unload, path, type, bind, detach), relative paths updated when
-   saving elsewhere; their contents are never written. Missing: the palette, clipping
-   (XCLIP), the state of their layers in the saved file; IMAGEATTACH and PDFATTACH
-   (underlays) from the commands.
+   saving elsewhere; their contents are never written. IMAGEATTACH (PNG, JPEG, BMP,
+   TIFF: corner, width, rotation; path relative to the drawing). Missing: the palette,
+   clipping (XCLIP), the state of their layers in the saved file; PDFATTACH (underlays).
 4. **Dimensions and annotations** 🚧: done DIMORDINATE, QDIM (continuous, baseline,
    ordinate), DIMEDIT, DIMTEDIT, DIMSPACE, DIMCENTER, CENTERMARK and CENTERLINE (as
    lines, not linked to the objects); all the definition points kept in DXF and DWG;

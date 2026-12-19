@@ -55,6 +55,8 @@ pub enum Request {
     /// Attach an external reference (XATTACH) and reload them all (XREF Reload).
     XrefAttach,
     XrefReload,
+    /// Choose an image file to attach (IMAGEATTACH).
+    ImageAttach,
     /// Edit a text in place (TEXTEDIT).
     TextEditor(EntityId),
     /// Edit the model through a viewport of the active layout (MSPACE).
@@ -128,6 +130,8 @@ pub struct Vars {
     pub pick_groups: bool,
     /// Reference just defined, that XATTACH places.
     pub placing_xref: Option<String>,
+    /// Image file chosen for IMAGEATTACH: path as stored, width and height in pixels.
+    pub placing_image: Option<(String, f64, f64)>,
     /// Segment length of SKETCH (0: the pickbox).
     pub sketch_increment: f64,
     pub table_size: (usize, usize),
@@ -186,6 +190,7 @@ impl Default for Vars {
             ucs_previous: vec![],
             pick_groups: true,
             placing_xref: None,
+            placing_image: None,
             sketch_increment: 0.0,
             table_size: (5, 3),
         }

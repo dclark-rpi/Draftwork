@@ -37,6 +37,11 @@ pub fn load(path: &Path) -> Option<Pixels> {
     px
 }
 
+/// Width and height in pixels of an image file (read from its header).
+pub fn size(path: &Path) -> Option<(u32, u32)> {
+    image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_dimensions().ok().filter(|(w, h)| *w > 0 && *h > 0)
+}
+
 fn decode(path: &Path) -> Option<image::RgbaImage> {
     let img = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.decode().ok()?;
     let img = if img.width().max(img.height()) > MAX_SIDE { img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle) } else { img };
@@ -57,5 +62,6 @@ mod tests {
         assert_eq!((a.width(), a.height()), (3, 2));
         assert!(Arc::ptr_eq(&a, &load(&file).unwrap()));
         assert!(load(&dir.join("missing.png")).is_none());
+        assert_eq!(size(&file), Some((3, 2)));
     }
 }

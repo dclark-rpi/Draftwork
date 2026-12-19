@@ -347,6 +347,13 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
                 p.line((0.3, 0.55), (0.6, 0.55), BLUE);
             }
         }
+        "imageattach" => {
+            // A picture: a frame with a hill and a sun, and a plus.
+            p.poly(&[(0.08, 0.18), (0.8, 0.18), (0.8, 0.82), (0.08, 0.82)], true, FG);
+            p.poly(&[(0.12, 0.78), (0.35, 0.48), (0.52, 0.66), (0.62, 0.56), (0.76, 0.78)], false, GRN);
+            p.circle((0.6, 0.36), 0.08, YEL);
+            p.text((0.85, 0.2), "+", 0.4, GRN);
+        }
         "refclose" => {
             p.poly(&[(0.12, 0.2), (0.7, 0.2), (0.7, 0.85), (0.12, 0.85)], true, FG);
             p.poly(&[(0.6, 0.55), (0.92, 0.55), (0.92, 0.9), (0.6, 0.9)], true, GRN);

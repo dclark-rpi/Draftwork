@@ -1587,3 +1587,10 @@ str	License	ライセンス
 str	Third-party components	サードパーティ コンポーネント
 str	Check for updates	更新を確認
 str	Version, license and links of the program	プログラムのバージョン、ライセンス、リンク
+str	Attaches a raster image	ラスター イメージをアタッチします
+str	This command does not work in the block editor.	このコマンドはブロック エディタでは使用できません。
+str	Select Image File	イメージ ファイルを選択
+str	Images (*.png, *.jpg, *.bmp, *.tif)	イメージ (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	イメージを読み込めませんでした: {}
+str	Image	イメージ
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): ラスター イメージをアタッチします

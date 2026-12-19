@@ -1587,3 +1587,10 @@ str	License	Licencia
 str	Third-party components	Componentes de terceros
 str	Check for updates	Buscar actualizaciones
 str	Version, license and links of the program	Versión, licencia y enlaces del programa
+str	Attaches a raster image	Enlaza una imagen ráster
+str	This command does not work in the block editor.	Este comando no funciona en el editor de bloques.
+str	Select Image File	Seleccionar archivo de imagen
+str	Images (*.png, *.jpg, *.bmp, *.tif)	Imágenes (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	No se pudo leer la imagen: {}
+str	Image	Imagen
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): enlaza una imagen ráster

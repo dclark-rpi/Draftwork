@@ -1587,3 +1587,10 @@ str	License	Lisans
 str	Third-party components	Üçüncü taraf bileşenler
 str	Check for updates	Güncellemeleri denetle
 str	Version, license and links of the program	Programın sürümü, lisansı ve bağlantıları
+str	Attaches a raster image	Bir raster görüntü iliştirir
+str	This command does not work in the block editor.	Bu komut blok düzenleyicide çalışmaz.
+str	Select Image File	Görüntü dosyası seçin
+str	Images (*.png, *.jpg, *.bmp, *.tif)	Görüntüler (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	Görüntü okunamadı: {}
+str	Image	Görüntü
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): bir raster görüntü iliştirir

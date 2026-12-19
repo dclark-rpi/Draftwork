@@ -1587,3 +1587,10 @@ str	License	许可证
 str	Third-party components	第三方组件
 str	Check for updates	检查更新
 str	Version, license and links of the program	程序的版本、许可证和链接
+str	Attaches a raster image	附着光栅图像
+str	This command does not work in the block editor.	此命令在块编辑器中不可用。
+str	Select Image File	选择图像文件
+str	Images (*.png, *.jpg, *.bmp, *.tif)	图像 (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	无法读取图像: {}
+str	Image	图像
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): 附着光栅图像

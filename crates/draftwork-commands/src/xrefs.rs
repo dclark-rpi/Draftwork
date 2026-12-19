@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 Manuel Finessi. See LICENSE.
 //! XREF: lists, reloads, unloads, binds and detaches the external references; the
-//! placing of XATTACH.
+//! placing of XATTACH and IMAGEATTACH.
 
 use crate::engine::{Command, Ctx, Request};
 use crate::prompt::{Input, InputMode, Prompt, Step};
-use draftwork_core::entity::{EntityKind, Insert};
+use draftwork_core::entity::{EntityKind, Image, Insert, Polyline};
 use draftwork_core::{Document, Entity, EntityId};
-use draftwork_geom::Point2;
+use draftwork_geom::{Point2, Vec2};
 use draftwork_i18n::tf;
 
 #[derive(Default)]
@@ -109,6 +109,110 @@ impl Command for XattachCmd {
     fn cancel(&mut self, ctx: &mut Ctx) {
         if !self.name.is_empty() {
             ctx.doc.rollback();
+        }
+    }
+}
+
+/// IMAGEATTACH: the application asks for the image file, then the image is placed as
+/// AutoCAD does: insertion point (its lower left corner), scale factor (its width in
+/// drawing units) and rotation.
+#[derive(Default)]
+pub struct ImageAttachCmd {
+    file: Option<(String, f64, f64)>,
+    at: Option<Point2>,
+    scale: Option<f64>,
+}
+
+impl ImageAttachCmd {
+    fn image(&self, at: Point2, width: f64, angle: f64) -> Option<Image> {
+        let (path, w, h) = self.file.clone()?;
+        let pixel = width / w.max(1.0);
+        let mut im = Image::new(&path, at, w, h, pixel);
+        im.u = Vec2::from_angle(angle) * pixel;
+        im.v = im.u.perp();
+        Some(im)
+    }
+
+    /// The outline of the image while it is placed.
+    fn outline(&self, at: Point2, width: f64, angle: f64) -> Vec<Entity> {
+        let Some(im) = self.image(at, width, angle) else { return vec![] };
+        let (u, v) = (im.u * im.width, im.v * im.height);
+        let pts = [at, at + u, at + u + v, at + v];
+        vec![crate::draw::ghost(Polyline::from_points(&pts, true)), crate::draw::ghost(draftwork_core::entity::Line::new(at, at + u + v))]
+    }
+
+    fn ask_scale(&self) -> Step {
+        Step::Prompt(Prompt::value("Specify scale factor").with_default(1).with_base(self.at.unwrap_or(Point2::ZERO)))
+    }
+
+    fn ask_rotation(&self) -> Step {
+        Step::Prompt(Prompt::new("Specify rotation angle", InputMode::Angle).with_default(0).with_base(self.at.unwrap_or(Point2::ZERO)))
+    }
+
+    fn place(&mut self, ctx: &mut Ctx, angle: f64) -> Step {
+        let (Some(at), Some(scale)) = (self.at, self.scale) else { return Step::Done };
+        if let Some(im) = self.image(at, scale, angle) {
+            let name = std::path::Path::new(&im.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let e = ctx.doc.new_entity(im);
+            ctx.doc.add(e);
+            ctx.print(tf!("\"{}\" attached.", name));
+        }
+        Step::Done
+    }
+}
+
+impl Command for ImageAttachCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        if ctx.vars.block_editor.is_some() {
+            ctx.print("This command does not work in the block editor.");
+            return Step::Done;
+        }
+        let Some(file) = ctx.vars.placing_image.take() else {
+            ctx.requests.push(Request::ImageAttach);
+            return Step::Done;
+        };
+        *self = Self { file: Some(file), at: None, scale: None };
+        Step::Prompt(Prompt::point("Specify insertion point").with_default("0,0"))
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (self.at, self.scale, input) {
+            (None, _, Input::Point(p)) => {
+                self.at = Some(p);
+                self.ask_scale()
+            }
+            (None, _, Input::Enter) => {
+                self.at = Some(Point2::ZERO);
+                self.ask_scale()
+            }
+            (Some(_), None, Input::Value(v)) if v.abs() > 1e-12 => {
+                self.scale = Some(v.abs());
+                self.ask_rotation()
+            }
+            (Some(at), None, Input::Point(p)) if p.distance(at) > 1e-12 => {
+                self.scale = Some(p.distance(at));
+                self.ask_rotation()
+            }
+            (Some(_), None, Input::Enter) => {
+                self.scale = Some(1.0);
+                self.ask_rotation()
+            }
+            (Some(_), None, _) => {
+                ctx.print("The value must not be zero.");
+                self.ask_scale()
+            }
+            (Some(_), Some(_), Input::Value(a)) => self.place(ctx, a),
+            (Some(at), Some(_), Input::Point(p)) => self.place(ctx, (p - at).angle()),
+            (Some(_), Some(_), Input::Enter) => self.place(ctx, 0.0),
+            _ => Step::Done,
+        }
+    }
+
+    fn preview(&self, _doc: &Document, cursor: Point2) -> Vec<Entity> {
+        match (self.at, self.scale) {
+            (None, _) => self.outline(cursor, 1.0, 0.0),
+            (Some(at), None) => self.outline(at, cursor.distance(at).max(1e-9), 0.0),
+            (Some(at), Some(s)) => self.outline(at, s, (cursor - at).angle()),
         }
     }
 }
@@ -236,6 +340,27 @@ mod tests {
     use draftwork_core::xref::Xref;
     use draftwork_core::{Block, Document, Entity};
     use draftwork_geom::Point2;
+
+    /// IMAGEATTACH without a file asks the application for one; with it, the image is
+    /// placed by its corner, width and rotation.
+    #[test]
+    fn image_attach_places_the_image() {
+        let mut d = Document::new();
+        let mut e = Engine::new(default_registry());
+        let mut s = vec![];
+        e.text("IMAGEATTACH", Point2::ZERO, &mut d, &mut s, 0.1);
+        assert!(matches!(e.take_requests().as_slice(), [crate::Request::ImageAttach]));
+        e.vars.placing_image = Some(("img\\a.png".into(), 200.0, 100.0));
+        for t in ["IMAGEATTACH", "10,10", "40", "90"] {
+            e.text(t, Point2::ZERO, &mut d, &mut s, 0.1);
+        }
+        let draftwork_core::EntityKind::Image(im) = &d.entities().next().unwrap().kind else { panic!() };
+        assert_eq!((im.path.as_str(), im.width, im.height), ("img\\a.png", 200.0, 100.0));
+        assert!(im.insert.approx_eq(Point2::new(10.0, 10.0), 1e-9));
+        // 40 wide, turned by 90°: along Y, 20 high towards -X.
+        let far = im.insert + im.u * im.width + im.v * im.height;
+        assert!(far.approx_eq(Point2::new(-10.0, 50.0), 1e-9), "{far:?}");
+    }
 
     #[test]
     fn bind_detach_and_undo() {

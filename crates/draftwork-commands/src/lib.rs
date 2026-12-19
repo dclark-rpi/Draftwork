@@ -183,6 +183,7 @@ pub fn default_registry() -> Registry {
         cmd!("WBLOCK", ["W"], "Writes objects or a block to a DXF file", WBlockCmd::default()),
         cmd!("PURGE", ["PU"], "Removes unused blocks and layers", PurgeCmd),
         cmd!("XATTACH", ["XA"], "Attaches another drawing as an external reference", XattachCmd::default()),
+        cmd!("IMAGEATTACH", ["IAT"], "Attaches a raster image", ImageAttachCmd::default()),
         cmd!("XREF", ["XR", "-XREF"], "Lists, reloads, unloads, binds and detaches external references", XrefCmd::default()),
         cmd!("COPYBASE", [], "Copies objects to the clipboard with a base point", CopyBaseCmd::default()),
         cmd!("PASTEORIG", [], "Pastes at the original coordinates", PasteOrigCmd),

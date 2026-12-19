@@ -1816,3 +1816,10 @@ str	Version, license and links of the program	Versione, licenza e collegamenti d
 kw	World	Globale	G
 kw	Z	Z	Z
 kw	3point	3punti	3
+str	Attaches a raster image	Associa un'immagine raster
+str	This command does not work in the block editor.	Questo comando non funziona nell'editor blocchi.
+str	Select Image File	Seleziona file immagine
+str	Images (*.png, *.jpg, *.bmp, *.tif)	Immagini (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	Impossibile leggere l'immagine: {}
+str	Image	Immagine
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): associa un'immagine raster

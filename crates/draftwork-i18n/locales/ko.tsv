@@ -1587,3 +1587,10 @@ str	License	라이선스
 str	Third-party components	타사 구성 요소
 str	Check for updates	업데이트 확인
 str	Version, license and links of the program	프로그램의 버전, 라이선스 및 링크
+str	Attaches a raster image	래스터 이미지를 부착합니다
+str	This command does not work in the block editor.	이 명령은 블록 편집기에서 작동하지 않습니다.
+str	Select Image File	이미지 파일 선택
+str	Images (*.png, *.jpg, *.bmp, *.tif)	이미지 (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	이미지를 읽을 수 없습니다: {}
+str	Image	이미지
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): 래스터 이미지를 부착합니다

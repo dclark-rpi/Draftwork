@@ -1587,3 +1587,10 @@ str	License	लाइसेंस
 str	Third-party components	तृतीय-पक्ष घटक
 str	Check for updates	अपडेट जाँचें
 str	Version, license and links of the program	प्रोग्राम का संस्करण, लाइसेंस और लिंक
+str	Attaches a raster image	एक रास्टर छवि संलग्न करता है
+str	This command does not work in the block editor.	यह कमांड ब्लॉक संपादक में काम नहीं करता।
+str	Select Image File	छवि फ़ाइल चुनें
+str	Images (*.png, *.jpg, *.bmp, *.tif)	छवियाँ (*.png, *.jpg, *.bmp, *.tif)
+str	The image could not be read: {}	छवि पढ़ी नहीं जा सकी: {}
+str	Image	छवि
+str	IMAGEATTACH (IAT): attaches a raster image	IMAGEATTACH (IAT): एक रास्टर छवि संलग्न करता है
