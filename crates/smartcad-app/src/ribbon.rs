@@ -540,7 +540,14 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                     b("rename", "Rename", "RENAME", "RENAME (REN): renames layers, blocks, styles"),
                 ],
             },
-            Group { label: "Application", icon: "repeat", items: vec![b("repeat", "Regen", "REGEN", "REGEN (RE)")] },
+            Group {
+                label: "Application",
+                icon: "repeat",
+                items: vec![
+                    b("script", "Run\nScript", "SCRIPT", "SCRIPT (SCR): runs a script file (.scr) of commands"),
+                    b("repeat", "Regen", "REGEN", "REGEN (RE)"),
+                ],
+            },
         ],
         _ => vec![Group {
             label: "Export",

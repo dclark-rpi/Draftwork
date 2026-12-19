@@ -27,6 +27,7 @@ pub mod more;
 pub mod more2;
 pub mod more3;
 pub mod prompt;
+pub mod script;
 pub mod utility;
 pub mod xrefs;
 
@@ -150,6 +151,10 @@ pub fn default_registry() -> Registry {
         cmd!("PDSIZE", [], "Size of the points", crate::utility::PointVarCmd(true)),
         cmd!("REGEN", ["RE", "REGENALL"], "Regenerates the drawing", RequestCmd(Request::Regen)),
         cmd!("LAYER", ["LA"], "Layer properties manager", RequestCmd(Request::LayerManager)),
+        cmd!("-LAYER", ["-LA"], "Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...", crate::script::LayerLineCmd::default()),
+        cmd!("SCRIPT", ["SCR"], "Runs a script file (.scr) of commands", RequestCmd(Request::RunScript(None))),
+        cmd!("-SCRIPT", [], "Runs the script file whose name is typed", crate::script::ScriptLineCmd),
+        cmd!("DELAY", [], "Pauses a script", crate::script::DelayCmd),
         cmd!("PROPERTIES", ["PR", "CH", "MO", "PROPS"], "Properties palette", RequestCmd(Request::Properties)),
         cmd!("OPTIONS", ["OP", "PREFERENCES"], "Options and interface settings", RequestCmd(Request::Options)),
         cmd!("OSNAP", ["OS", "DS", "DSETTINGS"], "Object snap settings", RequestCmd(Request::OsnapSettings)),
@@ -692,5 +697,15 @@ mod keyword_tests {
         // Translated labels are accepted too.
         let it = smartcad_i18n::keyword_any("Scale").unwrap().0;
         assert_eq!(p.find_keyword(it).unwrap().key, "SC");
+    }
+
+    #[test]
+    fn an_underscore_asks_for_the_english_option() {
+        // "C" is the Italian shortcut of Freeze (Congela): "_C" is Color whatever the language.
+        let p = Prompt::new("x", crate::prompt::InputMode::Keyword).keywords(&[("Color", "C"), ("Freeze", "F"), ("Lock", "LO")]);
+        assert_eq!(p.find_keyword("_C").unwrap().key, "C");
+        assert_eq!(p.find_keyword("_F").unwrap().key, "F");
+        assert_eq!(p.find_keyword("_lock").unwrap().key, "LO");
+        assert!(p.find_keyword("_X").is_none());
     }
 }

@@ -68,9 +68,23 @@ impl Keyword {
     /// Match quality of the typed text: 4 = shortcut of the current language,
     /// 3 = any other shortcut, 2 = full label, 1 = label prefix (at least 3 letters).
     pub fn score(&self, text: &str) -> u8 {
+        let english = text.trim().starts_with('_');
         let t = text.trim().trim_start_matches('_').to_uppercase();
         if t.is_empty() {
             return 0;
+        }
+        // "_X" is the English option whatever the language, as in AutoCAD scripts.
+        if english {
+            let label = self.label.to_uppercase();
+            return if t == self.key || self.alt.contains(&t) {
+                4
+            } else if t == label {
+                2
+            } else if t.len() >= 3 && label.starts_with(&t) {
+                1
+            } else {
+                0
+            };
         }
         let tr = self.translated();
         let mut labels = vec![self.label.to_uppercase()];
@@ -108,12 +122,14 @@ pub struct Prompt {
     pub base: Option<Point2>,
     /// If true, text that cannot be parsed is passed to the command as `Input::Text`.
     pub accepts_text: bool,
+    /// A text prompt for a name: a space confirms it, as Enter does.
+    pub word: bool,
 }
 
 impl Prompt {
     /// The message is translated into the current language.
     pub fn new(message: &str, mode: InputMode) -> Self {
-        Self { message: smartcad_i18n::tr(message).into(), mode, keywords: vec![], default: None, base: None, accepts_text: false }
+        Self { message: smartcad_i18n::tr(message).into(), mode, keywords: vec![], default: None, base: None, accepts_text: false, word: false }
     }
 
     pub fn point(message: &str) -> Self {
@@ -134,6 +150,16 @@ impl Prompt {
 
     pub fn text(message: &str) -> Self {
         Self::new(message, InputMode::Text)
+    }
+
+    /// A name (of a layer, a file...): text without spaces, confirmed by a space too.
+    pub fn name(message: &str) -> Self {
+        Self { word: true, ..Self::new(message, InputMode::Text) }
+    }
+
+    /// True if a space is part of what is typed (a text), not an Enter.
+    pub fn spaces_in_text(&self) -> bool {
+        self.mode == InputMode::Text && !self.word
     }
 
     pub fn with_base(mut self, p: Point2) -> Self {

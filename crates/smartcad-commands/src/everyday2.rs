@@ -391,7 +391,7 @@ pub struct RenameCmd {
 }
 
 /// A name AutoCAD accepts.
-fn valid_name(s: &str) -> bool {
+pub fn valid_name(s: &str) -> bool {
     !s.is_empty() && s.chars().count() <= 255 && !s.chars().any(|c| "<>/\\\":;?*|,=`".contains(c) || c.is_control())
 }
 

@@ -151,6 +151,11 @@ pub struct SmartCadApp {
     /// Index of the shortcut being re-assigned in the Options window.
     pub capturing_key: Option<usize>,
     pub macro_queue: std::collections::VecDeque<String>,
+    /// Script (.scr) being run, and the end of its pause (DELAY).
+    pub script: Option<smartcad_commands::script::Script>,
+    script_pause: Option<std::time::Instant>,
+    /// Folder of the last script run (relative names in it are looked for there).
+    script_dir: Option<PathBuf>,
     macro_wait: Option<u64>,
     /// Saved (ribbon, properties) visibility while "clean screen" is active.
     clean_screen: Option<(bool, bool)>,
@@ -273,6 +278,9 @@ impl SmartCadApp {
             keymap,
             capturing_key: None,
             macro_queue: Default::default(),
+            script: None,
+            script_pause: None,
+            script_dir: None,
             macro_wait: None,
             clean_screen: None,
             osnap_override: None,
@@ -340,6 +348,9 @@ impl SmartCadApp {
     }
 
     pub fn escape(&mut self) {
+        if let Some(s) = self.script.take() {
+            self.engine.print(tf!("Script \"{}\" stopped.", s.name));
+        }
         let tol = self.pick_tol();
         if !self.input.is_empty() {
             self.input.clear();
@@ -430,7 +441,83 @@ impl SmartCadApp {
     }
 
     pub fn text_mode(&self) -> bool {
-        self.engine.prompt().is_some_and(|p| p.mode == InputMode::Text)
+        self.engine.prompt().is_some_and(|p| p.spaces_in_text())
+    }
+
+    /// Loads a script: the file given (relative to the script being run or to the
+    /// drawing), or one chosen in a window.
+    fn start_script(&mut self, path: Option<String>) {
+        let path = match path {
+            Some(p) => {
+                let mut p = PathBuf::from(p);
+                if p.extension().is_none() {
+                    p.set_extension("scr");
+                }
+                let base = self.script_dir.clone().or_else(|| self.doc.file_path.as_ref().and_then(|f| f.parent().map(|d| d.to_path_buf())));
+                match base {
+                    Some(dir) if p.is_relative() && !p.exists() => dir.join(p),
+                    _ => p,
+                }
+            }
+            None => {
+                let mut d = rfd::FileDialog::new().set_title(t!("Select Script File")).add_filter(t!("Script"), &["scr", "txt"]);
+                if let Some(dir) = self.doc.file_path.as_ref().and_then(|f| f.parent()) {
+                    d = d.set_directory(dir);
+                }
+                let Some(p) = d.pick_file() else { return };
+                p
+            }
+        };
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                // UTF-8, or the Windows code page of older scripts.
+                let text = String::from_utf8(bytes.clone()).unwrap_or_else(|_| bytes.iter().map(|b| *b as char).collect());
+                let text = text.trim_start_matches('\u{feff}');
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                self.engine.print(tf!("Running script \"{}\" (Esc stops it).", name));
+                self.script_dir = path.parent().map(|d| d.to_path_buf());
+                self.script = Some(smartcad_commands::script::Script::new(&name, text));
+                self.script_pause = None;
+            }
+            Err(e) => self.engine.print(tf!("Cannot read \"{}\": {}", path.display(), e)),
+        }
+    }
+
+    /// Runs the script: its inputs as if typed, until a command asks the application for
+    /// something (a zoom, a file, a pause), which is done before going on.
+    fn step_script(&mut self, ctx: &egui::Context) {
+        if self.script.is_none() {
+            return;
+        }
+        if let Some(t) = self.script_pause {
+            let now = std::time::Instant::now();
+            if now < t {
+                ctx.request_repaint_after(t - now);
+                return;
+            }
+            self.script_pause = None;
+        }
+        if self.job.is_some() || self.pending.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
+        }
+        for _ in 0..500 {
+            let text = self.text_mode();
+            let Some(tok) = self.script.as_mut().and_then(|s| s.next(text)) else {
+                if let Some(s) = self.script.take() {
+                    self.engine.print(tf!("Script \"{}\" finished.", s.name));
+                }
+                return;
+            };
+            let running = self.script.as_ref().map(|s| s.name.clone());
+            self.input = tok;
+            self.submit_input();
+            // A script started by this one replaces it.
+            if !self.engine.requests.is_empty() || self.script.as_ref().map(|s| s.name.clone()) != running {
+                break;
+            }
+        }
+        ctx.request_repaint();
     }
 
     /// Sets a new document (after opening or creating one).
@@ -509,6 +596,8 @@ impl SmartCadApp {
                 Request::AttributeEditor(id) => self.att_edit = crate::attedit::AttEdit::open(self, id),
                 Request::PointStyle => self.show_point_style = true,
                 Request::Units => self.show_units = true,
+                Request::RunScript(path) => self.start_script(path),
+                Request::Delay(ms) => self.script_pause = Some(std::time::Instant::now() + std::time::Duration::from_millis(ms)),
                 Request::QuickSelect => self.quick_select = Some(self.last_quick_select.clone().unwrap_or_default()),
                 Request::PlotDialog => self.plot = Some(crate::plotdlg::PlotDialog::open(self)),
                 Request::Plot(area) => {
@@ -862,6 +951,7 @@ impl eframe::App for SmartCadApp {
         if !self.macro_queue.is_empty() {
             self.step_macro();
         }
+        self.step_script(&ctx);
 
         let t0 = std::time::Instant::now();
         crate::appbar::show(self, ui);

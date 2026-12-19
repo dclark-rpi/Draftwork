@@ -44,6 +44,10 @@ pub enum Request {
     PointStyle,
     /// Open the Drawing Units window (UNITS).
     Units,
+    /// Run a script (.scr): the file typed, or one chosen in a window (SCRIPT).
+    RunScript(Option<String>),
+    /// Pause the script being run, in milliseconds (DELAY).
+    Delay(u64),
     /// Open the attribute editor of a block reference (ATTEDIT).
     AttributeEditor(EntityId),
     /// Attach an external reference (XATTACH) and reload them all (XREF Reload).

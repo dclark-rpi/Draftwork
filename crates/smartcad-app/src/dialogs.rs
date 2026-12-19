@@ -1293,23 +1293,17 @@ fn help(app: &mut SmartCadApp, ui: &mut Ui) {
 
 fn rename_layer(app: &mut SmartCadApp, old: &str, new: &str) {
     let new = new.trim();
-    if new.is_empty() || app.doc.layers.contains(new) || old == "0" {
+    if old == "0" || !smartcad_commands::everyday2::valid_name(new) {
         app.engine.print("Invalid or already existing layer name.");
         return;
     }
-    let Some(mut l) = app.doc.layers.get(old).cloned() else { return };
+    // Everything that names it follows: objects, blocks, viewports, the current layer.
     app.doc.begin("RENAME");
-    l.name = new.to_string();
-    app.doc.set_layer(l);
-    let ids: Vec<EntityId> = app.doc.entities().filter(|e| e.layer.eq_ignore_ascii_case(old)).map(|e| e.id).collect();
-    for id in ids {
-        app.doc.modify(id, |e| e.layer = new.to_string());
+    if !smartcad_commands::everyday2::rename(&mut app.doc, "L", old, new) {
+        app.engine.print("Invalid or already existing layer name.");
     }
-    if app.doc.header.current_layer.eq_ignore_ascii_case(old) {
-        app.doc.header.current_layer = new.to_string();
-    }
-    let _ = app.doc.delete_layer(old);
     app.doc.commit();
+    app.cache.invalidate();
 }
 
 /// The same change on every selected layer: what differs between `before` and `after`

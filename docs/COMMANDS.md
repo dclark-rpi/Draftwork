@@ -85,7 +85,10 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | LIST | LI | |
 | LTSCALE | LTS | |
 | REGEN | RE | |
-| LAYER | LA | layer properties manager |
+| LAYER | LA | layer properties manager: click a row, Ctrl+click for several, Shift+click for a block; a change on a selected row is made on all of them |
+| -LAYER | -LA | layers from the command line: ?, Make, Set, New, Rename, On, Off, Color, Linetype, Lineweight, Plot, Freeze, Thaw, Lock, Unlock (lists with commas and wildcards `*` `?`) |
+| SCRIPT / -SCRIPT | SCR | runs a script (.scr): what it contains is typed as on the command line, a space or the end of a line is Enter (only the end of a line for texts), `;` starts a comment, `_X` is the English option; Esc stops it |
+| DELAY | | pause in a script, in milliseconds |
 | PROPERTIES | PR, Ctrl+1 | |
 | OSNAP | OS | |
 | OPTIONS | OP | theme, interface, language, crosshairs, DWG |

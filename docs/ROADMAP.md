@@ -292,13 +292,15 @@ and automation.
     high-DPI screens checked on each system.
 11. **Release** 🚧: done: a release with the portable package (zip) at every version
     tag, the icon of the executable. Missing: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
-    DWG and DXF file associations with the preview image, automatic updates, user
-    guide and help (F1), more interface languages.
+    DWG and DXF file associations with the preview image, user
+    guide and help (F1), more interface languages. Automatic updates are done.
 12. **Interface**: tool palettes and DesignCenter (layers and styles from other drawings),
     selection cycling, quick properties on hover, saved workspaces, ribbon
     customization.
-13. **Automation**: scripts (.scr), command macros, plugins / scripting (Lua or
-    WASM).
+13. **Automation** 🚧: done: scripts (SCRIPT, -SCRIPT, DELAY; `_` for the English
+    options) and -LAYER for them. Missing: RSCRIPT and RESUME, the command line
+    versions of other dialogs (-INSERT, -HATCH options, -STYLE...), command macros
+    in the ribbon, plugins / scripting (Lua or WASM).
 14. **AutoCAD commands still missing** (beyond those named above): PASTESPEC (paste
     special: as text, as image) and PASTEASHYPERLINK with hyperlinks (HYPERLINK);
     MEASUREGEOM volume; tiled viewports of the model space (VPORTS) and

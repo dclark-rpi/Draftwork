@@ -1716,3 +1716,64 @@ str	The current layer cannot be frozen	Il layer corrente non può essere congela
 str	Select all	Seleziona tutto
 str	Invert selection	Inverti selezione
 str	Layer "{}" is frozen: thaw it before making it current.	Il layer "{}" è congelato: scongelarlo prima di renderlo corrente.
+str	No matching layer for "{}".	Nessun layer corrisponde a "{}".
+str	Cannot freeze layer "{}": it is the current layer.	Impossibile congelare il layer "{}": è il layer corrente.
+str	Invalid layer name "{}".	Nome di layer "{}" non valido.
+str	Current layer: "{}"	Layer corrente: "{}"
+str	Cannot set frozen layer "{}" current.	Impossibile rendere corrente il layer congelato "{}".
+str	Cannot find layer "{}".	Impossibile trovare il layer "{}".
+str	Invalid or already existing layer name "{}".	Nome di layer "{}" non valido o già esistente.
+str	Linetype "{}" is not loaded.	Il tipo di linea "{}" non è caricato.
+str	Select Script File	Seleziona file di script
+str	Script	Script
+str	Script "{}" stopped.	Script "{}" interrotto.
+str	Running script "{}" (Esc stops it).	Esecuzione dello script "{}" (Esc per interromperlo).
+str	Cannot read "{}": {}	Impossibile leggere "{}": {}
+str	Script "{}" finished.	Script "{}" terminato.
+str	Enter name list of layer(s) to turn On	Immettere l'elenco dei layer da attivare
+str	Enter name list of layer(s) to turn Off	Immettere l'elenco dei layer da disattivare
+str	Enter name list of layer(s) to freeze	Immettere l'elenco dei layer da congelare
+str	Enter name list of layer(s) to thaw	Immettere l'elenco dei layer da scongelare
+str	Enter name list of layer(s) to lock	Immettere l'elenco dei layer da bloccare
+str	Enter name list of layer(s) to unlock	Immettere l'elenco dei layer da sbloccare
+str	Enter name list of layer(s) for the color	Immettere l'elenco dei layer per il colore
+str	Enter name list of layer(s) for the linetype	Immettere l'elenco dei layer per il tipo di linea
+str	Enter name list of layer(s) for the lineweight	Immettere l'elenco dei layer per lo spessore di linea
+str	Enter name list of layer(s) for this plot preference	Immettere l'elenco dei layer per questa preferenza di stampa
+str	Enter name for new layer (becomes the current layer)	Immettere il nome del nuovo layer (diventa il layer corrente)
+str	Enter layer name to make current	Immettere il nome del layer da rendere corrente
+str	Enter name list for new layer(s)	Immettere l'elenco dei nomi dei nuovi layer
+str	Enter old layer name	Immettere il vecchio nome del layer
+str	Enter new layer name	Immettere il nuovo nome del layer
+str	New color (index 1-255, name or R,G,B)	Nuovo colore (indice 1-255, nome o R,G,B)
+str	Enter a loaded linetype name	Immettere il nome di un tipo di linea caricato
+str	Enter lineweight (0.0mm - 2.11mm)	Immettere lo spessore di linea (0.0mm - 2.11mm)
+str	Enter a plotting preference	Immettere una preferenza di stampa
+str	Layer 0 cannot be renamed.	Il layer 0 non può essere rinominato.
+str	Invalid lineweight.	Spessore di linea non valido.
+str	Off	Spento
+str	Frozen	Congelato
+str	Thawed	Scongelato
+str	Locked	Bloccato
+str	Unlocked	Sbloccato
+str	Enter script file name	Immettere il nome del file di script
+str	Enter delay time (in milliseconds)	Immettere il tempo di ritardo (in millisecondi)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	Layer dalla riga di comando: crea, imposta, nuovo, rinomina, attiva, disattiva, colore, tipo di linea, congela, blocca...
+str	Runs a script file (.scr) of commands	Esegue un file di script (.scr) di comandi
+str	Runs the script file whose name is typed	Esegue il file di script di cui si digita il nome
+str	Pauses a script	Mette in pausa uno script
+kw	?	?	?
+kw	Make	Crea	CR
+kw	Set	Imposta	I
+kw	New	Nuovo	N
+kw	Rename	Rinomina	R
+kw	On	Attiva	AT
+kw	Off	Disattiva	D
+kw	Color	Colore	CO
+kw	Lineweight	Spessore	SP
+kw	Plot	Stampa	ST
+kw	Lock	Blocca	B
+kw	Unlock	Sblocca	SB
+kw	No plot	Non stampare	NS
+str	Run\nScript	Esegui\nscript
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): esegue un file di script (.scr) di comandi

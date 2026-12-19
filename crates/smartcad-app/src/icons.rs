@@ -301,6 +301,14 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.poly(&[(0.45, 0.45), (0.9, 0.45), (0.9, 0.9), (0.45, 0.9)], true, if name == "qselect" { DIM } else { BLUE });
             p.text((0.72, 0.25), if name == "qselect" { "?" } else { "=" }, 0.38, YEL);
         }
+        "script" => {
+            // A page of command lines with a play arrow.
+            p.poly(&[(0.12, 0.08), (0.62, 0.08), (0.78, 0.24), (0.78, 0.92), (0.12, 0.92)], true, FG);
+            for y in [0.3, 0.45, 0.6] {
+                p.line((0.22, y), (0.55, y), DIM);
+            }
+            p.poly(&[(0.55, 0.62), (0.95, 0.8), (0.55, 0.98)], true, GRN);
+        }
         "calc" => {
             p.poly(&[(0.2, 0.08), (0.8, 0.08), (0.8, 0.92), (0.2, 0.92)], true, FG);
             p.fill_rect((0.28, 0.16), (0.72, 0.34), BLUE);
