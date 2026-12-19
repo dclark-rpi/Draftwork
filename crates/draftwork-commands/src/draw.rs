@@ -172,7 +172,7 @@ impl PlineCmd {
     }
 
     fn polyline(&self, closed: bool) -> Polyline {
-        Polyline { vertices: self.verts.clone(), closed }
+        Polyline { vertices: self.verts.clone(), closed, frame: None }
     }
 
     fn finish(&mut self, ctx: &mut Ctx, closed: bool) -> Step {

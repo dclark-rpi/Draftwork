@@ -280,13 +280,23 @@ impl EntityKind {
             }
             EntityKind::Ellipse(e) => transform_ellipse(e, t),
             EntityKind::Polyline(pl) => {
-                for v in &mut pl.vertices {
+                let vertex = |v: &mut crate::entity::PolyVertex| {
                     v.pos = t.apply(v.pos);
                     v.start_width *= s;
                     v.end_width *= s;
                     if mirror {
                         v.bulge = -v.bulge;
                     }
+                };
+                // The frame goes with the curve (if it still is its curve).
+                let framed = pl.frame().is_some();
+                pl.vertices.iter_mut().for_each(vertex);
+                if framed {
+                    let f = std::sync::Arc::make_mut(pl.frame.as_mut().unwrap());
+                    f.vertices.iter_mut().for_each(vertex);
+                    f.curve.iter_mut().for_each(|p| *p = t.apply(*p));
+                } else {
+                    pl.frame = None;
                 }
             }
             EntityKind::Point(p) => p.pos = t.apply(p.pos),
@@ -519,7 +529,7 @@ impl EntityKind {
                 .loops
                 .iter()
                 .flat_map(|lp| {
-                    polyline_curves(&Polyline { vertices: lp.vertices.clone(), closed: true })
+                    polyline_curves(&Polyline { vertices: lp.vertices.clone(), closed: true, frame: None })
                 })
                 .collect(),
             EntityKind::Point(p) => vec![Curve::Segment { a: p.pos, b: p.pos }],
@@ -753,6 +763,7 @@ mod tests {
                 PolyVertex::new(Point2::new(2.0, 0.0)),
             ],
             closed: false,
+            frame: None,
         };
         let c = polyline_curves(&pl);
         assert_eq!(c.len(), 1);

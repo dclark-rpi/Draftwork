@@ -597,7 +597,7 @@ impl Command for OverkillCmd {
 /// The same polyline from its end to its start.
 pub fn reversed(p: &Polyline) -> Polyline {
     let k = p.vertices.len();
-    let mut out = Polyline { vertices: Vec::with_capacity(k), closed: p.closed };
+    let mut out = Polyline { vertices: Vec::with_capacity(k), closed: p.closed, frame: None };
     for i in (0..k).rev() {
         // The segment leaving this vertex now is the one that arrived at it.
         let seg = &p.vertices[(i + k - 1) % k];
@@ -651,7 +651,7 @@ pub fn fitted(p: &Polyline) -> Polyline {
         let c = b - a;
         ((t.x * c.y - t.y * c.x).atan2(t.dot(c)) / 2.0).tan()
     };
-    let mut out = Polyline { vertices: vec![], closed: p.closed };
+    let mut out = Polyline { vertices: vec![], closed: p.closed, frame: None };
     for i in 0..k {
         let v = &p.vertices[i];
         if !p.closed && i == k - 1 {
@@ -697,6 +697,31 @@ pub fn splined(p: &Polyline) -> Polyline {
     let mut out = Polyline::from_points(&t, p.closed);
     out.vertices.iter_mut().for_each(|v| (v.start_width, v.end_width) = (w, w));
     out
+}
+
+/// PEDIT Fit and Spline: from the frame, when the polyline is already a curve made
+/// from one (as AutoCAD), else from its vertices; the frame is kept for Decurve.
+pub fn refit(p: &mut Polyline, spline: bool) {
+    let mut base = p.clone();
+    if let Some(f) = p.frame() {
+        base.vertices = f.vertices.clone();
+    }
+    base.frame = None;
+    if base.vertices.len() < 3 {
+        return;
+    }
+    *p = if spline { splined(&base) } else { fitted(&base) };
+    p.set_frame(spline, base.vertices);
+}
+
+/// PEDIT Decurve: the frame of a fitted or splined polyline, else the same vertices
+/// with straight segments.
+pub fn decurved(p: &mut Polyline) {
+    if let Some(f) = p.frame() {
+        p.vertices = f.vertices.clone();
+    }
+    p.frame = None;
+    p.vertices.iter_mut().for_each(|v| v.bulge = 0.0);
 }
 
 impl PeditCmd {
@@ -871,23 +896,44 @@ impl Command for PeditCmd {
                         v.start_width = w;
                         v.end_width = w;
                     }
+                    // The frame too: Decurve keeps the width.
+                    if p.frame().is_some() {
+                        let f = std::sync::Arc::make_mut(p.frame.as_mut().unwrap());
+                        f.vertices.iter_mut().for_each(|v| (v.start_width, v.end_width) = (w, w));
+                    }
                 });
                 self.options(ctx)
             }
             Input::Keyword(k) => {
                 match k.as_str() {
-                    "C" => self.edit(ctx, |p| p.closed = p.vertices.len() >= 3 || p.vertices.iter().any(|v| v.bulge != 0.0)),
-                    "O" => self.edit(ctx, |p| p.closed = false),
-                    "D" => self.edit(ctx, |p| p.vertices.iter_mut().for_each(|v| v.bulge = 0.0)),
-                    "F" => self.edit(ctx, |p| *p = fitted(p)),
-                    "S" => self.edit(ctx, |p| *p = splined(p)),
+                    "C" => self.edit(ctx, |p| {
+                        p.closed = p.vertices.len() >= 3 || p.vertices.iter().any(|v| v.bulge != 0.0);
+                        // A curve is made again from its frame, closed.
+                        if let Some(spline) = p.frame().map(|f| f.spline) {
+                            refit(p, spline);
+                        }
+                    }),
+                    "O" => self.edit(ctx, |p| {
+                        p.closed = false;
+                        if let Some(spline) = p.frame().map(|f| f.spline) {
+                            refit(p, spline);
+                        }
+                    }),
+                    "D" => self.edit(ctx, decurved),
+                    "F" => self.edit(ctx, |p| refit(p, false)),
+                    "S" => self.edit(ctx, |p| refit(p, true)),
                     "E" => {
                         self.vertex = Some(0);
                         return self.vertex_options();
                     }
                     "R" => self.edit(ctx, |p| {
                         let open = !p.closed;
+                        // The frame is turned round too.
+                        let frame = p.frame().map(|f| (f.spline, reversed(&Polyline { vertices: f.vertices.clone(), closed: p.closed, frame: None }).vertices));
                         *p = reversed(p);
+                        if let Some((spline, f)) = frame {
+                            p.set_frame(spline, f);
+                        }
                         // An open polyline has no segment leaving its last vertex.
                         if let Some(v) = p.vertices.last_mut().filter(|_| open) {
                             v.bulge = 0.0;
@@ -940,7 +986,7 @@ fn as_polyline(k: &EntityKind) -> Option<Polyline> {
         EntityKind::Arc(a) => {
             let sweep = draftwork_geom::ccw_sweep(a.start_angle, a.end_angle);
             let at = |t: f64| a.center + Vec2::from_angle(t) * a.radius;
-            Some(Polyline { vertices: vec![PolyVertex::with_bulge(at(a.start_angle), (sweep / 4.0).tan()), PolyVertex::new(at(a.end_angle))], closed: false })
+            Some(Polyline { vertices: vec![PolyVertex::with_bulge(at(a.start_angle), (sweep / 4.0).tan()), PolyVertex::new(at(a.end_angle))], closed: false, frame: None })
         }
         _ => None,
     }
@@ -1527,6 +1573,57 @@ mod tests {
         let pts: Vec<Point2> = (0..4).map(|i| Point2::new(3.0, 4.0) + Vec2::from_angle(i as f64 * PI / 2.0) * 7.0).collect();
         let (a, _) = object_area(&EntityKind::Polyline(fitted(&Polyline::from_points(&pts, true)))).unwrap();
         assert!((a - PI * 49.0).abs() < 1e-6, "{a}");
+    }
+
+    /// Decurve brings back the vertices a fitted or splined polyline was made from,
+    /// also after a move or a reverse; not after its vertices are edited.
+    #[test]
+    fn decurve_brings_back_the_frame() {
+        let pts: Vec<Point2> = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0)].iter().map(|p| Point2::new(p.0, p.1)).collect();
+        let mut h = H::new();
+        let id = h.d.add(Entity::new(Polyline::from_points(&pts, false)));
+        let at = |h: &H| match &h.d.entity(id).unwrap().kind {
+            EntityKind::Polyline(p) => (p.vertices.iter().map(|v| (v.pos.x.round(), v.pos.y.round())).collect::<Vec<_>>(), p.vertices.iter().all(|v| v.bulge == 0.0)),
+            _ => panic!(),
+        };
+        let frame = |d: f64| (pts.iter().map(|p| (p.x + d, p.y)).collect::<Vec<_>>(), true);
+        for option in ["F", "S"] {
+            h.run(&["PEDIT"]);
+            h.click(0.0, 0.0);
+            // Fitted twice, then splined from the frame: the frame stays the same.
+            h.run(&[option, "F", option, ""]);
+            assert!(at(&h).0.len() > 4);
+            h.run(&["PEDIT"]);
+            h.click(0.0, 0.0);
+            h.run(&["D", ""]);
+            assert_eq!(at(&h), frame(0.0), "{option}");
+        }
+        // Moved and reversed.
+        h.run(&["PEDIT"]);
+        h.click(0.0, 0.0);
+        h.run(&["S", ""]);
+        h.d.transform_entities(&[id], &draftwork_geom::Affine2::translation(Vec2::new(100.0, 0.0)));
+        h.run(&["PEDIT"]);
+        h.click(100.0, 0.0);
+        h.run(&["R", "D", ""]);
+        let mut back = frame(100.0);
+        back.0.reverse();
+        assert_eq!(at(&h), back);
+        // A vertex moved: Decurve straightens what is there.
+        h.run(&["PEDIT"]);
+        h.click(100.0, 0.0);
+        h.run(&["F", ""]);
+        let n = at(&h).0.len();
+        h.d.modify(id, |e| {
+            if let EntityKind::Polyline(p) = &mut e.kind {
+                p.vertices[1].pos.y += 1.0;
+            }
+        });
+        h.run(&["PEDIT"]);
+        h.click(100.0, 0.0);
+        h.run(&["D", ""]);
+        assert_eq!(at(&h).0.len(), n);
+        assert!(at(&h).1);
     }
 
     #[test]

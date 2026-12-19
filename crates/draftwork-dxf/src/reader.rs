@@ -1097,7 +1097,7 @@ fn read_lwpolyline(rec: &Rec, given: Option<Vec<PolyVertex>>) -> EntityKind {
         }
     }
     let closed = rec.i(70).unwrap_or(0) & 1 != 0;
-    EntityKind::Polyline(Polyline { vertices: verts, closed })
+    EntityKind::Polyline(Polyline { vertices: verts, closed, frame: None })
 }
 
 fn read_polyline(rec: &Rec, verts: &[&Rec]) -> Option<EntityKind> {
@@ -1110,24 +1110,35 @@ fn read_polyline(rec: &Rec, verts: &[&Rec]) -> Option<EntityKind> {
     let m = !is3d && rec.mirrored_ocs();
     let dsw = rec.fd(40, 0.0);
     let dew = rec.fd(41, 0.0);
-    let vertices: Vec<PolyVertex> = verts
-        .iter()
-        // Skip the control points of spline-fit polylines (flag 16).
-        .filter(|v| v.i(70).unwrap_or(0) & 16 == 0)
-        .map(|v| {
-            let bulge = v.fd(42, 0.0);
-            PolyVertex {
-                pos: ocs(v.pt0(10), m),
-                bulge: if m { -bulge } else { bulge },
-                start_width: v.fd(40, dsw),
-                end_width: v.fd(41, dew),
-            }
-        })
-        .collect();
+    let vertex = |v: &&Rec| {
+        let bulge = v.fd(42, 0.0);
+        PolyVertex {
+            pos: ocs(v.pt0(10), m),
+            bulge: if m { -bulge } else { bulge },
+            start_width: v.fd(40, dsw),
+            end_width: v.fd(41, dew),
+        }
+    };
+    let flag = |v: &&&Rec| v.i(70).unwrap_or(0);
+    // The control points of spline-fit polylines (flag 16) are their frame.
+    let vertices: Vec<PolyVertex> = verts.iter().filter(|v| flag(v) & 16 == 0).map(vertex).collect();
     if vertices.is_empty() {
         return None;
     }
-    Some(EntityKind::Polyline(Polyline { vertices, closed: flags & 1 != 0 }))
+    let mut p = Polyline { vertices, closed: flags & 1 != 0, frame: None };
+    // Spline-fit: the frame is the control points; curve-fit: the vertices that are not
+    // made by the fitting (flag 1).
+    let frame: Vec<PolyVertex> = if flags & 4 != 0 {
+        verts.iter().filter(|v| flag(v) & 16 != 0).map(vertex).map(|v| PolyVertex { bulge: 0.0, ..v }).collect()
+    } else if flags & 2 != 0 {
+        verts.iter().filter(|v| flag(v) & 1 == 0).map(vertex).map(|v| PolyVertex { bulge: 0.0, ..v }).collect()
+    } else {
+        vec![]
+    };
+    if frame.len() >= 2 {
+        p.set_frame(flags & 4 != 0, frame);
+    }
+    Some(EntityKind::Polyline(p))
 }
 
 fn h_align(v: i64) -> HAlign {

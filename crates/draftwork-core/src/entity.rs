@@ -306,11 +306,39 @@ impl PolyVertex {
 pub struct Polyline {
     pub vertices: Vec<PolyVertex>,
     pub closed: bool,
+    /// What a fitted or splined polyline was made from (PEDIT Fit and Spline, the
+    /// curve-fit and spline-fit polylines of AutoCAD): Decurve brings it back.
+    pub frame: Option<std::sync::Arc<PolyFrame>>,
+}
+
+/// The vertices a polyline was fitted or splined from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolyFrame {
+    /// Splined (a B-spline with the vertices as control points), else fitted (arcs
+    /// through the vertices).
+    pub spline: bool,
+    pub vertices: Vec<PolyVertex>,
+    /// Where the vertices of the curve were when it was made: the frame holds only
+    /// while they are still there (any other edit leaves a plain polyline).
+    pub curve: Vec<Point2>,
 }
 
 impl Polyline {
     pub fn from_points(pts: &[Point2], closed: bool) -> Self {
-        Self { vertices: pts.iter().map(|p| PolyVertex::new(*p)).collect(), closed }
+        Self { vertices: pts.iter().map(|p| PolyVertex::new(*p)).collect(), closed, frame: None }
+    }
+
+    /// The frame, if the polyline is still the curve made from it.
+    pub fn frame(&self) -> Option<&PolyFrame> {
+        let f = self.frame.as_deref()?;
+        let near = |a: Point2, b: Point2| (a - b).length() <= 1e-9 * (1.0 + a.x.abs().max(a.y.abs()));
+        (f.curve.len() == self.vertices.len() && f.vertices.len() >= 2 && f.curve.iter().zip(&self.vertices).all(|(c, v)| near(*c, v.pos))).then_some(f)
+    }
+
+    /// Records that the polyline is now the curve made from `frame`.
+    pub fn set_frame(&mut self, spline: bool, frame: Vec<PolyVertex>) {
+        let curve = self.vertices.iter().map(|v| v.pos).collect();
+        self.frame = Some(std::sync::Arc::new(PolyFrame { spline, vertices: frame, curve }));
     }
 
     /// Number of segments.

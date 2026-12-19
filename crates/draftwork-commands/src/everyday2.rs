@@ -96,7 +96,7 @@ impl Command for BoundaryCmd {
             Ok(loops) => {
                 let count = loops.len();
                 for l in loops {
-                    let e = ctx.doc.new_entity(Polyline { vertices: l.vertices, closed: true });
+                    let e = ctx.doc.new_entity(Polyline { vertices: l.vertices, closed: true, frame: None });
                     ctx.doc.add(e);
                 }
                 ctx.print(tf!("{} polylines created.", count));
@@ -176,7 +176,7 @@ impl Command for HatchEditCmd {
                         for id in &self.ids {
                             let Some(EntityKind::Hatch(h)) = ctx.doc.entity(*id).map(|e| e.kind.clone()) else { continue };
                             for l in h.loops {
-                                let e = ctx.doc.new_entity(Polyline { vertices: l.vertices, closed: true });
+                                let e = ctx.doc.new_entity(Polyline { vertices: l.vertices, closed: true, frame: None });
                                 ctx.doc.add(e);
                                 count += 1;
                             }
@@ -219,7 +219,7 @@ impl Command for HatchEditCmd {
             Input::Point(p) if self.option == "R" => {
                 // The boundary nearest to the point.
                 let dist = |l: &HatchLoop| {
-                    let pl = EntityKind::Polyline(Polyline { vertices: l.vertices.clone(), closed: true });
+                    let pl = EntityKind::Polyline(Polyline { vertices: l.vertices.clone(), closed: true, frame: None });
                     pl.curves().iter().map(|c| c.distance_to(p)).fold(f64::INFINITY, f64::min)
                 };
                 let mut best: Option<(f64, EntityId, usize, usize)> = None;

@@ -41,10 +41,10 @@ fn not(s: &[u8; 16]) -> [u8; 16] {
 }
 
 /// Entity types with an encoder (see [`enc::entity`]).
-const ENTITY_KINDS: [&str; 26] = [
+const ENTITY_KINDS: [&str; 28] = [
     "TEXT", "ATTRIB", "ATTDEF", "INSERT", "ARC", "CIRCLE", "LINE", "DIMENSION", "POINT", "SOLID", "VIEWPORT",
     "ELLIPSE", "SPLINE", "RAY", "XLINE", "MTEXT", "LEADER", "LWPOLYLINE", "HATCH", "WIPEOUT", "IMAGE", "MLINE", "TOLERANCE",
-    "SEQEND", "BLOCK", "MULTILEADER",
+    "SEQEND", "BLOCK", "MULTILEADER", "POLYLINE", "VERTEX",
 ];
 
 /// Writes the document as an AutoCAD 2000 DWG.
@@ -234,7 +234,8 @@ fn build(
                     current_block = None;
                     entity_recs.push(r);
                 }
-                "ATTRIB" => {
+                // (And the vertices of a polyline.)
+                "ATTRIB" | "VERTEX" => {
                     if let Some((_, list)) = insert.as_mut() {
                         list.push(r.handle());
                     }
@@ -254,7 +255,7 @@ fn build(
                     entity_recs.push(r);
                 }
                 kind if ENTITY_KINDS.contains(&kind) => {
-                    insert = (kind == "INSERT" && r.i(66, 0) == 1).then(|| (r.handle(), vec![]));
+                    insert = (matches!(kind, "INSERT" | "POLYLINE") && r.i(66, 0) == 1).then(|| (r.handle(), vec![]));
                     owned.entry(r.owner()).or_default().push(r.handle());
                     entity_recs.push(r);
                 }

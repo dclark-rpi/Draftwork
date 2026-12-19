@@ -262,7 +262,7 @@ pub fn find_boundary(doc: &Document, p: Point2) -> Result<Vec<HatchLoop>, String
             continue;
         }
         if let Some(l) = crate::more::boundary_of(&e.kind) {
-            let pts: Vec<Point2> = polyline_points(&draftwork_core::entity::Polyline { vertices: l.vertices.clone(), closed: true }, tol);
+            let pts: Vec<Point2> = polyline_points(&draftwork_core::entity::Polyline { vertices: l.vertices.clone(), closed: true, frame: None }, tol);
             // Loops coinciding with the outer boundary are not islands.
             let smaller = signed_area(&pts).abs() < signed_area(&poly) * 0.98;
             if smaller && pts.iter().all(|q| inside(*q, &poly)) && !inside(p, &pts) {

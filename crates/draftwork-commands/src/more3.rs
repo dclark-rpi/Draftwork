@@ -25,7 +25,7 @@ pub fn donut(center: Point2, inside: f64, outside: f64) -> Polyline {
         p.start_width = w;
         p.end_width = w;
     }
-    Polyline { vertices: v, closed: true }
+    Polyline { vertices: v, closed: true, frame: None }
 }
 
 /// DONUT: inside and outside diameters, then any number of centers.
@@ -106,7 +106,7 @@ pub fn revcloud(poly: &[Point2], arc: f64) -> Polyline {
             v.push(PolyVertex::with_bulge(a + (b - a) * (j as f64 / k as f64), bulge));
         }
     }
-    Polyline { vertices: v, closed: true }
+    Polyline { vertices: v, closed: true, frame: None }
 }
 
 #[derive(Default, PartialEq)]

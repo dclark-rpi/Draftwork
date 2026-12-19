@@ -206,7 +206,7 @@ impl Path {
             Orig::Polyline => {
                 let mut v: Vec<PolyVertex> = segs.iter().map(|s| PolyVertex::with_bulge(s.a, s.bulge)).collect();
                 v.push(PolyVertex::new(last.b));
-                EntityKind::Polyline(Polyline { vertices: v, closed: false })
+                EntityKind::Polyline(Polyline { vertices: v, closed: false, frame: None })
             }
         })
     }
@@ -415,7 +415,7 @@ fn offset_polyline(pl: &Polyline, dist: f64, side: Point2) -> Option<Polyline> {
         }
         verts.push(PolyVertex::new(segs[m - 1].b));
     }
-    Some(Polyline { vertices: verts, closed: pl.closed })
+    Some(Polyline { vertices: verts, closed: pl.closed, frame: None })
 }
 
 /// Breaks an object between points `p1` and `p2` (equal = break at a point).

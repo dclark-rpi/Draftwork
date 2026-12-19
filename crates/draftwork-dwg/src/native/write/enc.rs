@@ -505,6 +505,9 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
         "MTEXT" => 44,
         "LEADER" => 45,
         "LWPOLYLINE" => 77,
+        // 2D polylines (fitted and splined ones) and their vertices.
+        "POLYLINE" => 15,
+        "VERTEX" => 10,
         "HATCH" => 78,
         "WIPEOUT" | "IMAGE" => *ctx.classes.get(r.kind.as_str())?,
         "TOLERANCE" => 46,
@@ -583,6 +586,41 @@ pub fn entity(r: &Rec, ctx: &Ctx, attribs: &Attribs) -> Option<Vec<u8>> {
                 }
                 o.h.h(3, *seqend);
             }
+        }
+        "POLYLINE" => {
+            o.d.bs(r.i(70, 0) as i16);
+            o.d.bs(r.i(75, 0) as i16);
+            o.d.bd(r.f(40, 0.0));
+            o.d.bd(r.f(41, 0.0));
+            o.d.bt(r.f(39, 0.0));
+            o.d.bd(r.pt(10)[2]);
+            o.d.be(ext(r));
+            let verts = attribs.get(&handle);
+            if r2004() {
+                o.d.bl(verts.map_or(0, |(l, _)| l.len()) as i32);
+            }
+            if let Some((list, seqend)) = verts {
+                if r2004() {
+                    for v in list {
+                        o.h.h(3, *v);
+                    }
+                } else {
+                    o.h.h(4, list.first().copied().unwrap_or(0));
+                    o.h.h(4, list.last().copied().unwrap_or(0));
+                }
+                o.h.h(3, *seqend);
+            }
+        }
+        "VERTEX" => {
+            o.d.rc(r.i(70, 0) as u8);
+            o.d.bd3(r.pt(10));
+            o.d.bd(r.f(40, 0.0));
+            o.d.bd(r.f(41, 0.0));
+            o.d.bd(r.f(42, 0.0));
+            if r2010() {
+                o.d.bl(0); // vertex id
+            }
+            o.d.bd(r.f(50, 0.0)); // tangent direction
         }
         "ARC" | "CIRCLE" => {
             o.d.bd3(r.pt(10));

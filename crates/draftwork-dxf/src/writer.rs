@@ -1132,6 +1132,7 @@ fn write_entity_at(w: &mut W, e: &Entity, owner: u64) {
             w.f(41, s);
             w.f(42, en);
         }
+        EntityKind::Polyline(pl) if pl.frame().is_some() => write_fitted_polyline(w, e, pl, owner),
         EntityKind::Polyline(pl) => {
             let h = entity_head(w, "LWPOLYLINE", e, owner);
             w.pair(100, "AcDbPolyline");
@@ -1566,6 +1567,60 @@ fn write_leader(w: &mut W, e: &Entity, l: &Leader, owner: u64) {
 
 /// WIPEOUT mask (stored as a `_WIPEOUT` hatch): AutoCAD writes it as a raster image
 /// with a square image space whose clip polygon is given in -0.5..0.5 coordinates.
+/// A fitted or splined polyline with its frame, as AutoCAD keeps them: a POLYLINE
+/// (curve-fit or spline-fit) whose vertices are those of the curve, with those added
+/// by the fitting marked (flag 1), or the control points (flag 16) and those of the
+/// spline (flag 8).
+fn write_fitted_polyline(w: &mut W, e: &Entity, pl: &Polyline, owner: u64) {
+    let Some(frame) = pl.frame() else { return };
+    let h = entity_head(w, "POLYLINE", e, owner);
+    w.pair(100, "AcDb2dPolyline");
+    w.pair(66, 1);
+    w.f(10, 0.0);
+    w.f(20, 0.0);
+    w.f(30, e.elevation);
+    let kind = if frame.spline { 4 } else { 2 };
+    w.pair(70, i32::from(pl.closed) | kind | if e.plinegen { 128 } else { 0 });
+    if frame.spline {
+        // Cubic B-spline.
+        w.pair(75, 6);
+    }
+    let props = Entity::new(EntityKind::Point(PointEnt { pos: Point2::ZERO })).with_props_of(e);
+    let vertex = |w: &mut W, v: &PolyVertex, flags: i32| {
+        entity_head(w, "VERTEX", &props, h);
+        w.pair(100, "AcDbVertex");
+        w.pair(100, "AcDb2dVertex");
+        w.f(10, v.pos.x);
+        w.f(20, v.pos.y);
+        w.f(30, 0.0);
+        if v.start_width != 0.0 || v.end_width != 0.0 {
+            w.f(40, v.start_width);
+            w.f(41, v.end_width);
+        }
+        if v.bulge != 0.0 {
+            w.f(42, v.bulge);
+        }
+        w.pair(70, flags);
+    };
+    if frame.spline {
+        // As AutoCAD: the first control point, the spline, the other control points.
+        frame.vertices.iter().take(1).for_each(|v| vertex(w, v, 16));
+        pl.vertices.iter().for_each(|v| vertex(w, v, 8));
+        frame.vertices.iter().skip(1).for_each(|v| vertex(w, v, 16));
+    } else {
+        // The vertices of the frame are, in order, among those of the curve.
+        let mut next = frame.vertices.iter().peekable();
+        for v in &pl.vertices {
+            let own = next.peek().is_some_and(|f| f.pos.approx_eq(v.pos, 1e-9));
+            if own {
+                next.next();
+            }
+            vertex(w, v, if own { 0 } else { 1 });
+        }
+    }
+    entity_head(w, "SEQEND", &props, h);
+}
+
 fn write_wipeout(w: &mut W, e: &Entity, h: &Hatch, owner: u64) {
     let Some(lp) = h.loops.first().filter(|l| l.vertices.len() >= 3) else { return };
     let mut pts: Vec<Point2> = lp.vertices.iter().map(|v| v.pos).collect();
@@ -1953,6 +2008,7 @@ mod tests {
                 PolyVertex::new(Point2::new(10.0, 10.0)),
             ],
             closed: true,
+            frame: None,
         }));
         d.add(Entity::new(Text::new(Point2::new(1.0, 2.0), 2.5, "Dimension Ø50 €°")));
         d.add(Entity::new(MText::new(Point2::new(5.0, 5.0), 3.0, "Line 1\\PLine 2")));

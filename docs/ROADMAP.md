@@ -230,14 +230,15 @@ and automation.
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
    DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines, overlapping arcs),
-   PEDIT (close, open, join, width, vertices, fit, spline, decurve, reverse), FIND
+   PEDIT (close, open, join, width, vertices, fit, spline, decurve, reverse; fitted and
+   splined polylines keep their frame, also in DXF and DWG as AutoCAD does, and decurve
+   brings it back), FIND
    (replace, without preview), SELECTSIMILAR, COPYBASE, PASTEORIG, BOUNDARY
    (polylines), HATCHEDIT (pattern, scale, angle, boundaries), SPLINEDIT (close, open,
    reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
    GROUPEDIT, PICKSTYLE (groups of model space objects, kept in DXF and DWG).
-   Missing: groups in layouts and in the clipboard, the frame of fitted and splined
-   polylines (decurve does not bring the original vertices back), opening closed splines rewritten by
+   Missing: groups in layouts and in the clipboard, opening closed splines rewritten by
    AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from

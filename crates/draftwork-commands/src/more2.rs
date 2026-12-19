@@ -72,7 +72,7 @@ pub fn join_kinds(kinds: &[EntityKind]) -> Option<EntityKind> {
     if !closed {
         vertices.push(PolyVertex::new(chain[chain.len() - 1].b));
     }
-    Some(EntityKind::Polyline(Polyline { vertices, closed }))
+    Some(EntityKind::Polyline(Polyline { vertices, closed, frame: None }))
 }
 
 #[derive(Default)]

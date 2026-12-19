@@ -532,7 +532,7 @@ impl Document {
                     .iter()
                     .map(|lp| {
                         let mut pts = polyline_points(
-                            &Polyline { vertices: lp.vertices.clone(), closed: true },
+                            &Polyline { vertices: lp.vertices.clone(), closed: true, frame: None },
                             tol,
                         );
                         if pts.len() > 1 && pts.first() == pts.last() {

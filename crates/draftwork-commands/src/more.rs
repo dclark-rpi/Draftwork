@@ -249,7 +249,7 @@ impl Command for HatchCmd {
         // Boundaries found so far, highlighted while picking.
         self.loops
             .iter()
-            .map(|l| ghost(Polyline { vertices: l.vertices.clone(), closed: true }).with_color(draftwork_core::Color::Aci(4)))
+            .map(|l| ghost(Polyline { vertices: l.vertices.clone(), closed: true, frame: None }).with_color(draftwork_core::Color::Aci(4)))
             .collect()
     }
 }
