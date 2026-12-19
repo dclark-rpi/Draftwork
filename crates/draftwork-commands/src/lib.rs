@@ -158,6 +158,7 @@ pub fn default_registry() -> Registry {
         cmd!("DELAY", [], "Pauses a script", crate::script::DelayCmd),
         cmd!("PROPERTIES", ["PR", "CH", "MO", "PROPS"], "Properties palette", RequestCmd(Request::Properties)),
         cmd!("OPTIONS", ["OP", "PREFERENCES"], "Options and interface settings", RequestCmd(Request::Options)),
+        cmd!("ABOUT", [], "Version, license and links of the program", RequestCmd(Request::About)),
         cmd!("OSNAP", ["OS", "DS", "DSETTINGS"], "Object snap settings", RequestCmd(Request::OsnapSettings)),
         // Files
         cmd!("NEW", ["QNEW"], "New drawing", RequestCmd(Request::New)),

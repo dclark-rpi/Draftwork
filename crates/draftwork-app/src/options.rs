@@ -400,7 +400,7 @@ fn page_body(app: &mut DraftworkApp, ui: &mut Ui, page: usize, c: &theme::Ui) {
                         None => format!("{} ({})", t!("System"), draftwork_i18n::Lang::system().name()),
                     };
                     ComboBox::from_id_salt("ui_language").selected_text(label(&s.language)).width(240.0).show_ui(ui, |ui| {
-                        for code in ["auto", "en", "it"] {
+                        for code in std::iter::once("auto").chain(draftwork_i18n::Lang::ALL.iter().map(|l| l.code())) {
                             ui.selectable_value(&mut s.language, code.to_string(), label(code));
                         }
                     });

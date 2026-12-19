@@ -1801,6 +1801,17 @@ str	UCS Z: turns the UCS about the Z axis	UCS Z: ruota l'UCS attorno all'asse Z
 str	UCS Object: aligns the UCS to an object	UCS Oggetto: allinea l'UCS a un oggetto
 str	UCS Previous: the UCS before the last change	UCS Precedente: l'UCS prima dell'ultima modifica
 str	UCSICON: shows or hides the UCS icon	UCSICON: mostra o nasconde l'icona UCS
+str	About Draftwork	Informazioni su Draftwork
+str	Version {}	Versione {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	Un CAD 2D veloce scritto interamente in Rust, con i comandi e il modo di lavorare di AutoCAD. Apre e salva DWG e DXF in modo nativo, senza programmi esterni e senza codice Autodesk.
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	Licenza: Apache 2.0 con la Commons Clause (libero da usare, non da vendere).
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD e DWG sono marchi di Autodesk, Inc. Draftwork non è affiliato ad Autodesk.
+str	Project page	Pagina del progetto
+str	Releases	Versioni pubblicate
+str	License	Licenza
+str	Third-party components	Componenti di terze parti
+str	Check for updates	Cerca aggiornamenti
+str	Version, license and links of the program	Versione, licenza e collegamenti del programma
 kw	World	Globale	G
 kw	Z	Z	Z
 kw	3point	3punti	3

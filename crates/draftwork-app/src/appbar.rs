@@ -142,6 +142,10 @@ fn file_menu(app: &mut DraftworkApp, resp: &egui::Response) {
             app.show_help = true;
             ui.close();
         }
+        if icons::menu_item(ui, "app", "About Draftwork", "").clicked() {
+            app.show_about = true;
+            ui.close();
+        }
         ui.separator();
         if icons::menu_item(ui, "exit", "Exit Draftwork", "").clicked() {
             app.run_command("QUIT");
@@ -220,7 +224,10 @@ fn right(app: &mut DraftworkApp, ui: &mut Ui, c: &theme::Ui) {
         window_buttons(ui, c);
         ui.add_space(6.0);
     }
-    ui.label(egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(11.5).color(c.app_bar_text.gamma_multiply(0.6)));
+    let version = egui::Label::new(egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(11.5).color(c.app_bar_text.gamma_multiply(0.6))).sense(egui::Sense::click());
+    if ui.add(version).on_hover_text(t!("About Draftwork")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        app.show_about = true;
+    }
     ui.add_space(6.0);
     crate::update::title_button(app, ui);
     if icon_button(ui, "help", &format!("{} (F1)", t!("Command list")), c) {

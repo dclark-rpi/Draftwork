@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/DXF-R12%E2%80%932018-1C70D0" alt="DXF R12 to 2018 (read)" />
   <img src="https://img.shields.io/badge/GPU-wgpu-5E4AE3" alt="GPU drawing with wgpu" />
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20(planned)-555" alt="Platforms" />
-  <img src="https://img.shields.io/badge/UI-English%20%C2%B7%20Italiano-2EA44F" alt="English and Italian" />
+  <img src="https://img.shields.io/badge/UI-13%20languages-2EA44F" alt="Interface in 13 languages" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0%20%2B%20Commons%20Clause-blue" alt="Apache-2.0 with Commons Clause" /></a>
 </p>
 
@@ -126,7 +126,10 @@ toolchain) is on the `PATH`; without it, it is built all the same.
   **Manage → Shortcut Keys**.
 - **F1** lists the commands; **F3** object snaps, **F8** ortho, **F10** polar, **F11** object
   tracking, **F12** dynamic input.
-- The language follows the system and can be changed in **Options → Display → Language**.
+- The interface is in English, Italian, German, Spanish, French, Portuguese, Polish, Russian,
+  Chinese (simplified), Japanese, Korean, Turkish and Hindi. The language follows the system
+  and can be changed in **Options → General → Language**. Command names stay in English (and
+  Italian) in every language.
 
 ## Project layout
 

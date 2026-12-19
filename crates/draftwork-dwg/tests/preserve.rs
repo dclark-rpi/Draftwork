@@ -215,3 +215,30 @@ fn dynamic_parameters() {
     assert!(d.set_parameter(id, 2, 0.0) && d.set_parameter(id, 1, 10.0));
     assert!(near(shape(&d), [(0.0, 0.0), (10.0, 0.0), (5.0, 2.0)]), "{:?}", shape(&d));
 }
+
+/// Unread entities of AutoCAD 2000 files: a box and a region in the model, a polygon mesh
+/// and a polyface mesh with their vertices, a box inside a block; and an insert with an
+/// attribute (AutoCAD 2000 inserts name only their first and last attribute).
+#[test]
+fn autocad_2000_keeps_what_is_not_read() {
+    let (d, p) = open(&sample("solids_2000.dwg"));
+    let unread = |p: &Preserved| p.entities.values().map(Vec::len).sum::<usize>();
+    let attributes = |d: &Document| -> Vec<String> {
+        d.entities()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Insert(i) => Some(i.attributes.iter().map(|a| a.text.value.clone())),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    };
+    assert_eq!(unread(&p), 5);
+    assert_eq!(attributes(&d), ["X1"]);
+    let (r, q) = open(&write_version(&d, Ver::R2000).unwrap());
+    assert_eq!(unread(&q), 5);
+    assert_eq!(root(&q), root(&p));
+    assert_eq!(attributes(&r), ["X1"]);
+    // And once more from what was written.
+    let (_, again) = open(&write_version(&r, Ver::R2000).unwrap());
+    assert_eq!(unread(&again), 5);
+}

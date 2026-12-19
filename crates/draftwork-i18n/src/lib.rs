@@ -25,15 +25,37 @@ use std::sync::atomic::{AtomicU8, Ordering};
 pub enum Lang {
     En,
     It,
+    De,
+    Es,
+    Fr,
+    Pt,
+    Pl,
+    Ru,
+    Zh,
+    Ja,
+    Ko,
+    Tr,
+    Hi,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::En, Lang::It];
+    pub const ALL: [Lang; 13] = [Lang::En, Lang::It, Lang::De, Lang::Es, Lang::Fr, Lang::Pt, Lang::Pl, Lang::Ru, Lang::Zh, Lang::Ja, Lang::Ko, Lang::Tr, Lang::Hi];
 
     pub fn code(self) -> &'static str {
         match self {
             Lang::En => "en",
             Lang::It => "it",
+            Lang::De => "de",
+            Lang::Es => "es",
+            Lang::Fr => "fr",
+            Lang::Pt => "pt",
+            Lang::Pl => "pl",
+            Lang::Ru => "ru",
+            Lang::Zh => "zh",
+            Lang::Ja => "ja",
+            Lang::Ko => "ko",
+            Lang::Tr => "tr",
+            Lang::Hi => "hi",
         }
     }
 
@@ -42,20 +64,47 @@ impl Lang {
         match self {
             Lang::En => "English",
             Lang::It => "Italiano",
+            Lang::De => "Deutsch",
+            Lang::Es => "Español",
+            Lang::Fr => "Français",
+            Lang::Pt => "Português",
+            Lang::Pl => "Polski",
+            Lang::Ru => "Русский",
+            Lang::Zh => "中文 (简体)",
+            Lang::Ja => "日本語",
+            Lang::Ko => "한국어",
+            Lang::Tr => "Türkçe",
+            Lang::Hi => "हिन्दी",
         }
     }
 
     pub fn from_code(s: &str) -> Option<Lang> {
-        match s.trim().to_lowercase().get(..2)? {
-            "en" => Some(Lang::En),
-            "it" => Some(Lang::It),
-            _ => None,
-        }
+        let s = s.trim().to_lowercase();
+        Lang::ALL.into_iter().find(|l| s.get(..2) == Some(l.code()))
     }
 
     /// Language of the operating system (English when unknown).
     pub fn system() -> Lang {
         sys_locale::get_locale().and_then(|l| Lang::from_code(&l)).unwrap_or(Lang::En)
+    }
+
+    /// The translation table, embedded in the program (none for English).
+    fn source(self) -> Option<&'static str> {
+        Some(match self {
+            Lang::En => return None,
+            Lang::It => include_str!("../locales/it.tsv"),
+            Lang::De => include_str!("../locales/de.tsv"),
+            Lang::Es => include_str!("../locales/es.tsv"),
+            Lang::Fr => include_str!("../locales/fr.tsv"),
+            Lang::Pt => include_str!("../locales/pt.tsv"),
+            Lang::Pl => include_str!("../locales/pl.tsv"),
+            Lang::Ru => include_str!("../locales/ru.tsv"),
+            Lang::Zh => include_str!("../locales/zh.tsv"),
+            Lang::Ja => include_str!("../locales/ja.tsv"),
+            Lang::Ko => include_str!("../locales/ko.tsv"),
+            Lang::Tr => include_str!("../locales/tr.tsv"),
+            Lang::Hi => include_str!("../locales/hi.tsv"),
+        })
     }
 }
 
@@ -66,10 +115,7 @@ pub fn set_lang(l: Lang) {
 }
 
 pub fn lang() -> Lang {
-    match LANG.load(Ordering::Relaxed) {
-        1 => Lang::It,
-        _ => Lang::En,
-    }
+    Lang::ALL.get(LANG.load(Ordering::Relaxed) as usize).copied().unwrap_or(Lang::En)
 }
 
 /// Parsed translation tables of one language.
@@ -111,16 +157,25 @@ fn parse(src: &'static str) -> Table {
     t
 }
 
+/// The table of a language, read the first time it is needed.
+fn table_of(l: Lang) -> Option<&'static Table> {
+    static T: [OnceLock<Table>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
+    let src = l.source()?;
+    Some(T[l as usize].get_or_init(|| parse(src)))
+}
+
+#[cfg(test)]
 fn italian() -> &'static Table {
-    static T: OnceLock<Table> = OnceLock::new();
-    T.get_or_init(|| parse(include_str!("../locales/it.tsv")))
+    table_of(Lang::It).expect("Italian table")
 }
 
 fn table() -> Option<&'static Table> {
-    match lang() {
-        Lang::En => None,
-        Lang::It => Some(italian()),
-    }
+    table_of(lang())
+}
+
+/// The tables of every language.
+fn all_tables() -> impl Iterator<Item = &'static Table> {
+    Lang::ALL.into_iter().filter_map(table_of)
 }
 
 /// Translates an English string (returned unchanged when no translation exists).
@@ -154,14 +209,15 @@ pub fn keyword(en_label: &str) -> Option<(&'static str, &'static str)> {
     table().and_then(|t| t.keywords.get(en_label).copied())
 }
 
-/// Translated keyword in any supported language (used to accept both languages).
+/// Translated keyword of the current language, or of the first one that has it (used
+/// to accept the translated options in any language).
 pub fn keyword_any(en_label: &str) -> Option<(&'static str, &'static str)> {
-    italian().keywords.get(en_label).copied()
+    keyword(en_label).or_else(|| all_tables().find_map(|t| t.keywords.get(en_label).copied()))
 }
 
 /// Local command names and aliases of every language (always accepted when typed).
 pub fn command_names() -> Vec<(&'static str, &'static str, Vec<&'static str>)> {
-    italian().commands.clone()
+    all_tables().flat_map(|t| t.commands.iter().cloned()).collect()
 }
 
 /// Localized name of a command for display (the global name in English).
@@ -176,20 +232,20 @@ pub fn command_display(name: &'static str) -> &'static str {
 /// (e.g. `ALL` / `TUTTO`), case insensitive.
 pub fn is_word(en: &str, typed: &str) -> bool {
     let t = typed.trim().trim_start_matches('_');
-    t.eq_ignore_ascii_case(en) || italian().words.iter().any(|(e, l)| e.eq_ignore_ascii_case(en) && l.eq_ignore_ascii_case(t))
+    t.eq_ignore_ascii_case(en) || all_tables().flat_map(|x| x.words.iter()).any(|(e, l)| e.eq_ignore_ascii_case(en) && l.to_lowercase() == t.to_lowercase())
 }
 
 /// Global name of a translated command name (e.g. the Italian name of LINE -> `LINE`); the input otherwise.
 pub fn global_command(typed: &str) -> String {
     let u = typed.trim().to_uppercase();
-    italian().commands.iter().find(|c| c.1 == u).map(|c| c.0.to_string()).unwrap_or(u)
+    all_tables().flat_map(|t| t.commands.iter()).find(|c| c.1 == u).map(|c| c.0.to_string()).unwrap_or(u)
 }
 
 /// Decimal separator used in measurements shown to the user.
 pub fn decimal_separator() -> char {
     match lang() {
-        Lang::It => ',',
-        Lang::En => '.',
+        Lang::It | Lang::De | Lang::Es | Lang::Fr | Lang::Pt | Lang::Pl | Lang::Ru | Lang::Tr => ',',
+        Lang::En | Lang::Zh | Lang::Ja | Lang::Ko | Lang::Hi => '.',
     }
 }
 
@@ -277,12 +333,37 @@ mod tests {
 
     #[test]
     fn no_duplicate_strings() {
-        let src = include_str!("../locales/it.tsv");
-        let mut seen = std::collections::HashSet::new();
-        for l in src.lines().filter(|l| l.starts_with("str\t")) {
-            let key = l.split('\t').nth(1).unwrap();
-            assert!(seen.insert(key), "duplicate translation of {key:?}");
+        for l in Lang::ALL {
+            let Some(src) = l.source() else { continue };
+            let mut seen = std::collections::HashSet::new();
+            for line in src.lines().filter(|x| x.starts_with("str\t")) {
+                let key = line.split('\t').nth(1).unwrap();
+                assert!(seen.insert(key), "{}: duplicate translation of {key:?}", l.code());
+            }
         }
+    }
+
+    /// The other languages translate every string the Italian table has, and nothing
+    /// else, with the same placeholders.
+    #[test]
+    fn every_language_is_complete() {
+        let it = italian();
+        let mut problems = vec![];
+        for l in Lang::ALL.into_iter().filter(|l| !matches!(l, Lang::En | Lang::It)) {
+            let t = table_of(l).unwrap();
+            for en in it.strings.keys() {
+                match t.strings.get(en) {
+                    None => problems.push(format!("{}: missing {en:?}", l.code())),
+                    Some(tr) if tr.matches("{}").count() != en.matches("{}").count() => problems.push(format!("{}: placeholders of {en:?}", l.code())),
+                    Some(tr) if tr.trim().is_empty() => problems.push(format!("{}: empty {en:?}", l.code())),
+                    _ => {}
+                }
+            }
+            for en in t.strings.keys().filter(|k| !it.strings.contains_key(*k)) {
+                problems.push(format!("{}: not in Italian {en:?}", l.code()));
+            }
+        }
+        assert!(problems.len() < 1, "{} problems:\n{}", problems.len(), problems.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
     }
 
     #[test]

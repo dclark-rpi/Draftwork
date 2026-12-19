@@ -54,6 +54,8 @@ pub struct DraftworkApp {
     pub show_text_window: bool,
     pub show_help: bool,
     pub show_options: bool,
+    /// The About window.
+    pub show_about: bool,
     pub show_dimstyle: bool,
     /// The Point Style window (DDPTYPE).
     pub show_point_style: bool,
@@ -93,6 +95,8 @@ pub struct DraftworkApp {
     pub model_cache: RenderCache,
     /// TrueType fonts of the text styles already looked for.
     pub fonts_tried: std::collections::HashSet<String>,
+    /// The language the interface fonts were chosen for.
+    pub fonts_lang: draftwork_i18n::Lang,
     pub active_tab: usize,
     pub untitled_counter: usize,
     pub autosaved_rev: u64,
@@ -217,6 +221,7 @@ impl DraftworkApp {
             show_text_window: false,
             show_help: false,
             show_options: false,
+            show_about: false,
             show_dimstyle: false,
             show_point_style: false,
             show_units: false,
@@ -240,6 +245,7 @@ impl DraftworkApp {
             model_view: View::default(),
             model_cache: RenderCache::default(),
             fonts_tried: Default::default(),
+            fonts_lang: draftwork_i18n::lang(),
             active_tab: 0,
             untitled_counter: 1,
             autosaved_rev: 0,
@@ -578,6 +584,7 @@ impl DraftworkApp {
                 Request::Properties => self.settings.show_properties = !self.settings.show_properties,
                 Request::OsnapSettings => self.show_osnap = true,
                 Request::Options => self.show_options = true,
+                Request::About => self.show_about = true,
                 Request::DimStyleManager => self.show_dimstyle = true,
                 Request::WriteBlock { ids, base } => crate::blockdlg::write_block(self, &ids, base),
                 Request::BlocksPalette => self.settings.show_blocks = !self.settings.show_blocks,
@@ -924,6 +931,12 @@ impl eframe::App for DraftworkApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.settings.apply_language();
+        if self.fonts_lang != draftwork_i18n::lang() {
+            // Another script first; the fonts of the drawing are loaded again.
+            self.fonts_lang = draftwork_i18n::lang();
+            crate::theme::install_fonts(&ctx);
+            self.fonts_tried.clear();
+        }
         crate::theme::load_document_fonts(&ctx, &self.doc, &mut self.fonts_tried);
         self.poll_job();
         // "Window<" of the plot dialog cancelled: show the dialog again.

@@ -113,6 +113,23 @@ pub fn cad_family() -> FontFamily {
     FontFamily::Name("cad".into())
 }
 
+/// System fonts for the scripts IBM Plex Sans does not have (Chinese, Japanese, Korean,
+/// Devanagari): Windows names first, then those of the usual Linux packages.
+const SCRIPT_FONTS: [(&str, &[&str]); 4] = [
+    ("zh", &["msyh.ttc", "simsun.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"]),
+    ("ja", &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"]),
+    ("ko", &["malgun.ttf", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"]),
+    ("hi", &["Nirmala.ttf", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"]),
+];
+
+/// A font file: by name in the Windows font folder, or by absolute path.
+fn read_font(name: &str) -> Option<Vec<u8>> {
+    if name.starts_with('/') {
+        return std::fs::read(name).ok();
+    }
+    load_system_font(&[name])
+}
+
 pub(crate) fn load_system_font(names: &[&str]) -> Option<Vec<u8>> {
     let dir = std::env::var("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")).ok()?;
     names.iter().find_map(|n| std::fs::read(dir.join(n)).ok())
@@ -136,6 +153,28 @@ pub fn install_fonts(ctx: &egui::Context) {
         data.tweak.coords = egui::epaint::text::VariationCoords::new([(b"wght", weight)]);
         fonts.font_data.insert(name.into(), Arc::new(data));
         fonts.families.insert(family, std::iter::once(name.to_string()).chain(fallbacks.iter().cloned()).collect());
+    }
+    // The scripts of the other languages, after IBM Plex Sans: the language in use first
+    // (Chinese and Japanese draw the same characters differently).
+    let current = draftwork_i18n::lang().code();
+    let mut scripts: Vec<&(&str, &[&str])> = SCRIPT_FONTS.iter().collect();
+    scripts.sort_by_key(|(code, _)| *code != current);
+    for (code, files) in scripts {
+        let Some((file, data)) = files.iter().find_map(|f| read_font(f).map(|d| (*f, d))) else { continue };
+        let name = format!("script-{code}");
+        let mut data = FontData::from_owned(data);
+        if file.starts_with("YuGoth") {
+            // Yu Gothic sits too high next to IBM Plex Sans: bring it down to the same baseline.
+            data.tweak.y_offset_factor = 0.3;
+        }
+        fonts.font_data.insert(name.clone(), Arc::new(data));
+        for family in [FontFamily::Proportional, semibold(), FontFamily::Monospace] {
+            if let Some(list) = fonts.families.get_mut(&family) {
+                // Before egui's last resort fonts (icons and emoji).
+                let at = list.iter().position(|n| n == "egui-icons").unwrap_or(list.len());
+                list.insert(at, name.clone());
+            }
+        }
     }
     let mut cad = vec![];
     if let Some(data) = load_system_font(&["arial.ttf"]) {

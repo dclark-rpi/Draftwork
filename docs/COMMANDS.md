@@ -93,6 +93,7 @@ The Italian names are listed in `crates/draftwork-i18n/locales/it.tsv`.
 | PROPERTIES | PR, Ctrl+1 | |
 | OSNAP | OS | |
 | OPTIONS | OP | theme, interface, language, crosshairs, DWG |
+| ABOUT | | version, license, links, update check |
 | NEW / OPEN / QSAVE / SAVEAS / QUIT | Ctrl+N/O/S | |
 | U, UNDO / REDO | Ctrl+Z / Ctrl+Y | |
 

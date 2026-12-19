@@ -1002,31 +1002,23 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
 }
 
 // ---------------------------------------------------------------- application icon
-//
-// The same geometry is used for the vector version (UI) and the raster version
-// (window/taskbar icon): a blue rounded tile with a white circle, a yellow
-// diagonal "drafting line" and a crosshair, in unit coordinates 0..1.
 
-const ICON_BG: Color32 = rgb(crate::appicon::BG);
-const ICON_BG_DARK: Color32 = rgb(crate::appicon::BG_DARK);
-const ICON_LINE: Color32 = rgb(crate::appicon::LINE);
-
-const fn rgb(c: [u8; 3]) -> Color32 {
-    Color32::from_rgb(c[0], c[1], c[2])
-}
-
-/// Vector application icon.
+/// Application icon (title bar): the pixels of `appicon`, made once into a texture for
+/// each size.
 pub fn paint_app_icon(painter: &Painter, rect: Rect) {
     let s = rect.width().min(rect.height());
     let r = Rect::from_center_size(rect.center(), vec2(s, s));
-    let at = |x: f32, y: f32| pos2(r.left() + x * s, r.top() + y * s);
-    painter.rect_filled(r, s * 0.2, ICON_BG_DARK);
-    painter.rect_filled(r.shrink(s * 0.06), s * 0.16, ICON_BG);
-    painter.circle_stroke(at(0.5, 0.5), s * 0.26, Stroke::new(s * 0.07, Color32::WHITE));
-    painter.line_segment([at(0.5, 0.2), at(0.5, 0.8)], Stroke::new(s * 0.035, Color32::WHITE));
-    painter.line_segment([at(0.2, 0.5), at(0.8, 0.5)], Stroke::new(s * 0.035, Color32::WHITE));
-    painter.line_segment([at(0.2, 0.8), at(0.8, 0.2)], Stroke::new(s * 0.08, ICON_LINE));
-    painter.circle_filled(at(0.8, 0.2), s * 0.07, ICON_LINE);
+    let ctx = painter.ctx();
+    // Drawn at the size it has on the screen: scaled down, the letters would blur.
+    let n = ((s * ctx.pixels_per_point()).round() as usize).clamp(16, 256);
+    let id = egui::Id::NULL.with(("draftwork-app-icon", n));
+    let tex = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
+        let image = egui::ColorImage::from_rgba_unmultiplied([n, n], &crate::appicon::rgba(n));
+        let t = ctx.load_texture("draftwork-app-icon", image, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+        t
+    });
+    painter.image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
 }
 
 /// Raster application icon (64×64 RGBA).

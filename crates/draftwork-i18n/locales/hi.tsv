@@ -1,0 +1,1588 @@
+# Hindi translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	{} ऑब्जेक्ट लॉक की गई लेयर पर हैं।
+str	Command:	कमांड:
+str	Command: {}	कमांड: {}
+str	Undo: {}	पूर्ववत करें: {}
+str	Nothing to undo.	पूर्ववत करने के लिए कुछ नहीं है।
+str	Redo: {}	फिर से करें: {}
+str	Nothing to redo.	फिर से करने के लिए कुछ नहीं है।
+str	Unknown command "{}". Press F1 for help.	अज्ञात कमांड "{}"। सहायता के लिए F1 दबाएँ।
+str	No objects found.	कोई ऑब्जेक्ट नहीं मिला।
+str	*Cancel*	*रद्द करें*
+str	Invalid point.	अमान्य बिंदु।
+str	Invalid point or option.	अमान्य बिंदु या विकल्प।
+str	Requires a numeric value or a point.	एक संख्यात्मक मान या बिंदु आवश्यक है।
+str	Requires a valid angle.	एक मान्य कोण आवश्यक है।
+str	{} found	{} मिले
+str	1 found	1 मिला
+str	Invalid option. Specify objects or ALL.	अमान्य विकल्प। ऑब्जेक्ट या ALL निर्दिष्ट करें।
+str	Select an object.	एक ऑब्जेक्ट चुनें।
+str	Invalid option.	अमान्य विकल्प।
+str	Creates straight line segments	सीधी रेखा खंड बनाता है
+str	Creates a 2D polyline	2D पॉलीलाइन बनाता है
+str	Creates a circle	वृत्त बनाता है
+str	Creates an arc	चाप बनाता है
+str	Creates a rectangular polyline	आयताकार पॉलीलाइन बनाता है
+str	Creates a regular polygon	सम बहुभुज बनाता है
+str	Creates an ellipse	दीर्घवृत्त बनाता है
+str	Creates point objects	बिंदु ऑब्जेक्ट बनाता है
+str	Creates single-line text	एक-पंक्ति टेक्स्ट बनाता है
+str	Creates multiline text	बहु-पंक्ति टेक्स्ट बनाता है
+str	Creates an infinite construction line	अनंत निर्माण रेखा बनाता है
+str	Creates a ray	किरण बनाता है
+str	Horizontal or vertical linear dimension	क्षैतिज या ऊर्ध्वाधर रैखिक आयाम
+str	Aligned dimension	संरेखित आयाम
+str	Radius dimension of an arc or circle	चाप या वृत्त का त्रिज्या आयाम
+str	Diameter dimension of an arc or circle	चाप या वृत्त का व्यास आयाम
+str	Angular dimension	कोणीय आयाम
+str	Continued dimension from the previous one	पिछले आयाम से जारी आयाम
+str	Baseline dimensions	बेसलाइन आयाम
+str	Dimension style manager	आयाम शैली प्रबंधक
+str	Erases objects	ऑब्जेक्ट मिटाता है
+str	Moves objects	ऑब्जेक्ट खिसकाता है
+str	Copies objects	ऑब्जेक्ट कॉपी करता है
+str	Rotates objects around a base point	आधार बिंदु के चारों ओर ऑब्जेक्ट घुमाता है
+str	Scales objects	ऑब्जेक्ट का स्केल बदलता है
+str	Creates a mirrored copy	दर्पण प्रति बनाता है
+str	Creates parallel lines and concentric circles	समानांतर रेखाएँ और संकेंद्री वृत्त बनाता है
+str	Trims objects at the edges of other objects	अन्य ऑब्जेक्ट के किनारों पर ऑब्जेक्ट ट्रिम करता है
+str	Extends objects to the edges of other objects	अन्य ऑब्जेक्ट के किनारों तक ऑब्जेक्ट बढ़ाता है
+str	Rounds the corner between two lines	दो रेखाओं के बीच का कोना गोल करता है
+str	Breaks a compound object into its parts	संयुक्त ऑब्जेक्ट को उसके भागों में तोड़ता है
+str	Bevels the corner between two lines	दो रेखाओं के बीच का कोना काटता है
+str	Breaks an object between two points	दो बिंदुओं के बीच ऑब्जेक्ट तोड़ता है
+str	Breaks an object at a point	एक बिंदु पर ऑब्जेक्ट तोड़ता है
+str	Rectangular array of objects	ऑब्जेक्ट की आयताकार सरणी
+str	Polar array of objects	ऑब्जेक्ट की ध्रुवीय सरणी
+str	Stretches the objects crossed by a crossing window	क्रॉसिंग विंडो से कटे ऑब्जेक्ट खींचता है
+str	Copies properties from one object to others	एक ऑब्जेक्ट के गुण दूसरों पर कॉपी करता है
+str	Hatches closed boundaries	बंद सीमाओं में हैच भरता है
+str	Rectangle from the center point	केंद्र बिंदु से आयत
+str	Turns off the layer of the selected object	चुने गए ऑब्जेक्ट की लेयर बंद करता है
+str	Freezes the layer of the selected object	चुने गए ऑब्जेक्ट की लेयर फ्रीज़ करता है
+str	Locks the layer of the selected object	चुने गए ऑब्जेक्ट की लेयर लॉक करता है
+str	Unlocks the layer of the selected object	चुने गए ऑब्जेक्ट की लेयर अनलॉक करता है
+str	Makes the layer of the selected object current	चुने गए ऑब्जेक्ट की लेयर को वर्तमान बनाता है
+str	Turns on all layers	सभी लेयर चालू करता है
+str	Thaws all layers	सभी लेयर अनफ्रीज़ करता है
+str	Zooms the view in or out	दृश्य को ज़ूम इन या आउट करता है
+str	Measures distance and angle between two points	दो बिंदुओं के बीच दूरी और कोण मापता है
+str	Displays the coordinates of a point	किसी बिंदु के निर्देशांक दिखाता है
+str	Lists object properties	ऑब्जेक्ट के गुण सूचीबद्ध करता है
+str	Global linetype scale factor	वैश्विक लाइनटाइप स्केल गुणक
+str	Regenerates the drawing	ड्रॉइंग फिर से बनाता है
+str	Layer properties manager	लेयर गुण प्रबंधक
+str	Properties palette	गुण पैलेट
+str	Options and interface settings	विकल्प और इंटरफ़ेस सेटिंग्स
+str	Object snap settings	ऑब्जेक्ट स्नैप सेटिंग्स
+str	New drawing	नई ड्रॉइंग
+str	Opens a drawing	ड्रॉइंग खोलता है
+str	Saves the drawing	ड्रॉइंग सहेजता है
+str	Saves the drawing under a new name	ड्रॉइंग को नए नाम से सहेजता है
+str	Closes the drawing	ड्रॉइंग बंद करता है
+str	Creates a block definition from objects	ऑब्जेक्ट से ब्लॉक परिभाषा बनाता है
+str	Inserts a block (dialog with previews)	ब्लॉक डालता है (पूर्वावलोकन वाला डायलॉग)
+str	Inserts a block from the command line	कमांड लाइन से ब्लॉक डालता है
+str	Writes objects or a block to a DXF file	ऑब्जेक्ट या ब्लॉक को DXF फ़ाइल में लिखता है
+str	Removes unused blocks and layers	अप्रयुक्त ब्लॉक और लेयर हटाता है
+str	Joins contiguous lines, arcs and polylines	जुड़ी हुई रेखाएँ, चाप और पॉलीलाइन मिलाता है
+str	Changes the length of lines and arcs	रेखाओं और चापों की लंबाई बदलता है
+str	Aligns objects to destination points	ऑब्जेक्ट को लक्ष्य बिंदुओं पर संरेखित करता है
+str	Array of objects along a path	पथ के साथ ऑब्जेक्ट की सरणी
+str	Copies the selection to the clipboard (Ctrl+C)	चयन को क्लिपबोर्ड पर कॉपी करता है (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	चयन को क्लिपबोर्ड पर काटता है (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	क्लिपबोर्ड से चिपकाता है (Ctrl+V)
+str	Plots the drawing to PDF	ड्रॉइंग को PDF में प्लॉट करता है
+str	Exits the application	एप्लिकेशन से बाहर निकलता है
+str	Specify next point	अगला बिंदु निर्दिष्ट करें
+str	Specify first point	पहला बिंदु निर्दिष्ट करें
+str	All segments have already been undone.	सभी खंड पहले ही पूर्ववत किए जा चुके हैं।
+str	Specify endpoint of arc	चाप का अंत बिंदु निर्दिष्ट करें
+str	Specify start point	प्रारंभ बिंदु निर्दिष्ट करें
+str	Current line width is {}	वर्तमान रेखा चौड़ाई {} है
+str	Specify width	चौड़ाई निर्दिष्ट करें
+str	Specify center point for circle	वृत्त का केंद्र बिंदु निर्दिष्ट करें
+str	Specify radius of circle	वृत्त की त्रिज्या निर्दिष्ट करें
+str	Specify first point on circle	वृत्त पर पहला बिंदु निर्दिष्ट करें
+str	Specify first end point of circle's diameter	वृत्त के व्यास का पहला अंत बिंदु निर्दिष्ट करें
+str	Specify diameter of circle	वृत्त का व्यास निर्दिष्ट करें
+str	Value must be positive and nonzero.	मान धनात्मक और शून्य से भिन्न होना चाहिए।
+str	Specify second end point of circle's diameter	वृत्त के व्यास का दूसरा अंत बिंदु निर्दिष्ट करें
+str	Specify second point on circle	वृत्त पर दूसरा बिंदु निर्दिष्ट करें
+str	Specify third point on circle	वृत्त पर तीसरा बिंदु निर्दिष्ट करें
+str	The points are collinear: cannot create the circle.	बिंदु संरेख हैं: वृत्त नहीं बनाया जा सकता।
+str	Specify start point of arc	चाप का प्रारंभ बिंदु निर्दिष्ट करें
+str	Specify second point of arc	चाप का दूसरा बिंदु निर्दिष्ट करें
+str	Specify center point of arc	चाप का केंद्र बिंदु निर्दिष्ट करें
+str	The points are collinear: cannot create the arc.	बिंदु संरेख हैं: चाप नहीं बनाया जा सकता।
+str	Specify point	बिंदु निर्दिष्ट करें
+str	Specify center point	केंद्र बिंदु निर्दिष्ट करें
+str	Specify first corner point	पहला कोना बिंदु निर्दिष्ट करें
+str	Specify other corner point	दूसरा कोना बिंदु निर्दिष्ट करें
+str	Specify length for rectangles	आयतों की लंबाई निर्दिष्ट करें
+str	Specify width for rectangles	आयतों की चौड़ाई निर्दिष्ट करें
+str	Enter number of sides	भुजाओं की संख्या दर्ज करें
+str	Requires an integer between 3 and 1024.	3 और 1024 के बीच एक पूर्णांक आवश्यक है।
+str	Specify center of polygon	बहुभुज का केंद्र निर्दिष्ट करें
+str	Enter an option	एक विकल्प दर्ज करें
+str	Specify axis endpoint of ellipse	दीर्घवृत्त का अक्ष अंत बिंदु निर्दिष्ट करें
+str	Specify center of ellipse	दीर्घवृत्त का केंद्र निर्दिष्ट करें
+str	Specify endpoint of axis	अक्ष का अंत बिंदु निर्दिष्ट करें
+str	Specify other endpoint of axis	अक्ष का दूसरा अंत बिंदु निर्दिष्ट करें
+str	Specify distance to other axis	दूसरे अक्ष तक की दूरी निर्दिष्ट करें
+str	Current point modes: PDMODE={} PDSIZE={}	वर्तमान बिंदु मोड: PDMODE={} PDSIZE={}
+str	Specify a point	एक बिंदु निर्दिष्ट करें
+str	Current text style: "{}"  Text height: {}	वर्तमान टेक्स्ट शैली: "{}"  टेक्स्ट ऊँचाई: {}
+str	Specify start point of text	टेक्स्ट का प्रारंभ बिंदु निर्दिष्ट करें
+str	Specify height	ऊँचाई निर्दिष्ट करें
+str	Specify rotation angle of text	टेक्स्ट का घुमाव कोण निर्दिष्ट करें
+str	Enter text	टेक्स्ट दर्ज करें
+str	Text height: {}	टेक्स्ट ऊँचाई: {}
+str	Specify first corner	पहला कोना निर्दिष्ट करें
+str	Specify opposite corner	विपरीत कोना निर्दिष्ट करें
+str	Enter text (\P for a new line)	टेक्स्ट दर्ज करें (नई पंक्ति के लिए \P)
+str	Specify through point	से गुजरने वाला बिंदु निर्दिष्ट करें
+str	Select objects	ऑब्जेक्ट चुनें
+str	No objects selected.	कोई ऑब्जेक्ट नहीं चुना गया।
+str	Specify base point	आधार बिंदु निर्दिष्ट करें
+str	Displacement	विस्थापन
+str	use first point as displacement	पहले बिंदु को विस्थापन के रूप में उपयोग करें
+str	Exit	बाहर निकलें
+str	Specify second point	दूसरा बिंदु निर्दिष्ट करें
+str	Specify displacement	विस्थापन निर्दिष्ट करें
+str	Specify rotation angle	घुमाव कोण निर्दिष्ट करें
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	UCS में वर्तमान धनात्मक कोण: ANGDIR=वामावर्त ANGBASE=0
+str	Rotating a copy of the selected objects.	चुने गए ऑब्जेक्ट की एक प्रति घुमाई जा रही है।
+str	Rotating the selected objects.	चुने गए ऑब्जेक्ट घुमाए जा रहे हैं।
+str	Specify scale factor	स्केल गुणक निर्दिष्ट करें
+str	Specify first point of mirror line	दर्पण रेखा का पहला बिंदु निर्दिष्ट करें
+str	Specify second point of mirror line	दर्पण रेखा का दूसरा बिंदु निर्दिष्ट करें
+str	Erase source objects?	स्रोत ऑब्जेक्ट मिटाएँ?
+str	1 {} object cannot be exploded.	1 {} ऑब्जेक्ट को तोड़ा नहीं जा सकता।
+str	{} objects exploded.	{} ऑब्जेक्ट तोड़े गए।
+str	object does not exist	ऑब्जेक्ट मौजूद नहीं है
+str	Cannot trim a {} object.	{} ऑब्जेक्ट को ट्रिम नहीं किया जा सकता।
+str	The closed boundary must be intersected in at least two points.	बंद सीमा को कम से कम दो बिंदुओं पर काटा जाना चाहिए।
+str	No boundary found in the extension direction.	विस्तार की दिशा में कोई सीमा नहीं मिली।
+str	Extending arc segments is not supported yet.	चाप खंडों का विस्तार अभी समर्थित नहीं है।
+str	Cannot extend a {} object.	{} ऑब्जेक्ट को बढ़ाया नहीं जा सकता।
+str	Cannot break a {} object.	{} ऑब्जेक्ट को तोड़ा नहीं जा सकता।
+str	A closed object cannot be broken at a single point.	बंद ऑब्जेक्ट को एक ही बिंदु पर तोड़ा नहीं जा सकता।
+str	The lines are parallel.	रेखाएँ समानांतर हैं।
+str	Select the line away from the intersection.	प्रतिच्छेदन से दूर रेखा चुनें।
+str	Chamfer distance too large.	चैम्फर दूरी बहुत बड़ी है।
+str	Select object to offset	ऑफ़सेट करने के लिए ऑब्जेक्ट चुनें
+str	Specify point on side to offset	ऑफ़सेट की ओर एक बिंदु निर्दिष्ट करें
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	वर्तमान सेटिंग्स: स्रोत मिटाएँ=नहीं  लेयर=स्रोत  OFFSETGAPTYPE=0
+str	Through	से होकर
+str	Specify a numeric distance.	एक संख्यात्मक दूरी निर्दिष्ट करें।
+str	Cannot offset this object.	इस ऑब्जेक्ट को ऑफ़सेट नहीं किया जा सकता।
+str	Cannot offset with this distance.	इस दूरी से ऑफ़सेट नहीं किया जा सकता।
+str	Select object to extend	बढ़ाने के लिए ऑब्जेक्ट चुनें
+str	Select object to trim	ट्रिम करने के लिए ऑब्जेक्ट चुनें
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	वर्तमान सेटिंग्स: प्रक्षेपण=UCS, किनारा=कोई नहीं, मोड=त्वरित
+str	Specify next fence point	अगला फ़ेंस बिंदु निर्दिष्ट करें
+str	{} objects extended.	{} ऑब्जेक्ट बढ़ाए गए।
+str	{} objects trimmed.	{} ऑब्जेक्ट ट्रिम किए गए।
+str	The object is on a locked layer.	ऑब्जेक्ट लॉक की गई लेयर पर है।
+str	No boundary in the extension direction.	विस्तार की दिशा में कोई सीमा नहीं है।
+str	Cannot trim the object.	ऑब्जेक्ट ट्रिम नहीं किया जा सकता।
+str	Specify first fence point	पहला फ़ेंस बिंदु निर्दिष्ट करें
+str	To undo, use U after the command.	पूर्ववत करने के लिए, कमांड के बाद U का उपयोग करें।
+str	Cannot fillet collinear lines.	संरेख रेखाओं को फ़िलेट नहीं किया जा सकता।
+str	Radius too large.	त्रिज्या बहुत बड़ी है।
+str	Select first object (radius = {})	पहला ऑब्जेक्ट चुनें (त्रिज्या = {})
+str	Current settings: Mode = TRIM, Radius = {}	वर्तमान सेटिंग्स: मोड = ट्रिम, त्रिज्या = {}
+str	Value must be positive.	मान धनात्मक होना चाहिए।
+str	{} lines filleted.	{} रेखाएँ फ़िलेट की गईं।
+str	The selected object is not a polyline.	चुना गया ऑब्जेक्ट पॉलीलाइन नहीं है।
+str	Select 2D polyline	2D पॉलीलाइन चुनें
+str	Specify fillet radius	फ़िलेट त्रिज्या निर्दिष्ट करें
+str	FILLET supports lines and polylines.	FILLET रेखाओं और पॉलीलाइनों का समर्थन करता है।
+str	Select second object	दूसरा ऑब्जेक्ट चुनें
+str	Select two adjacent straight segments of the polyline.	पॉलीलाइन के दो आसन्न सीधे खंड चुनें।
+str	Select two different objects.	दो अलग-अलग ऑब्जेक्ट चुनें।
+str	FILLET currently supports lines only.	FILLET अभी केवल रेखाओं का समर्थन करता है।
+str	Pick internal point (pattern {}, scale {}, angle {}°)	आंतरिक बिंदु चुनें (पैटर्न {}, स्केल {}, कोण {}°)
+str	Select closed boundaries	बंद सीमाएँ चुनें
+str	No valid closed boundary.	कोई मान्य बंद सीमा नहीं।
+str	Selecting everything... Analyzing the boundary.	सब कुछ चुना जा रहा है... सीमा का विश्लेषण हो रहा है।
+str	Boundary found ({} islands).	सीमा मिली ({} द्वीप)।
+str	Pattern name ({})	पैटर्न का नाम ({})
+str	Pattern scale	पैटर्न स्केल
+str	Pattern angle	पैटर्न कोण
+str	Unknown pattern "{}".	अज्ञात पैटर्न "{}"।
+str	Select first line (dist1 = {}, dist2 = {})	पहली रेखा चुनें (दूरी1 = {}, दूरी2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(ट्रिम मोड) वर्तमान चैम्फर दूरी1 = {}, दूरी2 = {}
+str	{} lines chamfered.	{} रेखाओं पर चैम्फर किया गया।
+str	Specify first chamfer distance	पहली चैम्फर दूरी निर्दिष्ट करें
+str	Specify second chamfer distance	दूसरी चैम्फर दूरी निर्दिष्ट करें
+str	CHAMFER supports lines and polylines.	CHAMFER रेखाओं और पॉलीलाइनों का समर्थन करता है।
+str	Select second line	दूसरी रेखा चुनें
+str	Select two different lines.	दो अलग-अलग रेखाएँ चुनें।
+str	CHAMFER currently supports lines only.	CHAMFER अभी केवल रेखाओं का समर्थन करता है।
+str	Select object	ऑब्जेक्ट चुनें
+str	Specify break point	ब्रेक बिंदु निर्दिष्ट करें
+str	Specify second break point	दूसरा ब्रेक बिंदु निर्दिष्ट करें
+str	Specify first break point	पहला ब्रेक बिंदु निर्दिष्ट करें
+str	Specify center point of array	सरणी का केंद्र बिंदु निर्दिष्ट करें
+str	Enter the number of rows	पंक्तियों की संख्या दर्ज करें
+str	{} copies created.	{} प्रतियाँ बनाई गईं।
+str	Enter number of items	आइटम की संख्या दर्ज करें
+str	Enter the number of columns	स्तंभों की संख्या दर्ज करें
+str	Specify the distance between rows	पंक्तियों के बीच की दूरी निर्दिष्ट करें
+str	Specify the distance between columns	स्तंभों के बीच की दूरी निर्दिष्ट करें
+str	Select source object	स्रोत ऑब्जेक्ट चुनें
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	वर्तमान सक्रिय सेटिंग्स: रंग लेयर लाइनटाइप लाइनटाइप-स्केल लाइनवेट
+str	Select destination object(s)	लक्ष्य ऑब्जेक्ट चुनें
+str	Select objects to stretch by crossing-window or crossing-polygon...	क्रॉसिंग विंडो या क्रॉसिंग बहुभुज से खींचने के लिए ऑब्जेक्ट चुनें...
+str	STRETCH requires a crossing window selection (right to left).	STRETCH के लिए क्रॉसिंग विंडो चयन (दाएँ से बाएँ) आवश्यक है।
+str	All layers have been turned on.	सभी लेयर चालू कर दी गईं।
+str	All layers have been thawed.	सभी लेयर अनफ्रीज़ कर दी गईं।
+str	Select an object on the layer	लेयर पर एक ऑब्जेक्ट चुनें
+str	The current layer cannot be turned off.	वर्तमान लेयर बंद नहीं की जा सकती।
+str	Layer "{}" has been turned off.	लेयर "{}" बंद कर दी गई।
+str	The current layer cannot be frozen.	वर्तमान लेयर फ्रीज़ नहीं की जा सकती।
+str	Layer "{}" has been frozen.	लेयर "{}" फ्रीज़ कर दी गई।
+str	Layer "{}" has been locked.	लेयर "{}" लॉक कर दी गई।
+str	Layer "{}" has been unlocked.	लेयर "{}" अनलॉक कर दी गई।
+str	{} is now the current layer.	{} अब वर्तमान लेयर है।
+str	{} objects joined into 1.	{} ऑब्जेक्ट 1 में जोड़े गए।
+str	Cannot join: the objects must touch at their ends.	जोड़ा नहीं जा सकता: ऑब्जेक्ट के सिरे एक-दूसरे को छूने चाहिए।
+str	Select objects to join	जोड़ने के लिए ऑब्जेक्ट चुनें
+str	Select an object to change near its end	सिरे के पास बदलने के लिए एक ऑब्जेक्ट चुनें
+str	Enter delta length	लंबाई का अंतर दर्ज करें
+str	Enter percentage length	लंबाई का प्रतिशत दर्ज करें
+str	Specify total length	कुल लंबाई निर्दिष्ट करें
+str	Cannot lengthen the object (lines and arcs).	ऑब्जेक्ट की लंबाई नहीं बदली जा सकती (रेखाएँ और चाप)।
+str	Specify first source point	पहला स्रोत बिंदु निर्दिष्ट करें
+str	Specify first destination point	पहला लक्ष्य बिंदु निर्दिष्ट करें
+str	Specify second source point	दूसरा स्रोत बिंदु निर्दिष्ट करें
+str	Specify second destination point	दूसरा लक्ष्य बिंदु निर्दिष्ट करें
+str	continue	जारी रखें
+str	Scale objects based on alignment points?	संरेखण बिंदुओं के आधार पर ऑब्जेक्ट का स्केल बदलें?
+str	Select path curve	पथ वक्र चुनें
+str	Specify base point of objects	ऑब्जेक्ट का आधार बिंदु निर्दिष्ट करें
+str	Enter number of items along the path	पथ के साथ आइटम की संख्या दर्ज करें
+str	Dimension text = {}	आयाम टेक्स्ट = {}
+str	Angle = {}	कोण = {}
+str	Specify dimension line location	आयाम रेखा का स्थान निर्दिष्ट करें
+str	select object	ऑब्जेक्ट चुनें
+str	Specify first extension line origin	पहली विस्तार रेखा का मूल बिंदु निर्दिष्ट करें
+str	Select object to dimension	आयाम देने के लिए ऑब्जेक्ट चुनें
+str	Select a line, an arc or a circle.	एक रेखा, चाप या वृत्त चुनें।
+str	Specify second extension line origin	दूसरी विस्तार रेखा का मूल बिंदु निर्दिष्ट करें
+str	Select an arc or a circle	एक चाप या वृत्त चुनें
+str	The selected object is not an arc or a circle.	चुना गया ऑब्जेक्ट चाप या वृत्त नहीं है।
+str	Select arc or first line	चाप या पहली रेखा चुनें
+str	Specify dimension arc line location	आयाम चाप रेखा का स्थान निर्दिष्ट करें
+str	Select a line or an arc.	एक रेखा या चाप चुनें।
+str	Done	पूर्ण
+str	Select base linear dimension	आधार रैखिक आयाम चुनें
+str	Select a linear or aligned dimension.	एक रैखिक या संरेखित आयाम चुनें।
+str	Specify offset distance	ऑफ़सेट दूरी निर्दिष्ट करें
+str	Specify corner of window, enter a scale factor (nX)	विंडो का कोना निर्दिष्ट करें, स्केल गुणक दर्ज करें (nX)
+str	real time	वास्तविक समय
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	दूरी = {},  XY समतल में कोण = {},  XY समतल से कोण = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  लेयर: "{}"  रंग: {}  लाइनटाइप: {}
+str	  from point {}  to point {}	  बिंदु {} से  बिंदु {} तक
+str	  Length = {},  Angle = {}	  लंबाई = {},  कोण = {}
+str	  center {}  radius {}	  केंद्र {}  त्रिज्या {}
+str	  circumference {}  area {}	  परिधि {}  क्षेत्रफल {}
+str	  start angle {}  end angle {}	  प्रारंभ कोण {}  अंत कोण {}
+str	  {} vertices, {}	  {} शीर्ष, {}
+str	closed	बंद
+str	open	खुला
+str	  length {}	  लंबाई {}
+str	  at point {}	  बिंदु पर {}
+str	  text "{}"  height {}  point {}	  टेक्स्ट "{}"  ऊँचाई {}  बिंदु {}
+str	  text "{}"  height {}	  टेक्स्ट "{}"  ऊँचाई {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  ब्लॉक "{}"  बिंदु {}  स्केल {}/{}  घुमाव {}
+str	  extents {} - {}	  विस्तार {} - {}
+str	Enter new linetype scale factor	नया लाइनटाइप स्केल गुणक दर्ज करें
+str	Regenerating model.	मॉडल फिर से बनाया जा रहा है।
+str	Specify plot area	प्लॉट क्षेत्र निर्दिष्ट करें
+str	Extents	विस्तार
+str	Enter block name	ब्लॉक का नाम दर्ज करें
+str	Invalid block name.	अमान्य ब्लॉक नाम।
+str	Block "{}" already exists and will be redefined.	ब्लॉक "{}" पहले से मौजूद है और फिर से परिभाषित किया जाएगा।
+str	Specify insertion base point	सम्मिलन आधार बिंदु निर्दिष्ट करें
+str	No objects selected: block not created.	कोई ऑब्जेक्ट नहीं चुना गया: ब्लॉक नहीं बनाया गया।
+str	Block "{}" created with {} objects.	ब्लॉक "{}" {} ऑब्जेक्ट के साथ बनाया गया।
+str	Specify insertion point	सम्मिलन बिंदु निर्दिष्ट करें
+str	Block "{}" not found.	ब्लॉक "{}" नहीं मिला।
+str	Specify rotation angle (degrees)	घुमाव कोण निर्दिष्ट करें (डिग्री)
+str	Select objects to write to file	फ़ाइल में लिखने के लिए ऑब्जेक्ट चुनें
+str	Purged {} unused blocks and {} layers.	{} अप्रयुक्त ब्लॉक और {} लेयर हटाई गईं।
+str	{} objects cut to the clipboard.	{} ऑब्जेक्ट क्लिपबोर्ड पर काटे गए।
+str	{} objects copied to the clipboard.	{} ऑब्जेक्ट क्लिपबोर्ड पर कॉपी किए गए।
+str	The clipboard is empty.	क्लिपबोर्ड खाली है।
+str	{} objects pasted.	{} ऑब्जेक्ट चिपकाए गए।
+str	The drawing is empty.	ड्रॉइंग खाली है।
+str	No closed boundary found around the point.	बिंदु के आसपास कोई बंद सीमा नहीं मिली।
+str	Closed boundary not found.	बंद सीमा नहीं मिली।
+str	Boundary not closed: check that the lines touch.	सीमा बंद नहीं है: जाँचें कि रेखाएँ एक-दूसरे को छूती हैं।
+str	ByLayer	ByLayer
+str	ByBlock	ByBlock
+str	Red	लाल
+str	Yellow	पीला
+str	Green	हरा
+str	Cyan	सियान
+str	Blue	नीला
+str	White	सफ़ेद
+str	Color {}	रंग {}
+str	Default	डिफ़ॉल्ट
+str	Closed filled	बंद भरा हुआ
+str	Open arrow	खुला तीर
+str	Oblique (architectural)	तिरछा (वास्तुशिल्प)
+str	Dot	बिंदु
+str	Drawing1.dxf	Drawing1.dxf
+str	Cannot delete layer 0 or the current layer	लेयर 0 या वर्तमान लेयर को हटाया नहीं जा सकता
+str	Layer "{}" contains objects	लेयर "{}" में ऑब्जेक्ट हैं
+str	Endpoint	अंत बिंदु
+str	Midpoint	मध्य बिंदु
+str	Center	केंद्र
+str	Node	नोड
+str	Quadrant	चतुर्थांश
+str	Intersection	प्रतिच्छेदन
+str	Insertion	सम्मिलन
+str	Perpendicular	लंब
+str	Tangent	स्पर्शरेखा
+str	Nearest	निकटतम
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {}: {} ऑब्जेक्ट, {} ब्लॉक, {} लेयर
+str	, {} objects in paper space	, पेपर स्पेस में {} ऑब्जेक्ट
+str	. Not supported: {}	। समर्थित नहीं: {}
+str	Home	होम
+str	Insert	सम्मिलित करें
+str	Annotate	एनोटेट
+str	View	दृश्य
+str	Manage	प्रबंधित करें
+str	Application menu	एप्लिकेशन मेनू
+str	New	नया
+str	Open...	खोलें...
+str	Save	सहेजें
+str	Save As...	इस रूप में सहेजें...
+str	Plot...	प्लॉट...
+str	Options...	विकल्प...
+str	Shortcuts and aliases...	शॉर्टकट और उपनाम...
+str	Command list	कमांड सूची
+str	Exit Draftwork	Draftwork से बाहर निकलें
+str	New (Ctrl+N)	नया (Ctrl+N)
+str	Open (Ctrl+O)	खोलें (Ctrl+O)
+str	Save (Ctrl+S)	सहेजें (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	इस रूप में सहेजें (Ctrl+Shift+S)
+str	Undo (Ctrl+Z)	पूर्ववत करें (Ctrl+Z)
+str	Redo (Ctrl+Y)	फिर से करें (Ctrl+Y)
+str	Options (OP)	विकल्प (OP)
+str	Collapse/expand the ribbon	रिबन संक्षिप्त/विस्तृत करें
+str	Close	बंद करें
+str	Restore Down	पुनर्स्थापित करें
+str	Maximize	अधिकतम करें
+str	Minimize	न्यूनतम करें
+str	Center, Radius	केंद्र, त्रिज्या
+str	Center, Diameter	केंद्र, व्यास
+str	2-Point	2-बिंदु
+str	3-Point	3-बिंदु
+str	Center, Start, End	केंद्र, प्रारंभ, अंत
+str	Start, Center, End	प्रारंभ, केंद्र, अंत
+str	Rectangle (two corners)	आयत (दो कोने)
+str	Rectangle from center	केंद्र से आयत
+str	Rectangle with dimensions	आयामों के साथ आयत
+str	Polygon	बहुभुज
+str	Axis, End	अक्ष, अंत
+str	Trim	ट्रिम
+str	Extend	बढ़ाएँ
+str	Fillet	फ़िलेट
+str	Chamfer	चैम्फर
+str	Rectangular Array	आयताकार सरणी
+str	Polar Array	ध्रुवीय सरणी
+str	Path Array	पथ सरणी
+str	Break	तोड़ें
+str	Break at Point	बिंदु पर तोड़ें
+str	Multiline Text	बहु-पंक्ति टेक्स्ट
+str	Single Line Text	एक-पंक्ति टेक्स्ट
+str	Linear	रैखिक
+str	Aligned	संरेखित
+str	Angular	कोणीय
+str	Radius	त्रिज्या
+str	Diameter	व्यास
+str	Continue	जारी रखें
+str	Baseline	बेसलाइन
+str	Draw	ड्रॉ
+str	Line	रेखा
+str	LINE (L): creates line segments	LINE (L): रेखा खंड बनाता है
+str	Polyline	पॉलीलाइन
+str	PLINE (PL): creates a polyline	PLINE (PL): पॉलीलाइन बनाता है
+str	Circle	वृत्त
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	चाप
+str	ARC (A)	ARC (A)
+str	Rectangle	आयत
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	दीर्घवृत्त
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	हैच
+str	HATCH (H): select closed boundaries	HATCH (H): बंद सीमाएँ चुनें
+str	Point	बिंदु
+str	POINT (PO): multiple points	POINT (PO): कई बिंदु
+str	Xline	निर्माण रेखा
+str	XLINE (XL): construction line	XLINE (XL): निर्माण रेखा
+str	Ray	किरण
+str	RAY: semi-infinite line	RAY: अर्ध-अनंत रेखा
+str	Modify	संशोधित करें
+str	Move	खिसकाएँ
+str	MOVE (M)	MOVE (M)
+str	Copy	कॉपी
+str	COPY (CO)	COPY (CO)
+str	Stretch	खींचें
+str	STRETCH (S): select with a window from right to left	STRETCH (S): दाएँ से बाएँ विंडो से चुनें
+str	Rotate	घुमाएँ
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	दर्पण
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	स्केल
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	सरणी
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	मिटाएँ
+str	ERASE (E / Del)	ERASE (E / Del)
+str	Explode	तोड़ें (विस्फोट)
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	गुण मिलाएँ
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	जोड़ें
+str	JOIN (J): joins contiguous objects	JOIN (J): जुड़े हुए ऑब्जेक्ट जोड़ता है
+str	Lengthen	लंबाई बदलें
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	संरेखित करें
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	एनोटेशन
+str	Text	टेक्स्ट
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	आयाम
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) और अन्य आयाम
+str	Layer\nProperties	लेयर\nगुण
+str	LAYER (LA): layer properties manager	LAYER (LA): लेयर गुण प्रबंधक
+str	Turn off the object's layer (LAYOFF)	ऑब्जेक्ट की लेयर बंद करें (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	ऑब्जेक्ट की लेयर फ्रीज़ करें (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	ऑब्जेक्ट की लेयर लॉक करें (LAYLCK)
+str	Unlock the object's layer (LAYULK)	ऑब्जेक्ट की लेयर अनलॉक करें (LAYULK)
+str	Make the object's layer current (LAYMCUR)	ऑब्जेक्ट की लेयर को वर्तमान बनाएँ (LAYMCUR)
+str	Turn all layers on (LAYON)	सभी लेयर चालू करें (LAYON)
+str	Thaw all layers (LAYTHW)	सभी लेयर अनफ्रीज़ करें (LAYTHW)
+str	Properties	गुण
+str	Utilities	उपयोगिताएँ
+str	Distance	दूरी
+str	DIST (DI): measures distance	DIST (DI): दूरी मापता है
+str	ID Point	बिंदु ID
+str	ID: coordinates of a point	ID: किसी बिंदु के निर्देशांक
+str	List	सूची
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	बहु-पंक्ति\nटेक्स्ट
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	एक\nपंक्ति
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	आयाम
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	आयाम शैलियाँ
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	वर्तमान शैली:
+str	Navigate	नेविगेट करें
+str	ZOOM Extents (double-click the wheel)	ZOOM विस्तार (व्हील पर डबल-क्लिक)
+str	Window	विंडो
+str	ZOOM Window	ZOOM विंडो
+str	Previous	पिछला
+str	ZOOM Previous	ZOOM पिछला
+str	Interface	इंटरफ़ेस
+str	Properties (Ctrl+1)	गुण (Ctrl+1)
+str	Command line (Ctrl+9)	कमांड लाइन (Ctrl+9)
+str	Status bar	स्टेटस बार
+str	UCS icon	UCS आइकन
+str	Lineweights	लाइनवेट
+str	Grid (F7)	ग्रिड (F7)
+str	Clean\nScreen	साफ़\nस्क्रीन
+str	Clean screen (Ctrl+0)	साफ़ स्क्रीन (Ctrl+0)
+str	Theme	थीम
+str	Dark	गहरा
+str	Light	हल्का
+str	Customization	अनुकूलन
+str	Options	विकल्प
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	शॉर्टकट\nकुंजियाँ
+str	Customize shortcut keys and command aliases	शॉर्टकट कुंजियाँ और कमांड उपनाम अनुकूलित करें
+str	Command\nList	कमांड\nसूची
+str	List of commands and aliases (F1)	कमांड और उपनामों की सूची (F1)
+str	Application	एप्लिकेशन
+str	Regen	पुनः बनाएँ
+str	REGEN (RE)	REGEN (RE)
+str	Export	निर्यात
+str	Save\nAs	इस रूप में\nसहेजें
+str	Save as DXF or DWG	DXF या DWG के रूप में सहेजें
+str	Plot	प्लॉट
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P): PDF में प्लॉट करता है
+str	Block	ब्लॉक
+str	INSERT (I): inserts a block	INSERT (I): ब्लॉक डालता है
+str	Create	बनाएँ
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B): चुने गए ऑब्जेक्ट से ब्लॉक बनाता है
+str	Write Block	ब्लॉक लिखें
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W): ऑब्जेक्ट को DXF फ़ाइल में सहेजता है
+str	Purge	साफ़ करें
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU): अप्रयुक्त ब्लॉक और लेयर हटाता है
+str	Attributes	विशेषताएँ
+str	Edit\nAttributes	विशेषताएँ\nसंपादित करें
+str	Select a block: attributes are edited in the Properties palette	एक ब्लॉक चुनें: विशेषताएँ गुण पैलेट में संपादित होती हैं
+str	Select a block: attribute values are edited in the Properties palette.	एक ब्लॉक चुनें: विशेषता मान गुण पैलेट में संपादित होते हैं।
+str	Press F1 for the full list of commands	कमांड की पूरी सूची के लिए F1 दबाएँ
+str	Temporary snap: {}	अस्थायी स्नैप: {}
+str	None	कोई नहीं
+str	Object Snap Settings...	ऑब्जेक्ट स्नैप सेटिंग्स...
+str	Temporary object snap	अस्थायी ऑब्जेक्ट स्नैप
+str	Enter	Enter
+str	Cancel	रद्द करें
+str	Snap Overrides	स्नैप ओवरराइड
+str	Zoom Extents	विस्तार तक ज़ूम
+str	Repeat {}	{} दोहराएँ
+str	Space	स्पेस
+str	Recent Input	हाल के इनपुट
+str	Copy Selection	चयन कॉपी करें
+str	Match Properties	गुण मिलाएँ
+str	Deselect All	सभी का चयन हटाएँ
+str	Undo	पूर्ववत करें
+str	Redo	फिर से करें
+str	middle button	मध्य बटन
+str	Pan: drag with the middle mouse button.	पैन: माउस के मध्य बटन से खींचें।
+str	middle double-click	मध्य बटन डबल-क्लिक
+str	Zoom Window	विंडो ज़ूम
+str	Select All	सभी चुनें
+str	AutoCAD Color Index (ACI)	AutoCAD रंग सूचकांक (ACI)
+str	No selection	कोई चयन नहीं
+str	Current properties for new objects:	नए ऑब्जेक्ट के लिए वर्तमान गुण:
+str	Color	रंग
+str	Linetype	लाइनटाइप
+str	Lineweight	लाइनवेट
+str	Text height	टेक्स्ट ऊँचाई
+str	Global linetype scale	वैश्विक लाइनटाइप स्केल
+str	All	सभी
+str	General	सामान्य
+str	Linetype scale	लाइनटाइप स्केल
+str	Geometry	ज्यामिति
+str	Start	प्रारंभ
+str	End	अंत
+str	Length	लंबाई
+str	Angle	कोण
+str	Circumference	परिधि
+str	Start angle	प्रारंभ कोण
+str	End angle	अंत कोण
+str	Arc length	चाप की लंबाई
+str	Closed	बंद
+str	Vertices	शीर्ष
+str	Global width	वैश्विक चौड़ाई
+str	Contents	सामग्री
+str	Position	स्थिति
+str	Height	ऊँचाई
+str	Rotation	घुमाव
+str	Width factor	चौड़ाई गुणक
+str	Width	चौड़ाई
+str	Name	नाम
+str	Attribute {}	विशेषता {}
+str	Scale X	स्केल X
+str	Scale Y	स्केल Y
+str	Major radius	मुख्य त्रिज्या
+str	Radius ratio	त्रिज्या अनुपात
+str	Type	प्रकार
+str	Measurement	माप
+str	Style	शैली
+str	Text override	टेक्स्ट ओवरराइड
+str	<> = measurement	<> = माप
+str	No editable geometric properties.	कोई संपादन योग्य ज्यामितीय गुण नहीं।
+str	🗂 Layer Properties Manager	🗂 लेयर गुण प्रबंधक
+str	🎯 Drafting Settings — Object Snap	🎯 ड्राफ़्टिंग सेटिंग्स — ऑब्जेक्ट स्नैप
+str	⚙ Options	⚙ विकल्प
+str	❓ Command List (F1)	❓ कमांड सूची (F1)
+str	📐 Dimension Style Manager	📐 आयाम शैली प्रबंधक
+str	Save changes to	परिवर्तन सहेजें
+str	If you don't save, your changes will be lost.	यदि आप नहीं सहेजते हैं, तो आपके परिवर्तन खो जाएँगे।
+str	Yes	हाँ
+str	Object Snap On (F3)	ऑब्जेक्ट स्नैप चालू (F3)
+str	Clear All	सभी साफ़ करें
+str	Display	प्रदर्शन
+str	Drafting	ड्राफ़्टिंग
+str	Selection and input	चयन और इनपुट
+str	Open and Save	खोलें और सहेजें
+str	Shortcut keys	शॉर्टकट कुंजियाँ
+str	Command aliases	कमांड उपनाम
+str	Object Snap	ऑब्जेक्ट स्नैप
+str	Aperture size (px):	एपर्चर आकार (px):
+str	Polar tracking and grid	ध्रुवीय ट्रैकिंग और ग्रिड
+str	Polar angle increment:	ध्रुवीय कोण वृद्धि:
+str	Snap and grid spacing:	स्नैप और ग्रिड अंतराल:
+str	Selection	चयन
+str	Pickbox size (px):	पिकबॉक्स आकार (px):
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	बाएँ→दाएँ = विंडो (नीला), दाएँ→बाएँ = क्रॉसिंग (हरा), Shift+क्लिक हटाता है।
+str	The space bar acts as Enter and repeats the last command	स्पेस बार Enter की तरह काम करता है और पिछली कमांड दोहराता है
+str	Right click acts as Enter (Shift+right click menu for snaps only)	राइट क्लिक Enter की तरह काम करता है (Shift+राइट क्लिक: केवल स्नैप मेनू)
+str	Dynamic input near the cursor	कर्सर के पास डायनामिक इनपुट
+str	Saving	सहेजना
+str	Save DWG as:	DWG को इस रूप में सहेजें:
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	DXF फ़ाइलें AutoCAD 2000 प्रारूप (AC1015) में सहेजी जाती हैं, जिसे हर संस्करण पढ़ सकता है।
+str	Automatic save every	हर इतने समय पर स्वचालित सहेजें
+str	(0 = off)	(0 = बंद)
+str	Detected DWG converters	पाए गए DWG कनवर्टर
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	कोई नहीं। DWG फ़ाइलें सीधे खुलती हैं; उन्हें सहेजने के लिए ODA File Converter (निःशुल्क) इंस्टॉल करें।
+str	Apply	लागू करें
+str	Restore defaults	डिफ़ॉल्ट पुनर्स्थापित करें
+str	Appearance	रूप-रंग
+str	Interface theme:	इंटरफ़ेस थीम:
+str	🌙 Dark	🌙 गहरा
+str	☀ Light	☀ हल्का
+str	Interface size:	इंटरफ़ेस आकार:
+str	Model space background:	मॉडल स्पेस पृष्ठभूमि:
+str	Black	काला
+str	Window elements	विंडो तत्व
+str	Use the Windows title bar (at next startup)	Windows टाइटल बार का उपयोग करें (अगली बार शुरू होने पर)
+str	Show the ribbon	रिबन दिखाएँ
+str	Show the text command line	टेक्स्ट कमांड लाइन दिखाएँ
+str	Visible history lines:	दिखने वाली इतिहास पंक्तियाँ:
+str	Show the status bar	स्टेटस बार दिखाएँ
+str	Show the Properties palette	गुण पैलेट दिखाएँ
+str	Show the UCS icon	UCS आइकन दिखाएँ
+str	Display lineweights (LWT)	लाइनवेट दिखाएँ (LWT)
+str	Crosshairs	क्रॉसहेयर
+str	Crosshair size (%):	क्रॉसहेयर आकार (%):
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	एक संयोजन पर क्लिक करें और नई कुंजियाँ दबाएँ (Esc रद्द करता है)। लाल रंग के संयोजन दोहराए गए हैं।
+str	Action	क्रिया
+str	Combination	संयोजन
+str	Press the keys...	कुंजियाँ दबाएँ...
+str	Remove	हटाएँ
+str	Add shortcut for:	इसके लिए शॉर्टकट जोड़ें:
+str	➕ Add	➕ जोड़ें
+str	Command aliases (like acad.pgp)	कमांड उपनाम (acad.pgp की तरह)
+str	Personal aliases are added to the default ones (F1 shows the full list).	व्यक्तिगत उपनाम डिफ़ॉल्ट उपनामों में जोड़े जाते हैं (F1 पूरी सूची दिखाता है)।
+str	Command	कमांड
+str	unknown command	अज्ञात कमांड
+str	➕ New alias	➕ नया उपनाम
+str	Search:	खोजें:
+str	English	अंग्रेज़ी
+str	Description	विवरण
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	कुंजियाँ: Enter/Space पिछली कमांड दोहराता है · ESC रद्द करता है · F2 इतिहास · F3 OSNAP · F7 ग्रिड · F8 ऑर्थो · F9 स्नैप · F10 ध्रुवीय · F11 कमांड लाइन · F12 डायनामिक इनपुट
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	निर्देशांक: x,y निरपेक्ष · @dx,dy सापेक्ष · @दूरी<कोण ध्रुवीय · संख्या = सीधी दूरी
+str	Invalid or already existing layer name.	अमान्य या पहले से मौजूद लेयर नाम।
+str	New layer	नई लेयर
+str	Delete	हटाएँ
+str	Set current	वर्तमान बनाएँ
+str	Current layer: {}	वर्तमान लेयर: {}
+str	Status	स्थिति
+str	On	चालू
+str	Freeze	फ्रीज़
+str	Lock	लॉक
+str	On/off	चालू/बंद
+str	Freeze/thaw	फ्रीज़/अनफ्रीज़
+str	Lock/unlock	लॉक/अनलॉक
+str	new drawing	नई ड्रॉइंग
+str	closing	बंद करना
+str	opening	खोलना
+str	exit	बाहर निकलना
+str	Styles	शैलियाँ
+str	New (copy)	नया (कॉपी)
+str	Properties of "{}"	"{}" के गुण
+str	Arrow size	तीर का आकार
+str	Offset from origin (extension)	मूल बिंदु से ऑफ़सेट (विस्तार रेखा)
+str	Extend beyond dimension line	आयाम रेखा से आगे बढ़ाएँ
+str	Text offset from dimension line	आयाम रेखा से टेक्स्ट ऑफ़सेट
+str	Baseline spacing	बेसलाइन अंतराल
+str	Overall scale (DIMSCALE)	समग्र स्केल (DIMSCALE)
+str	Precision	परिशुद्धता
+str	Decimal separator	दशमलव विभाजक
+str	Comma	अल्पविराम
+str	Period	पूर्ण विराम
+str	Arrowheads	तीर के सिरे
+str	Line color	रेखा का रंग
+str	Text color	टेक्स्ट का रंग
+str	Suffix	प्रत्यय
+str	Example: {}	उदाहरण: {}
+str	Existing dimensions with this style are updated automatically.	इस शैली वाले मौजूदा आयाम स्वचालित रूप से अपडेट होते हैं।
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: सीधा पठन; DWG फ़ाइलें सहेजने के लिए ODA File Converter इंस्टॉल करें।
+str	DWG: native reading, saving through {}	DWG: सीधा पठन, {} के माध्यम से सहेजना
+str	Command: *Cancel*	कमांड: *रद्द*
+str	Nothing to plot.	प्लॉट करने के लिए कुछ नहीं है।
+str	New drawing: {}	नई ड्रॉइंग: {}
+str	Grid	ग्रिड
+str	Ortho	ऑर्थो
+str	Polar	ध्रुवीय
+str	Error: {}	त्रुटि: {}
+str	on	चालू
+str	off	बंद
+str	Select File	फ़ाइल चुनें
+str	Drawings (*.dxf, *.dwg)	ड्रॉइंग (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	खोला गया {} [{}] — {} ({} से.)
+str	Opened {} — {} ({} s)	खोला गया {} — {} ({} से.)
+str	Wait for the current operation to finish.	वर्तमान कार्य पूरा होने तक प्रतीक्षा करें।
+str	Drawing1	Drawing1
+str	Save Drawing As	ड्रॉइंग इस रूप में सहेजें
+str	AutoCAD Drawing (*.dwg)	AutoCAD ड्रॉइंग (*.dwg)
+str	Saving DWG ({})...	DWG सहेजा जा रहा है ({})...
+str	Saved {} [{}]	सहेजा गया {} [{}]
+str	Saved {}	सहेजा गया {}
+str	Save error: {}	सहेजने में त्रुटि: {}
+str	** STRETCH ** Specify stretch point:	** खींचें ** खींचने का बिंदु निर्दिष्ट करें:
+str	Tracking intersection	ट्रैकिंग प्रतिच्छेदन
+str	Tracking	ट्रैकिंग
+str	Snap to grid	ग्रिड पर स्नैप
+str	Ortho mode	ऑर्थो मोड
+str	Polar tracking	ध्रुवीय ट्रैकिंग
+str	Object snap tracking	ऑब्जेक्ट स्नैप ट्रैकिंग
+str	Show/hide lineweights	लाइनवेट दिखाएँ/छिपाएँ
+str	Dynamic input	डायनामिक इनपुट
+str	Clean screen	साफ़ स्क्रीन
+str	Processing...	प्रोसेस हो रहा है...
+str	{} objects  |  {} selected	{} ऑब्जेक्ट  |  {} चुने गए
+str	📜 Text Window (F2)	📜 टेक्स्ट विंडो (F2)
+str	Text Window (F2)	टेक्स्ट विंडो (F2)
+str	Tab runs it	Tab चलाता है
+str	Type {}	{} टाइप करें
+str	Shift	Shift
+str	Text window	टेक्स्ट विंडो
+str	Object Snap on/off	ऑब्जेक्ट स्नैप चालू/बंद
+str	Grid on/off	ग्रिड चालू/बंद
+str	Ortho on/off	ऑर्थो चालू/बंद
+str	Grid snap on/off	ग्रिड स्नैप चालू/बंद
+str	Polar on/off	ध्रुवीय चालू/बंद
+str	Dynamic input on/off	डायनामिक इनपुट चालू/बंद
+str	Object snap tracking on/off	ऑब्जेक्ट स्नैप ट्रैकिंग चालू/बंद
+str	Lineweights on/off	लाइनवेट चालू/बंद
+str	Command line on/off	कमांड लाइन चालू/बंद
+str	Properties palette on/off	गुण पैलेट चालू/बंद
+str	Command {}	कमांड {}
+str	Drawing{}.dxf	Drawing{}.dxf
+str	New drawing (Ctrl+N)	नई ड्रॉइंग (Ctrl+N)
+str	Drawing not saved yet	ड्रॉइंग अभी सहेजी नहीं गई
+str	🛟 Drawing Recovery	🛟 ड्रॉइंग पुनर्प्राप्ति
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork ठीक से बंद नहीं हुआ था। ये स्वचालित सहेजी गई प्रतियाँ उपलब्ध हैं:
+str	{} minutes ago	{} मिनट पहले
+str	Open	खोलें
+str	Recovered {}	पुनर्प्राप्त {}
+str	Recovery error: {}	पुनर्प्राप्ति त्रुटि: {}
+str	📦 Insert Block	📦 ब्लॉक डालें
+str	The drawing contains no blocks. Use BLOCK to create one.	ड्रॉइंग में कोई ब्लॉक नहीं है। एक बनाने के लिए BLOCK का उपयोग करें।
+str	Blocks in the drawing	ड्रॉइंग में ब्लॉक
+str	Scale:	स्केल:
+str	Rotation:	घुमाव:
+str	Write Block to File	ब्लॉक को फ़ाइल में लिखें
+str	{} objects written to {}	{} ऑब्जेक्ट {} में लिखे गए
+str	Model	मॉडल
+str	Plot Layout to PDF	लेआउट को PDF में प्लॉट करें
+str	Layout "{}" plotted to {} (scale 1:1)	लेआउट "{}" {} में प्लॉट किया गया (स्केल 1:1)
+str	Plot error: {}	प्लॉट त्रुटि: {}
+str	Object tracking	ऑब्जेक्ट ट्रैकिंग
+str	Language:	भाषा:
+str	System	सिस्टम
+str	Plots the drawing (plot dialog)	ड्रॉइंग प्लॉट करता है (प्लॉट डायलॉग)
+str	Plots the drawing choosing the area on the command line	कमांड लाइन पर क्षेत्र चुनकर ड्रॉइंग प्लॉट करता है
+str	Preview...	पूर्वावलोकन...
+str	More options	अधिक विकल्प
+str	Page setup	पेज सेटअप
+str	Name:	नाम:
+str	<None>	<कोई नहीं>
+str	<Previous plot>	<पिछला प्लॉट>
+str	Printer/plotter	प्रिंटर/प्लॉटर
+str	Plotter:	प्लॉटर:
+str	Vector PDF writer	वेक्टर PDF लेखक
+str	Where:	स्थान:
+str	File	फ़ाइल
+str	Description:	विवरण:
+str	Plots to an Adobe PDF file	Adobe PDF फ़ाइल में प्लॉट करता है
+str	Plot to file	फ़ाइल में प्लॉट करें
+str	Paper size	कागज़ का आकार
+str	Number of copies	प्रतियों की संख्या
+str	Plot area	प्लॉट क्षेत्र
+str	What to plot:	क्या प्लॉट करें:
+str	Plot offset (origin set to printable area)	प्लॉट ऑफ़सेट (मूल बिंदु प्रिंट योग्य क्षेत्र पर)
+str	Center the plot	प्लॉट को केंद्र में रखें
+str	Plot scale	प्लॉट स्केल
+str	Fit to paper	कागज़ में फ़िट करें
+str	Custom	कस्टम
+str	units	इकाइयाँ
+str	Scale lineweights	लाइनवेट को स्केल करें
+str	Plot style table (pen assignments)	प्लॉट शैली तालिका (पेन असाइनमेंट)
+str	Plot options	प्लॉट विकल्प
+str	Plot object lineweights	ऑब्जेक्ट लाइनवेट प्लॉट करें
+str	Plot with plot styles	प्लॉट शैलियों के साथ प्लॉट करें
+str	Plot stamp on	प्लॉट स्टैम्प चालू
+str	Open in PDF viewer when done	पूरा होने पर PDF व्यूअर में खोलें
+str	Drawing orientation	ड्रॉइंग अभिविन्यास
+str	Portrait	पोर्ट्रेट
+str	Landscape	लैंडस्केप
+str	Plot upside-down	उल्टा प्लॉट करें
+str	Preview	पूर्वावलोकन
+str	Sheet:	शीट:
+str	⚠ The plot area exceeds the printable area	⚠ प्लॉट क्षेत्र प्रिंट योग्य क्षेत्र से बड़ा है
+str	Close Preview	पूर्वावलोकन बंद करें
+str	Esc or Enter closes the preview	Esc या Enter पूर्वावलोकन बंद करता है
+str	Browse for Plot File	प्लॉट फ़ाइल ब्राउज़ करें
+str	Plot and Publish job complete: {} (scale {})	प्लॉट और प्रकाशन कार्य पूर्ण: {} (स्केल {})
+str	Overall scale of the current dimension style	वर्तमान आयाम शैली का समग्र स्केल
+str	Text height of the current dimension style	वर्तमान आयाम शैली की टेक्स्ट ऊँचाई
+str	Arrow size of the current dimension style	वर्तमान आयाम शैली का तीर आकार
+str	Annotation scale of the drawing	ड्रॉइंग का एनोटेशन स्केल
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	आयाम शैली "{}" एनोटेटिव है: इसका स्केल बदलने के लिए CANNOSCALE का उपयोग करें।
+str	Enter new value for {}	{} के लिए नया मान दर्ज करें
+str	{} dimensions updated.	{} आयाम अपडेट किए गए।
+str	Enter the annotation scale (e.g. 1:50)	एनोटेशन स्केल दर्ज करें (जैसे 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	एनोटेशन स्केल {}: {} एनोटेटिव आयाम अपडेट किए गए।
+str	Invalid scale.	अमान्य स्केल।
+str	Dim style	आयाम शैली
+str	Annotative	एनोटेटिव
+str	● = override of the dimension style	● = आयाम शैली का ओवरराइड
+str	Use the style value	शैली का मान उपयोग करें
+str	Overall scale	समग्र स्केल
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	आकार कागज़ पर हैं: ड्रॉइंग का एनोटेशन स्केल (CANNOSCALE) समग्र स्केल तय करता है
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	एनोटेशन स्केल: एनोटेटिव आयामों का आकार तय करता है (CANNOSCALE)
+str	Arrows	तीर
+str	DIMTXT: dimension text height	DIMTXT: आयाम टेक्स्ट की ऊँचाई
+str	DIMASZ: arrow size	DIMASZ: तीर का आकार
+str	Continuous	Continuous
+str	Creates a layout viewport	लेआउट व्यूपोर्ट बनाता है
+str	Specify corner of viewport	व्यूपोर्ट का कोना निर्दिष्ट करें
+str	Invalid viewport size.	अमान्य व्यूपोर्ट आकार।
+str	Viewport created (scale 1:{}).	व्यूपोर्ट बनाया गया (स्केल 1:{})।
+str	MVIEW works in a layout: select a layout tab first.	MVIEW लेआउट में काम करता है: पहले एक लेआउट टैब चुनें।
+str	Clips a layout viewport by an object or a polygon	किसी ऑब्जेक्ट या बहुभुज से लेआउट व्यूपोर्ट क्लिप करता है
+str	Freezes or thaws layers in layout viewports	लेआउट व्यूपोर्ट में लेयर फ्रीज़ या अनफ्रीज़ करता है
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	ऑब्जेक्ट एक बंद पॉलीलाइन, वृत्त, दीर्घवृत्त या स्प्लाइन होना चाहिए।
+str	Select object to clip viewport	व्यूपोर्ट क्लिप करने के लिए ऑब्जेक्ट चुनें
+str	Viewport clipping removed.	व्यूपोर्ट क्लिपिंग हटाई गई।
+str	Viewport clipped.	व्यूपोर्ट क्लिप किया गया।
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP लेआउट में काम करता है: पहले एक लेआउट टैब चुनें।
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER लेआउट में काम करता है: पहले एक लेआउट टैब चुनें।
+str	Select viewport to clip	क्लिप करने के लिए व्यूपोर्ट चुनें
+str	The object is not a viewport.	ऑब्जेक्ट व्यूपोर्ट नहीं है।
+str	Select clipping object or	क्लिपिंग ऑब्जेक्ट चुनें या
+str	{} viewports changed.	{} व्यूपोर्ट बदले गए।
+str	Select viewports	व्यूपोर्ट चुनें
+str	Enter layer names (separated by commas, * and ? allowed)	लेयर नाम दर्ज करें (अल्पविराम से अलग, * और ? की अनुमति)
+str	Layout "{}" created.	लेआउट "{}" बनाया गया।
+str	Layout "{}" deleted.	लेआउट "{}" हटाया गया।
+str	Invalid or already existing layout name.	अमान्य या पहले से मौजूद लेआउट नाम।
+str	New layout	नया लेआउट
+str	Rename	नाम बदलें
+str	landscape	लैंडस्केप
+str	portrait	पोर्ट्रेट
+str	Standard scale	मानक स्केल
+str	Custom scale	कस्टम स्केल
+str	View center	दृश्य केंद्र
+str	Layouts	लेआउट
+str	New\nLayout	नया\nलेआउट
+str	New layout (A3): draw in paper space, add viewports with MVIEW	नया लेआउट (A3): पेपर स्पेस में ड्रॉ करें, MVIEW से व्यूपोर्ट जोड़ें
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV): सक्रिय लेआउट में व्यूपोर्ट बनाता है
+str	Viewport	व्यूपोर्ट
+str	Windows system printer driver	Windows सिस्टम प्रिंटर ड्राइवर
+str	Vector output through the printer driver	प्रिंटर ड्राइवर के माध्यम से वेक्टर आउटपुट
+str	Plotting to {}...	{} पर प्लॉट हो रहा है...
+str	Plot and Publish job complete: {}	प्लॉट और प्रकाशन कार्य पूर्ण: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	प्लॉट और प्रकाशन कार्य पूर्ण: {} (प्रिंटर कागज़ में फ़िट करने के लिए {}% पर स्केल किया गया)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	ORTHO और POLAR बंद होने पर क्षैतिज/ऊर्ध्वाधर चुंबक
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	क्षैतिज या ऊर्ध्वाधर के करीब खंड उसी पर लॉक हो जाते हैं (लगभग 8 पिक्सेल), एक बिंदीदार संरेखण रेखा के साथ
+str	Close (Ctrl+1)	बंद करें (Ctrl+1)
+str	Floating palette (move it anywhere)	तैरता पैलेट (कहीं भी ले जाएँ)
+str	Dock on the right	दाईं ओर डॉक करें
+str	Dock on the left	बाईं ओर डॉक करें
+str	Collapse (auto-hide)	संक्षिप्त करें (स्वतः छिपाएँ)
+str	Palette options	पैलेट विकल्प
+str	Text style	टेक्स्ट शैली
+str	Text placement	टेक्स्ट स्थान
+str	Above the line	रेखा के ऊपर
+str	Centered	केंद्रित
+str	Suppress extension lines	विस्तार रेखाएँ छिपाएँ
+str	1st	पहली
+str	2nd	दूसरी
+str	Tolerances	सहनशीलता
+str	Show (equal values = ±)	दिखाएँ (बराबर मान = ±)
+str	Lines and arrows	रेखाएँ और तीर
+str	Fit	फ़िट
+str	Units	इकाइयाँ
+str	Upper value	ऊपरी मान
+str	Lower value	निचला मान
+str	Creates filled rings	भरे हुए वलय बनाता है
+str	Creates a revision cloud	संशोधन बादल बनाता है
+str	Creates a spline through fit points or control vertices	फ़िट बिंदुओं या नियंत्रण शीर्षों से स्प्लाइन बनाता है
+str	Changes the height of texts	टेक्स्ट की ऊँचाई बदलता है
+str	Command line calculator	कमांड लाइन कैलकुलेटर
+str	Specify inside diameter of donut	डोनट का आंतरिक व्यास निर्दिष्ट करें
+str	Specify outside diameter of donut	डोनट का बाहरी व्यास निर्दिष्ट करें
+str	Specify center of donut or <exit>	डोनट का केंद्र निर्दिष्ट करें या <बाहर निकलें>
+str	The outside diameter must be greater than the inside diameter.	बाहरी व्यास आंतरिक व्यास से बड़ा होना चाहिए।
+str	Revision cloud finished.	संशोधन बादल पूर्ण।
+str	Minimum arc length: {}	न्यूनतम चाप लंबाई: {}
+str	Specify the arc length	चाप की लंबाई निर्दिष्ट करें
+str	Select a closed polyline, a circle or an ellipse.	एक बंद पॉलीलाइन, वृत्त या दीर्घवृत्त चुनें।
+str	Specify next point or <close>	अगला बिंदु निर्दिष्ट करें या <बंद करें>
+str	Enter next point	अगला बिंदु दर्ज करें
+str	Current settings: Method=Fit	वर्तमान सेटिंग्स: विधि=फ़िट
+str	Enter spline creation method	स्प्लाइन बनाने की विधि दर्ज करें
+str	Current settings: Method=CV  Degree=3	वर्तमान सेटिंग्स: विधि=CV  डिग्री=3
+str	Specify new model height	नई मॉडल ऊँचाई निर्दिष्ट करें
+str	{} texts changed.	{} टेक्स्ट बदले गए।
+str	No texts selected.	कोई टेक्स्ट नहीं चुना गया।
+str	Expression	व्यंजक
+str	Invalid expression.	अमान्य व्यंजक।
+str	Spline	स्प्लाइन
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): फ़िट बिंदुओं या नियंत्रण शीर्षों से स्प्लाइन
+str	Donut	डोनट
+str	DONUT (DO): filled rings	DONUT (DO): भरे हुए वलय
+str	Rev. Cloud	संशोधन बादल
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD: संशोधन बादल (आयताकार, बहुभुज, ऑब्जेक्ट)
+str	Quick selection by object type and property	ऑब्जेक्ट प्रकार और गुण से त्वरित चयन
+str	Quick Select...	त्वरित चयन...
+str	⚡ Quick Select	⚡ त्वरित चयन
+str	{} objects selected.	{} ऑब्जेक्ट चुने गए।
+str	Apply to:	इस पर लागू करें:
+str	Current selection	वर्तमान चयन
+str	Entire drawing	पूरी ड्रॉइंग
+str	Object type:	ऑब्जेक्ट प्रकार:
+str	Multiple	एकाधिक
+str	Properties:	गुण:
+str	Operator:	ऑपरेटर:
+str	= Equals	= बराबर
+str	<> Not Equal	<> बराबर नहीं
+str	* Select All	* सभी चुनें
+str	Value:	मान:
+str	How to apply:	कैसे लागू करें:
+str	Include in new selection set	नए चयन सेट में शामिल करें
+str	Exclude from new selection set	नए चयन सेट से बाहर रखें
+str	Append to current selection set	वर्तमान चयन सेट में जोड़ें
+str	Creates a leader with text	टेक्स्ट के साथ लीडर बनाता है
+str	Specify leader arrowhead location	लीडर तीर के सिरे का स्थान निर्दिष्ट करें
+str	Specify leader landing location	लीडर लैंडिंग का स्थान निर्दिष्ट करें
+str	Enter the text (\P for a new line)	टेक्स्ट दर्ज करें (नई पंक्ति के लिए \P)
+str	Leader	लीडर
+str	MLEADER (MLD): leader with text	MLEADER (MLD): टेक्स्ट के साथ लीडर
+str	Arrowhead	तीर का सिरा
+str	Creates a table	तालिका बनाता है
+str	Title	शीर्षक
+str	Header {}	हेडर {}
+str	Enter the number of data rows	डेटा पंक्तियों की संख्या दर्ज करें
+str	Requires an integer between 1 and 100.	1 और 100 के बीच एक पूर्णांक आवश्यक है।
+str	Table created: edit the cells in the Properties palette.	तालिका बनाई गई: गुण पैलेट में सेल संपादित करें।
+str	▦ Table Editor	▦ तालिका संपादक
+str	Title row (merged)	शीर्षक पंक्ति (मर्ज की गई)
+str	Active cell: {}{}	सक्रिय सेल: {}{}
+str	Insert row below	नीचे पंक्ति डालें
+str	Delete row	पंक्ति हटाएँ
+str	Insert column right	दाईं ओर स्तंभ डालें
+str	Delete column	स्तंभ हटाएँ
+str	Rows / columns	पंक्तियाँ / स्तंभ
+str	Edit cells...	सेल संपादित करें...
+str	Table	तालिका
+str	TABLE (TB): table with editable cells	TABLE (TB): संपादन योग्य सेल वाली तालिका
+str	Column width	स्तंभ की चौड़ाई
+str	Row height	पंक्ति की ऊँचाई
+str	undecodable objects	डिकोड न हो सकने वाले ऑब्जेक्ट
+str	Edit Attributes	विशेषताएँ संपादित करें
+str	Tag	टैग
+str	Value	मान
+str	Block: {}	ब्लॉक: {}
+str	Prompt	संकेत
+str	Invisible	अदृश्य
+str	Constant	स्थिर
+str	Preset	पूर्वनिर्धारित
+str	Enter an option to change	बदलने के लिए एक विकल्प दर्ज करें
+str	Enter attribute tag name	विशेषता टैग नाम दर्ज करें
+str	The tag cannot be empty or contain spaces.	टैग खाली नहीं हो सकता या उसमें रिक्त स्थान नहीं हो सकते।
+str	Enter attribute value	विशेषता मान दर्ज करें
+str	Enter attribute prompt	विशेषता संकेत दर्ज करें
+str	Enter default attribute value	डिफ़ॉल्ट विशेषता मान दर्ज करें
+str	Select block reference	ब्लॉक संदर्भ चुनें
+str	The selected object is not a block with attributes.	चुना गया ऑब्जेक्ट विशेषताओं वाला ब्लॉक नहीं है।
+str	Current attribute modes: Invisible={} Constant={} Preset={}	वर्तमान विशेषता मोड: अदृश्य={} स्थिर={} पूर्वनिर्धारित={}
+str	Creates an attribute definition for blocks	ब्लॉक के लिए विशेषता परिभाषा बनाता है
+str	Edits the attribute values of a block reference	ब्लॉक संदर्भ के विशेषता मान संपादित करता है
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT): ब्लॉक के लिए विशेषता परिभाषा
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE): ब्लॉक के विशेषता मान संपादित करता है
+str	Define\nAttributes	विशेषताएँ\nपरिभाषित करें
+str	{} block references updated.	{} ब्लॉक संदर्भ अपडेट किए गए।
+str	The block editor is already open on "{}".	ब्लॉक संपादक पहले से "{}" पर खुला है।
+str	The block editor is not open.	ब्लॉक संपादक खुला नहीं है।
+str	Save changes to the block?	ब्लॉक में परिवर्तन सहेजें?
+str	Define Attribute	विशेषता परिभाषित करें
+str	Save Block	ब्लॉक सहेजें
+str	Close Block Editor	ब्लॉक संपादक बंद करें
+str	New block "{}".	नया ब्लॉक "{}"।
+str	Block Editor - {}	ब्लॉक संपादक - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	ब्लॉक संपादक: "{}"। BSAVE ब्लॉक सहेजता है, BCLOSE संपादक बंद करता है।
+str	Block "{}" saved.	ब्लॉक "{}" सहेजा गया।
+str	Block Editor: {}	ब्लॉक संपादक: {}
+str	Close the block editor first (BCLOSE).	पहले ब्लॉक संपादक बंद करें (BCLOSE)।
+str	Block\nEditor	ब्लॉक\nसंपादक
+str	BEDIT (BE): edits a block definition	BEDIT (BE): ब्लॉक परिभाषा संपादित करता है
+str	Updates the attributes of the block references to the definitions	ब्लॉक संदर्भों की विशेषताएँ परिभाषाओं के अनुसार अपडेट करता है
+str	Opens the block editor	ब्लॉक संपादक खोलता है
+str	Saves the block in the block editor	ब्लॉक संपादक में ब्लॉक सहेजता है
+str	Closes the block editor	ब्लॉक संपादक बंद करता है
+str	Search commands	कमांड खोजें
+str	No command found.	कोई कमांड नहीं मिली।
+str	All the commands of the group	समूह की सभी कमांड
+str	More commands	अधिक कमांड
+str	Leaders and tables	लीडर और तालिकाएँ
+str	Sync\nAttributes	विशेषताएँ\nसिंक करें
+str	Write Block...	ब्लॉक लिखें...
+str	Search settings	सेटिंग्स खोजें
+str	Restore the page defaults	पेज के डिफ़ॉल्ट पुनर्स्थापित करें
+str	Language, saving and file formats.	भाषा, सहेजना और फ़ाइल प्रारूप।
+str	APPEARANCE	रूप-रंग
+str	Theme, size of the interface and colours of the drawing area.	थीम, इंटरफ़ेस का आकार और ड्रॉइंग क्षेत्र के रंग।
+str	Which parts of the window are shown.	विंडो के कौन से भाग दिखाए जाते हैं।
+str	DRAWING	ड्रॉइंग
+str	Object snaps, polar tracking and the grid.	ऑब्जेक्ट स्नैप, ध्रुवीय ट्रैकिंग और ग्रिड।
+str	Pickbox and selection windows.	पिकबॉक्स और चयन विंडो।
+str	INPUT	इनपुट
+str	Input	इनपुट
+str	Keyboard and mouse behaviour.	कीबोर्ड और माउस का व्यवहार।
+str	Key combinations of commands and actions.	कमांड और क्रियाओं के कुंजी संयोजन।
+str	Short names typed on the command line, like acad.pgp.	कमांड लाइन पर टाइप किए जाने वाले छोटे नाम, acad.pgp की तरह।
+str	Language	भाषा
+str	Drawing area	ड्रॉइंग क्षेत्र
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	व्यूपोर्ट या पेपर स्पेस के माध्यम से मॉडल संपादित करें (MSPACE / PSPACE); व्यूपोर्ट के अंदर या बाहर डबल-क्लिक भी यही करता है
+str	MODEL	मॉडल
+str	PAPER	पेपर
+str	MSPACE works in a layout.	MSPACE लेआउट में काम करता है।
+str	No viewport in this layout: create one with MVIEW.	इस लेआउट में कोई व्यूपोर्ट नहीं है: MVIEW से एक बनाएँ।
+str	Edits the model through a viewport of the layout	लेआउट के व्यूपोर्ट के माध्यम से मॉडल संपादित करता है
+str	Back to the paper space of the layout	लेआउट के पेपर स्पेस पर वापस जाता है
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	DWG फ़ाइलें Draftwork स्वयं लिखता है। AutoCAD 2007 के लिए कनवर्टर चाहिए; उसके बिना फ़ाइल AutoCAD 2004 के रूप में सहेजी जाती है।
+str	None (not needed): DWG files are opened and saved natively.	कोई नहीं (आवश्यक नहीं): DWG फ़ाइलें सीधे खोली और सहेजी जाती हैं।
+str	native	अंतर्निहित
+str	Overwrite	अधिलेखित करें
+str	Alternate units	वैकल्पिक इकाइयाँ
+str	Unit format	इकाई प्रारूप
+str	Scientific	वैज्ञानिक
+str	Decimal	दशमलव
+str	Engineering	इंजीनियरिंग
+str	Architectural	वास्तुशिल्प
+str	Fractional	भिन्नात्मक
+str	Decimal degrees	दशमलव डिग्री
+str	Degrees minutes seconds	डिग्री मिनट सेकंड
+str	Gradians	ग्रेडियन
+str	Radians	रेडियन
+str	Measurement scale factor	माप स्केल गुणक
+str	Round off	पूर्णांकन
+str	Prefix / suffix (<> = measurement)	उपसर्ग / प्रत्यय (<> = माप)
+str	Angles	कोण
+str	Angle precision	कोण परिशुद्धता
+str	Display alternate units	वैकल्पिक इकाइयाँ दिखाएँ
+str	Multiplier for alternate units	वैकल्पिक इकाइयों का गुणक
+str	Suffix ([] = alternate measurement)	प्रत्यय ([] = वैकल्पिक माप)
+str	Method	विधि
+str	Symmetric / deviation	सममित / विचलन
+str	Limits	सीमाएँ
+str	Scaling for height	ऊँचाई के लिए स्केलिंग
+str	Zero suppression	शून्य दमन
+str	0 feet	0 फ़ुट
+str	0 inches	0 इंच
+str	Leading	अग्रणी
+str	Trailing	अनुगामी
+str	Area and perimeter by points or of objects	बिंदुओं या ऑब्जेक्ट द्वारा क्षेत्रफल और परिधि
+str	Points at a given distance along an object	किसी ऑब्जेक्ट के साथ दी गई दूरी पर बिंदु
+str	Points dividing an object in equal parts	किसी ऑब्जेक्ट को बराबर भागों में बाँटने वाले बिंदु
+str	Brings objects to the front or sends them to the back	ऑब्जेक्ट को आगे लाता है या पीछे भेजता है
+str	Deletes duplicate objects	दोहराए गए ऑब्जेक्ट हटाता है
+str	Edits polylines	पॉलीलाइन संपादित करता है
+str	Finds and replaces text in the drawing	ड्रॉइंग में टेक्स्ट खोजता और बदलता है
+str	Selects the objects of the same type and layer	समान प्रकार और लेयर के ऑब्जेक्ट चुनता है
+str	Turns off every layer but those of the selected objects	चुने गए ऑब्जेक्ट की लेयरों को छोड़कर सभी लेयर बंद करता है
+str	Restores the layers turned off by LAYISO	LAYISO द्वारा बंद की गई लेयर पुनर्स्थापित करता है
+str	Merges a layer into another one	एक लेयर को दूसरी में मिलाता है
+str	Deletes a layer with its objects	लेयर को उसके ऑब्जेक्ट सहित हटाता है
+str	Area = {},  Perimeter = {}	क्षेत्रफल = {},  परिधि = {}
+str	Total area = {}	कुल क्षेत्रफल = {}
+str	The object has no area.	ऑब्जेक्ट का कोई क्षेत्रफल नहीं है।
+str	Select object to divide	विभाजित करने के लिए ऑब्जेक्ट चुनें
+str	Select object to measure	मापने के लिए ऑब्जेक्ट चुनें
+str	The object cannot be divided.	ऑब्जेक्ट को विभाजित नहीं किया जा सकता।
+str	Enter the number of segments	खंडों की संख्या दर्ज करें
+str	Specify length of segment	खंड की लंबाई निर्दिष्ट करें
+str	Enter a whole number from 2 to 32767.	2 से 32767 तक एक पूर्ण संख्या दर्ज करें।
+str	The length must be positive.	लंबाई धनात्मक होनी चाहिए।
+str	{} points created.	{} बिंदु बनाए गए।
+str	Enter object ordering option	ऑब्जेक्ट क्रम विकल्प दर्ज करें
+str	{} duplicates deleted.	{} डुप्लिकेट हटाए गए।
+str	The object is not a polyline, a line or an arc.	ऑब्जेक्ट पॉलीलाइन, रेखा या चाप नहीं है।
+str	Select polyline	पॉलीलाइन चुनें
+str	Specify new width for all segments	सभी खंडों के लिए नई चौड़ाई निर्दिष्ट करें
+str	Enter the text to find	खोजने के लिए टेक्स्ट दर्ज करें
+str	Enter the replacement text	बदलने वाला टेक्स्ट दर्ज करें
+str	{} occurrences replaced in {} objects.	{} स्थान {} ऑब्जेक्ट में बदले गए।
+str	Select objects on the layers to isolate	अलग करने वाली लेयरों पर ऑब्जेक्ट चुनें
+str	{} layers isolated.	{} लेयर अलग की गईं।
+str	Layers restored.	लेयर पुनर्स्थापित की गईं।
+str	Layer "{}" will be merged into "{}" and deleted.	लेयर "{}" को "{}" में मिलाकर हटाया जाएगा।
+str	Layer "{}" and all its objects will be deleted.	लेयर "{}" और उसके सभी ऑब्जेक्ट हटा दिए जाएँगे।
+str	Do you wish to continue?	क्या आप जारी रखना चाहते हैं?
+str	Layer "{}" deleted.	लेयर "{}" हटाई गई।
+str	This command works in the model space only.	यह कमांड केवल मॉडल स्पेस में काम करती है।
+str	Select an object on the layer to merge	मिलाने वाली लेयर पर एक ऑब्जेक्ट चुनें
+str	Select an object on the layer to delete	हटाने वाली लेयर पर एक ऑब्जेक्ट चुनें
+str	Select an object on the target layer	लक्ष्य लेयर पर एक ऑब्जेक्ट चुनें
+str	The target layer is the same.	लक्ष्य लेयर वही है।
+str	Copies objects to the clipboard with a base point	आधार बिंदु के साथ ऑब्जेक्ट को क्लिपबोर्ड पर कॉपी करता है
+str	Pastes at the original coordinates	मूल निर्देशांकों पर चिपकाता है
+str	Creates polylines around a closed area	बंद क्षेत्र के चारों ओर पॉलीलाइन बनाता है
+str	Changes the pattern, scale and angle of hatches	हैच का पैटर्न, स्केल और कोण बदलता है
+str	Closes, opens, reverses or converts splines	स्प्लाइन बंद करता है, खोलता है, उलटता है या बदलता है
+str	Renames layers, blocks, styles and linetypes	लेयर, ब्लॉक, शैलियों और लाइनटाइप का नाम बदलता है
+str	Edits a text in place	टेक्स्ट को उसी स्थान पर संपादित करता है
+str	Pick internal point	आंतरिक बिंदु चुनें
+str	{} polylines created.	{} पॉलीलाइन बनाई गईं।
+str	Select hatch objects	हैच ऑब्जेक्ट चुनें
+str	{} hatches changed.	{} हैच बदले गए।
+str	Enter hatch option	हैच विकल्प दर्ज करें
+str	Select spline	स्प्लाइन चुनें
+str	The object is not a spline.	ऑब्जेक्ट स्प्लाइन नहीं है।
+str	Enter object type to rename	नाम बदलने के लिए ऑब्जेक्ट प्रकार दर्ज करें
+str	Enter the old name	पुराना नाम दर्ज करें
+str	Enter the new name	नया नाम दर्ज करें
+str	"{}" does not exist.	"{}" मौजूद नहीं है।
+str	"{}" cannot be renamed.	"{}" का नाम नहीं बदला जा सकता।
+str	The name "{}" is not valid or already exists.	नाम "{}" अमान्य है या पहले से मौजूद है।
+str	"{}" renamed to "{}".	"{}" का नाम बदलकर "{}" किया गया।
+str	Select a text	एक टेक्स्ट चुनें
+str	The object is not a text.	ऑब्जेक्ट टेक्स्ट नहीं है।
+str	Attaches another drawing as an external reference	किसी अन्य ड्रॉइंग को बाहरी संदर्भ के रूप में जोड़ता है
+str	The drawing has no external references.	ड्रॉइंग में कोई बाहरी संदर्भ नहीं है।
+str	{}: {} (loaded)	{}: {} (लोड किया गया)
+str	{}: {} (not found)	{}: {} (नहीं मिला)
+str	Enter the name of the reference	संदर्भ का नाम दर्ज करें
+str	"{}" detached.	"{}" अलग किया गया।
+str	"{}" is now part of the drawing.	"{}" अब ड्रॉइंग का हिस्सा है।
+str	A reference that was not found cannot be bound.	न मिले संदर्भ को बाँधा नहीं जा सकता।
+str	. References loaded: {}	। लोड किए गए संदर्भ: {}
+str	. References not found: {}	। न मिले संदर्भ: {}
+str	A drawing cannot refer to itself.	ड्रॉइंग स्वयं का संदर्भ नहीं दे सकती।
+str	The drawing could not be read: {}	ड्रॉइंग पढ़ी नहीं जा सकी: {}
+str	{} references loaded, {} not found.	{} संदर्भ लोड किए गए, {} नहीं मिले।
+str	References are edited in their own drawing.	संदर्भ अपनी ही ड्रॉइंग में संपादित किए जाते हैं।
+str	Invalid name.	अमान्य नाम।
+str	Group "{}" already exists.	समूह "{}" पहले से मौजूद है।
+str	Group "{}" created with {} objects.	समूह "{}" {} ऑब्जेक्ट के साथ बनाया गया।
+str	Unnamed group created with {} objects.	अनाम समूह {} ऑब्जेक्ट के साथ बनाया गया।
+str	Enter a group name	समूह का नाम दर्ज करें
+str	Enter a group description	समूह का विवरण दर्ज करें
+str	{} groups exploded.	{} समूह तोड़े गए।
+str	The objects belong to no group.	ऑब्जेक्ट किसी समूह के नहीं हैं।
+str	Select group	समूह चुनें
+str	Group not found.	समूह नहीं मिला।
+str	Select objects to add	जोड़ने के लिए ऑब्जेक्ट चुनें
+str	Select object to remove	हटाने के लिए ऑब्जेक्ट चुनें
+str	Enter a new name for the group	समूह के लिए नया नाम दर्ज करें
+str	The object is not in the group.	ऑब्जेक्ट समूह में नहीं है।
+str	1 object removed from the group.	1 ऑब्जेक्ट समूह से हटाया गया।
+str	Enter new value for PICKSTYLE	PICKSTYLE के लिए नया मान दर्ज करें
+str	Enter a whole number from 0 to 3.	0 से 3 तक एक पूर्ण संख्या दर्ज करें।
+str	Click to raise the pen	पेन उठाने के लिए क्लिक करें
+str	Click to lower the pen, Enter to finish	पेन नीचे करने के लिए क्लिक करें, समाप्त करने के लिए Enter
+str	Specify sketch increment	स्केच वृद्धि निर्दिष्ट करें
+str	The sketch was discarded.	स्केच रद्द कर दिया गया।
+str	Select reference objects	संदर्भ ऑब्जेक्ट चुनें
+str	Enter the name of the block to insert	डालने वाले ब्लॉक का नाम दर्ज करें
+str	Align block with object?	ब्लॉक को ऑब्जेक्ट के साथ संरेखित करें?
+str	{} blocks inserted.	{} ब्लॉक डाले गए।
+str	{} collinear lines joined.	{} संरेख रेखाएँ जोड़ी गईं।
+str	Enter a vertex editing option	शीर्ष संपादन विकल्प दर्ज करें
+str	Specify location for new vertex	नए शीर्ष का स्थान निर्दिष्ट करें
+str	Specify new location for marked vertex	चिह्नित शीर्ष का नया स्थान निर्दिष्ट करें
+str	The polyline has too few vertices.	पॉलीलाइन में बहुत कम शीर्ष हैं।
+str	The polyline cannot be broken at its ends.	पॉलीलाइन को उसके सिरों पर तोड़ा नहीं जा सकता।
+str	The spline cannot be closed.	स्प्लाइन बंद नहीं की जा सकती।
+str	The spline is not a closed smooth one.	स्प्लाइन बंद चिकनी स्प्लाइन नहीं है।
+str	Pick a point on the boundary to remove	हटाने के लिए सीमा पर एक बिंदु चुनें
+str	A hatch needs at least one boundary.	हैच के लिए कम से कम एक सीमा आवश्यक है।
+str	Groups objects so that they are selected together	ऑब्जेक्ट को समूहित करता है ताकि वे एक साथ चुने जाएँ
+str	Explodes groups	समूह तोड़ता है
+str	Adds and removes objects of a group, renames it	समूह में ऑब्जेक्ट जोड़ता और हटाता है, उसका नाम बदलता है
+str	Picking an object selects its group or not	ऑब्जेक्ट चुनने पर उसका समूह चुना जाए या नहीं
+str	Draws freehand polylines	हाथ से पॉलीलाइन बनाता है
+str	"{}" attached.	"{}" जोड़ा गया।
+str	The value must not be zero.	मान शून्य नहीं होना चाहिए।
+str	{}: {} (unloaded)	{}: {} (अनलोड किया गया)
+str	"{}" unloaded.	"{}" अनलोड किया गया।
+str	Current path: {}	वर्तमान पथ: {}
+str	Enter the new path	नया पथ दर्ज करें
+str	"{}" is now an overlay.	"{}" अब एक ओवरले है।
+str	"{}" is now an attachment.	"{}" अब एक अटैचमेंट है।
+str	Lists, reloads, unloads, binds and detaches external references	बाहरी संदर्भों को सूचीबद्ध, पुनः लोड, अनलोड, बाँधता और अलग करता है
+str	No dimensions selected.	कोई आयाम नहीं चुना गया।
+str	Specify leader endpoint	लीडर का अंत बिंदु निर्दिष्ट करें
+str	Specify feature location	फ़ीचर का स्थान निर्दिष्ट करें
+str	Specify dimension line position	आयाम रेखा की स्थिति निर्दिष्ट करें
+str	Select geometry to dimension	आयाम देने के लिए ज्यामिति चुनें
+str	{} dimensions created.	{} आयाम बनाए गए।
+str	Select dimensions	आयाम चुनें
+str	Enter type of dimension editing	आयाम संपादन का प्रकार दर्ज करें
+str	Enter the dimension text (<> is the measurement)	आयाम टेक्स्ट दर्ज करें (<> माप है)
+str	Specify angle for dimension text	आयाम टेक्स्ट का कोण निर्दिष्ट करें
+str	Enter obliquing angle (Enter for none)	तिरछापन कोण दर्ज करें (कोई नहीं के लिए Enter)
+str	Specify new location for dimension text	आयाम टेक्स्ट का नया स्थान निर्दिष्ट करें
+str	Select dimension	आयाम चुनें
+str	Select base dimension	आधार आयाम चुनें
+str	Select dimensions to space	अंतराल देने के लिए आयाम चुनें
+str	Enter the spacing (0 to align)	अंतराल दर्ज करें (संरेखित करने के लिए 0)
+str	{} dimensions moved.	{} आयाम खिसकाए गए।
+str	Select first line	पहली रेखा चुनें
+str	Select a line.	एक रेखा चुनें।
+str	Automatic	स्वचालित
+str	Ordinate dimension	निर्देशांक आयाम
+str	Several dimensions at once	एक साथ कई आयाम
+str	Edits dimension text and extension lines	आयाम टेक्स्ट और विस्तार रेखाएँ संपादित करता है
+str	Moves and rotates dimension text	आयाम टेक्स्ट खिसकाता और घुमाता है
+str	Equal spacing between linear dimensions	रैखिक आयामों के बीच समान अंतराल
+str	Center mark of an arc or circle	चाप या वृत्त का केंद्र चिह्न
+str	Center axes of arcs and circles	चापों और वृत्तों के केंद्र अक्ष
+str	Line halfway between two lines	दो रेखाओं के बीच मध्य रेखा
+str	Enter new value for DIMASSOC (1 or 2)	DIMASSOC के लिए नया मान दर्ज करें (1 या 2)
+str	{} dimensions changed.	{} आयाम बदले गए।
+str	New dimensions follow the objects or not	नए आयाम ऑब्जेक्ट का अनुसरण करें या नहीं
+str	Dimensions no longer follow the objects	आयाम अब ऑब्जेक्ट का अनुसरण नहीं करते
+str	Dimensions follow the objects their points lie on	आयाम उन ऑब्जेक्ट का अनुसरण करते हैं जिन पर उनके बिंदु हैं
+str	. Simplified when saved: {}	। सहेजते समय सरलीकृत: {}
+str	{} (simplified)	{} (सरलीकृत)
+str	multileaders	मल्टीलीडर
+str	tables	तालिकाएँ
+str	dynamic blocks	डायनामिक ब्लॉक
+str	arc length and jogged dimensions	चाप लंबाई और जॉग्ड आयाम
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	ड्रॉइंग में ऐसे ऑब्जेक्ट हैं जिन्हें Draftwork नहीं रखता या सरल रूप में सहेजता है:
+str	Saving over the file loses them. Save with another name to keep the original.	फ़ाइल पर ही सहेजने से वे खो जाएँगे। मूल फ़ाइल रखने के लिए दूसरे नाम से सहेजें।
+str	Not saved, or simplified: {}	सहेजा नहीं गया या सरलीकृत: {}
+str	not used	उपयोग में नहीं
+str	{} references	{} संदर्भ
+str	Edit in the block editor	ब्लॉक संपादक में संपादित करें
+str	Select the references	संदर्भ चुनें
+str	Blocks	ब्लॉक
+str	Drawing	ड्रॉइंग
+str	Recent	हाल के
+str	Libraries	लाइब्रेरी
+str	Filter by name	नाम से फ़िल्टर करें
+str	The blocks inserted from this palette are listed here.	इस पैलेट से डाले गए ब्लॉक यहाँ सूचीबद्ध होते हैं।
+str	No library	कोई लाइब्रेरी नहीं
+str	Add a drawing as a library	ड्रॉइंग को लाइब्रेरी के रूप में जोड़ें
+str	Remove the library from the list (the file stays)	लाइब्रेरी को सूची से हटाएँ (फ़ाइल बनी रहती है)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	एक DWG या DXF ड्रॉइंग जोड़ें: उसके ब्लॉक इस ड्रॉइंग में डाले जा सकते हैं।
+str	A block cannot contain itself.	कोई ब्लॉक स्वयं को समाहित नहीं कर सकता।
+str	"{}" is already in the drawing: its definition is used.	"{}" पहले से ड्रॉइंग में है: उसकी परिभाषा उपयोग की जाती है।
+str	Shows or hides the blocks palette	ब्लॉक पैलेट दिखाता या छिपाता है
+str	Blocks\nPalette	ब्लॉक\nपैलेट
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: ड्रॉइंग और लाइब्रेरी के ब्लॉक
+str	3D objects (made flat)	3D ऑब्जेक्ट (समतल किए गए)
+str	true colors (nearest index color)	ट्रू कलर (निकटतम इंडेक्स रंग)
+str	gradients (solid fill)	ग्रेडिएंट (ठोस भराव)
+str	text backgrounds (removed)	टेक्स्ट पृष्ठभूमि (हटाई गई)
+str	Save changes	परिवर्तन सहेजें
+str	Discard changes	परिवर्तन छोड़ें
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	"{}" को उसी स्थान पर संपादित किया जा रहा है। REFCLOSE परिवर्तन सहेजता या छोड़ता है।
+str	A block is already being edited in place: REFCLOSE ends it.	एक ब्लॉक पहले से उसी स्थान पर संपादित हो रहा है: REFCLOSE इसे समाप्त करता है।
+str	Select reference	संदर्भ चुनें
+str	No block is being edited in place.	कोई ब्लॉक उसी स्थान पर संपादित नहीं हो रहा है।
+str	Enter option	विकल्प दर्ज करें
+str	The changes were discarded.	परिवर्तन छोड़ दिए गए।
+str	The block would be empty: it was left as it was.	ब्लॉक खाली हो जाता: उसे जैसा था वैसा छोड़ा गया।
+str	The object is not a block reference.	ऑब्जेक्ट ब्लॉक संदर्भ नहीं है।
+str	This block cannot be edited in place.	इस ब्लॉक को उसी स्थान पर संपादित नहीं किया जा सकता।
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	सरणियों में या अलग-अलग X और Y स्केल वाले ब्लॉक उसी स्थान पर संपादित नहीं किए जा सकते।
+str	Edits a block in place	ब्लॉक को उसी स्थान पर संपादित करता है
+str	Ends the editing in place, saving it or not	उसी स्थान पर संपादन समाप्त करता है, सहेजकर या बिना सहेजे
+str	Editing in place: {}	उसी स्थान पर संपादन: {}
+str	Edit\nin Place	उसी स्थान पर\nसंपादित करें
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: ब्लॉक को उसी स्थान पर संपादित करता है (REFCLOSE समाप्त करता है)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	तालिका अब एक Draftwork तालिका है, AutoCAD में उसकी सेल शैलियों के बिना (पूर्ववत करें उसे वापस लाता है)।
+str	Dynamic block	डायनामिक ब्लॉक
+str	Dynamic block parameters	डायनामिक ब्लॉक पैरामीटर
+str	The block cannot have that value here: its actions are not all supported yet.	ब्लॉक यहाँ यह मान नहीं ले सकता: उसकी सभी क्रियाएँ अभी समर्थित नहीं हैं।
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	क्लिपबोर्ड को ब्लॉक के रूप में चिपकाता है (Ctrl+Shift+V)
+str	Paste	चिपकाएँ
+str	Paste as Block	ब्लॉक के रूप में चिपकाएँ
+str	Paste to Original Coordinates	मूल निर्देशांकों पर चिपकाएँ
+str	Copy Clip	कॉपी करें
+str	Copy with Base Point	आधार बिंदु के साथ कॉपी करें
+str	Cut	काटें
+str	Clipboard	क्लिपबोर्ड
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V): क्लिपबोर्ड के ऑब्जेक्ट चिपकाता है
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C): चुने गए ऑब्जेक्ट को क्लिपबोर्ड पर कॉपी करता है
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X): चुने गए ऑब्जेक्ट को क्लिपबोर्ड पर ले जाता है
+str	Block "{}" inserted.	ब्लॉक "{}" डाला गया।
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: ब्लॉक संदर्भों की विशेषताएँ परिभाषाओं के अनुसार अपडेट करता है
+str	Adjust\nSpace	अंतराल\nसमायोजित करें
+str	Area	क्षेत्रफल
+str	Attach	जोड़ें
+str	Boundary	सीमा
+str	CAL: calculator on the command line	CAL: कमांड लाइन पर कैलकुलेटर
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	कैलकुलेटर
+str	Center Mark	केंद्र चिह्न
+str	Centerline	केंद्र रेखा
+str	Centerlines	केंद्र रेखाएँ
+str	Cleanup	सफ़ाई
+str	Clip	क्लिप करें
+str	Close\nReference	संदर्भ\nबंद करें
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: समानांतर आयामों का समान अंतराल
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): अन्य ऑब्जेक्ट के आगे, पीछे, ऊपर या नीचे
+str	Delete\nDuplicates	डुप्लिकेट\nहटाएँ
+str	Disassociate	संबंध हटाएँ
+str	Divide	विभाजित करें
+str	Draw\nOrder	ड्रॉ\nक्रम
+str	Edit	संपादित करें
+str	Edit\nText	टेक्स्ट\nसंपादित करें
+str	Edit Hatch	हैच संपादित करें
+str	Edit Polyline	पॉलीलाइन संपादित करें
+str	Edit Spline	स्प्लाइन संपादित करें
+str	External\nReferences	बाहरी\nसंदर्भ
+str	FIND: finds and replaces text	FIND: टेक्स्ट खोजता और बदलता है
+str	Find	खोजें
+str	GROUP (G): makes a group of the selected objects	GROUP (G): चुने गए ऑब्जेक्ट का समूह बनाता है
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: ऑब्जेक्ट जोड़ता और हटाता है, नाम बदलता है
+str	Group	समूह
+str	Group\nEdit	समूह\nसंपादित करें
+str	Group\nSelection	समूह\nचयन
+str	Groups	समूह
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): बंद सीमाएँ चुनें / BOUNDARY (BO)
+str	Isolate	अलग करें
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: चुने गए ऑब्जेक्ट की लेयर अलग करता है
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: लेयर मिलाता है, लेयर को उसके ऑब्जेक्ट सहित हटाता है
+str	Layer	लेयर
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): व्यूपोर्ट के माध्यम से मॉडल संपादित करता है
+str	Measure	मापें
+str	Merge	मिलाएँ
+str	Model\nSpace	मॉडल\nस्पेस
+str	Multiple Points	कई बिंदु
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: डुप्लिकेट और ओवरलैप होने वाले ऑब्जेक्ट हटाता है
+str	Oblique	तिरछा
+str	Offset	ऑफ़सेट
+str	Ordinate	निर्देशांक
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: ऑब्जेक्ट चुनने पर पूरा समूह चुना जाए या नहीं
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): कई बिंदु / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): पेपर स्पेस पर वापस
+str	Paper\nSpace	पेपर\nस्पेस
+str	QDIM: dimensions the selected objects at once	QDIM: चुने गए ऑब्जेक्ट पर एक साथ आयाम देता है
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	त्वरित\nआयाम
+str	Quick Select	त्वरित चयन
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: उसी स्थान पर संपादन समाप्त करता है, परिवर्तन सहेजकर या छोड़कर
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): लेयर, ब्लॉक, शैलियों का नाम बदलता है
+str	Reassociate	पुनः संबद्ध करें
+str	Reference	संदर्भ
+str	SCALETEXT: new height for the selected texts	SCALETEXT: चुने गए टेक्स्ट की नई ऊँचाई
+str	Scale\nText	टेक्स्ट\nस्केल करें
+str	Select Similar	समान चुनें
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): टेक्स्ट को उसी स्थान पर संपादित करता है
+str	Text Angle	टेक्स्ट कोण
+str	UNGROUP: removes groups	UNGROUP: समूह हटाता है
+str	Ungroup	असमूहित करें
+str	Unisolate	अलगाव हटाएँ
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: व्यूपोर्ट को ऑब्जेक्ट या बहुभुज से क्लिप करता है
+str	VPLAYER: layers frozen in a viewport	VPLAYER: व्यूपोर्ट में फ्रीज़ की गई लेयर
+str	Viewport\nLayers	व्यूपोर्ट\nलेयर
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): ड्रॉइंग को बाहरी संदर्भ के रूप में जोड़ता है
+str	XREF (XR): external references of the drawing	XREF (XR): ड्रॉइंग के बाहरी संदर्भ
+str	Draftwork {} is the latest version.	Draftwork {} नवीनतम संस्करण है।
+str	The check failed: {}	जाँच विफल हुई: {}
+str	Restart to update	अपडेट के लिए पुनः आरंभ करें
+str	Updating…	अपडेट हो रहा है…
+str	Update {}	{} पर अपडेट करें
+str	A new version of Draftwork is available	Draftwork का नया संस्करण उपलब्ध है
+str	Update Draftwork	Draftwork अपडेट करें
+str	Draftwork {} is available	Draftwork {} उपलब्ध है
+str	You have version {}.	आपके पास संस्करण {} है।
+str	No release notes.	कोई रिलीज़ नोट नहीं।
+str	The release on GitHub	GitHub पर रिलीज़
+str	Update now	अभी अपडेट करें
+str	Download	डाउनलोड करें
+str	Skip this version	यह संस्करण छोड़ें
+str	Remind me later	बाद में याद दिलाएँ
+str	Checking for updates…	अपडेट जाँचे जा रहे हैं…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {} इंस्टॉल हो गया है। उपयोग के लिए पुनः आरंभ करें।
+str	Restart now	अभी पुनः आरंभ करें
+str	The update failed: {}	अपडेट विफल हुआ: {}
+str	Try again	फिर से प्रयास करें
+str	No update to install.	इंस्टॉल करने के लिए कोई अपडेट नहीं।
+str	Updates	अपडेट
+str	Check for updates at startup	शुरू होने पर अपडेट जाँचें
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	GitHub से केवल नवीनतम रिलीज़ का संस्करण पूछा जाता है: आपके या आपकी ड्रॉइंग के बारे में कुछ भी नहीं भेजा जाता।
+str	Check now	अभी जाँचें
+str	Point Style	बिंदु शैली
+str	Point Size:	बिंदु आकार:
+str	Set Size Relative to Screen	आकार स्क्रीन के सापेक्ष सेट करें
+str	Set Size in Absolute Units	आकार निरपेक्ष इकाइयों में सेट करें
+str	Enter new value for PDSIZE	PDSIZE के लिए नया मान दर्ज करें
+str	Enter new value for PDMODE	PDMODE के लिए नया मान दर्ज करें
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	0-4 आवश्यक, साथ में 32 (वृत्त) और/या 64 (वर्ग)।
+str	Point style: symbol and size of the points	बिंदु शैली: बिंदुओं का प्रतीक और आकार
+str	Symbol of the points	बिंदुओं का प्रतीक
+str	Size of the points	बिंदुओं का आकार
+str	Point\nStyle	बिंदु\nशैली
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): बिंदुओं का प्रतीक और आकार
+str	Downloading Draftwork {}…	Draftwork {} डाउनलोड हो रहा है…
+str	Checking and installing…	जाँच और इंस्टॉल हो रहा है…
+str	Reset Model space limits:	मॉडल स्पेस सीमाएँ रीसेट करें:
+str	Specify lower left corner	निचला बायाँ कोना निर्दिष्ट करें
+str	Specify upper right corner	ऊपरी दायाँ कोना निर्दिष्ट करें
+str	The upper right corner must be above and to the right of the lower left one.	ऊपरी दायाँ कोना निचले बाएँ कोने के ऊपर और दाईं ओर होना चाहिए।
+str	**Outside limits	**सीमाओं से बाहर
+str	Drawing units: lengths, angles, insertion units	ड्रॉइंग इकाइयाँ: लंबाई, कोण, सम्मिलन इकाइयाँ
+str	Drawing limits and their check	ड्रॉइंग सीमाएँ और उनकी जाँच
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): ड्रॉइंग की लंबाई, कोण और सम्मिलन इकाइयाँ
+str	Drawing Units	ड्रॉइंग इकाइयाँ
+str	Type:	प्रकार:
+str	Precision:	परिशुद्धता:
+str	Clockwise	दक्षिणावर्त
+str	Insertion scale	सम्मिलन स्केल
+str	Units to scale inserted content:	डाली गई सामग्री को स्केल करने की इकाइयाँ:
+str	Sample Output	नमूना आउटपुट
+str	Decimal Degrees	दशमलव डिग्री
+str	Deg/Min/Sec	डिग्री/मिनट/सेकंड
+str	Grads	ग्रेड
+str	Unitless	इकाई रहित
+str	Inches	इंच
+str	Feet	फ़ुट
+str	Miles	मील
+str	Millimeters	मिलीमीटर
+str	Centimeters	सेंटीमीटर
+str	Meters	मीटर
+str	Kilometers	किलोमीटर
+str	Microinches	माइक्रोइंच
+str	Mils	मिल
+str	Yards	गज़
+str	Angstroms	एंग्स्ट्रॉम
+str	Nanometers	नैनोमीटर
+str	Microns	माइक्रोन
+str	Decimeters	डेसीमीटर
+str	Decameters	डेकामीटर
+str	Hectometers	हेक्टोमीटर
+str	Gigameters	गीगामीटर
+str	Astronomical units	खगोलीय इकाई
+str	Light years	प्रकाश वर्ष
+str	Parsecs	पारसेक
+str	Measures distance, radius, angle or area	दूरी, त्रिज्या, कोण या क्षेत्रफल मापता है
+str	Select an arc or a circle.	एक चाप या वृत्त चुनें।
+str	Select arc or circle	चाप या वृत्त चुनें
+str	Radius = {}\nDiameter = {}	त्रिज्या = {}\nव्यास = {}
+str	Specify angle vertex	कोण का शीर्ष निर्दिष्ट करें
+str	Specify first angle endpoint	कोण का पहला अंत बिंदु निर्दिष्ट करें
+str	Specify second angle endpoint	कोण का दूसरा अंत बिंदु निर्दिष्ट करें
+str	Select an arc or a line.	एक चाप या रेखा चुनें।
+str	Select arc, circle, line, or <specify vertex>	चाप, वृत्त, रेखा चुनें या <शीर्ष निर्दिष्ट करें>
+str	specify vertex	शीर्ष निर्दिष्ट करें
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): दूरी, त्रिज्या, कोण, क्षेत्रफल
+str	Select\nAll	सभी\nचुनें
+str	Select All (Ctrl+A)	सभी चुनें (Ctrl+A)
+str	Fills closed boundaries with a gradient	बंद सीमाओं को ग्रेडिएंट से भरता है
+str	Gradient: {} from {} to {}, angle {}	ग्रेडिएंट: {} {} से {} तक, कोण {}
+str	Gradient	ग्रेडिएंट
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	आंतरिक बिंदु चुनें (ग्रेडिएंट {}, कोण {}°)
+str	Gradient type ({})	ग्रेडिएंट प्रकार ({})
+str	First color (index 1-255 or R,G,B)	पहला रंग (इंडेक्स 1-255 या R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	दूसरा रंग (इंडेक्स 1-255, R,G,B, या एक रंग के लिए Enter)
+str	Centered: yes	केंद्रित: हाँ
+str	Centered: no	केंद्रित: नहीं
+str	Gradient angle	ग्रेडिएंट कोण
+str	Unknown gradient type "{}".	अज्ञात ग्रेडिएंट प्रकार "{}"।
+str	Invalid color.	अमान्य रंग।
+str	Color 1	रंग 1
+str	Color 2	रंग 2
+str	One color	एक रंग
+str	Shade / tint	छाया / आभा
+str	{} of {} layers selected	{} लेयर चुनी गईं (कुल {})
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	किसी पंक्ति को चुनने के लिए क्लिक करें, कई के लिए Ctrl+क्लिक, श्रेणी के लिए Shift+क्लिक। चुनी गई पंक्ति पर किया गया परिवर्तन सभी पर लागू होता है। नाम बदलने के लिए नाम पर, वर्तमान बनाने के लिए स्थिति पर डबल-क्लिक करें।
+str	The current layer cannot be frozen	वर्तमान लेयर फ्रीज़ नहीं की जा सकती
+str	Select all	सभी चुनें
+str	Invert selection	चयन उलटें
+str	Layer "{}" is frozen: thaw it before making it current.	लेयर "{}" फ्रीज़ है: वर्तमान बनाने से पहले उसे अनफ्रीज़ करें।
+str	No matching layer for "{}".	"{}" से मेल खाती कोई लेयर नहीं।
+str	Cannot freeze layer "{}": it is the current layer.	लेयर "{}" फ्रीज़ नहीं की जा सकती: यह वर्तमान लेयर है।
+str	Invalid layer name "{}".	अमान्य लेयर नाम "{}"।
+str	Current layer: "{}"	वर्तमान लेयर: "{}"
+str	Cannot set frozen layer "{}" current.	फ्रीज़ की गई लेयर "{}" को वर्तमान नहीं बनाया जा सकता।
+str	Cannot find layer "{}".	लेयर "{}" नहीं मिली।
+str	Invalid or already existing layer name "{}".	अमान्य या पहले से मौजूद लेयर नाम "{}"।
+str	Linetype "{}" is not loaded.	लाइनटाइप "{}" लोड नहीं है।
+str	Select Script File	स्क्रिप्ट फ़ाइल चुनें
+str	Script	स्क्रिप्ट
+str	Script "{}" stopped.	स्क्रिप्ट "{}" रोकी गई।
+str	Running script "{}" (Esc stops it).	स्क्रिप्ट "{}" चल रही है (Esc इसे रोकता है)।
+str	Cannot read "{}": {}	"{}" पढ़ी नहीं जा सकती: {}
+str	Script "{}" finished.	स्क्रिप्ट "{}" पूरी हुई।
+str	Enter name list of layer(s) to turn On	चालू करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) to turn Off	बंद करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) to freeze	फ्रीज़ करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) to thaw	अनफ्रीज़ करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) to lock	लॉक करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) to unlock	अनलॉक करने वाली लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) for the color	रंग के लिए लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) for the linetype	लाइनटाइप के लिए लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) for the lineweight	लाइनवेट के लिए लेयरों के नामों की सूची दर्ज करें
+str	Enter name list of layer(s) for this plot preference	इस प्लॉट वरीयता के लिए लेयरों के नामों की सूची दर्ज करें
+str	Enter name for new layer (becomes the current layer)	नई लेयर का नाम दर्ज करें (वर्तमान लेयर बन जाती है)
+str	Enter layer name to make current	वर्तमान बनाने वाली लेयर का नाम दर्ज करें
+str	Enter name list for new layer(s)	नई लेयरों के नामों की सूची दर्ज करें
+str	Enter old layer name	पुराना लेयर नाम दर्ज करें
+str	Enter new layer name	नया लेयर नाम दर्ज करें
+str	New color (index 1-255, name or R,G,B)	नया रंग (इंडेक्स 1-255, नाम या R,G,B)
+str	Enter a loaded linetype name	लोड किए गए लाइनटाइप का नाम दर्ज करें
+str	Enter lineweight (0.0mm - 2.11mm)	लाइनवेट दर्ज करें (0.0mm - 2.11mm)
+str	Enter a plotting preference	प्लॉट वरीयता दर्ज करें
+str	Layer 0 cannot be renamed.	लेयर 0 का नाम नहीं बदला जा सकता।
+str	Invalid lineweight.	अमान्य लाइनवेट।
+str	Off	बंद
+str	Frozen	फ्रीज़
+str	Thawed	अनफ्रीज़
+str	Locked	लॉक
+str	Unlocked	अनलॉक
+str	Enter script file name	स्क्रिप्ट फ़ाइल का नाम दर्ज करें
+str	Enter delay time (in milliseconds)	विलंब समय दर्ज करें (मिलीसेकंड में)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	कमांड लाइन से लेयर: बनाएँ, सेट, नई, नाम बदलें, चालू, बंद, रंग, लाइनटाइप, फ्रीज़, लॉक...
+str	Runs a script file (.scr) of commands	कमांड की स्क्रिप्ट फ़ाइल (.scr) चलाता है
+str	Runs the script file whose name is typed	टाइप किए गए नाम वाली स्क्रिप्ट फ़ाइल चलाता है
+str	Pauses a script	स्क्रिप्ट को रोकता है
+str	Run\nScript	स्क्रिप्ट\nचलाएँ
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): कमांड की स्क्रिप्ट फ़ाइल (.scr) चलाता है
+str	Current ucs: origin {}, X axis at {}	वर्तमान UCS: मूल बिंदु {}, X अक्ष {} पर
+str	Current ucs: *WORLD*	वर्तमान UCS: *WORLD*
+str	Specify origin of UCS	UCS का मूल बिंदु निर्दिष्ट करें
+str	Specify point on X-axis or <accept>	X अक्ष पर बिंदु निर्दिष्ट करें या <स्वीकार करें>
+str	No previous UCS.	कोई पिछला UCS नहीं।
+str	Select object to align UCS	UCS संरेखित करने के लिए ऑब्जेक्ट चुनें
+str	Specify rotation angle about Z axis	Z अक्ष के चारों ओर घुमाव कोण निर्दिष्ट करें
+str	Specify new origin point	नया मूल बिंदु निर्दिष्ट करें
+str	The UCS cannot be aligned to this object.	UCS को इस ऑब्जेक्ट के साथ संरेखित नहीं किया जा सकता।
+str	User coordinate system: origin, X axis, rotation, object, previous, world	उपयोगकर्ता निर्देशांक प्रणाली: मूल बिंदु, X अक्ष, घुमाव, ऑब्जेक्ट, पिछला, विश्व
+str	Coordinates	निर्देशांक
+str	UCS	UCS
+str	World	विश्व
+str	Object	ऑब्जेक्ट
+str	UCS\nIcon	UCS\nआइकन
+str	UCS: new origin and X axis of the user coordinate system	UCS: उपयोगकर्ता निर्देशांक प्रणाली का नया मूल बिंदु और X अक्ष
+str	UCS World: back to the world coordinate system	UCS विश्व: विश्व निर्देशांक प्रणाली पर वापस
+str	UCS Z: turns the UCS about the Z axis	UCS Z: UCS को Z अक्ष के चारों ओर घुमाता है
+str	UCS Object: aligns the UCS to an object	UCS ऑब्जेक्ट: UCS को किसी ऑब्जेक्ट के साथ संरेखित करता है
+str	UCS Previous: the UCS before the last change	UCS पिछला: अंतिम परिवर्तन से पहले का UCS
+str	UCSICON: shows or hides the UCS icon	UCSICON: UCS आइकन दिखाता या छिपाता है
+str	About Draftwork	Draftwork के बारे में
+str	Version {}	संस्करण {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	शुद्ध Rust में लिखा गया एक तेज़ 2D CAD, AutoCAD की कमांड और कार्यप्रवाह के साथ। बिना बाहरी टूल और बिना Autodesk कोड के DWG और DXF को सीधे खोलता और सहेजता है।
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	लाइसेंस: Commons Clause के साथ Apache 2.0 (उपयोग निःशुल्क, बिक्री की अनुमति नहीं)।
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD और DWG, Autodesk, Inc. के ट्रेडमार्क हैं। Draftwork का Autodesk से कोई संबंध नहीं है।
+str	Project page	प्रोजेक्ट पेज
+str	Releases	रिलीज़
+str	License	लाइसेंस
+str	Third-party components	तृतीय-पक्ष घटक
+str	Check for updates	अपडेट जाँचें
+str	Version, license and links of the program	प्रोग्राम का संस्करण, लाइसेंस और लिंक

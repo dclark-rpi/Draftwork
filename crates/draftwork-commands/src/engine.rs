@@ -27,6 +27,8 @@ pub enum Request {
     Properties,
     OsnapSettings,
     Options,
+    /// The window with the version, the license and the links of the program (ABOUT).
+    About,
     DimStyleManager,
     /// Open the plot dialog (PLOT).
     PlotDialog,

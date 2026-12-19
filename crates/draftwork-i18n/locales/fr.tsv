@@ -1,0 +1,1588 @@
+# French translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	{} objets sont sur un calque verrouillé.
+str	Command:	Commande :
+str	Command: {}	Commande : {}
+str	Undo: {}	Annuler : {}
+str	Nothing to undo.	Rien à annuler.
+str	Redo: {}	Rétablir : {}
+str	Nothing to redo.	Rien à rétablir.
+str	Unknown command "{}". Press F1 for help.	Commande inconnue "{}". Appuyez sur F1 pour obtenir de l'aide.
+str	No objects found.	Aucun objet trouvé.
+str	*Cancel*	*Annuler*
+str	Invalid point.	Point non valide.
+str	Invalid point or option.	Point ou option non valide.
+str	Requires a numeric value or a point.	Une valeur numérique ou un point est requis.
+str	Requires a valid angle.	Un angle valide est requis.
+str	{} found	{} trouvé(s)
+str	1 found	1 trouvé
+str	Invalid option. Specify objects or ALL.	Option non valide. Sélectionnez des objets ou TOUT.
+str	Select an object.	Sélectionnez un objet.
+str	Invalid option.	Option non valide.
+str	Creates straight line segments	Crée des segments de ligne droite
+str	Creates a 2D polyline	Crée une polyligne 2D
+str	Creates a circle	Crée un cercle
+str	Creates an arc	Crée un arc
+str	Creates a rectangular polyline	Crée une polyligne rectangulaire
+str	Creates a regular polygon	Crée un polygone régulier
+str	Creates an ellipse	Crée une ellipse
+str	Creates point objects	Crée des objets point
+str	Creates single-line text	Crée un texte sur une ligne
+str	Creates multiline text	Crée un texte multiligne
+str	Creates an infinite construction line	Crée une ligne de construction infinie
+str	Creates a ray	Crée une demi-droite
+str	Horizontal or vertical linear dimension	Cote linéaire horizontale ou verticale
+str	Aligned dimension	Cote alignée
+str	Radius dimension of an arc or circle	Cote de rayon d'un arc ou d'un cercle
+str	Diameter dimension of an arc or circle	Cote de diamètre d'un arc ou d'un cercle
+str	Angular dimension	Cote angulaire
+str	Continued dimension from the previous one	Cote continue à partir de la précédente
+str	Baseline dimensions	Cotes de ligne de base
+str	Dimension style manager	Gestionnaire des styles de cote
+str	Erases objects	Efface des objets
+str	Moves objects	Déplace des objets
+str	Copies objects	Copie des objets
+str	Rotates objects around a base point	Fait pivoter des objets autour d'un point de base
+str	Scales objects	Met des objets à l'échelle
+str	Creates a mirrored copy	Crée une copie symétrique
+str	Creates parallel lines and concentric circles	Crée des lignes parallèles et des cercles concentriques
+str	Trims objects at the edges of other objects	Ajuste des objets aux bords d'autres objets
+str	Extends objects to the edges of other objects	Prolonge des objets jusqu'aux bords d'autres objets
+str	Rounds the corner between two lines	Raccorde l'angle entre deux lignes
+str	Breaks a compound object into its parts	Décompose un objet composé en ses parties
+str	Bevels the corner between two lines	Chanfreine l'angle entre deux lignes
+str	Breaks an object between two points	Coupe un objet entre deux points
+str	Breaks an object at a point	Coupe un objet en un point
+str	Rectangular array of objects	Réseau rectangulaire d'objets
+str	Polar array of objects	Réseau polaire d'objets
+str	Stretches the objects crossed by a crossing window	Étire les objets traversés par une fenêtre de capture
+str	Copies properties from one object to others	Copie les propriétés d'un objet vers d'autres
+str	Hatches closed boundaries	Hachure des contours fermés
+str	Rectangle from the center point	Rectangle à partir du centre
+str	Turns off the layer of the selected object	Désactive le calque de l'objet sélectionné
+str	Freezes the layer of the selected object	Gèle le calque de l'objet sélectionné
+str	Locks the layer of the selected object	Verrouille le calque de l'objet sélectionné
+str	Unlocks the layer of the selected object	Déverrouille le calque de l'objet sélectionné
+str	Makes the layer of the selected object current	Rend courant le calque de l'objet sélectionné
+str	Turns on all layers	Active tous les calques
+str	Thaws all layers	Libère tous les calques
+str	Zooms the view in or out	Agrandit ou réduit la vue
+str	Measures distance and angle between two points	Mesure la distance et l'angle entre deux points
+str	Displays the coordinates of a point	Affiche les coordonnées d'un point
+str	Lists object properties	Liste les propriétés des objets
+str	Global linetype scale factor	Facteur d'échelle global des types de ligne
+str	Regenerates the drawing	Régénère le dessin
+str	Layer properties manager	Gestionnaire des propriétés des calques
+str	Properties palette	Palette Propriétés
+str	Options and interface settings	Options et paramètres de l'interface
+str	Object snap settings	Paramètres d'accrochage aux objets
+str	New drawing	Nouveau dessin
+str	Opens a drawing	Ouvre un dessin
+str	Saves the drawing	Enregistre le dessin
+str	Saves the drawing under a new name	Enregistre le dessin sous un nouveau nom
+str	Closes the drawing	Ferme le dessin
+str	Creates a block definition from objects	Crée une définition de bloc à partir d'objets
+str	Inserts a block (dialog with previews)	Insère un bloc (boîte de dialogue avec aperçus)
+str	Inserts a block from the command line	Insère un bloc depuis la ligne de commande
+str	Writes objects or a block to a DXF file	Écrit des objets ou un bloc dans un fichier DXF
+str	Removes unused blocks and layers	Supprime les blocs et calques inutilisés
+str	Joins contiguous lines, arcs and polylines	Joint des lignes, arcs et polylignes contigus
+str	Changes the length of lines and arcs	Modifie la longueur des lignes et des arcs
+str	Aligns objects to destination points	Aligne des objets sur des points de destination
+str	Array of objects along a path	Réseau d'objets le long d'une trajectoire
+str	Copies the selection to the clipboard (Ctrl+C)	Copie la sélection dans le presse-papiers (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	Coupe la sélection vers le presse-papiers (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	Colle depuis le presse-papiers (Ctrl+V)
+str	Plots the drawing to PDF	Trace le dessin en PDF
+str	Exits the application	Quitte l'application
+str	Specify next point	Spécifiez le point suivant
+str	Specify first point	Spécifiez le premier point
+str	All segments have already been undone.	Tous les segments ont déjà été annulés.
+str	Specify endpoint of arc	Spécifiez l'extrémité de l'arc
+str	Specify start point	Spécifiez le point de départ
+str	Current line width is {}	La largeur de ligne courante est {}
+str	Specify width	Spécifiez la largeur
+str	Specify center point for circle	Spécifiez le centre du cercle
+str	Specify radius of circle	Spécifiez le rayon du cercle
+str	Specify first point on circle	Spécifiez le premier point du cercle
+str	Specify first end point of circle's diameter	Spécifiez la première extrémité du diamètre du cercle
+str	Specify diameter of circle	Spécifiez le diamètre du cercle
+str	Value must be positive and nonzero.	La valeur doit être positive et non nulle.
+str	Specify second end point of circle's diameter	Spécifiez la seconde extrémité du diamètre du cercle
+str	Specify second point on circle	Spécifiez le deuxième point du cercle
+str	Specify third point on circle	Spécifiez le troisième point du cercle
+str	The points are collinear: cannot create the circle.	Les points sont alignés : impossible de créer le cercle.
+str	Specify start point of arc	Spécifiez le point de départ de l'arc
+str	Specify second point of arc	Spécifiez le deuxième point de l'arc
+str	Specify center point of arc	Spécifiez le centre de l'arc
+str	The points are collinear: cannot create the arc.	Les points sont alignés : impossible de créer l'arc.
+str	Specify point	Spécifiez un point
+str	Specify center point	Spécifiez le centre
+str	Specify first corner point	Spécifiez le premier coin
+str	Specify other corner point	Spécifiez l'autre coin
+str	Specify length for rectangles	Spécifiez la longueur des rectangles
+str	Specify width for rectangles	Spécifiez la largeur des rectangles
+str	Enter number of sides	Entrez le nombre de côtés
+str	Requires an integer between 3 and 1024.	Un entier entre 3 et 1024 est requis.
+str	Specify center of polygon	Spécifiez le centre du polygone
+str	Enter an option	Entrez une option
+str	Specify axis endpoint of ellipse	Spécifiez l'extrémité de l'axe de l'ellipse
+str	Specify center of ellipse	Spécifiez le centre de l'ellipse
+str	Specify endpoint of axis	Spécifiez l'extrémité de l'axe
+str	Specify other endpoint of axis	Spécifiez l'autre extrémité de l'axe
+str	Specify distance to other axis	Spécifiez la distance jusqu'à l'autre axe
+str	Current point modes: PDMODE={} PDSIZE={}	Modes de point courants : PDMODE={} PDSIZE={}
+str	Specify a point	Spécifiez un point
+str	Current text style: "{}"  Text height: {}	Style de texte courant : "{}"  Hauteur du texte : {}
+str	Specify start point of text	Spécifiez le point de départ du texte
+str	Specify height	Spécifiez la hauteur
+str	Specify rotation angle of text	Spécifiez l'angle de rotation du texte
+str	Enter text	Entrez le texte
+str	Text height: {}	Hauteur du texte : {}
+str	Specify first corner	Spécifiez le premier coin
+str	Specify opposite corner	Spécifiez le coin opposé
+str	Enter text (\P for a new line)	Entrez le texte (\P pour une nouvelle ligne)
+str	Specify through point	Spécifiez le point de passage
+str	Select objects	Choix des objets
+str	No objects selected.	Aucun objet sélectionné.
+str	Specify base point	Spécifiez le point de base
+str	Displacement	Déplacement
+str	use first point as displacement	utiliser le premier point comme déplacement
+str	Exit	Quitter
+str	Specify second point	Spécifiez le deuxième point
+str	Specify displacement	Spécifiez le déplacement
+str	Specify rotation angle	Spécifiez l'angle de rotation
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	Angle positif courant dans le SCU : ANGDIR=sens trigonométrique ANGBASE=0
+str	Rotating a copy of the selected objects.	Rotation d'une copie des objets sélectionnés.
+str	Rotating the selected objects.	Rotation des objets sélectionnés.
+str	Specify scale factor	Spécifiez le facteur d'échelle
+str	Specify first point of mirror line	Spécifiez le premier point de l'axe de symétrie
+str	Specify second point of mirror line	Spécifiez le deuxième point de l'axe de symétrie
+str	Erase source objects?	Effacer les objets source ?
+str	1 {} object cannot be exploded.	1 objet {} ne peut pas être décomposé.
+str	{} objects exploded.	{} objets décomposés.
+str	object does not exist	l'objet n'existe pas
+str	Cannot trim a {} object.	Impossible d'ajuster un objet {}.
+str	The closed boundary must be intersected in at least two points.	Le contour fermé doit être coupé en au moins deux points.
+str	No boundary found in the extension direction.	Aucun contour trouvé dans la direction du prolongement.
+str	Extending arc segments is not supported yet.	Le prolongement des segments d'arc n'est pas encore pris en charge.
+str	Cannot extend a {} object.	Impossible de prolonger un objet {}.
+str	Cannot break a {} object.	Impossible de couper un objet {}.
+str	A closed object cannot be broken at a single point.	Un objet fermé ne peut pas être coupé en un seul point.
+str	The lines are parallel.	Les lignes sont parallèles.
+str	Select the line away from the intersection.	Sélectionnez la ligne loin de l'intersection.
+str	Chamfer distance too large.	Distance de chanfrein trop grande.
+str	Select object to offset	Sélectionnez l'objet à décaler
+str	Specify point on side to offset	Spécifiez un point du côté du décalage
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	Paramètres courants : Effacer source=Non  Calque=Source  OFFSETGAPTYPE=0
+str	Through	Par
+str	Specify a numeric distance.	Spécifiez une distance numérique.
+str	Cannot offset this object.	Impossible de décaler cet objet.
+str	Cannot offset with this distance.	Impossible de décaler avec cette distance.
+str	Select object to extend	Sélectionnez l'objet à prolonger
+str	Select object to trim	Sélectionnez l'objet à ajuster
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	Paramètres courants : Projection=SCU, Arête=Aucune, Mode=Rapide
+str	Specify next fence point	Spécifiez le point de trajet suivant
+str	{} objects extended.	{} objets prolongés.
+str	{} objects trimmed.	{} objets ajustés.
+str	The object is on a locked layer.	L'objet est sur un calque verrouillé.
+str	No boundary in the extension direction.	Aucun contour dans la direction du prolongement.
+str	Cannot trim the object.	Impossible d'ajuster l'objet.
+str	Specify first fence point	Spécifiez le premier point de trajet
+str	To undo, use U after the command.	Pour annuler, utilisez U après la commande.
+str	Cannot fillet collinear lines.	Impossible de raccorder des lignes alignées.
+str	Radius too large.	Rayon trop grand.
+str	Select first object (radius = {})	Sélectionnez le premier objet (rayon = {})
+str	Current settings: Mode = TRIM, Radius = {}	Paramètres courants : Mode = AJUSTER, Rayon = {}
+str	Value must be positive.	La valeur doit être positive.
+str	{} lines filleted.	{} lignes raccordées.
+str	The selected object is not a polyline.	L'objet sélectionné n'est pas une polyligne.
+str	Select 2D polyline	Sélectionnez une polyligne 2D
+str	Specify fillet radius	Spécifiez le rayon de raccordement
+str	FILLET supports lines and polylines.	RACCORD prend en charge les lignes et les polylignes.
+str	Select second object	Sélectionnez le deuxième objet
+str	Select two adjacent straight segments of the polyline.	Sélectionnez deux segments droits adjacents de la polyligne.
+str	Select two different objects.	Sélectionnez deux objets différents.
+str	FILLET currently supports lines only.	RACCORD ne prend en charge que les lignes pour l'instant.
+str	Pick internal point (pattern {}, scale {}, angle {}°)	Choisissez un point interne (motif {}, échelle {}, angle {}°)
+str	Select closed boundaries	Sélectionnez des contours fermés
+str	No valid closed boundary.	Aucun contour fermé valide.
+str	Selecting everything... Analyzing the boundary.	Sélection de tout... Analyse du contour.
+str	Boundary found ({} islands).	Contour trouvé ({} îlots).
+str	Pattern name ({})	Nom du motif ({})
+str	Pattern scale	Échelle du motif
+str	Pattern angle	Angle du motif
+str	Unknown pattern "{}".	Motif inconnu "{}".
+str	Select first line (dist1 = {}, dist2 = {})	Sélectionnez la première ligne (dist1 = {}, dist2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(Mode AJUSTER) Chanfrein courant Dist1 = {}, Dist2 = {}
+str	{} lines chamfered.	{} lignes chanfreinées.
+str	Specify first chamfer distance	Spécifiez la première distance de chanfrein
+str	Specify second chamfer distance	Spécifiez la seconde distance de chanfrein
+str	CHAMFER supports lines and polylines.	CHANFREIN prend en charge les lignes et les polylignes.
+str	Select second line	Sélectionnez la deuxième ligne
+str	Select two different lines.	Sélectionnez deux lignes différentes.
+str	CHAMFER currently supports lines only.	CHANFREIN ne prend en charge que les lignes pour l'instant.
+str	Select object	Sélectionnez un objet
+str	Specify break point	Spécifiez le point de coupure
+str	Specify second break point	Spécifiez le second point de coupure
+str	Specify first break point	Spécifiez le premier point de coupure
+str	Specify center point of array	Spécifiez le centre du réseau
+str	Enter the number of rows	Entrez le nombre de rangées
+str	{} copies created.	{} copies créées.
+str	Enter number of items	Entrez le nombre d'éléments
+str	Enter the number of columns	Entrez le nombre de colonnes
+str	Specify the distance between rows	Spécifiez la distance entre les rangées
+str	Specify the distance between columns	Spécifiez la distance entre les colonnes
+str	Select source object	Sélectionnez l'objet source
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	Paramètres actifs courants : Couleur Calque Typeligne Echelle Epaisseur
+str	Select destination object(s)	Sélectionnez le ou les objets de destination
+str	Select objects to stretch by crossing-window or crossing-polygon...	Sélectionnez les objets à étirer par fenêtre ou polygone de capture...
+str	STRETCH requires a crossing window selection (right to left).	ETIRER requiert une sélection par fenêtre de capture (de droite à gauche).
+str	All layers have been turned on.	Tous les calques ont été activés.
+str	All layers have been thawed.	Tous les calques ont été libérés.
+str	Select an object on the layer	Sélectionnez un objet du calque
+str	The current layer cannot be turned off.	Le calque courant ne peut pas être désactivé.
+str	Layer "{}" has been turned off.	Le calque "{}" a été désactivé.
+str	The current layer cannot be frozen.	Le calque courant ne peut pas être gelé.
+str	Layer "{}" has been frozen.	Le calque "{}" a été gelé.
+str	Layer "{}" has been locked.	Le calque "{}" a été verrouillé.
+str	Layer "{}" has been unlocked.	Le calque "{}" a été déverrouillé.
+str	{} is now the current layer.	{} est maintenant le calque courant.
+str	{} objects joined into 1.	{} objets joints en 1.
+str	Cannot join: the objects must touch at their ends.	Jonction impossible : les objets doivent se toucher à leurs extrémités.
+str	Select objects to join	Sélectionnez les objets à joindre
+str	Select an object to change near its end	Sélectionnez un objet à modifier près de son extrémité
+str	Enter delta length	Entrez la longueur incrémentale
+str	Enter percentage length	Entrez la longueur en pourcentage
+str	Specify total length	Spécifiez la longueur totale
+str	Cannot lengthen the object (lines and arcs).	Impossible de modifier la longueur de l'objet (lignes et arcs).
+str	Specify first source point	Spécifiez le premier point source
+str	Specify first destination point	Spécifiez le premier point de destination
+str	Specify second source point	Spécifiez le deuxième point source
+str	Specify second destination point	Spécifiez le deuxième point de destination
+str	continue	continuer
+str	Scale objects based on alignment points?	Mettre les objets à l'échelle selon les points d'alignement ?
+str	Select path curve	Sélectionnez la courbe de trajectoire
+str	Specify base point of objects	Spécifiez le point de base des objets
+str	Enter number of items along the path	Entrez le nombre d'éléments le long de la trajectoire
+str	Dimension text = {}	Texte de cote = {}
+str	Angle = {}	Angle = {}
+str	Specify dimension line location	Spécifiez l'emplacement de la ligne de cote
+str	select object	sélectionner un objet
+str	Specify first extension line origin	Spécifiez l'origine de la première ligne d'attache
+str	Select object to dimension	Sélectionnez l'objet à coter
+str	Select a line, an arc or a circle.	Sélectionnez une ligne, un arc ou un cercle.
+str	Specify second extension line origin	Spécifiez l'origine de la deuxième ligne d'attache
+str	Select an arc or a circle	Sélectionnez un arc ou un cercle
+str	The selected object is not an arc or a circle.	L'objet sélectionné n'est ni un arc ni un cercle.
+str	Select arc or first line	Sélectionnez un arc ou la première ligne
+str	Specify dimension arc line location	Spécifiez l'emplacement de l'arc de cote
+str	Select a line or an arc.	Sélectionnez une ligne ou un arc.
+str	Done	Terminé
+str	Select base linear dimension	Sélectionnez la cote linéaire de base
+str	Select a linear or aligned dimension.	Sélectionnez une cote linéaire ou alignée.
+str	Specify offset distance	Spécifiez la distance de décalage
+str	Specify corner of window, enter a scale factor (nX)	Spécifiez le coin de la fenêtre, entrez un facteur d'échelle (nX)
+str	real time	temps réel
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	Distance = {},  Angle dans le plan XY = {},  Angle depuis le plan XY = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  Calque : "{}"  Couleur : {}  Type de ligne : {}
+str	  from point {}  to point {}	  du point {}  au point {}
+str	  Length = {},  Angle = {}	  Longueur = {},  Angle = {}
+str	  center {}  radius {}	  centre {}  rayon {}
+str	  circumference {}  area {}	  circonférence {}  aire {}
+str	  start angle {}  end angle {}	  angle de départ {}  angle de fin {}
+str	  {} vertices, {}	  {} sommets, {}
+str	closed	fermée
+str	open	ouverte
+str	  length {}	  longueur {}
+str	  at point {}	  au point {}
+str	  text "{}"  height {}  point {}	  texte "{}"  hauteur {}  point {}
+str	  text "{}"  height {}	  texte "{}"  hauteur {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  bloc "{}"  point {}  échelle {}/{}  rotation {}
+str	  extents {} - {}	  étendue {} - {}
+str	Enter new linetype scale factor	Entrez le nouveau facteur d'échelle des types de ligne
+str	Regenerating model.	Régénération du modèle.
+str	Specify plot area	Spécifiez la zone de traçage
+str	Extents	Étendue
+str	Enter block name	Entrez le nom du bloc
+str	Invalid block name.	Nom de bloc non valide.
+str	Block "{}" already exists and will be redefined.	Le bloc "{}" existe déjà et sera redéfini.
+str	Specify insertion base point	Spécifiez le point de base d'insertion
+str	No objects selected: block not created.	Aucun objet sélectionné : bloc non créé.
+str	Block "{}" created with {} objects.	Bloc "{}" créé avec {} objets.
+str	Specify insertion point	Spécifiez le point d'insertion
+str	Block "{}" not found.	Bloc "{}" introuvable.
+str	Specify rotation angle (degrees)	Spécifiez l'angle de rotation (degrés)
+str	Select objects to write to file	Sélectionnez les objets à écrire dans le fichier
+str	Purged {} unused blocks and {} layers.	{} blocs et {} calques inutilisés purgés.
+str	{} objects cut to the clipboard.	{} objets coupés vers le presse-papiers.
+str	{} objects copied to the clipboard.	{} objets copiés dans le presse-papiers.
+str	The clipboard is empty.	Le presse-papiers est vide.
+str	{} objects pasted.	{} objets collés.
+str	The drawing is empty.	Le dessin est vide.
+str	No closed boundary found around the point.	Aucun contour fermé trouvé autour du point.
+str	Closed boundary not found.	Contour fermé introuvable.
+str	Boundary not closed: check that the lines touch.	Contour non fermé : vérifiez que les lignes se touchent.
+str	ByLayer	DuCalque
+str	ByBlock	DuBloc
+str	Red	Rouge
+str	Yellow	Jaune
+str	Green	Vert
+str	Cyan	Cyan
+str	Blue	Bleu
+str	White	Blanc
+str	Color {}	Couleur {}
+str	Default	Par défaut
+str	Closed filled	Pleine fermée
+str	Open arrow	Flèche ouverte
+str	Oblique (architectural)	Oblique (architecture)
+str	Dot	Point
+str	Drawing1.dxf	Dessin1.dxf
+str	Cannot delete layer 0 or the current layer	Impossible de supprimer le calque 0 ou le calque courant
+str	Layer "{}" contains objects	Le calque "{}" contient des objets
+str	Endpoint	Extrémité
+str	Midpoint	Milieu
+str	Center	Centre
+str	Node	Nodal
+str	Quadrant	Quadrant
+str	Intersection	Intersection
+str	Insertion	Insertion
+str	Perpendicular	Perpendiculaire
+str	Tangent	Tangente
+str	Nearest	Proche
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {} : {} objets, {} blocs, {} calques
+str	, {} objects in paper space	, {} objets dans l'espace papier
+str	. Not supported: {}	. Non pris en charge : {}
+str	Home	Début
+str	Insert	Insérer
+str	Annotate	Annoter
+str	View	Vue
+str	Manage	Gérer
+str	Application menu	Menu de l'application
+str	New	Nouveau
+str	Open...	Ouvrir...
+str	Save	Enregistrer
+str	Save As...	Enregistrer sous...
+str	Plot...	Tracer...
+str	Options...	Options...
+str	Shortcuts and aliases...	Raccourcis et alias...
+str	Command list	Liste des commandes
+str	Exit Draftwork	Quitter Draftwork
+str	New (Ctrl+N)	Nouveau (Ctrl+N)
+str	Open (Ctrl+O)	Ouvrir (Ctrl+O)
+str	Save (Ctrl+S)	Enregistrer (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	Enregistrer sous (Ctrl+Maj+S)
+str	Undo (Ctrl+Z)	Annuler (Ctrl+Z)
+str	Redo (Ctrl+Y)	Rétablir (Ctrl+Y)
+str	Options (OP)	Options (OP)
+str	Collapse/expand the ribbon	Réduire/développer le ruban
+str	Close	Fermer
+str	Restore Down	Restaurer
+str	Maximize	Agrandir
+str	Minimize	Réduire
+str	Center, Radius	Centre, rayon
+str	Center, Diameter	Centre, diamètre
+str	2-Point	2 points
+str	3-Point	3 points
+str	Center, Start, End	Centre, départ, fin
+str	Start, Center, End	Départ, centre, fin
+str	Rectangle (two corners)	Rectangle (deux coins)
+str	Rectangle from center	Rectangle à partir du centre
+str	Rectangle with dimensions	Rectangle avec dimensions
+str	Polygon	Polygone
+str	Axis, End	Axe, fin
+str	Trim	Ajuster
+str	Extend	Prolonger
+str	Fillet	Raccord
+str	Chamfer	Chanfrein
+str	Rectangular Array	Réseau rectangulaire
+str	Polar Array	Réseau polaire
+str	Path Array	Réseau le long d'une trajectoire
+str	Break	Coupure
+str	Break at Point	Coupure au point
+str	Multiline Text	Texte multiligne
+str	Single Line Text	Texte sur une ligne
+str	Linear	Linéaire
+str	Aligned	Alignée
+str	Angular	Angulaire
+str	Radius	Rayon
+str	Diameter	Diamètre
+str	Continue	Continuer
+str	Baseline	Ligne de base
+str	Draw	Dessiner
+str	Line	Ligne
+str	LINE (L): creates line segments	LINE (L) : crée des segments de ligne
+str	Polyline	Polyligne
+str	PLINE (PL): creates a polyline	PLINE (PL) : crée une polyligne
+str	Circle	Cercle
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	Arc
+str	ARC (A)	ARC (A)
+str	Rectangle	Rectangle
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	Ellipse
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	Hachures
+str	HATCH (H): select closed boundaries	HATCH (H) : sélectionnez des contours fermés
+str	Point	Point
+str	POINT (PO): multiple points	POINT (PO) : points multiples
+str	Xline	Droite
+str	XLINE (XL): construction line	XLINE (XL) : ligne de construction
+str	Ray	Demi-droite
+str	RAY: semi-infinite line	RAY : ligne semi-infinie
+str	Modify	Modification
+str	Move	Déplacer
+str	MOVE (M)	MOVE (M)
+str	Copy	Copier
+str	COPY (CO)	COPY (CO)
+str	Stretch	Étirer
+str	STRETCH (S): select with a window from right to left	STRETCH (S) : sélectionnez avec une fenêtre de droite à gauche
+str	Rotate	Rotation
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	Miroir
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	Échelle
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	Réseau
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	Effacer
+str	ERASE (E / Del)	ERASE (E / Suppr)
+str	Explode	Décomposer
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	Copier prop.
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	Joindre
+str	JOIN (J): joins contiguous objects	JOIN (J) : joint des objets contigus
+str	Lengthen	Modifier la longueur
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	Aligner
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	Annotation
+str	Text	Texte
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	Cotation
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) et autres cotes
+str	Layer\nProperties	Propriétés\ndes calques
+str	LAYER (LA): layer properties manager	LAYER (LA) : gestionnaire des propriétés des calques
+str	Turn off the object's layer (LAYOFF)	Désactiver le calque de l'objet (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	Geler le calque de l'objet (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	Verrouiller le calque de l'objet (LAYLCK)
+str	Unlock the object's layer (LAYULK)	Déverrouiller le calque de l'objet (LAYULK)
+str	Make the object's layer current (LAYMCUR)	Rendre courant le calque de l'objet (LAYMCUR)
+str	Turn all layers on (LAYON)	Activer tous les calques (LAYON)
+str	Thaw all layers (LAYTHW)	Libérer tous les calques (LAYTHW)
+str	Properties	Propriétés
+str	Utilities	Utilitaires
+str	Distance	Distance
+str	DIST (DI): measures distance	DIST (DI) : mesure la distance
+str	ID Point	Point ID
+str	ID: coordinates of a point	ID : coordonnées d'un point
+str	List	Liste
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	Texte\nmultiligne
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	Ligne\nunique
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	Cotes
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	Styles de cote
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	Style courant :
+str	Navigate	Naviguer
+str	ZOOM Extents (double-click the wheel)	ZOOM Étendu (double-clic sur la molette)
+str	Window	Fenêtre
+str	ZOOM Window	ZOOM Fenêtre
+str	Previous	Précédent
+str	ZOOM Previous	ZOOM Précédent
+str	Interface	Interface
+str	Properties (Ctrl+1)	Propriétés (Ctrl+1)
+str	Command line (Ctrl+9)	Ligne de commande (Ctrl+9)
+str	Status bar	Barre d'état
+str	UCS icon	Icône SCU
+str	Lineweights	Épaisseurs de ligne
+str	Grid (F7)	Grille (F7)
+str	Clean\nScreen	Écran\nnettoyé
+str	Clean screen (Ctrl+0)	Écran nettoyé (Ctrl+0)
+str	Theme	Thème
+str	Dark	Sombre
+str	Light	Clair
+str	Customization	Personnalisation
+str	Options	Options
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	Raccourcis\nclavier
+str	Customize shortcut keys and command aliases	Personnaliser les raccourcis clavier et les alias de commande
+str	Command\nList	Liste des\ncommandes
+str	List of commands and aliases (F1)	Liste des commandes et alias (F1)
+str	Application	Application
+str	Regen	Regen
+str	REGEN (RE)	REGEN (RE)
+str	Export	Exporter
+str	Save\nAs	Enregistrer\nsous
+str	Save as DXF or DWG	Enregistrer en DXF ou DWG
+str	Plot	Tracer
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P) : trace en PDF
+str	Block	Bloc
+str	INSERT (I): inserts a block	INSERT (I) : insère un bloc
+str	Create	Créer
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B) : crée un bloc à partir des objets sélectionnés
+str	Write Block	Écrire le bloc
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W) : enregistre des objets dans un fichier DXF
+str	Purge	Purger
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU) : supprime les blocs et calques inutilisés
+str	Attributes	Attributs
+str	Edit\nAttributes	Modifier\nles attributs
+str	Select a block: attributes are edited in the Properties palette	Sélectionnez un bloc : les attributs se modifient dans la palette Propriétés
+str	Select a block: attribute values are edited in the Properties palette.	Sélectionnez un bloc : les valeurs d'attribut se modifient dans la palette Propriétés.
+str	Press F1 for the full list of commands	Appuyez sur F1 pour la liste complète des commandes
+str	Temporary snap: {}	Accrochage temporaire : {}
+str	None	Aucun
+str	Object Snap Settings...	Paramètres d'accrochage aux objets...
+str	Temporary object snap	Accrochage aux objets temporaire
+str	Enter	Entrée
+str	Cancel	Annuler
+str	Snap Overrides	Remplacements d'accrochage
+str	Zoom Extents	Zoom Étendu
+str	Repeat {}	Répéter {}
+str	Space	Espace
+str	Recent Input	Saisie récente
+str	Copy Selection	Copier la sélection
+str	Match Properties	Copier les propriétés
+str	Deselect All	Tout désélectionner
+str	Undo	Annuler
+str	Redo	Rétablir
+str	middle button	bouton central
+str	Pan: drag with the middle mouse button.	Panoramique : faites glisser avec le bouton central de la souris.
+str	middle double-click	double-clic central
+str	Zoom Window	Zoom Fenêtre
+str	Select All	Tout sélectionner
+str	AutoCAD Color Index (ACI)	Index des couleurs AutoCAD (ACI)
+str	No selection	Aucune sélection
+str	Current properties for new objects:	Propriétés courantes pour les nouveaux objets :
+str	Color	Couleur
+str	Linetype	Type de ligne
+str	Lineweight	Épaisseur de ligne
+str	Text height	Hauteur du texte
+str	Global linetype scale	Échelle globale des types de ligne
+str	All	Tout
+str	General	Général
+str	Linetype scale	Échelle du type de ligne
+str	Geometry	Géométrie
+str	Start	Début
+str	End	Fin
+str	Length	Longueur
+str	Angle	Angle
+str	Circumference	Circonférence
+str	Start angle	Angle de départ
+str	End angle	Angle final
+str	Arc length	Longueur de l'arc
+str	Closed	Fermée
+str	Vertices	Sommets
+str	Global width	Largeur globale
+str	Contents	Contenu
+str	Position	Position
+str	Height	Hauteur
+str	Rotation	Rotation
+str	Width factor	Facteur de largeur
+str	Width	Largeur
+str	Name	Nom
+str	Attribute {}	Attribut {}
+str	Scale X	Échelle X
+str	Scale Y	Échelle Y
+str	Major radius	Rayon majeur
+str	Radius ratio	Rapport des rayons
+str	Type	Type
+str	Measurement	Mesure
+str	Style	Style
+str	Text override	Remplacement du texte
+str	<> = measurement	<> = mesure
+str	No editable geometric properties.	Aucune propriété géométrique modifiable.
+str	🗂 Layer Properties Manager	🗂 Gestionnaire des propriétés des calques
+str	🎯 Drafting Settings — Object Snap	🎯 Paramètres de dessin — Accrochage aux objets
+str	⚙ Options	⚙ Options
+str	❓ Command List (F1)	❓ Liste des commandes (F1)
+str	📐 Dimension Style Manager	📐 Gestionnaire des styles de cote
+str	Save changes to	Enregistrer les modifications dans
+str	If you don't save, your changes will be lost.	Si vous n'enregistrez pas, vos modifications seront perdues.
+str	Yes	Oui
+str	Object Snap On (F3)	Accrochage aux objets activé (F3)
+str	Clear All	Tout effacer
+str	Display	Affichage
+str	Drafting	Dessin
+str	Selection and input	Sélection et saisie
+str	Open and Save	Ouvrir et enregistrer
+str	Shortcut keys	Raccourcis clavier
+str	Command aliases	Alias de commande
+str	Object Snap	Accrochage aux objets
+str	Aperture size (px):	Taille de l'ouverture (px) :
+str	Polar tracking and grid	Repérage polaire et grille
+str	Polar angle increment:	Incrément d'angle polaire :
+str	Snap and grid spacing:	Espacement de l'accrochage et de la grille :
+str	Selection	Sélection
+str	Pickbox size (px):	Taille de la cible de sélection (px) :
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	Gauche→droite = fenêtre (bleu), droite→gauche = capture (vert), Maj+clic retire.
+str	The space bar acts as Enter and repeats the last command	La barre d'espace agit comme Entrée et répète la dernière commande
+str	Right click acts as Enter (Shift+right click menu for snaps only)	Le clic droit agit comme Entrée (Maj+clic droit : menu des accrochages uniquement)
+str	Dynamic input near the cursor	Saisie dynamique près du curseur
+str	Saving	Enregistrement
+str	Save DWG as:	Enregistrer le DWG en :
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	Les fichiers DXF sont enregistrés au format AutoCAD 2000 (AC1015), lisible par toutes les versions.
+str	Automatic save every	Enregistrement automatique toutes les
+str	(0 = off)	(0 = désactivé)
+str	Detected DWG converters	Convertisseurs DWG détectés
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	Aucun. Les fichiers DWG s'ouvrent nativement ; installez ODA File Converter (gratuit) pour les enregistrer.
+str	Apply	Appliquer
+str	Restore defaults	Rétablir les valeurs par défaut
+str	Appearance	Apparence
+str	Interface theme:	Thème de l'interface :
+str	🌙 Dark	🌙 Sombre
+str	☀ Light	☀ Clair
+str	Interface size:	Taille de l'interface :
+str	Model space background:	Arrière-plan de l'espace objet :
+str	Black	Noir
+str	Window elements	Éléments de la fenêtre
+str	Use the Windows title bar (at next startup)	Utiliser la barre de titre Windows (au prochain démarrage)
+str	Show the ribbon	Afficher le ruban
+str	Show the text command line	Afficher la ligne de commande texte
+str	Visible history lines:	Lignes d'historique visibles :
+str	Show the status bar	Afficher la barre d'état
+str	Show the Properties palette	Afficher la palette Propriétés
+str	Show the UCS icon	Afficher l'icône SCU
+str	Display lineweights (LWT)	Afficher les épaisseurs de ligne (EPL)
+str	Crosshairs	Réticule
+str	Crosshair size (%):	Taille du réticule (%) :
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	Cliquez sur une combinaison et appuyez sur les nouvelles touches (Échap annule). Les combinaisons en rouge sont des doublons.
+str	Action	Action
+str	Combination	Combinaison
+str	Press the keys...	Appuyez sur les touches...
+str	Remove	Supprimer
+str	Add shortcut for:	Ajouter un raccourci pour :
+str	➕ Add	➕ Ajouter
+str	Command aliases (like acad.pgp)	Alias de commande (comme acad.pgp)
+str	Personal aliases are added to the default ones (F1 shows the full list).	Les alias personnels s'ajoutent à ceux par défaut (F1 affiche la liste complète).
+str	Command	Commande
+str	unknown command	commande inconnue
+str	➕ New alias	➕ Nouvel alias
+str	Search:	Rechercher :
+str	English	Anglais
+str	Description	Description
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	Touches : Entrée/Espace répète la dernière commande · ÉCHAP annule · F2 historique · F3 ACCROBJ · F7 grille · F8 ortho · F9 accrochage · F10 polaire · F11 ligne de commande · F12 saisie dynamique
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	Coordonnées : x,y absolues · @dx,dy relatives · @dist<angle polaires · nombre = distance directe
+str	Invalid or already existing layer name.	Nom de calque non valide ou déjà existant.
+str	New layer	Nouveau calque
+str	Delete	Supprimer
+str	Set current	Définir courant
+str	Current layer: {}	Calque courant : {}
+str	Status	État
+str	On	Actif
+str	Freeze	Geler
+str	Lock	Verrouiller
+str	On/off	Activé/désactivé
+str	Freeze/thaw	Geler/libérer
+str	Lock/unlock	Verrouiller/déverrouiller
+str	new drawing	nouveau dessin
+str	closing	fermeture
+str	opening	ouverture
+str	exit	sortie
+str	Styles	Styles
+str	New (copy)	Nouveau (copie)
+str	Properties of "{}"	Propriétés de "{}"
+str	Arrow size	Taille des flèches
+str	Offset from origin (extension)	Décalage depuis l'origine (ligne d'attache)
+str	Extend beyond dimension line	Prolongement au-delà de la ligne de cote
+str	Text offset from dimension line	Décalage du texte par rapport à la ligne de cote
+str	Baseline spacing	Espacement des lignes de base
+str	Overall scale (DIMSCALE)	Échelle globale (DIMSCALE)
+str	Precision	Précision
+str	Decimal separator	Séparateur décimal
+str	Comma	Virgule
+str	Period	Point
+str	Arrowheads	Extrémités de cote
+str	Line color	Couleur de ligne
+str	Text color	Couleur du texte
+str	Suffix	Suffixe
+str	Example: {}	Exemple : {}
+str	Existing dimensions with this style are updated automatically.	Les cotes existantes de ce style sont mises à jour automatiquement.
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG : lecture native ; installez ODA File Converter pour enregistrer les fichiers DWG.
+str	DWG: native reading, saving through {}	DWG : lecture native, enregistrement via {}
+str	Command: *Cancel*	Commande : *Annuler*
+str	Nothing to plot.	Rien à tracer.
+str	New drawing: {}	Nouveau dessin : {}
+str	Grid	Grille
+str	Ortho	Ortho
+str	Polar	Polaire
+str	Error: {}	Erreur : {}
+str	on	activé
+str	off	désactivé
+str	Select File	Sélectionner un fichier
+str	Drawings (*.dxf, *.dwg)	Dessins (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	{} ouvert [{}] — {} ({} s)
+str	Opened {} — {} ({} s)	{} ouvert — {} ({} s)
+str	Wait for the current operation to finish.	Attendez la fin de l'opération en cours.
+str	Drawing1	Dessin1
+str	Save Drawing As	Enregistrer le dessin sous
+str	AutoCAD Drawing (*.dwg)	Dessin AutoCAD (*.dwg)
+str	Saving DWG ({})...	Enregistrement du DWG ({})...
+str	Saved {} [{}]	{} enregistré [{}]
+str	Saved {}	{} enregistré
+str	Save error: {}	Erreur d'enregistrement : {}
+str	** STRETCH ** Specify stretch point:	** ÉTIRER ** Spécifiez le point d'étirement :
+str	Tracking intersection	Intersection de repérage
+str	Tracking	Repérage
+str	Snap to grid	Accrochage à la grille
+str	Ortho mode	Mode ortho
+str	Polar tracking	Repérage polaire
+str	Object snap tracking	Repérage par accrochage aux objets
+str	Show/hide lineweights	Afficher/masquer les épaisseurs de ligne
+str	Dynamic input	Saisie dynamique
+str	Clean screen	Écran nettoyé
+str	Processing...	Traitement en cours...
+str	{} objects  |  {} selected	{} objets  |  {} sélectionnés
+str	📜 Text Window (F2)	📜 Fenêtre de texte (F2)
+str	Text Window (F2)	Fenêtre de texte (F2)
+str	Tab runs it	Tab l'exécute
+str	Type {}	Tapez {}
+str	Shift	Maj
+str	Text window	Fenêtre de texte
+str	Object Snap on/off	Accrochage aux objets activé/désactivé
+str	Grid on/off	Grille activée/désactivée
+str	Ortho on/off	Ortho activé/désactivé
+str	Grid snap on/off	Accrochage à la grille activé/désactivé
+str	Polar on/off	Polaire activé/désactivé
+str	Dynamic input on/off	Saisie dynamique activée/désactivée
+str	Object snap tracking on/off	Repérage par accrochage activé/désactivé
+str	Lineweights on/off	Épaisseurs de ligne activées/désactivées
+str	Command line on/off	Ligne de commande activée/désactivée
+str	Properties palette on/off	Palette Propriétés activée/désactivée
+str	Command {}	Commande {}
+str	Drawing{}.dxf	Dessin{}.dxf
+str	New drawing (Ctrl+N)	Nouveau dessin (Ctrl+N)
+str	Drawing not saved yet	Dessin pas encore enregistré
+str	🛟 Drawing Recovery	🛟 Récupération de dessins
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork n'a pas été fermé correctement. Ces copies d'enregistrement automatique sont disponibles :
+str	{} minutes ago	il y a {} minutes
+str	Open	Ouvrir
+str	Recovered {}	{} récupéré
+str	Recovery error: {}	Erreur de récupération : {}
+str	📦 Insert Block	📦 Insérer un bloc
+str	The drawing contains no blocks. Use BLOCK to create one.	Le dessin ne contient aucun bloc. Utilisez BLOCK pour en créer un.
+str	Blocks in the drawing	Blocs du dessin
+str	Scale:	Échelle :
+str	Rotation:	Rotation :
+str	Write Block to File	Écrire le bloc dans un fichier
+str	{} objects written to {}	{} objets écrits dans {}
+str	Model	Objet
+str	Plot Layout to PDF	Tracer la présentation en PDF
+str	Layout "{}" plotted to {} (scale 1:1)	Présentation "{}" tracée dans {} (échelle 1:1)
+str	Plot error: {}	Erreur de traçage : {}
+str	Object tracking	Repérage des objets
+str	Language:	Langue :
+str	System	Système
+str	Plots the drawing (plot dialog)	Trace le dessin (boîte de dialogue de traçage)
+str	Plots the drawing choosing the area on the command line	Trace le dessin en choisissant la zone sur la ligne de commande
+str	Preview...	Aperçu...
+str	More options	Plus d'options
+str	Page setup	Mise en page
+str	Name:	Nom :
+str	<None>	<Aucun>
+str	<Previous plot>	<Tracé précédent>
+str	Printer/plotter	Imprimante/traceur
+str	Plotter:	Traceur :
+str	Vector PDF writer	Générateur de PDF vectoriel
+str	Where:	Emplacement :
+str	File	Fichier
+str	Description:	Description :
+str	Plots to an Adobe PDF file	Trace dans un fichier Adobe PDF
+str	Plot to file	Tracer dans un fichier
+str	Paper size	Format de papier
+str	Number of copies	Nombre de copies
+str	Plot area	Aire de tracé
+str	What to plot:	Quoi tracer :
+str	Plot offset (origin set to printable area)	Décalage du tracé (origine sur la zone imprimable)
+str	Center the plot	Centrer le tracé
+str	Plot scale	Échelle de tracé
+str	Fit to paper	Ajuster au format
+str	Custom	Personnalisée
+str	units	unités
+str	Scale lineweights	Mettre à l'échelle les épaisseurs de ligne
+str	Plot style table (pen assignments)	Table des styles de tracé (affectation des plumes)
+str	Plot options	Options de tracé
+str	Plot object lineweights	Tracer les épaisseurs de ligne des objets
+str	Plot with plot styles	Tracer avec les styles de tracé
+str	Plot stamp on	Tampon de tracé activé
+str	Open in PDF viewer when done	Ouvrir dans la visionneuse PDF à la fin
+str	Drawing orientation	Orientation du dessin
+str	Portrait	Portrait
+str	Landscape	Paysage
+str	Plot upside-down	Tracer à l'envers
+str	Preview	Aperçu
+str	Sheet:	Feuille :
+str	⚠ The plot area exceeds the printable area	⚠ L'aire de tracé dépasse la zone imprimable
+str	Close Preview	Fermer l'aperçu
+str	Esc or Enter closes the preview	Échap ou Entrée ferme l'aperçu
+str	Browse for Plot File	Rechercher le fichier de tracé
+str	Plot and Publish job complete: {} (scale {})	Tâche de traçage et de publication terminée : {} (échelle {})
+str	Overall scale of the current dimension style	Échelle globale du style de cote courant
+str	Text height of the current dimension style	Hauteur du texte du style de cote courant
+str	Arrow size of the current dimension style	Taille des flèches du style de cote courant
+str	Annotation scale of the drawing	Échelle d'annotation du dessin
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	Le style de cote "{}" est annotatif : utilisez CANNOSCALE pour changer son échelle.
+str	Enter new value for {}	Entrez la nouvelle valeur de {}
+str	{} dimensions updated.	{} cotes mises à jour.
+str	Enter the annotation scale (e.g. 1:50)	Entrez l'échelle d'annotation (par ex. 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	Échelle d'annotation {} : {} cotes annotatives mises à jour.
+str	Invalid scale.	Échelle non valide.
+str	Dim style	Style de cote
+str	Annotative	Annotatif
+str	● = override of the dimension style	● = remplacement du style de cote
+str	Use the style value	Utiliser la valeur du style
+str	Overall scale	Échelle globale
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	Les tailles sont sur papier : l'échelle d'annotation du dessin (CANNOSCALE) définit l'échelle globale
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	Échelle d'annotation : définit la taille des cotes annotatives (CANNOSCALE)
+str	Arrows	Flèches
+str	DIMTXT: dimension text height	DIMTXT : hauteur du texte de cote
+str	DIMASZ: arrow size	DIMASZ : taille des flèches
+str	Continuous	Continuous
+str	Creates a layout viewport	Crée une fenêtre de présentation
+str	Specify corner of viewport	Spécifiez le coin de la fenêtre
+str	Invalid viewport size.	Taille de fenêtre non valide.
+str	Viewport created (scale 1:{}).	Fenêtre créée (échelle 1:{}).
+str	MVIEW works in a layout: select a layout tab first.	MVIEW fonctionne dans une présentation : sélectionnez d'abord un onglet de présentation.
+str	Clips a layout viewport by an object or a polygon	Découpe une fenêtre de présentation par un objet ou un polygone
+str	Freezes or thaws layers in layout viewports	Gèle ou libère des calques dans les fenêtres de présentation
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	L'objet doit être une polyligne fermée, un cercle, une ellipse ou une spline.
+str	Select object to clip viewport	Sélectionnez l'objet de découpe de la fenêtre
+str	Viewport clipping removed.	Découpe de la fenêtre supprimée.
+str	Viewport clipped.	Fenêtre découpée.
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP fonctionne dans une présentation : sélectionnez d'abord un onglet de présentation.
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER fonctionne dans une présentation : sélectionnez d'abord un onglet de présentation.
+str	Select viewport to clip	Sélectionnez la fenêtre à découper
+str	The object is not a viewport.	L'objet n'est pas une fenêtre.
+str	Select clipping object or	Sélectionnez l'objet de découpe ou
+str	{} viewports changed.	{} fenêtres modifiées.
+str	Select viewports	Sélectionnez les fenêtres
+str	Enter layer names (separated by commas, * and ? allowed)	Entrez les noms de calques (séparés par des virgules, * et ? admis)
+str	Layout "{}" created.	Présentation "{}" créée.
+str	Layout "{}" deleted.	Présentation "{}" supprimée.
+str	Invalid or already existing layout name.	Nom de présentation non valide ou déjà existant.
+str	New layout	Nouvelle présentation
+str	Rename	Renommer
+str	landscape	paysage
+str	portrait	portrait
+str	Standard scale	Échelle standard
+str	Custom scale	Échelle personnalisée
+str	View center	Centre de la vue
+str	Layouts	Présentations
+str	New\nLayout	Nouvelle\nprésentation
+str	New layout (A3): draw in paper space, add viewports with MVIEW	Nouvelle présentation (A3) : dessinez dans l'espace papier, ajoutez des fenêtres avec MVIEW
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV) : crée une fenêtre dans la présentation active
+str	Viewport	Fenêtre
+str	Windows system printer driver	Pilote d'imprimante système Windows
+str	Vector output through the printer driver	Sortie vectorielle via le pilote d'imprimante
+str	Plotting to {}...	Traçage vers {}...
+str	Plot and Publish job complete: {}	Tâche de traçage et de publication terminée : {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	Tâche de traçage et de publication terminée : {} (mis à l'échelle à {} % pour tenir sur le papier de l'imprimante)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	Aimant horizontal/vertical quand ORTHO et POLAIRE sont désactivés
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	Les segments proches de l'horizontale ou de la verticale s'y verrouillent (environ 8 pixels), avec une ligne d'alignement pointillée
+str	Close (Ctrl+1)	Fermer (Ctrl+1)
+str	Floating palette (move it anywhere)	Palette flottante (déplaçable n'importe où)
+str	Dock on the right	Ancrer à droite
+str	Dock on the left	Ancrer à gauche
+str	Collapse (auto-hide)	Réduire (masquage automatique)
+str	Palette options	Options de la palette
+str	Text style	Style de texte
+str	Text placement	Position du texte
+str	Above the line	Au-dessus de la ligne
+str	Centered	Centré
+str	Suppress extension lines	Supprimer les lignes d'attache
+str	1st	1re
+str	2nd	2e
+str	Tolerances	Tolérances
+str	Show (equal values = ±)	Afficher (valeurs égales = ±)
+str	Lines and arrows	Lignes et flèches
+str	Fit	Ajuster
+str	Units	Unités
+str	Upper value	Valeur supérieure
+str	Lower value	Valeur inférieure
+str	Creates filled rings	Crée des anneaux pleins
+str	Creates a revision cloud	Crée un nuage de révision
+str	Creates a spline through fit points or control vertices	Crée une spline par points d'ajustement ou sommets de contrôle
+str	Changes the height of texts	Modifie la hauteur des textes
+str	Command line calculator	Calculatrice de ligne de commande
+str	Specify inside diameter of donut	Spécifiez le diamètre intérieur de l'anneau
+str	Specify outside diameter of donut	Spécifiez le diamètre extérieur de l'anneau
+str	Specify center of donut or <exit>	Spécifiez le centre de l'anneau ou <quitter>
+str	The outside diameter must be greater than the inside diameter.	Le diamètre extérieur doit être supérieur au diamètre intérieur.
+str	Revision cloud finished.	Nuage de révision terminé.
+str	Minimum arc length: {}	Longueur d'arc minimale : {}
+str	Specify the arc length	Spécifiez la longueur d'arc
+str	Select a closed polyline, a circle or an ellipse.	Sélectionnez une polyligne fermée, un cercle ou une ellipse.
+str	Specify next point or <close>	Spécifiez le point suivant ou <clore>
+str	Enter next point	Entrez le point suivant
+str	Current settings: Method=Fit	Paramètres courants : Méthode=Lissage
+str	Enter spline creation method	Entrez la méthode de création de la spline
+str	Current settings: Method=CV  Degree=3	Paramètres courants : Méthode=SC  Degré=3
+str	Specify new model height	Spécifiez la nouvelle hauteur objet
+str	{} texts changed.	{} textes modifiés.
+str	No texts selected.	Aucun texte sélectionné.
+str	Expression	Expression
+str	Invalid expression.	Expression non valide.
+str	Spline	Spline
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL) : spline par points d'ajustement ou sommets de contrôle
+str	Donut	Anneau
+str	DONUT (DO): filled rings	DONUT (DO) : anneaux pleins
+str	Rev. Cloud	Nuage rév.
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD : nuage de révision (rectangulaire, polygonal, objet)
+str	Quick selection by object type and property	Sélection rapide par type d'objet et propriété
+str	Quick Select...	Sélection rapide...
+str	⚡ Quick Select	⚡ Sélection rapide
+str	{} objects selected.	{} objets sélectionnés.
+str	Apply to:	Appliquer à :
+str	Current selection	Sélection courante
+str	Entire drawing	Dessin entier
+str	Object type:	Type d'objet :
+str	Multiple	Multiples
+str	Properties:	Propriétés :
+str	Operator:	Opérateur :
+str	= Equals	= Égal à
+str	<> Not Equal	<> Différent de
+str	* Select All	* Tout sélectionner
+str	Value:	Valeur :
+str	How to apply:	Mode d'application :
+str	Include in new selection set	Inclure dans le nouveau jeu de sélection
+str	Exclude from new selection set	Exclure du nouveau jeu de sélection
+str	Append to current selection set	Ajouter au jeu de sélection courant
+str	Creates a leader with text	Crée une ligne de repère avec texte
+str	Specify leader arrowhead location	Spécifiez l'emplacement de la pointe de flèche du repère
+str	Specify leader landing location	Spécifiez l'emplacement du palier du repère
+str	Enter the text (\P for a new line)	Entrez le texte (\P pour une nouvelle ligne)
+str	Leader	Repère
+str	MLEADER (MLD): leader with text	MLEADER (MLD) : ligne de repère avec texte
+str	Arrowhead	Pointe de flèche
+str	Creates a table	Crée un tableau
+str	Title	Titre
+str	Header {}	En-tête {}
+str	Enter the number of data rows	Entrez le nombre de lignes de données
+str	Requires an integer between 1 and 100.	Nombre entier entre 1 et 100 requis.
+str	Table created: edit the cells in the Properties palette.	Tableau créé : modifiez les cellules dans la palette Propriétés.
+str	▦ Table Editor	▦ Éditeur de tableau
+str	Title row (merged)	Ligne de titre (fusionnée)
+str	Active cell: {}{}	Cellule active : {}{}
+str	Insert row below	Insérer une ligne en dessous
+str	Delete row	Supprimer la ligne
+str	Insert column right	Insérer une colonne à droite
+str	Delete column	Supprimer la colonne
+str	Rows / columns	Lignes / colonnes
+str	Edit cells...	Modifier les cellules...
+str	Table	Tableau
+str	TABLE (TB): table with editable cells	TABLE (TB) : tableau à cellules modifiables
+str	Column width	Largeur de colonne
+str	Row height	Hauteur de ligne
+str	undecodable objects	objets non décodables
+str	Edit Attributes	Modifier les attributs
+str	Tag	Étiquette
+str	Value	Valeur
+str	Block: {}	Bloc : {}
+str	Prompt	Invite
+str	Invisible	Invisible
+str	Constant	Constant
+str	Preset	Prédéfini
+str	Enter an option to change	Entrez une option à modifier
+str	Enter attribute tag name	Entrez le nom de l'étiquette d'attribut
+str	The tag cannot be empty or contain spaces.	L'étiquette ne peut pas être vide ni contenir d'espaces.
+str	Enter attribute value	Entrez la valeur de l'attribut
+str	Enter attribute prompt	Entrez l'invite de l'attribut
+str	Enter default attribute value	Entrez la valeur par défaut de l'attribut
+str	Select block reference	Sélectionnez la référence de bloc
+str	The selected object is not a block with attributes.	L'objet sélectionné n'est pas un bloc avec attributs.
+str	Current attribute modes: Invisible={} Constant={} Preset={}	Modes d'attribut courants : Invisible={} Constant={} Prédéfini={}
+str	Creates an attribute definition for blocks	Crée une définition d'attribut pour les blocs
+str	Edits the attribute values of a block reference	Modifie les valeurs d'attribut d'une référence de bloc
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT) : définition d'attribut pour les blocs
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE) : modifie les valeurs d'attribut d'un bloc
+str	Define\nAttributes	Définir les\nattributs
+str	{} block references updated.	{} références de bloc mises à jour.
+str	The block editor is already open on "{}".	L'éditeur de blocs est déjà ouvert sur "{}".
+str	The block editor is not open.	L'éditeur de blocs n'est pas ouvert.
+str	Save changes to the block?	Enregistrer les modifications du bloc ?
+str	Define Attribute	Définir un attribut
+str	Save Block	Enregistrer le bloc
+str	Close Block Editor	Fermer l'éditeur de blocs
+str	New block "{}".	Nouveau bloc "{}".
+str	Block Editor - {}	Éditeur de blocs - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	Éditeur de blocs : "{}". BSAVE enregistre le bloc, BCLOSE ferme l'éditeur.
+str	Block "{}" saved.	Bloc "{}" enregistré.
+str	Block Editor: {}	Éditeur de blocs : {}
+str	Close the block editor first (BCLOSE).	Fermez d'abord l'éditeur de blocs (BCLOSE).
+str	Block\nEditor	Éditeur\nde blocs
+str	BEDIT (BE): edits a block definition	BEDIT (BE) : modifie une définition de bloc
+str	Updates the attributes of the block references to the definitions	Met à jour les attributs des références de bloc selon les définitions
+str	Opens the block editor	Ouvre l'éditeur de blocs
+str	Saves the block in the block editor	Enregistre le bloc dans l'éditeur de blocs
+str	Closes the block editor	Ferme l'éditeur de blocs
+str	Search commands	Rechercher des commandes
+str	No command found.	Aucune commande trouvée.
+str	All the commands of the group	Toutes les commandes du groupe
+str	More commands	Plus de commandes
+str	Leaders and tables	Repères et tableaux
+str	Sync\nAttributes	Synchroniser\nles attributs
+str	Write Block...	Écrire le bloc...
+str	Search settings	Rechercher des paramètres
+str	Restore the page defaults	Rétablir les valeurs par défaut de la page
+str	Language, saving and file formats.	Langue, enregistrement et formats de fichier.
+str	APPEARANCE	APPARENCE
+str	Theme, size of the interface and colours of the drawing area.	Thème, taille de l'interface et couleurs de la zone de dessin.
+str	Which parts of the window are shown.	Quelles parties de la fenêtre sont affichées.
+str	DRAWING	DESSIN
+str	Object snaps, polar tracking and the grid.	Accrochages aux objets, repérage polaire et grille.
+str	Pickbox and selection windows.	Cible de sélection et fenêtres de sélection.
+str	INPUT	SAISIE
+str	Input	Saisie
+str	Keyboard and mouse behaviour.	Comportement du clavier et de la souris.
+str	Key combinations of commands and actions.	Combinaisons de touches des commandes et actions.
+str	Short names typed on the command line, like acad.pgp.	Noms courts tapés sur la ligne de commande, comme acad.pgp.
+str	Language	Langue
+str	Drawing area	Zone de dessin
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	Modifier l'objet à travers une fenêtre ou l'espace papier (MSPACE / PSPACE) ; un double-clic à l'intérieur ou à l'extérieur d'une fenêtre fait de même
+str	MODEL	OBJET
+str	PAPER	PAPIER
+str	MSPACE works in a layout.	MSPACE fonctionne dans une présentation.
+str	No viewport in this layout: create one with MVIEW.	Aucune fenêtre dans cette présentation : créez-en une avec MVIEW.
+str	Edits the model through a viewport of the layout	Modifie l'objet à travers une fenêtre de la présentation
+str	Back to the paper space of the layout	Retour à l'espace papier de la présentation
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	Les fichiers DWG sont écrits par Draftwork lui-même. AutoCAD 2007 nécessite un convertisseur ; sans lui, le fichier est enregistré en AutoCAD 2004.
+str	None (not needed): DWG files are opened and saved natively.	Aucun (inutile) : les fichiers DWG sont ouverts et enregistrés nativement.
+str	native	natif
+str	Overwrite	Remplacer
+str	Alternate units	Unités alternatives
+str	Unit format	Format d'unité
+str	Scientific	Scientifique
+str	Decimal	Décimal
+str	Engineering	Ingénierie
+str	Architectural	Architectural
+str	Fractional	Fractionnaire
+str	Decimal degrees	Degrés décimaux
+str	Degrees minutes seconds	Degrés minutes secondes
+str	Gradians	Grades
+str	Radians	Radians
+str	Measurement scale factor	Facteur d'échelle de mesure
+str	Round off	Arrondi
+str	Prefix / suffix (<> = measurement)	Préfixe / suffixe (<> = mesure)
+str	Angles	Angles
+str	Angle precision	Précision des angles
+str	Display alternate units	Afficher les unités alternatives
+str	Multiplier for alternate units	Multiplicateur des unités alternatives
+str	Suffix ([] = alternate measurement)	Suffixe ([] = mesure alternative)
+str	Method	Méthode
+str	Symmetric / deviation	Symétrique / écart
+str	Limits	Limites
+str	Scaling for height	Mise à l'échelle de la hauteur
+str	Zero suppression	Suppression des zéros
+str	0 feet	0 pied
+str	0 inches	0 pouce
+str	Leading	De début
+str	Trailing	De fin
+str	Area and perimeter by points or of objects	Aire et périmètre par points ou d'objets
+str	Points at a given distance along an object	Points à une distance donnée le long d'un objet
+str	Points dividing an object in equal parts	Points divisant un objet en parties égales
+str	Brings objects to the front or sends them to the back	Place des objets au premier plan ou à l'arrière-plan
+str	Deletes duplicate objects	Supprime les objets en double
+str	Edits polylines	Modifie des polylignes
+str	Finds and replaces text in the drawing	Recherche et remplace du texte dans le dessin
+str	Selects the objects of the same type and layer	Sélectionne les objets de même type et de même calque
+str	Turns off every layer but those of the selected objects	Désactive tous les calques sauf ceux des objets sélectionnés
+str	Restores the layers turned off by LAYISO	Restaure les calques désactivés par LAYISO
+str	Merges a layer into another one	Fusionne un calque dans un autre
+str	Deletes a layer with its objects	Supprime un calque avec ses objets
+str	Area = {},  Perimeter = {}	Aire = {},  Périmètre = {}
+str	Total area = {}	Aire totale = {}
+str	The object has no area.	L'objet n'a pas d'aire.
+str	Select object to divide	Sélectionnez l'objet à diviser
+str	Select object to measure	Sélectionnez l'objet à mesurer
+str	The object cannot be divided.	L'objet ne peut pas être divisé.
+str	Enter the number of segments	Entrez le nombre de segments
+str	Specify length of segment	Spécifiez la longueur du segment
+str	Enter a whole number from 2 to 32767.	Entrez un nombre entier de 2 à 32767.
+str	The length must be positive.	La longueur doit être positive.
+str	{} points created.	{} points créés.
+str	Enter object ordering option	Entrez l'option d'ordre des objets
+str	{} duplicates deleted.	{} doublons supprimés.
+str	The object is not a polyline, a line or an arc.	L'objet n'est ni une polyligne, ni une ligne, ni un arc.
+str	Select polyline	Sélectionnez la polyligne
+str	Specify new width for all segments	Spécifiez la nouvelle largeur de tous les segments
+str	Enter the text to find	Entrez le texte à rechercher
+str	Enter the replacement text	Entrez le texte de remplacement
+str	{} occurrences replaced in {} objects.	{} occurrences remplacées dans {} objets.
+str	Select objects on the layers to isolate	Sélectionnez des objets sur les calques à isoler
+str	{} layers isolated.	{} calques isolés.
+str	Layers restored.	Calques restaurés.
+str	Layer "{}" will be merged into "{}" and deleted.	Le calque "{}" sera fusionné dans "{}" et supprimé.
+str	Layer "{}" and all its objects will be deleted.	Le calque "{}" et tous ses objets seront supprimés.
+str	Do you wish to continue?	Voulez-vous continuer ?
+str	Layer "{}" deleted.	Calque "{}" supprimé.
+str	This command works in the model space only.	Cette commande fonctionne uniquement dans l'espace objet.
+str	Select an object on the layer to merge	Sélectionnez un objet sur le calque à fusionner
+str	Select an object on the layer to delete	Sélectionnez un objet sur le calque à supprimer
+str	Select an object on the target layer	Sélectionnez un objet sur le calque cible
+str	The target layer is the same.	Le calque cible est le même.
+str	Copies objects to the clipboard with a base point	Copie des objets dans le presse-papiers avec un point de base
+str	Pastes at the original coordinates	Colle aux coordonnées d'origine
+str	Creates polylines around a closed area	Crée des polylignes autour d'une zone fermée
+str	Changes the pattern, scale and angle of hatches	Modifie le motif, l'échelle et l'angle des hachures
+str	Closes, opens, reverses or converts splines	Ferme, ouvre, inverse ou convertit des splines
+str	Renames layers, blocks, styles and linetypes	Renomme calques, blocs, styles et types de ligne
+str	Edits a text in place	Modifie un texte sur place
+str	Pick internal point	Choisissez un point interne
+str	{} polylines created.	{} polylignes créées.
+str	Select hatch objects	Sélectionnez les objets hachures
+str	{} hatches changed.	{} hachures modifiées.
+str	Enter hatch option	Entrez l'option de hachure
+str	Select spline	Sélectionnez la spline
+str	The object is not a spline.	L'objet n'est pas une spline.
+str	Enter object type to rename	Entrez le type d'objet à renommer
+str	Enter the old name	Entrez l'ancien nom
+str	Enter the new name	Entrez le nouveau nom
+str	"{}" does not exist.	"{}" n'existe pas.
+str	"{}" cannot be renamed.	"{}" ne peut pas être renommé.
+str	The name "{}" is not valid or already exists.	Le nom "{}" n'est pas valide ou existe déjà.
+str	"{}" renamed to "{}".	"{}" renommé en "{}".
+str	Select a text	Sélectionnez un texte
+str	The object is not a text.	L'objet n'est pas un texte.
+str	Attaches another drawing as an external reference	Attache un autre dessin comme référence externe
+str	The drawing has no external references.	Le dessin n'a aucune référence externe.
+str	{}: {} (loaded)	{} : {} (chargée)
+str	{}: {} (not found)	{} : {} (introuvable)
+str	Enter the name of the reference	Entrez le nom de la référence
+str	"{}" detached.	"{}" détachée.
+str	"{}" is now part of the drawing.	"{}" fait maintenant partie du dessin.
+str	A reference that was not found cannot be bound.	Une référence introuvable ne peut pas être liée.
+str	. References loaded: {}	. Références chargées : {}
+str	. References not found: {}	. Références introuvables : {}
+str	A drawing cannot refer to itself.	Un dessin ne peut pas faire référence à lui-même.
+str	The drawing could not be read: {}	Impossible de lire le dessin : {}
+str	{} references loaded, {} not found.	{} références chargées, {} introuvables.
+str	References are edited in their own drawing.	Les références se modifient dans leur propre dessin.
+str	Invalid name.	Nom non valide.
+str	Group "{}" already exists.	Le groupe "{}" existe déjà.
+str	Group "{}" created with {} objects.	Groupe "{}" créé avec {} objets.
+str	Unnamed group created with {} objects.	Groupe sans nom créé avec {} objets.
+str	Enter a group name	Entrez un nom de groupe
+str	Enter a group description	Entrez une description du groupe
+str	{} groups exploded.	{} groupes décomposés.
+str	The objects belong to no group.	Les objets n'appartiennent à aucun groupe.
+str	Select group	Sélectionnez le groupe
+str	Group not found.	Groupe introuvable.
+str	Select objects to add	Sélectionnez les objets à ajouter
+str	Select object to remove	Sélectionnez l'objet à retirer
+str	Enter a new name for the group	Entrez un nouveau nom pour le groupe
+str	The object is not in the group.	L'objet n'est pas dans le groupe.
+str	1 object removed from the group.	1 objet retiré du groupe.
+str	Enter new value for PICKSTYLE	Entrez la nouvelle valeur de PICKSTYLE
+str	Enter a whole number from 0 to 3.	Entrez un nombre entier de 0 à 3.
+str	Click to raise the pen	Cliquez pour lever la plume
+str	Click to lower the pen, Enter to finish	Cliquez pour abaisser la plume, Entrée pour terminer
+str	Specify sketch increment	Spécifiez l'incrément d'esquisse
+str	The sketch was discarded.	L'esquisse a été abandonnée.
+str	Select reference objects	Sélectionnez les objets de référence
+str	Enter the name of the block to insert	Entrez le nom du bloc à insérer
+str	Align block with object?	Aligner le bloc sur l'objet ?
+str	{} blocks inserted.	{} blocs insérés.
+str	{} collinear lines joined.	{} lignes colinéaires jointes.
+str	Enter a vertex editing option	Entrez une option de modification des sommets
+str	Specify location for new vertex	Spécifiez l'emplacement du nouveau sommet
+str	Specify new location for marked vertex	Spécifiez le nouvel emplacement du sommet marqué
+str	The polyline has too few vertices.	La polyligne a trop peu de sommets.
+str	The polyline cannot be broken at its ends.	La polyligne ne peut pas être coupée à ses extrémités.
+str	The spline cannot be closed.	La spline ne peut pas être fermée.
+str	The spline is not a closed smooth one.	La spline n'est pas une spline fermée lisse.
+str	Pick a point on the boundary to remove	Choisissez un point sur le contour à supprimer
+str	A hatch needs at least one boundary.	Une hachure nécessite au moins un contour.
+str	Groups objects so that they are selected together	Groupe des objets pour qu'ils soient sélectionnés ensemble
+str	Explodes groups	Décompose des groupes
+str	Adds and removes objects of a group, renames it	Ajoute et retire des objets d'un groupe, le renomme
+str	Picking an object selects its group or not	Choisir un objet sélectionne son groupe ou non
+str	Draws freehand polylines	Dessine des polylignes à main levée
+str	"{}" attached.	"{}" attachée.
+str	The value must not be zero.	La valeur ne doit pas être nulle.
+str	{}: {} (unloaded)	{} : {} (déchargée)
+str	"{}" unloaded.	"{}" déchargée.
+str	Current path: {}	Chemin courant : {}
+str	Enter the new path	Entrez le nouveau chemin
+str	"{}" is now an overlay.	"{}" est maintenant une superposition.
+str	"{}" is now an attachment.	"{}" est maintenant un attachement.
+str	Lists, reloads, unloads, binds and detaches external references	Liste, recharge, décharge, lie et détache les références externes
+str	No dimensions selected.	Aucune cote sélectionnée.
+str	Specify leader endpoint	Spécifiez l'extrémité de la ligne de repère
+str	Specify feature location	Spécifiez l'emplacement de l'élément
+str	Specify dimension line position	Spécifiez la position de la ligne de cote
+str	Select geometry to dimension	Sélectionnez la géométrie à coter
+str	{} dimensions created.	{} cotes créées.
+str	Select dimensions	Sélectionnez les cotes
+str	Enter type of dimension editing	Entrez le type de modification de cote
+str	Enter the dimension text (<> is the measurement)	Entrez le texte de cote (<> est la mesure)
+str	Specify angle for dimension text	Spécifiez l'angle du texte de cote
+str	Enter obliquing angle (Enter for none)	Entrez l'angle d'oblique (Entrée pour aucun)
+str	Specify new location for dimension text	Spécifiez le nouvel emplacement du texte de cote
+str	Select dimension	Sélectionnez la cote
+str	Select base dimension	Sélectionnez la cote de base
+str	Select dimensions to space	Sélectionnez les cotes à espacer
+str	Enter the spacing (0 to align)	Entrez l'espacement (0 pour aligner)
+str	{} dimensions moved.	{} cotes déplacées.
+str	Select first line	Sélectionnez la première ligne
+str	Select a line.	Sélectionnez une ligne.
+str	Automatic	Automatique
+str	Ordinate dimension	Cote de coordonnées
+str	Several dimensions at once	Plusieurs cotes à la fois
+str	Edits dimension text and extension lines	Modifie le texte de cote et les lignes d'attache
+str	Moves and rotates dimension text	Déplace et fait pivoter le texte de cote
+str	Equal spacing between linear dimensions	Espacement égal entre les cotes linéaires
+str	Center mark of an arc or circle	Marque de centre d'un arc ou d'un cercle
+str	Center axes of arcs and circles	Axes de centre des arcs et cercles
+str	Line halfway between two lines	Ligne à mi-chemin entre deux lignes
+str	Enter new value for DIMASSOC (1 or 2)	Entrez la nouvelle valeur de DIMASSOC (1 ou 2)
+str	{} dimensions changed.	{} cotes modifiées.
+str	New dimensions follow the objects or not	Les nouvelles cotes suivent les objets ou non
+str	Dimensions no longer follow the objects	Les cotes ne suivent plus les objets
+str	Dimensions follow the objects their points lie on	Les cotes suivent les objets sur lesquels se trouvent leurs points
+str	. Simplified when saved: {}	. Simplifié à l'enregistrement : {}
+str	{} (simplified)	{} (simplifié)
+str	multileaders	lignes de repère multiples
+str	tables	tableaux
+str	dynamic blocks	blocs dynamiques
+str	arc length and jogged dimensions	cotes de longueur d'arc et raccourcies
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	Le dessin contient des objets que Draftwork ne conserve pas ou qu'il enregistre sous une forme simplifiée :
+str	Saving over the file loses them. Save with another name to keep the original.	Enregistrer par-dessus le fichier les fait perdre. Enregistrez sous un autre nom pour conserver l'original.
+str	Not saved, or simplified: {}	Non enregistré ou simplifié : {}
+str	not used	non utilisé
+str	{} references	{} références
+str	Edit in the block editor	Modifier dans l'éditeur de blocs
+str	Select the references	Sélectionner les références
+str	Blocks	Blocs
+str	Drawing	Dessin
+str	Recent	Récents
+str	Libraries	Bibliothèques
+str	Filter by name	Filtrer par nom
+str	The blocks inserted from this palette are listed here.	Les blocs insérés depuis cette palette sont listés ici.
+str	No library	Aucune bibliothèque
+str	Add a drawing as a library	Ajouter un dessin comme bibliothèque
+str	Remove the library from the list (the file stays)	Retirer la bibliothèque de la liste (le fichier est conservé)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	Ajoutez un dessin DWG ou DXF : ses blocs peuvent être insérés dans celui-ci.
+str	A block cannot contain itself.	Un bloc ne peut pas se contenir lui-même.
+str	"{}" is already in the drawing: its definition is used.	"{}" est déjà dans le dessin : sa définition est utilisée.
+str	Shows or hides the blocks palette	Affiche ou masque la palette des blocs
+str	Blocks\nPalette	Palette\ndes blocs
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE : blocs du dessin et des bibliothèques
+str	3D objects (made flat)	objets 3D (aplatis)
+str	true colors (nearest index color)	couleurs vraies (couleur d'index la plus proche)
+str	gradients (solid fill)	dégradés (remplissage plein)
+str	text backgrounds (removed)	arrière-plans de texte (supprimés)
+str	Save changes	Enregistrer les modifications
+str	Discard changes	Abandonner les modifications
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	Modification de "{}" sur place. REFCLOSE enregistre ou abandonne les modifications.
+str	A block is already being edited in place: REFCLOSE ends it.	Un bloc est déjà en cours de modification sur place : REFCLOSE la termine.
+str	Select reference	Sélectionnez la référence
+str	No block is being edited in place.	Aucun bloc n'est en cours de modification sur place.
+str	Enter option	Entrez une option
+str	The changes were discarded.	Les modifications ont été abandonnées.
+str	The block would be empty: it was left as it was.	Le bloc serait vide : il a été laissé tel quel.
+str	The object is not a block reference.	L'objet n'est pas une référence de bloc.
+str	This block cannot be edited in place.	Ce bloc ne peut pas être modifié sur place.
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	Les blocs en réseau ou avec des échelles X et Y différentes ne peuvent pas être modifiés sur place.
+str	Edits a block in place	Modifie un bloc sur place
+str	Ends the editing in place, saving it or not	Termine la modification sur place, en l'enregistrant ou non
+str	Editing in place: {}	Modification sur place : {}
+str	Edit\nin Place	Modifier\nsur place
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT : modifie un bloc sur place (REFCLOSE termine)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	Le tableau est maintenant un tableau Draftwork, sans les styles de cellule qu'il avait dans AutoCAD (Annuler le rétablit).
+str	Dynamic block	Bloc dynamique
+str	Dynamic block parameters	Paramètres du bloc dynamique
+str	The block cannot have that value here: its actions are not all supported yet.	Le bloc ne peut pas avoir cette valeur ici : ses actions ne sont pas encore toutes prises en charge.
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	Colle le presse-papiers comme bloc (Ctrl+Maj+V)
+str	Paste	Coller
+str	Paste as Block	Coller comme bloc
+str	Paste to Original Coordinates	Coller aux coordonnées d'origine
+str	Copy Clip	Copier
+str	Copy with Base Point	Copier avec point de base
+str	Cut	Couper
+str	Clipboard	Presse-papiers
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V) : colle les objets du presse-papiers
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C) : copie les objets sélectionnés dans le presse-papiers
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X) : déplace les objets sélectionnés dans le presse-papiers
+str	Block "{}" inserted.	Bloc "{}" inséré.
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC : met à jour les attributs des références de bloc selon les définitions
+str	Adjust\nSpace	Ajuster\nl'espace
+str	Area	Aire
+str	Attach	Attacher
+str	Boundary	Contour
+str	CAL: calculator on the command line	CAL : calculatrice sur la ligne de commande
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	Calculatrice
+str	Center Mark	Marque de centre
+str	Centerline	Ligne de centre
+str	Centerlines	Lignes de centre
+str	Cleanup	Nettoyage
+str	Clip	Découper
+str	Close\nReference	Fermer la\nréférence
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE : espacement égal des cotes parallèles
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR) : devant, derrière, au-dessus ou en dessous d'autres objets
+str	Delete\nDuplicates	Supprimer\nles doublons
+str	Disassociate	Dissocier
+str	Divide	Diviser
+str	Draw\nOrder	Ordre de\ntracé
+str	Edit	Modifier
+str	Edit\nText	Modifier\nle texte
+str	Edit Hatch	Modifier la hachure
+str	Edit Polyline	Modifier la polyligne
+str	Edit Spline	Modifier la spline
+str	External\nReferences	Références\nexternes
+str	FIND: finds and replaces text	FIND : recherche et remplace du texte
+str	Find	Rechercher
+str	GROUP (G): makes a group of the selected objects	GROUP (G) : crée un groupe à partir des objets sélectionnés
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT : ajoute et retire des objets, renomme
+str	Group	Groupe
+str	Group\nEdit	Modifier\nle groupe
+str	Group\nSelection	Sélection\nde groupe
+str	Groups	Groupes
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H) : sélectionnez des contours fermés / BOUNDARY (BO)
+str	Isolate	Isoler
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO : isole les calques des objets sélectionnés
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL : fusionne des calques, supprime un calque avec ses objets
+str	Layer	Calque
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS) : modifie l'objet à travers une fenêtre
+str	Measure	Mesurer
+str	Merge	Fusionner
+str	Model\nSpace	Espace\nobjet
+str	Multiple Points	Points multiples
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL : supprime les objets en double et superposés
+str	Oblique	Oblique
+str	Offset	Décaler
+str	Ordinate	Coordonnée
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE : choisir un objet sélectionne tout son groupe ou non
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO) : points multiples / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS) : retour à l'espace papier
+str	Paper\nSpace	Espace\npapier
+str	QDIM: dimensions the selected objects at once	QDIM : cote les objets sélectionnés en une fois
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	Cotation\nrapide
+str	Quick Select	Sélection rapide
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE : termine la modification sur place en enregistrant ou en abandonnant les modifications
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN) : renomme calques, blocs, styles
+str	Reassociate	Réassocier
+str	Reference	Référence
+str	SCALETEXT: new height for the selected texts	SCALETEXT : nouvelle hauteur pour les textes sélectionnés
+str	Scale\nText	Échelle\ndu texte
+str	Select Similar	Sélectionner similaire
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED) : modifie un texte sur place
+str	Text Angle	Angle du texte
+str	UNGROUP: removes groups	UNGROUP : supprime des groupes
+str	Ungroup	Dissocier le groupe
+str	Unisolate	Annuler l'isolement
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP : découpe une fenêtre par un objet ou un polygone
+str	VPLAYER: layers frozen in a viewport	VPLAYER : calques gelés dans une fenêtre
+str	Viewport\nLayers	Calques de\nla fenêtre
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA) : attache un dessin comme référence externe
+str	XREF (XR): external references of the drawing	XREF (XR) : références externes du dessin
+str	Draftwork {} is the latest version.	Draftwork {} est la dernière version.
+str	The check failed: {}	La vérification a échoué : {}
+str	Restart to update	Redémarrer pour mettre à jour
+str	Updating…	Mise à jour…
+str	Update {}	Mettre à jour {}
+str	A new version of Draftwork is available	Une nouvelle version de Draftwork est disponible
+str	Update Draftwork	Mettre à jour Draftwork
+str	Draftwork {} is available	Draftwork {} est disponible
+str	You have version {}.	Vous avez la version {}.
+str	No release notes.	Aucune note de version.
+str	The release on GitHub	La version sur GitHub
+str	Update now	Mettre à jour maintenant
+str	Download	Télécharger
+str	Skip this version	Ignorer cette version
+str	Remind me later	Me le rappeler plus tard
+str	Checking for updates…	Recherche de mises à jour…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {} est installé. Redémarrez pour l'utiliser.
+str	Restart now	Redémarrer maintenant
+str	The update failed: {}	La mise à jour a échoué : {}
+str	Try again	Réessayer
+str	No update to install.	Aucune mise à jour à installer.
+str	Updates	Mises à jour
+str	Check for updates at startup	Rechercher les mises à jour au démarrage
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	Seule la version de la dernière publication est demandée à GitHub : rien sur vous ni sur vos dessins n'est envoyé.
+str	Check now	Vérifier maintenant
+str	Point Style	Style de point
+str	Point Size:	Taille du point :
+str	Set Size Relative to Screen	Taille relative à l'écran
+str	Set Size in Absolute Units	Taille en unités absolues
+str	Enter new value for PDSIZE	Entrez la nouvelle valeur de PDSIZE
+str	Enter new value for PDMODE	Entrez la nouvelle valeur de PDMODE
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	Valeurs 0-4, plus 32 (cercle) et/ou 64 (carré).
+str	Point style: symbol and size of the points	Style de point : symbole et taille des points
+str	Symbol of the points	Symbole des points
+str	Size of the points	Taille des points
+str	Point\nStyle	Style\nde point
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE) : symbole et taille des points
+str	Downloading Draftwork {}…	Téléchargement de Draftwork {}…
+str	Checking and installing…	Vérification et installation…
+str	Reset Model space limits:	Redéfinir les limites de l'espace objet :
+str	Specify lower left corner	Spécifiez le coin inférieur gauche
+str	Specify upper right corner	Spécifiez le coin supérieur droit
+str	The upper right corner must be above and to the right of the lower left one.	Le coin supérieur droit doit être au-dessus et à droite du coin inférieur gauche.
+str	**Outside limits	**Hors limites
+str	Drawing units: lengths, angles, insertion units	Unités du dessin : longueurs, angles, unités d'insertion
+str	Drawing limits and their check	Limites du dessin et leur contrôle
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN) : longueurs, angles et unités d'insertion du dessin
+str	Drawing Units	Unités de dessin
+str	Type:	Type :
+str	Precision:	Précision :
+str	Clockwise	Sens horaire
+str	Insertion scale	Échelle d'insertion
+str	Units to scale inserted content:	Unités de mise à l'échelle du contenu inséré :
+str	Sample Output	Exemple de sortie
+str	Decimal Degrees	Degrés décimaux
+str	Deg/Min/Sec	Deg/min/sec
+str	Grads	Grades
+str	Unitless	Sans unité
+str	Inches	Pouces
+str	Feet	Pieds
+str	Miles	Miles
+str	Millimeters	Millimètres
+str	Centimeters	Centimètres
+str	Meters	Mètres
+str	Kilometers	Kilomètres
+str	Microinches	Micropouces
+str	Mils	Mils
+str	Yards	Yards
+str	Angstroms	Angströms
+str	Nanometers	Nanomètres
+str	Microns	Microns
+str	Decimeters	Décimètres
+str	Decameters	Décamètres
+str	Hectometers	Hectomètres
+str	Gigameters	Gigamètres
+str	Astronomical units	Unités astronomiques
+str	Light years	Années-lumière
+str	Parsecs	Parsecs
+str	Measures distance, radius, angle or area	Mesure une distance, un rayon, un angle ou une aire
+str	Select an arc or a circle.	Sélectionnez un arc ou un cercle.
+str	Select arc or circle	Sélectionnez un arc ou un cercle
+str	Radius = {}\nDiameter = {}	Rayon = {}\nDiamètre = {}
+str	Specify angle vertex	Spécifiez le sommet de l'angle
+str	Specify first angle endpoint	Spécifiez la première extrémité de l'angle
+str	Specify second angle endpoint	Spécifiez la seconde extrémité de l'angle
+str	Select an arc or a line.	Sélectionnez un arc ou une ligne.
+str	Select arc, circle, line, or <specify vertex>	Sélectionnez un arc, un cercle, une ligne ou <spécifier le sommet>
+str	specify vertex	spécifier le sommet
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA) : distance, rayon, angle, aire
+str	Select\nAll	Tout\nsélectionner
+str	Select All (Ctrl+A)	Tout sélectionner (Ctrl+A)
+str	Fills closed boundaries with a gradient	Remplit des contours fermés avec un dégradé
+str	Gradient: {} from {} to {}, angle {}	Dégradé : {} de {} à {}, angle {}
+str	Gradient	Dégradé
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	Choisissez un point interne (dégradé {}, angle {}°)
+str	Gradient type ({})	Type de dégradé ({})
+str	First color (index 1-255 or R,G,B)	Première couleur (index 1-255 ou R,V,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	Deuxième couleur (index 1-255, R,V,B ou Entrée pour une seule couleur)
+str	Centered: yes	Centré : oui
+str	Centered: no	Centré : non
+str	Gradient angle	Angle du dégradé
+str	Unknown gradient type "{}".	Type de dégradé inconnu "{}".
+str	Invalid color.	Couleur non valide.
+str	Color 1	Couleur 1
+str	Color 2	Couleur 2
+str	One color	Une couleur
+str	Shade / tint	Ombre / teinte
+str	{} of {} layers selected	{} calques sur {} sélectionnés
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	Cliquez sur une ligne pour la sélectionner, Ctrl+clic pour plusieurs, Maj+clic pour une plage. Une modification sur une ligne sélectionnée s'applique à toutes. Double-cliquez sur le nom pour renommer, sur l'état pour rendre courant.
+str	The current layer cannot be frozen	Le calque courant ne peut pas être gelé
+str	Select all	Tout sélectionner
+str	Invert selection	Inverser la sélection
+str	Layer "{}" is frozen: thaw it before making it current.	Le calque "{}" est gelé : libérez-le avant de le rendre courant.
+str	No matching layer for "{}".	Aucun calque correspondant à "{}".
+str	Cannot freeze layer "{}": it is the current layer.	Impossible de geler le calque "{}" : c'est le calque courant.
+str	Invalid layer name "{}".	Nom de calque non valide "{}".
+str	Current layer: "{}"	Calque courant : "{}"
+str	Cannot set frozen layer "{}" current.	Impossible de rendre courant le calque gelé "{}".
+str	Cannot find layer "{}".	Calque "{}" introuvable.
+str	Invalid or already existing layer name "{}".	Nom de calque non valide ou déjà existant "{}".
+str	Linetype "{}" is not loaded.	Le type de ligne "{}" n'est pas chargé.
+str	Select Script File	Sélectionner un fichier script
+str	Script	Script
+str	Script "{}" stopped.	Script "{}" arrêté.
+str	Running script "{}" (Esc stops it).	Exécution du script "{}" (Échap l'arrête).
+str	Cannot read "{}": {}	Impossible de lire "{}" : {}
+str	Script "{}" finished.	Script "{}" terminé.
+str	Enter name list of layer(s) to turn On	Entrez la liste des calques à activer
+str	Enter name list of layer(s) to turn Off	Entrez la liste des calques à désactiver
+str	Enter name list of layer(s) to freeze	Entrez la liste des calques à geler
+str	Enter name list of layer(s) to thaw	Entrez la liste des calques à libérer
+str	Enter name list of layer(s) to lock	Entrez la liste des calques à verrouiller
+str	Enter name list of layer(s) to unlock	Entrez la liste des calques à déverrouiller
+str	Enter name list of layer(s) for the color	Entrez la liste des calques pour la couleur
+str	Enter name list of layer(s) for the linetype	Entrez la liste des calques pour le type de ligne
+str	Enter name list of layer(s) for the lineweight	Entrez la liste des calques pour l'épaisseur de ligne
+str	Enter name list of layer(s) for this plot preference	Entrez la liste des calques pour cette préférence de traçage
+str	Enter name for new layer (becomes the current layer)	Entrez le nom du nouveau calque (devient le calque courant)
+str	Enter layer name to make current	Entrez le nom du calque à rendre courant
+str	Enter name list for new layer(s)	Entrez la liste des noms des nouveaux calques
+str	Enter old layer name	Entrez l'ancien nom du calque
+str	Enter new layer name	Entrez le nouveau nom du calque
+str	New color (index 1-255, name or R,G,B)	Nouvelle couleur (index 1-255, nom ou R,V,B)
+str	Enter a loaded linetype name	Entrez le nom d'un type de ligne chargé
+str	Enter lineweight (0.0mm - 2.11mm)	Entrez l'épaisseur de ligne (0.0mm - 2.11mm)
+str	Enter a plotting preference	Entrez une préférence de traçage
+str	Layer 0 cannot be renamed.	Le calque 0 ne peut pas être renommé.
+str	Invalid lineweight.	Épaisseur de ligne non valide.
+str	Off	Inactif
+str	Frozen	Gelé
+str	Thawed	Libéré
+str	Locked	Verrouillé
+str	Unlocked	Déverrouillé
+str	Enter script file name	Entrez le nom du fichier script
+str	Enter delay time (in milliseconds)	Entrez le délai (en millisecondes)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	Calques depuis la ligne de commande : créer, définir, nouveau, renommer, activer, désactiver, couleur, type de ligne, geler, verrouiller...
+str	Runs a script file (.scr) of commands	Exécute un fichier script (.scr) de commandes
+str	Runs the script file whose name is typed	Exécute le fichier script dont le nom est saisi
+str	Pauses a script	Met un script en pause
+str	Run\nScript	Exécuter\nun script
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR) : exécute un fichier script (.scr) de commandes
+str	Current ucs: origin {}, X axis at {}	SCU courant : origine {}, axe X en {}
+str	Current ucs: *WORLD*	SCU courant : *GENERAL*
+str	Specify origin of UCS	Spécifiez l'origine du SCU
+str	Specify point on X-axis or <accept>	Spécifiez un point sur l'axe X ou <accepter>
+str	No previous UCS.	Aucun SCU précédent.
+str	Select object to align UCS	Sélectionnez l'objet pour aligner le SCU
+str	Specify rotation angle about Z axis	Spécifiez l'angle de rotation autour de l'axe Z
+str	Specify new origin point	Spécifiez le nouveau point d'origine
+str	The UCS cannot be aligned to this object.	Le SCU ne peut pas être aligné sur cet objet.
+str	User coordinate system: origin, X axis, rotation, object, previous, world	Système de coordonnées utilisateur : origine, axe X, rotation, objet, précédent, général
+str	Coordinates	Coordonnées
+str	UCS	SCU
+str	World	Général
+str	Object	Objet
+str	UCS\nIcon	Icône\nSCU
+str	UCS: new origin and X axis of the user coordinate system	SCU : nouvelle origine et axe X du système de coordonnées utilisateur
+str	UCS World: back to the world coordinate system	SCU Général : retour au système de coordonnées général
+str	UCS Z: turns the UCS about the Z axis	SCU Z : fait pivoter le SCU autour de l'axe Z
+str	UCS Object: aligns the UCS to an object	SCU Objet : aligne le SCU sur un objet
+str	UCS Previous: the UCS before the last change	SCU Précédent : le SCU avant la dernière modification
+str	UCSICON: shows or hides the UCS icon	UCSICON : affiche ou masque l'icône SCU
+str	About Draftwork	À propos de Draftwork
+str	Version {}	Version {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	Un CAO 2D rapide écrit en Rust pur, avec les commandes et le flux de travail d'AutoCAD. Ouvre et enregistre DWG et DXF nativement, sans outils externes ni code Autodesk.
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	Licence : Apache 2.0 avec la Commons Clause (utilisation libre, vente interdite).
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD et DWG sont des marques commerciales d'Autodesk, Inc. Draftwork n'est pas affilié à Autodesk.
+str	Project page	Page du projet
+str	Releases	Versions
+str	License	Licence
+str	Third-party components	Composants tiers
+str	Check for updates	Rechercher des mises à jour
+str	Version, license and links of the program	Version, licence et liens du programme

@@ -1043,6 +1043,7 @@ impl<'a> Decoder<'a> {
                             obj.owned.push(o.href()?);
                         }
                     } else {
+                        // First and last attribute: the attributes are found by their owner.
                         o.href()?;
                         o.href()?;
                     }

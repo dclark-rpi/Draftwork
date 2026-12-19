@@ -116,6 +116,40 @@ fn read_prefix(dec: &Decoder, offset: usize) -> R<(Prefix, Vec<u8>)> {
     Ok((p, body.to_vec()))
 }
 
+/// The data of an AutoCAD 2000 proxy (498 entity, 499 object), left aligned: where the
+/// number of the class it stands for is (from, to, in bits) and the number (500 and up).
+/// After the common data comes the class (ODA 20.4.90 and 91; LibreDWG `dwg.spec`).
+pub(crate) fn proxy_class(data: &[u8], typ: u16) -> Option<(usize, usize, u32)> {
+    if !matches!(typ, 498 | 499) {
+        return None;
+    }
+    let mut r = Bits::new(data, Ver::R2000);
+    if typ == 498 {
+        if r.b().ok()? {
+            let n = r.rl().ok()? as usize;
+            r.pos += n * 8;
+        }
+        r.bb().ok()?; // mode
+        r.bl().ok()?; // reactors
+        r.b().ok()?; // no links
+        r.bs().ok()?; // color
+        r.bd().ok()?; // linetype scale
+        r.bb().ok()?; // linetype
+        r.bb().ok()?; // plot style
+        r.bs().ok()?; // invisible
+        r.rc().ok()?; // lineweight
+    } else {
+        r.bl().ok()?; // reactors
+    }
+    let from = r.pos;
+    let id = u32::try_from(r.bl().ok()?).ok().filter(|n| *n >= 500)?;
+    Some((from, r.pos, id))
+}
+
+fn body_bits(body: &[u8], from: usize, to: usize) -> Vec<u8> {
+    cut(body, from, to)
+}
+
 /// The bits `from..to` of `body`, left aligned.
 fn cut(body: &[u8], from: usize, to: usize) -> Vec<u8> {
     let n = to - from;
@@ -310,6 +344,14 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
     for off in offsets {
         let Ok((p, body)) = read_prefix(dec, *off) else { continue };
         let class = dec.classes.get(&p.typ);
+        // Proxies of AutoCAD 2000 files name the class they stand for by its number:
+        // the class is kept with them, and the number is written anew.
+        if dec.ver < Ver::R2004
+            && let Some((_, _, id)) = proxy_class(&body_bits(&body, p.data.0, p.data.1), p.typ)
+            && let Some(c) = dec.classes.get(&(id as u16))
+        {
+            out.classes.insert(id as u16, c.definition());
+        }
         let own_class = class.is_some_and(|c| OWN_CLASSES.contains(&c.dxf_name.to_uppercase().as_str()));
         if class.is_some_and(|c| c.dxf_name.eq_ignore_ascii_case("SORTENTSTABLE")) {
             if let Ok((block, order)) = draw_order(dec, &p, &body) {
@@ -319,7 +361,8 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
         }
         // Read (or rebuilt) objects: only what hangs from them.
         let read = kinds.get(&p.handle).is_some_and(|o| o.kind != "DICTIONARY");
-        let structural = matches!(p.typ, 4 | 5 | 10..=12 | 48..=71 | 73 | 82);
+        // (The vertices of polygon meshes, which are not read, are kept with them.)
+        let structural = matches!(p.typ, 4 | 5 | 10 | 11 | 48..=71 | 73 | 82);
         if p.typ == 50 {
             // The table of the layers itself: the layer states and filters hang from it.
             out.tables.insert(p.handle, (TableKind::Layer, String::new()));
@@ -335,8 +378,8 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
             let mut eed = named(p.eed);
             // Anonymous blocks are numbered again: the number they had does not hold.
             eed.retain(|(a, _)| !a.eq_ignore_ascii_case("AcDbDynamicBlockTrueName2"));
-            // The older files link the entities to each other.
-            if p.entity && dec.ver >= Ver::R2004 && copied(p.typ, class.map(|c| c.dxf_name.as_str()), all) {
+            // (AutoCAD 2000 entities are linked again to those around them when written.)
+            if p.entity && copied(p.typ, class.map(|c| c.dxf_name.as_str()), all) {
                 let (from, end) = p.data;
                 let place = kinds.get(&p.handle).and_then(|o| o.place).filter(|(a, b)| from < *a && *b < end).map(|(a, b)| (a - from, b - from));
                 out.read.insert(p.handle, Opaque { typ: p.typ, entity: true, eed: eed.clone(), data: cut(&body, from, end), bits: end - from, place, handles: p.handles });
@@ -390,11 +433,9 @@ pub fn collect(dec: &Decoder, version: &str, offsets: &[usize], objs: &[Obj]) ->
                 None => {}
             }
         }
-        // Entities of a block. The older files link them to each other: not kept.
-        if p.entity && !matches!(p.typ, 6 | 13 | 14) {
-            if dec.ver < Ver::R2004 {
-                continue;
-            }
+        // Entities of a block (in AutoCAD 2000 files they are linked to each other: the
+        // links are made again when they are written).
+        if p.entity && !matches!(p.typ, 6 | 12..=14) {
             let block = match p.mode {
                 2 => records.0,
                 1 => records.1,

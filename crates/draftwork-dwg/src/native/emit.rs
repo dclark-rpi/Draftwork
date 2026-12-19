@@ -151,7 +151,10 @@ pub fn to_dxf(version: &str, header: &[super::header::HeaderVar], objs: &[Obj], 
                 out.pair(42, &v.bulge.to_string());
             }
         }
-        if o.kind == "POLYLINE" || (o.kind == "INSERT" && !o.owned.is_empty()) {
+        // Inserts with attributes: AutoCAD 2000 files name only the first and the last,
+        // the others point to the insert as their owner.
+        let attributes = o.kind == "INSERT" && (!o.owned.is_empty() || o.codes.iter().any(|(c, _)| *c == 66));
+        if o.kind == "POLYLINE" || attributes {
             for c in members(o.handle, &o.owned) {
                 let k = &objs[c].kind;
                 if k == "VERTEX" || k == "ATTRIB" {

@@ -1,0 +1,1588 @@
+# Simplified Chinese translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	{} 个对象位于锁定的图层上。
+str	Command:	命令:
+str	Command: {}	命令: {}
+str	Undo: {}	放弃: {}
+str	Nothing to undo.	没有可放弃的操作。
+str	Redo: {}	重做: {}
+str	Nothing to redo.	没有可重做的操作。
+str	Unknown command "{}". Press F1 for help.	未知命令"{}"。按 F1 查看帮助。
+str	No objects found.	未找到对象。
+str	*Cancel*	*取消*
+str	Invalid point.	无效的点。
+str	Invalid point or option.	无效的点或选项。
+str	Requires a numeric value or a point.	需要数值或点。
+str	Requires a valid angle.	需要有效的角度。
+str	{} found	找到 {} 个
+str	1 found	找到 1 个
+str	Invalid option. Specify objects or ALL.	无效选项。请指定对象或 ALL。
+str	Select an object.	选择一个对象。
+str	Invalid option.	无效选项。
+str	Creates straight line segments	创建直线段
+str	Creates a 2D polyline	创建二维多段线
+str	Creates a circle	创建圆
+str	Creates an arc	创建圆弧
+str	Creates a rectangular polyline	创建矩形多段线
+str	Creates a regular polygon	创建正多边形
+str	Creates an ellipse	创建椭圆
+str	Creates point objects	创建点对象
+str	Creates single-line text	创建单行文字
+str	Creates multiline text	创建多行文字
+str	Creates an infinite construction line	创建无限长的构造线
+str	Creates a ray	创建射线
+str	Horizontal or vertical linear dimension	水平或垂直线性标注
+str	Aligned dimension	对齐标注
+str	Radius dimension of an arc or circle	圆弧或圆的半径标注
+str	Diameter dimension of an arc or circle	圆弧或圆的直径标注
+str	Angular dimension	角度标注
+str	Continued dimension from the previous one	从上一个标注继续标注
+str	Baseline dimensions	基线标注
+str	Dimension style manager	标注样式管理器
+str	Erases objects	删除对象
+str	Moves objects	移动对象
+str	Copies objects	复制对象
+str	Rotates objects around a base point	绕基点旋转对象
+str	Scales objects	缩放对象
+str	Creates a mirrored copy	创建镜像副本
+str	Creates parallel lines and concentric circles	创建平行线和同心圆
+str	Trims objects at the edges of other objects	在其他对象的边界处修剪对象
+str	Extends objects to the edges of other objects	将对象延伸到其他对象的边界
+str	Rounds the corner between two lines	对两条直线之间的角进行圆角
+str	Breaks a compound object into its parts	将复合对象分解为其组成部分
+str	Bevels the corner between two lines	对两条直线之间的角进行倒角
+str	Breaks an object between two points	在两点之间打断对象
+str	Breaks an object at a point	在一点处打断对象
+str	Rectangular array of objects	对象的矩形阵列
+str	Polar array of objects	对象的环形阵列
+str	Stretches the objects crossed by a crossing window	拉伸被交叉窗口穿过的对象
+str	Copies properties from one object to others	将一个对象的特性复制到其他对象
+str	Hatches closed boundaries	填充封闭边界
+str	Rectangle from the center point	从中心点绘制矩形
+str	Turns off the layer of the selected object	关闭所选对象的图层
+str	Freezes the layer of the selected object	冻结所选对象的图层
+str	Locks the layer of the selected object	锁定所选对象的图层
+str	Unlocks the layer of the selected object	解锁所选对象的图层
+str	Makes the layer of the selected object current	将所选对象的图层置为当前
+str	Turns on all layers	打开所有图层
+str	Thaws all layers	解冻所有图层
+str	Zooms the view in or out	放大或缩小视图
+str	Measures distance and angle between two points	测量两点之间的距离和角度
+str	Displays the coordinates of a point	显示点的坐标
+str	Lists object properties	列出对象特性
+str	Global linetype scale factor	全局线型比例因子
+str	Regenerates the drawing	重生成图形
+str	Layer properties manager	图层特性管理器
+str	Properties palette	特性选项板
+str	Options and interface settings	选项和界面设置
+str	Object snap settings	对象捕捉设置
+str	New drawing	新建图形
+str	Opens a drawing	打开图形
+str	Saves the drawing	保存图形
+str	Saves the drawing under a new name	以新名称保存图形
+str	Closes the drawing	关闭图形
+str	Creates a block definition from objects	用对象创建块定义
+str	Inserts a block (dialog with previews)	插入块(带预览的对话框)
+str	Inserts a block from the command line	从命令行插入块
+str	Writes objects or a block to a DXF file	将对象或块写入 DXF 文件
+str	Removes unused blocks and layers	删除未使用的块和图层
+str	Joins contiguous lines, arcs and polylines	合并相连的直线、圆弧和多段线
+str	Changes the length of lines and arcs	更改直线和圆弧的长度
+str	Aligns objects to destination points	将对象与目标点对齐
+str	Array of objects along a path	沿路径阵列对象
+str	Copies the selection to the clipboard (Ctrl+C)	将选择集复制到剪贴板 (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	将选择集剪切到剪贴板 (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	从剪贴板粘贴 (Ctrl+V)
+str	Plots the drawing to PDF	将图形打印为 PDF
+str	Exits the application	退出应用程序
+str	Specify next point	指定下一点
+str	Specify first point	指定第一个点
+str	All segments have already been undone.	所有线段都已放弃。
+str	Specify endpoint of arc	指定圆弧的端点
+str	Specify start point	指定起点
+str	Current line width is {}	当前线宽为 {}
+str	Specify width	指定宽度
+str	Specify center point for circle	指定圆的圆心
+str	Specify radius of circle	指定圆的半径
+str	Specify first point on circle	指定圆上的第一个点
+str	Specify first end point of circle's diameter	指定圆直径的第一个端点
+str	Specify diameter of circle	指定圆的直径
+str	Value must be positive and nonzero.	值必须为正且非零。
+str	Specify second end point of circle's diameter	指定圆直径的第二个端点
+str	Specify second point on circle	指定圆上的第二个点
+str	Specify third point on circle	指定圆上的第三个点
+str	The points are collinear: cannot create the circle.	这些点共线: 无法创建圆。
+str	Specify start point of arc	指定圆弧的起点
+str	Specify second point of arc	指定圆弧的第二个点
+str	Specify center point of arc	指定圆弧的圆心
+str	The points are collinear: cannot create the arc.	这些点共线: 无法创建圆弧。
+str	Specify point	指定点
+str	Specify center point	指定中心点
+str	Specify first corner point	指定第一个角点
+str	Specify other corner point	指定另一个角点
+str	Specify length for rectangles	指定矩形的长度
+str	Specify width for rectangles	指定矩形的宽度
+str	Enter number of sides	输入边的数目
+str	Requires an integer between 3 and 1024.	需要 3 到 1024 之间的整数。
+str	Specify center of polygon	指定多边形的中心点
+str	Enter an option	输入选项
+str	Specify axis endpoint of ellipse	指定椭圆的轴端点
+str	Specify center of ellipse	指定椭圆的中心点
+str	Specify endpoint of axis	指定轴的端点
+str	Specify other endpoint of axis	指定轴的另一个端点
+str	Specify distance to other axis	指定到另一条轴的距离
+str	Current point modes: PDMODE={} PDSIZE={}	当前点模式: PDMODE={} PDSIZE={}
+str	Specify a point	指定一个点
+str	Current text style: "{}"  Text height: {}	当前文字样式: "{}"  文字高度: {}
+str	Specify start point of text	指定文字的起点
+str	Specify height	指定高度
+str	Specify rotation angle of text	指定文字的旋转角度
+str	Enter text	输入文字
+str	Text height: {}	文字高度: {}
+str	Specify first corner	指定第一个角点
+str	Specify opposite corner	指定对角点
+str	Enter text (\P for a new line)	输入文字 (\P 表示换行)
+str	Specify through point	指定通过点
+str	Select objects	选择对象
+str	No objects selected.	未选择任何对象。
+str	Specify base point	指定基点
+str	Displacement	位移
+str	use first point as displacement	使用第一个点作为位移
+str	Exit	退出
+str	Specify second point	指定第二个点
+str	Specify displacement	指定位移
+str	Specify rotation angle	指定旋转角度
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	UCS 当前的正角方向: ANGDIR=逆时针 ANGBASE=0
+str	Rotating a copy of the selected objects.	正在旋转所选对象的副本。
+str	Rotating the selected objects.	正在旋转所选对象。
+str	Specify scale factor	指定比例因子
+str	Specify first point of mirror line	指定镜像线的第一点
+str	Specify second point of mirror line	指定镜像线的第二点
+str	Erase source objects?	要删除源对象吗?
+str	1 {} object cannot be exploded.	1 个{}对象无法分解。
+str	{} objects exploded.	已分解 {} 个对象。
+str	object does not exist	对象不存在
+str	Cannot trim a {} object.	无法修剪{}对象。
+str	The closed boundary must be intersected in at least two points.	封闭边界必须至少在两点处相交。
+str	No boundary found in the extension direction.	在延伸方向上未找到边界。
+str	Extending arc segments is not supported yet.	尚不支持延伸圆弧段。
+str	Cannot extend a {} object.	无法延伸{}对象。
+str	Cannot break a {} object.	无法打断{}对象。
+str	A closed object cannot be broken at a single point.	封闭对象不能在单个点处打断。
+str	The lines are parallel.	直线平行。
+str	Select the line away from the intersection.	请选择远离交点的直线。
+str	Chamfer distance too large.	倒角距离太大。
+str	Select object to offset	选择要偏移的对象
+str	Specify point on side to offset	指定要偏移的那一侧上的点
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	当前设置: 删除源=否  图层=源  OFFSETGAPTYPE=0
+str	Through	通过
+str	Specify a numeric distance.	请指定数值距离。
+str	Cannot offset this object.	无法偏移此对象。
+str	Cannot offset with this distance.	无法以此距离偏移。
+str	Select object to extend	选择要延伸的对象
+str	Select object to trim	选择要修剪的对象
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	当前设置: 投影=UCS, 边=无, 模式=快速
+str	Specify next fence point	指定下一个栏选点
+str	{} objects extended.	已延伸 {} 个对象。
+str	{} objects trimmed.	已修剪 {} 个对象。
+str	The object is on a locked layer.	该对象位于锁定的图层上。
+str	No boundary in the extension direction.	延伸方向上没有边界。
+str	Cannot trim the object.	无法修剪该对象。
+str	Specify first fence point	指定第一个栏选点
+str	To undo, use U after the command.	要放弃,请在命令后使用 U。
+str	Cannot fillet collinear lines.	无法对共线的直线进行圆角。
+str	Radius too large.	半径太大。
+str	Select first object (radius = {})	选择第一个对象 (半径 = {})
+str	Current settings: Mode = TRIM, Radius = {}	当前设置: 模式 = 修剪, 半径 = {}
+str	Value must be positive.	值必须为正。
+str	{} lines filleted.	已对 {} 条直线进行圆角。
+str	The selected object is not a polyline.	所选对象不是多段线。
+str	Select 2D polyline	选择二维多段线
+str	Specify fillet radius	指定圆角半径
+str	FILLET supports lines and polylines.	FILLET 支持直线和多段线。
+str	Select second object	选择第二个对象
+str	Select two adjacent straight segments of the polyline.	请选择多段线的两个相邻直线段。
+str	Select two different objects.	请选择两个不同的对象。
+str	FILLET currently supports lines only.	FILLET 目前仅支持直线。
+str	Pick internal point (pattern {}, scale {}, angle {}°)	拾取内部点 (图案 {}, 比例 {}, 角度 {}°)
+str	Select closed boundaries	选择封闭边界
+str	No valid closed boundary.	没有有效的封闭边界。
+str	Selecting everything... Analyzing the boundary.	正在选择所有对象... 正在分析边界。
+str	Boundary found ({} islands).	找到边界 ({} 个孤岛)。
+str	Pattern name ({})	图案名称 ({})
+str	Pattern scale	图案比例
+str	Pattern angle	图案角度
+str	Unknown pattern "{}".	未知图案"{}"。
+str	Select first line (dist1 = {}, dist2 = {})	选择第一条直线 (距离1 = {}, 距离2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(修剪模式) 当前倒角 距离1 = {}, 距离2 = {}
+str	{} lines chamfered.	已对 {} 条直线进行倒角。
+str	Specify first chamfer distance	指定第一个倒角距离
+str	Specify second chamfer distance	指定第二个倒角距离
+str	CHAMFER supports lines and polylines.	CHAMFER 支持直线和多段线。
+str	Select second line	选择第二条直线
+str	Select two different lines.	请选择两条不同的直线。
+str	CHAMFER currently supports lines only.	CHAMFER 目前仅支持直线。
+str	Select object	选择对象
+str	Specify break point	指定打断点
+str	Specify second break point	指定第二个打断点
+str	Specify first break point	指定第一个打断点
+str	Specify center point of array	指定阵列的中心点
+str	Enter the number of rows	输入行数
+str	{} copies created.	已创建 {} 个副本。
+str	Enter number of items	输入项目数
+str	Enter the number of columns	输入列数
+str	Specify the distance between rows	指定行之间的距离
+str	Specify the distance between columns	指定列之间的距离
+str	Select source object	选择源对象
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	当前活动设置: 颜色 图层 线型 线型比例 线宽
+str	Select destination object(s)	选择目标对象
+str	Select objects to stretch by crossing-window or crossing-polygon...	以交叉窗口或交叉多边形选择要拉伸的对象...
+str	STRETCH requires a crossing window selection (right to left).	STRETCH 需要交叉窗口选择 (从右到左)。
+str	All layers have been turned on.	所有图层均已打开。
+str	All layers have been thawed.	所有图层均已解冻。
+str	Select an object on the layer	选择图层上的对象
+str	The current layer cannot be turned off.	不能关闭当前图层。
+str	Layer "{}" has been turned off.	图层"{}"已关闭。
+str	The current layer cannot be frozen.	不能冻结当前图层。
+str	Layer "{}" has been frozen.	图层"{}"已冻结。
+str	Layer "{}" has been locked.	图层"{}"已锁定。
+str	Layer "{}" has been unlocked.	图层"{}"已解锁。
+str	{} is now the current layer.	{} 现在是当前图层。
+str	{} objects joined into 1.	已将 {} 个对象合并为 1 个。
+str	Cannot join: the objects must touch at their ends.	无法合并: 对象的端点必须相接。
+str	Select objects to join	选择要合并的对象
+str	Select an object to change near its end	选择要在其端点附近更改的对象
+str	Enter delta length	输入长度增量
+str	Enter percentage length	输入长度百分数
+str	Specify total length	指定总长度
+str	Cannot lengthen the object (lines and arcs).	无法拉长该对象 (直线和圆弧)。
+str	Specify first source point	指定第一个源点
+str	Specify first destination point	指定第一个目标点
+str	Specify second source point	指定第二个源点
+str	Specify second destination point	指定第二个目标点
+str	continue	继续
+str	Scale objects based on alignment points?	是否基于对齐点缩放对象?
+str	Select path curve	选择路径曲线
+str	Specify base point of objects	指定对象的基点
+str	Enter number of items along the path	输入沿路径的项目数
+str	Dimension text = {}	标注文字 = {}
+str	Angle = {}	角度 = {}
+str	Specify dimension line location	指定尺寸线位置
+str	select object	选择对象
+str	Specify first extension line origin	指定第一个尺寸界线原点
+str	Select object to dimension	选择要标注的对象
+str	Select a line, an arc or a circle.	请选择直线、圆弧或圆。
+str	Specify second extension line origin	指定第二个尺寸界线原点
+str	Select an arc or a circle	选择圆弧或圆
+str	The selected object is not an arc or a circle.	所选对象不是圆弧或圆。
+str	Select arc or first line	选择圆弧或第一条直线
+str	Specify dimension arc line location	指定标注弧线位置
+str	Select a line or an arc.	请选择直线或圆弧。
+str	Done	完成
+str	Select base linear dimension	选择基准线性标注
+str	Select a linear or aligned dimension.	请选择线性标注或对齐标注。
+str	Specify offset distance	指定偏移距离
+str	Specify corner of window, enter a scale factor (nX)	指定窗口的角点, 输入比例因子 (nX)
+str	real time	实时
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	距离 = {},  XY 平面中的倾角 = {},  与 XY 平面的夹角 = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  图层: "{}"  颜色: {}  线型: {}
+str	  from point {}  to point {}	  自点 {}  到点 {}
+str	  Length = {},  Angle = {}	  长度 = {},  角度 = {}
+str	  center {}  radius {}	  圆心 {}  半径 {}
+str	  circumference {}  area {}	  周长 {}  面积 {}
+str	  start angle {}  end angle {}	  起点角度 {}  端点角度 {}
+str	  {} vertices, {}	  {} 个顶点, {}
+str	closed	闭合
+str	open	打开
+str	  length {}	  长度 {}
+str	  at point {}	  于点 {}
+str	  text "{}"  height {}  point {}	  文字 "{}"  高度 {}  点 {}
+str	  text "{}"  height {}	  文字 "{}"  高度 {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  块 "{}"  点 {}  比例 {}/{}  旋转 {}
+str	  extents {} - {}	  范围 {} - {}
+str	Enter new linetype scale factor	输入新线型比例因子
+str	Regenerating model.	正在重生成模型。
+str	Specify plot area	指定打印区域
+str	Extents	范围
+str	Enter block name	输入块名
+str	Invalid block name.	无效的块名。
+str	Block "{}" already exists and will be redefined.	块"{}"已存在,将被重定义。
+str	Specify insertion base point	指定插入基点
+str	No objects selected: block not created.	未选择对象: 未创建块。
+str	Block "{}" created with {} objects.	已创建块"{}",包含 {} 个对象。
+str	Specify insertion point	指定插入点
+str	Block "{}" not found.	未找到块"{}"。
+str	Specify rotation angle (degrees)	指定旋转角度 (度)
+str	Select objects to write to file	选择要写入文件的对象
+str	Purged {} unused blocks and {} layers.	已清理 {} 个未使用的块和 {} 个图层。
+str	{} objects cut to the clipboard.	已将 {} 个对象剪切到剪贴板。
+str	{} objects copied to the clipboard.	已将 {} 个对象复制到剪贴板。
+str	The clipboard is empty.	剪贴板为空。
+str	{} objects pasted.	已粘贴 {} 个对象。
+str	The drawing is empty.	图形为空。
+str	No closed boundary found around the point.	在该点周围未找到封闭边界。
+str	Closed boundary not found.	未找到封闭边界。
+str	Boundary not closed: check that the lines touch.	边界未闭合: 请检查直线是否相接。
+str	ByLayer	ByLayer
+str	ByBlock	ByBlock
+str	Red	红
+str	Yellow	黄
+str	Green	绿
+str	Cyan	青
+str	Blue	蓝
+str	White	白
+str	Color {}	颜色 {}
+str	Default	默认
+str	Closed filled	实心闭合
+str	Open arrow	空心箭头
+str	Oblique (architectural)	倾斜 (建筑)
+str	Dot	点
+str	Drawing1.dxf	Drawing1.dxf
+str	Cannot delete layer 0 or the current layer	无法删除图层 0 或当前图层
+str	Layer "{}" contains objects	图层"{}"包含对象
+str	Endpoint	端点
+str	Midpoint	中点
+str	Center	圆心
+str	Node	节点
+str	Quadrant	象限点
+str	Intersection	交点
+str	Insertion	插入点
+str	Perpendicular	垂足
+str	Tangent	切点
+str	Nearest	最近点
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {}: {} 个对象, {} 个块, {} 个图层
+str	, {} objects in paper space	, 图纸空间中有 {} 个对象
+str	. Not supported: {}	。不支持: {}
+str	Home	默认
+str	Insert	插入
+str	Annotate	注释
+str	View	视图
+str	Manage	管理
+str	Application menu	应用程序菜单
+str	New	新建
+str	Open...	打开...
+str	Save	保存
+str	Save As...	另存为...
+str	Plot...	打印...
+str	Options...	选项...
+str	Shortcuts and aliases...	快捷键和别名...
+str	Command list	命令列表
+str	Exit Draftwork	退出 Draftwork
+str	New (Ctrl+N)	新建 (Ctrl+N)
+str	Open (Ctrl+O)	打开 (Ctrl+O)
+str	Save (Ctrl+S)	保存 (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	另存为 (Ctrl+Shift+S)
+str	Undo (Ctrl+Z)	放弃 (Ctrl+Z)
+str	Redo (Ctrl+Y)	重做 (Ctrl+Y)
+str	Options (OP)	选项 (OP)
+str	Collapse/expand the ribbon	折叠/展开功能区
+str	Close	关闭
+str	Restore Down	向下还原
+str	Maximize	最大化
+str	Minimize	最小化
+str	Center, Radius	圆心, 半径
+str	Center, Diameter	圆心, 直径
+str	2-Point	两点
+str	3-Point	三点
+str	Center, Start, End	圆心, 起点, 端点
+str	Start, Center, End	起点, 圆心, 端点
+str	Rectangle (two corners)	矩形 (两个角点)
+str	Rectangle from center	从中心绘制矩形
+str	Rectangle with dimensions	按尺寸绘制矩形
+str	Polygon	多边形
+str	Axis, End	轴, 端点
+str	Trim	修剪
+str	Extend	延伸
+str	Fillet	圆角
+str	Chamfer	倒角
+str	Rectangular Array	矩形阵列
+str	Polar Array	环形阵列
+str	Path Array	路径阵列
+str	Break	打断
+str	Break at Point	打断于点
+str	Multiline Text	多行文字
+str	Single Line Text	单行文字
+str	Linear	线性
+str	Aligned	对齐
+str	Angular	角度
+str	Radius	半径
+str	Diameter	直径
+str	Continue	连续
+str	Baseline	基线
+str	Draw	绘图
+str	Line	直线
+str	LINE (L): creates line segments	LINE (L): 创建直线段
+str	Polyline	多段线
+str	PLINE (PL): creates a polyline	PLINE (PL): 创建多段线
+str	Circle	圆
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	圆弧
+str	ARC (A)	ARC (A)
+str	Rectangle	矩形
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	椭圆
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	图案填充
+str	HATCH (H): select closed boundaries	HATCH (H): 选择封闭边界
+str	Point	点
+str	POINT (PO): multiple points	POINT (PO): 多个点
+str	Xline	构造线
+str	XLINE (XL): construction line	XLINE (XL): 构造线
+str	Ray	射线
+str	RAY: semi-infinite line	RAY: 半无限长直线
+str	Modify	修改
+str	Move	移动
+str	MOVE (M)	MOVE (M)
+str	Copy	复制
+str	COPY (CO)	COPY (CO)
+str	Stretch	拉伸
+str	STRETCH (S): select with a window from right to left	STRETCH (S): 从右到左用窗口选择
+str	Rotate	旋转
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	镜像
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	缩放
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	阵列
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	删除
+str	ERASE (E / Del)	ERASE (E / Del)
+str	Explode	分解
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	特性匹配
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	合并
+str	JOIN (J): joins contiguous objects	JOIN (J): 合并相连的对象
+str	Lengthen	拉长
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	对齐
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	注释
+str	Text	文字
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	标注
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) 及其他标注
+str	Layer\nProperties	图层\n特性
+str	LAYER (LA): layer properties manager	LAYER (LA): 图层特性管理器
+str	Turn off the object's layer (LAYOFF)	关闭对象的图层 (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	冻结对象的图层 (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	锁定对象的图层 (LAYLCK)
+str	Unlock the object's layer (LAYULK)	解锁对象的图层 (LAYULK)
+str	Make the object's layer current (LAYMCUR)	将对象的图层置为当前 (LAYMCUR)
+str	Turn all layers on (LAYON)	打开所有图层 (LAYON)
+str	Thaw all layers (LAYTHW)	解冻所有图层 (LAYTHW)
+str	Properties	特性
+str	Utilities	实用工具
+str	Distance	距离
+str	DIST (DI): measures distance	DIST (DI): 测量距离
+str	ID Point	点坐标
+str	ID: coordinates of a point	ID: 点的坐标
+str	List	列表
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	多行\n文字
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	单行\n文字
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	标注
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	标注样式
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	当前样式:
+str	Navigate	导航
+str	ZOOM Extents (double-click the wheel)	ZOOM 范围 (双击滚轮)
+str	Window	窗口
+str	ZOOM Window	ZOOM 窗口
+str	Previous	上一个
+str	ZOOM Previous	ZOOM 上一个
+str	Interface	界面
+str	Properties (Ctrl+1)	特性 (Ctrl+1)
+str	Command line (Ctrl+9)	命令行 (Ctrl+9)
+str	Status bar	状态栏
+str	UCS icon	UCS 图标
+str	Lineweights	线宽
+str	Grid (F7)	栅格 (F7)
+str	Clean\nScreen	全屏\n显示
+str	Clean screen (Ctrl+0)	全屏显示 (Ctrl+0)
+str	Theme	主题
+str	Dark	暗
+str	Light	亮
+str	Customization	自定义
+str	Options	选项
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	快捷键
+str	Customize shortcut keys and command aliases	自定义快捷键和命令别名
+str	Command\nList	命令\n列表
+str	List of commands and aliases (F1)	命令和别名列表 (F1)
+str	Application	应用程序
+str	Regen	重生成
+str	REGEN (RE)	REGEN (RE)
+str	Export	输出
+str	Save\nAs	另存\n为
+str	Save as DXF or DWG	另存为 DXF 或 DWG
+str	Plot	打印
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P): 打印为 PDF
+str	Block	块
+str	INSERT (I): inserts a block	INSERT (I): 插入块
+str	Create	创建
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B): 用所选对象创建块
+str	Write Block	写块
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W): 将对象保存到 DXF 文件
+str	Purge	清理
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU): 删除未使用的块和图层
+str	Attributes	属性
+str	Edit\nAttributes	编辑\n属性
+str	Select a block: attributes are edited in the Properties palette	选择一个块: 在特性选项板中编辑属性
+str	Select a block: attribute values are edited in the Properties palette.	选择一个块: 在特性选项板中编辑属性值。
+str	Press F1 for the full list of commands	按 F1 查看完整的命令列表
+str	Temporary snap: {}	临时捕捉: {}
+str	None	无
+str	Object Snap Settings...	对象捕捉设置...
+str	Temporary object snap	临时对象捕捉
+str	Enter	确认
+str	Cancel	取消
+str	Snap Overrides	捕捉替代
+str	Zoom Extents	范围缩放
+str	Repeat {}	重复 {}
+str	Space	空格
+str	Recent Input	最近的输入
+str	Copy Selection	复制选择
+str	Match Properties	特性匹配
+str	Deselect All	全部不选
+str	Undo	放弃
+str	Redo	重做
+str	middle button	中键
+str	Pan: drag with the middle mouse button.	平移: 按住鼠标中键拖动。
+str	middle double-click	双击中键
+str	Zoom Window	窗口缩放
+str	Select All	全部选择
+str	AutoCAD Color Index (ACI)	AutoCAD 颜色索引 (ACI)
+str	No selection	无选择
+str	Current properties for new objects:	新对象的当前特性:
+str	Color	颜色
+str	Linetype	线型
+str	Lineweight	线宽
+str	Text height	文字高度
+str	Global linetype scale	全局线型比例
+str	All	全部
+str	General	常规
+str	Linetype scale	线型比例
+str	Geometry	几何图形
+str	Start	起点
+str	End	端点
+str	Length	长度
+str	Angle	角度
+str	Circumference	周长
+str	Start angle	起点角度
+str	End angle	端点角度
+str	Arc length	弧长
+str	Closed	闭合
+str	Vertices	顶点
+str	Global width	全局宽度
+str	Contents	内容
+str	Position	位置
+str	Height	高度
+str	Rotation	旋转
+str	Width factor	宽度因子
+str	Width	宽度
+str	Name	名称
+str	Attribute {}	属性 {}
+str	Scale X	X 比例
+str	Scale Y	Y 比例
+str	Major radius	长轴半径
+str	Radius ratio	半径比例
+str	Type	类型
+str	Measurement	测量值
+str	Style	样式
+str	Text override	文字替代
+str	<> = measurement	<> = 测量值
+str	No editable geometric properties.	没有可编辑的几何特性。
+str	🗂 Layer Properties Manager	🗂 图层特性管理器
+str	🎯 Drafting Settings — Object Snap	🎯 草图设置 — 对象捕捉
+str	⚙ Options	⚙ 选项
+str	❓ Command List (F1)	❓ 命令列表 (F1)
+str	📐 Dimension Style Manager	📐 标注样式管理器
+str	Save changes to	是否将更改保存到
+str	If you don't save, your changes will be lost.	如果不保存,您的更改将会丢失。
+str	Yes	是
+str	Object Snap On (F3)	启用对象捕捉 (F3)
+str	Clear All	全部清除
+str	Display	显示
+str	Drafting	绘图
+str	Selection and input	选择和输入
+str	Open and Save	打开和保存
+str	Shortcut keys	快捷键
+str	Command aliases	命令别名
+str	Object Snap	对象捕捉
+str	Aperture size (px):	靶框大小 (像素):
+str	Polar tracking and grid	极轴追踪和栅格
+str	Polar angle increment:	极轴角增量:
+str	Snap and grid spacing:	捕捉和栅格间距:
+str	Selection	选择集
+str	Pickbox size (px):	拾取框大小 (像素):
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	左→右 = 窗口 (蓝色), 右→左 = 窗交 (绿色), Shift+单击 移除。
+str	The space bar acts as Enter and repeats the last command	空格键用作回车并重复上一个命令
+str	Right click acts as Enter (Shift+right click menu for snaps only)	右键单击用作回车 (Shift+右键单击 仅显示捕捉菜单)
+str	Dynamic input near the cursor	光标附近的动态输入
+str	Saving	保存
+str	Save DWG as:	DWG 另存为:
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	DXF 文件以 AutoCAD 2000 格式 (AC1015) 保存,所有版本均可读取。
+str	Automatic save every	自动保存间隔
+str	(0 = off)	(0 = 关闭)
+str	Detected DWG converters	检测到的 DWG 转换器
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	无。DWG 文件以原生方式打开;安装 ODA File Converter (免费) 即可保存。
+str	Apply	应用
+str	Restore defaults	恢复默认值
+str	Appearance	外观
+str	Interface theme:	界面主题:
+str	🌙 Dark	🌙 暗
+str	☀ Light	☀ 亮
+str	Interface size:	界面大小:
+str	Model space background:	模型空间背景:
+str	Black	黑
+str	Window elements	窗口元素
+str	Use the Windows title bar (at next startup)	使用 Windows 标题栏 (下次启动时)
+str	Show the ribbon	显示功能区
+str	Show the text command line	显示文本命令行
+str	Visible history lines:	可见的历史记录行数:
+str	Show the status bar	显示状态栏
+str	Show the Properties palette	显示特性选项板
+str	Show the UCS icon	显示 UCS 图标
+str	Display lineweights (LWT)	显示线宽 (LWT)
+str	Crosshairs	十字光标
+str	Crosshair size (%):	十字光标大小 (%):
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	单击一个组合并按下新的按键 (Esc 取消)。红色的组合为重复项。
+str	Action	操作
+str	Combination	组合键
+str	Press the keys...	请按键...
+str	Remove	删除
+str	Add shortcut for:	添加快捷键:
+str	➕ Add	➕ 添加
+str	Command aliases (like acad.pgp)	命令别名 (类似 acad.pgp)
+str	Personal aliases are added to the default ones (F1 shows the full list).	个人别名会添加到默认别名中 (F1 显示完整列表)。
+str	Command	命令
+str	unknown command	未知命令
+str	➕ New alias	➕ 新别名
+str	Search:	搜索:
+str	English	英文
+str	Description	说明
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	按键: 回车/空格 重复上一个命令 · ESC 取消 · F2 历史记录 · F3 对象捕捉 · F7 栅格 · F8 正交 · F9 捕捉 · F10 极轴 · F11 命令行 · F12 动态输入
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	坐标: x,y 绝对 · @dx,dy 相对 · @距离<角度 极坐标 · 数字 = 直接距离输入
+str	Invalid or already existing layer name.	图层名称无效或已存在。
+str	New layer	新建图层
+str	Delete	删除
+str	Set current	置为当前
+str	Current layer: {}	当前图层: {}
+str	Status	状态
+str	On	开
+str	Freeze	冻结
+str	Lock	锁定
+str	On/off	开/关
+str	Freeze/thaw	冻结/解冻
+str	Lock/unlock	锁定/解锁
+str	new drawing	新建图形
+str	closing	关闭
+str	opening	打开
+str	exit	退出
+str	Styles	样式
+str	New (copy)	新建 (副本)
+str	Properties of "{}"	"{}" 的特性
+str	Arrow size	箭头大小
+str	Offset from origin (extension)	起点偏移量 (尺寸界线)
+str	Extend beyond dimension line	超出尺寸线
+str	Text offset from dimension line	从尺寸线偏移文字
+str	Baseline spacing	基线间距
+str	Overall scale (DIMSCALE)	全局比例 (DIMSCALE)
+str	Precision	精度
+str	Decimal separator	小数分隔符
+str	Comma	逗号
+str	Period	句点
+str	Arrowheads	箭头
+str	Line color	直线颜色
+str	Text color	文字颜色
+str	Suffix	后缀
+str	Example: {}	示例: {}
+str	Existing dimensions with this style are updated automatically.	使用此样式的现有标注会自动更新。
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: 原生读取;安装 ODA File Converter 即可保存 DWG 文件。
+str	DWG: native reading, saving through {}	DWG: 原生读取,通过 {} 保存
+str	Command: *Cancel*	命令: *取消*
+str	Nothing to plot.	没有可打印的内容。
+str	New drawing: {}	新建图形: {}
+str	Grid	栅格
+str	Ortho	正交
+str	Polar	极轴
+str	Error: {}	错误: {}
+str	on	开
+str	off	关
+str	Select File	选择文件
+str	Drawings (*.dxf, *.dwg)	图形 (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	已打开 {} [{}] — {} ({} 秒)
+str	Opened {} — {} ({} s)	已打开 {} — {} ({} 秒)
+str	Wait for the current operation to finish.	请等待当前操作完成。
+str	Drawing1	Drawing1
+str	Save Drawing As	图形另存为
+str	AutoCAD Drawing (*.dwg)	AutoCAD 图形 (*.dwg)
+str	Saving DWG ({})...	正在保存 DWG ({})...
+str	Saved {} [{}]	已保存 {} [{}]
+str	Saved {}	已保存 {}
+str	Save error: {}	保存错误: {}
+str	** STRETCH ** Specify stretch point:	** 拉伸 ** 指定拉伸点:
+str	Tracking intersection	追踪交点
+str	Tracking	追踪
+str	Snap to grid	捕捉到栅格
+str	Ortho mode	正交模式
+str	Polar tracking	极轴追踪
+str	Object snap tracking	对象捕捉追踪
+str	Show/hide lineweights	显示/隐藏线宽
+str	Dynamic input	动态输入
+str	Clean screen	全屏显示
+str	Processing...	正在处理...
+str	{} objects  |  {} selected	{} 个对象  |  已选择 {} 个
+str	📜 Text Window (F2)	📜 文本窗口 (F2)
+str	Text Window (F2)	文本窗口 (F2)
+str	Tab runs it	Tab 执行
+str	Type {}	输入 {}
+str	Shift	Shift
+str	Text window	文本窗口
+str	Object Snap on/off	对象捕捉 开/关
+str	Grid on/off	栅格 开/关
+str	Ortho on/off	正交 开/关
+str	Grid snap on/off	栅格捕捉 开/关
+str	Polar on/off	极轴 开/关
+str	Dynamic input on/off	动态输入 开/关
+str	Object snap tracking on/off	对象捕捉追踪 开/关
+str	Lineweights on/off	线宽 开/关
+str	Command line on/off	命令行 开/关
+str	Properties palette on/off	特性选项板 开/关
+str	Command {}	命令 {}
+str	Drawing{}.dxf	Drawing{}.dxf
+str	New drawing (Ctrl+N)	新建图形 (Ctrl+N)
+str	Drawing not saved yet	图形尚未保存
+str	🛟 Drawing Recovery	🛟 图形修复
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork 未正常关闭。以下自动保存副本可用:
+str	{} minutes ago	{} 分钟前
+str	Open	打开
+str	Recovered {}	已恢复 {}
+str	Recovery error: {}	恢复错误: {}
+str	📦 Insert Block	📦 插入块
+str	The drawing contains no blocks. Use BLOCK to create one.	图形中没有块。请使用 BLOCK 创建块。
+str	Blocks in the drawing	图形中的块
+str	Scale:	比例:
+str	Rotation:	旋转:
+str	Write Block to File	将块写入文件
+str	{} objects written to {}	已将 {} 个对象写入 {}
+str	Model	模型
+str	Plot Layout to PDF	将布局打印为 PDF
+str	Layout "{}" plotted to {} (scale 1:1)	布局 "{}" 已打印到 {} (比例 1:1)
+str	Plot error: {}	打印错误: {}
+str	Object tracking	对象追踪
+str	Language:	语言:
+str	System	系统
+str	Plots the drawing (plot dialog)	打印图形 (打印对话框)
+str	Plots the drawing choosing the area on the command line	在命令行中选择区域来打印图形
+str	Preview...	预览...
+str	More options	更多选项
+str	Page setup	页面设置
+str	Name:	名称:
+str	<None>	<无>
+str	<Previous plot>	<上一次打印>
+str	Printer/plotter	打印机/绘图仪
+str	Plotter:	绘图仪:
+str	Vector PDF writer	矢量 PDF 输出
+str	Where:	位置:
+str	File	文件
+str	Description:	说明:
+str	Plots to an Adobe PDF file	打印到 Adobe PDF 文件
+str	Plot to file	打印到文件
+str	Paper size	图纸尺寸
+str	Number of copies	打印份数
+str	Plot area	打印区域
+str	What to plot:	打印范围:
+str	Plot offset (origin set to printable area)	打印偏移 (原点设置在可打印区域)
+str	Center the plot	居中打印
+str	Plot scale	打印比例
+str	Fit to paper	布满图纸
+str	Custom	自定义
+str	units	单位
+str	Scale lineweights	缩放线宽
+str	Plot style table (pen assignments)	打印样式表 (画笔指定)
+str	Plot options	打印选项
+str	Plot object lineweights	打印对象线宽
+str	Plot with plot styles	按样式打印
+str	Plot stamp on	打开打印戳记
+str	Open in PDF viewer when done	完成后在 PDF 查看器中打开
+str	Drawing orientation	图形方向
+str	Portrait	纵向
+str	Landscape	横向
+str	Plot upside-down	上下颠倒打印
+str	Preview	预览
+str	Sheet:	图纸:
+str	⚠ The plot area exceeds the printable area	⚠ 打印区域超出可打印区域
+str	Close Preview	关闭预览
+str	Esc or Enter closes the preview	按 Esc 或回车关闭预览
+str	Browse for Plot File	浏览打印文件
+str	Plot and Publish job complete: {} (scale {})	打印和发布作业完成: {} (比例 {})
+str	Overall scale of the current dimension style	当前标注样式的全局比例
+str	Text height of the current dimension style	当前标注样式的文字高度
+str	Arrow size of the current dimension style	当前标注样式的箭头大小
+str	Annotation scale of the drawing	图形的注释比例
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	标注样式"{}"是注释性的: 使用 CANNOSCALE 更改其比例。
+str	Enter new value for {}	输入 {} 的新值
+str	{} dimensions updated.	已更新 {} 个标注。
+str	Enter the annotation scale (e.g. 1:50)	输入注释比例 (例如 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	注释比例 {}: 已更新 {} 个注释性标注。
+str	Invalid scale.	无效的比例。
+str	Dim style	标注样式
+str	Annotative	注释性
+str	● = override of the dimension style	● = 标注样式替代
+str	Use the style value	使用样式值
+str	Overall scale	全局比例
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	尺寸为图纸尺寸: 图形的注释比例 (CANNOSCALE) 决定全局比例
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	注释比例: 设置注释性标注的大小 (CANNOSCALE)
+str	Arrows	箭头
+str	DIMTXT: dimension text height	DIMTXT: 标注文字高度
+str	DIMASZ: arrow size	DIMASZ: 箭头大小
+str	Continuous	Continuous
+str	Creates a layout viewport	创建布局视口
+str	Specify corner of viewport	指定视口的角点
+str	Invalid viewport size.	无效的视口大小。
+str	Viewport created (scale 1:{}).	已创建视口 (比例 1:{})。
+str	MVIEW works in a layout: select a layout tab first.	MVIEW 在布局中使用: 请先选择布局选项卡。
+str	Clips a layout viewport by an object or a polygon	用对象或多边形剪裁布局视口
+str	Freezes or thaws layers in layout viewports	在布局视口中冻结或解冻图层
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	对象必须是闭合多段线、圆、椭圆或样条曲线。
+str	Select object to clip viewport	选择剪裁视口的对象
+str	Viewport clipping removed.	已删除视口剪裁。
+str	Viewport clipped.	已剪裁视口。
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP 在布局中使用: 请先选择布局选项卡。
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER 在布局中使用: 请先选择布局选项卡。
+str	Select viewport to clip	选择要剪裁的视口
+str	The object is not a viewport.	该对象不是视口。
+str	Select clipping object or	选择剪裁对象或
+str	{} viewports changed.	已更改 {} 个视口。
+str	Select viewports	选择视口
+str	Enter layer names (separated by commas, * and ? allowed)	输入图层名 (用逗号分隔,允许 * 和 ?)
+str	Layout "{}" created.	已创建布局"{}"。
+str	Layout "{}" deleted.	已删除布局"{}"。
+str	Invalid or already existing layout name.	布局名称无效或已存在。
+str	New layout	新建布局
+str	Rename	重命名
+str	landscape	横向
+str	portrait	纵向
+str	Standard scale	标准比例
+str	Custom scale	自定义比例
+str	View center	视图中心
+str	Layouts	布局
+str	New\nLayout	新建\n布局
+str	New layout (A3): draw in paper space, add viewports with MVIEW	新建布局 (A3): 在图纸空间中绘图,用 MVIEW 添加视口
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV): 在当前布局中创建视口
+str	Viewport	视口
+str	Windows system printer driver	Windows 系统打印机驱动程序
+str	Vector output through the printer driver	通过打印机驱动程序输出矢量
+str	Plotting to {}...	正在打印到 {}...
+str	Plot and Publish job complete: {}	打印和发布作业完成: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	打印和发布作业完成: {} (缩放到 {}% 以适合打印机纸张)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	正交和极轴关闭时的水平/垂直磁吸
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	接近水平或垂直的线段会锁定到该方向 (约 8 像素),并显示点状对齐线
+str	Close (Ctrl+1)	关闭 (Ctrl+1)
+str	Floating palette (move it anywhere)	浮动选项板 (可移到任意位置)
+str	Dock on the right	固定在右侧
+str	Dock on the left	固定在左侧
+str	Collapse (auto-hide)	折叠 (自动隐藏)
+str	Palette options	选项板选项
+str	Text style	文字样式
+str	Text placement	文字位置
+str	Above the line	在直线上方
+str	Centered	居中
+str	Suppress extension lines	隐藏尺寸界线
+str	1st	第一条
+str	2nd	第二条
+str	Tolerances	公差
+str	Show (equal values = ±)	显示 (相等值 = ±)
+str	Lines and arrows	直线和箭头
+str	Fit	调整
+str	Units	单位
+str	Upper value	上偏差
+str	Lower value	下偏差
+str	Creates filled rings	创建填充圆环
+str	Creates a revision cloud	创建修订云线
+str	Creates a spline through fit points or control vertices	通过拟合点或控制点创建样条曲线
+str	Changes the height of texts	更改文字的高度
+str	Command line calculator	命令行计算器
+str	Specify inside diameter of donut	指定圆环的内径
+str	Specify outside diameter of donut	指定圆环的外径
+str	Specify center of donut or <exit>	指定圆环的中心点或 <退出>
+str	The outside diameter must be greater than the inside diameter.	外径必须大于内径。
+str	Revision cloud finished.	修订云线完成。
+str	Minimum arc length: {}	最小弧长: {}
+str	Specify the arc length	指定弧长
+str	Select a closed polyline, a circle or an ellipse.	选择闭合多段线、圆或椭圆。
+str	Specify next point or <close>	指定下一点或 <闭合>
+str	Enter next point	输入下一点
+str	Current settings: Method=Fit	当前设置: 方式=拟合
+str	Enter spline creation method	输入样条曲线创建方式
+str	Current settings: Method=CV  Degree=3	当前设置: 方式=控制点  阶数=3
+str	Specify new model height	指定新模型高度
+str	{} texts changed.	已更改 {} 个文字。
+str	No texts selected.	未选择文字。
+str	Expression	表达式
+str	Invalid expression.	无效的表达式。
+str	Spline	样条曲线
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): 通过拟合点或控制点的样条曲线
+str	Donut	圆环
+str	DONUT (DO): filled rings	DONUT (DO): 填充圆环
+str	Rev. Cloud	修订云线
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD: 修订云线 (矩形、多边形、对象)
+str	Quick selection by object type and property	按对象类型和特性快速选择
+str	Quick Select...	快速选择...
+str	⚡ Quick Select	⚡ 快速选择
+str	{} objects selected.	已选择 {} 个对象。
+str	Apply to:	应用到:
+str	Current selection	当前选择
+str	Entire drawing	整个图形
+str	Object type:	对象类型:
+str	Multiple	多个
+str	Properties:	特性:
+str	Operator:	运算符:
+str	= Equals	= 等于
+str	<> Not Equal	<> 不等于
+str	* Select All	* 全部选择
+str	Value:	值:
+str	How to apply:	如何应用:
+str	Include in new selection set	包括在新选择集中
+str	Exclude from new selection set	排除在新选择集之外
+str	Append to current selection set	附加到当前选择集
+str	Creates a leader with text	创建带文字的引线
+str	Specify leader arrowhead location	指定引线箭头的位置
+str	Specify leader landing location	指定引线基线的位置
+str	Enter the text (\P for a new line)	输入文字 (\P 表示换行)
+str	Leader	引线
+str	MLEADER (MLD): leader with text	MLEADER (MLD): 带文字的引线
+str	Arrowhead	箭头
+str	Creates a table	创建表格
+str	Title	标题
+str	Header {}	表头 {}
+str	Enter the number of data rows	输入数据行数
+str	Requires an integer between 1 and 100.	需要 1 到 100 之间的整数。
+str	Table created: edit the cells in the Properties palette.	已创建表格: 在特性选项板中编辑单元格。
+str	▦ Table Editor	▦ 表格编辑器
+str	Title row (merged)	标题行 (合并)
+str	Active cell: {}{}	当前单元格: {}{}
+str	Insert row below	在下方插入行
+str	Delete row	删除行
+str	Insert column right	在右侧插入列
+str	Delete column	删除列
+str	Rows / columns	行 / 列
+str	Edit cells...	编辑单元格...
+str	Table	表格
+str	TABLE (TB): table with editable cells	TABLE (TB): 带可编辑单元格的表格
+str	Column width	列宽
+str	Row height	行高
+str	undecodable objects	无法解码的对象
+str	Edit Attributes	编辑属性
+str	Tag	标记
+str	Value	值
+str	Block: {}	块: {}
+str	Prompt	提示
+str	Invisible	不可见
+str	Constant	固定
+str	Preset	预设
+str	Enter an option to change	输入要更改的选项
+str	Enter attribute tag name	输入属性标记名
+str	The tag cannot be empty or contain spaces.	标记不能为空或包含空格。
+str	Enter attribute value	输入属性值
+str	Enter attribute prompt	输入属性提示
+str	Enter default attribute value	输入默认属性值
+str	Select block reference	选择块参照
+str	The selected object is not a block with attributes.	所选对象不是带属性的块。
+str	Current attribute modes: Invisible={} Constant={} Preset={}	当前属性模式: 不可见={} 固定={} 预设={}
+str	Creates an attribute definition for blocks	为块创建属性定义
+str	Edits the attribute values of a block reference	编辑块参照的属性值
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT): 块的属性定义
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE): 编辑块的属性值
+str	Define\nAttributes	定义\n属性
+str	{} block references updated.	已更新 {} 个块参照。
+str	The block editor is already open on "{}".	块编辑器已在"{}"上打开。
+str	The block editor is not open.	块编辑器未打开。
+str	Save changes to the block?	是否保存对块的更改?
+str	Define Attribute	定义属性
+str	Save Block	保存块
+str	Close Block Editor	关闭块编辑器
+str	New block "{}".	新块"{}"。
+str	Block Editor - {}	块编辑器 - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	块编辑器: "{}"。BSAVE 保存块,BCLOSE 关闭编辑器。
+str	Block "{}" saved.	已保存块"{}"。
+str	Block Editor: {}	块编辑器: {}
+str	Close the block editor first (BCLOSE).	请先关闭块编辑器 (BCLOSE)。
+str	Block\nEditor	块\n编辑器
+str	BEDIT (BE): edits a block definition	BEDIT (BE): 编辑块定义
+str	Updates the attributes of the block references to the definitions	按定义更新块参照的属性
+str	Opens the block editor	打开块编辑器
+str	Saves the block in the block editor	在块编辑器中保存块
+str	Closes the block editor	关闭块编辑器
+str	Search commands	搜索命令
+str	No command found.	未找到命令。
+str	All the commands of the group	该组的所有命令
+str	More commands	更多命令
+str	Leaders and tables	引线和表格
+str	Sync\nAttributes	同步\n属性
+str	Write Block...	写块...
+str	Search settings	搜索设置
+str	Restore the page defaults	恢复该页的默认值
+str	Language, saving and file formats.	语言、保存和文件格式。
+str	APPEARANCE	外观
+str	Theme, size of the interface and colours of the drawing area.	主题、界面大小和绘图区域颜色。
+str	Which parts of the window are shown.	显示窗口的哪些部分。
+str	DRAWING	绘图
+str	Object snaps, polar tracking and the grid.	对象捕捉、极轴追踪和栅格。
+str	Pickbox and selection windows.	拾取框和选择窗口。
+str	INPUT	输入
+str	Input	输入
+str	Keyboard and mouse behaviour.	键盘和鼠标行为。
+str	Key combinations of commands and actions.	命令和操作的组合键。
+str	Short names typed on the command line, like acad.pgp.	在命令行中输入的简称,类似 acad.pgp。
+str	Language	语言
+str	Drawing area	绘图区域
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	通过视口或图纸空间编辑模型 (MSPACE / PSPACE);在视口内或视口外双击效果相同
+str	MODEL	模型
+str	PAPER	图纸
+str	MSPACE works in a layout.	MSPACE 在布局中使用。
+str	No viewport in this layout: create one with MVIEW.	此布局中没有视口: 请用 MVIEW 创建一个。
+str	Edits the model through a viewport of the layout	通过布局的视口编辑模型
+str	Back to the paper space of the layout	返回布局的图纸空间
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	DWG 文件由 Draftwork 自行写入。AutoCAD 2007 需要转换器;没有转换器时文件保存为 AutoCAD 2004。
+str	None (not needed): DWG files are opened and saved natively.	无 (不需要): DWG 文件以原生方式打开和保存。
+str	native	原生
+str	Overwrite	覆盖
+str	Alternate units	换算单位
+str	Unit format	单位格式
+str	Scientific	科学
+str	Decimal	小数
+str	Engineering	工程
+str	Architectural	建筑
+str	Fractional	分数
+str	Decimal degrees	十进制度数
+str	Degrees minutes seconds	度/分/秒
+str	Gradians	百分度
+str	Radians	弧度
+str	Measurement scale factor	测量单位比例因子
+str	Round off	舍入
+str	Prefix / suffix (<> = measurement)	前缀 / 后缀 (<> = 测量值)
+str	Angles	角度
+str	Angle precision	角度精度
+str	Display alternate units	显示换算单位
+str	Multiplier for alternate units	换算单位倍数
+str	Suffix ([] = alternate measurement)	后缀 ([] = 换算测量值)
+str	Method	方式
+str	Symmetric / deviation	对称 / 极限偏差
+str	Limits	极限尺寸
+str	Scaling for height	高度比例
+str	Zero suppression	消零
+str	0 feet	0 英尺
+str	0 inches	0 英寸
+str	Leading	前导
+str	Trailing	后续
+str	Area and perimeter by points or of objects	按点或对象计算面积和周长
+str	Points at a given distance along an object	沿对象按给定距离放置点
+str	Points dividing an object in equal parts	将对象等分的点
+str	Brings objects to the front or sends them to the back	将对象前置或后置
+str	Deletes duplicate objects	删除重复对象
+str	Edits polylines	编辑多段线
+str	Finds and replaces text in the drawing	在图形中查找和替换文字
+str	Selects the objects of the same type and layer	选择相同类型和图层的对象
+str	Turns off every layer but those of the selected objects	关闭除所选对象图层外的所有图层
+str	Restores the layers turned off by LAYISO	恢复被 LAYISO 关闭的图层
+str	Merges a layer into another one	将一个图层合并到另一个图层
+str	Deletes a layer with its objects	删除图层及其对象
+str	Area = {},  Perimeter = {}	面积 = {},  周长 = {}
+str	Total area = {}	总面积 = {}
+str	The object has no area.	该对象没有面积。
+str	Select object to divide	选择要定数等分的对象
+str	Select object to measure	选择要定距等分的对象
+str	The object cannot be divided.	无法等分该对象。
+str	Enter the number of segments	输入线段数目
+str	Specify length of segment	指定线段长度
+str	Enter a whole number from 2 to 32767.	输入 2 到 32767 之间的整数。
+str	The length must be positive.	长度必须为正。
+str	{} points created.	已创建 {} 个点。
+str	Enter object ordering option	输入对象排序选项
+str	{} duplicates deleted.	已删除 {} 个重复对象。
+str	The object is not a polyline, a line or an arc.	该对象不是多段线、直线或圆弧。
+str	Select polyline	选择多段线
+str	Specify new width for all segments	指定所有线段的新宽度
+str	Enter the text to find	输入要查找的文字
+str	Enter the replacement text	输入替换文字
+str	{} occurrences replaced in {} objects.	已替换 {} 处,涉及 {} 个对象。
+str	Select objects on the layers to isolate	选择要隔离的图层上的对象
+str	{} layers isolated.	已隔离 {} 个图层。
+str	Layers restored.	已恢复图层。
+str	Layer "{}" will be merged into "{}" and deleted.	图层"{}"将合并到"{}"并被删除。
+str	Layer "{}" and all its objects will be deleted.	图层"{}"及其所有对象将被删除。
+str	Do you wish to continue?	是否继续?
+str	Layer "{}" deleted.	已删除图层"{}"。
+str	This command works in the model space only.	此命令仅在模型空间中有效。
+str	Select an object on the layer to merge	选择要合并的图层上的对象
+str	Select an object on the layer to delete	选择要删除的图层上的对象
+str	Select an object on the target layer	选择目标图层上的对象
+str	The target layer is the same.	目标图层相同。
+str	Copies objects to the clipboard with a base point	带基点将对象复制到剪贴板
+str	Pastes at the original coordinates	粘贴到原坐标
+str	Creates polylines around a closed area	在封闭区域周围创建多段线
+str	Changes the pattern, scale and angle of hatches	更改图案填充的图案、比例和角度
+str	Closes, opens, reverses or converts splines	闭合、打开、反转或转换样条曲线
+str	Renames layers, blocks, styles and linetypes	重命名图层、块、样式和线型
+str	Edits a text in place	就地编辑文字
+str	Pick internal point	拾取内部点
+str	{} polylines created.	已创建 {} 条多段线。
+str	Select hatch objects	选择图案填充对象
+str	{} hatches changed.	已更改 {} 个图案填充。
+str	Enter hatch option	输入图案填充选项
+str	Select spline	选择样条曲线
+str	The object is not a spline.	该对象不是样条曲线。
+str	Enter object type to rename	输入要重命名的对象类型
+str	Enter the old name	输入旧名称
+str	Enter the new name	输入新名称
+str	"{}" does not exist.	"{}"不存在。
+str	"{}" cannot be renamed.	无法重命名"{}"。
+str	The name "{}" is not valid or already exists.	名称"{}"无效或已存在。
+str	"{}" renamed to "{}".	已将"{}"重命名为"{}"。
+str	Select a text	选择文字
+str	The object is not a text.	该对象不是文字。
+str	Attaches another drawing as an external reference	将另一个图形附着为外部参照
+str	The drawing has no external references.	图形中没有外部参照。
+str	{}: {} (loaded)	{}: {} (已加载)
+str	{}: {} (not found)	{}: {} (未找到)
+str	Enter the name of the reference	输入参照名称
+str	"{}" detached.	已拆离"{}"。
+str	"{}" is now part of the drawing.	"{}"现在是图形的一部分。
+str	A reference that was not found cannot be bound.	未找到的参照无法绑定。
+str	. References loaded: {}	。已加载的参照: {}
+str	. References not found: {}	。未找到的参照: {}
+str	A drawing cannot refer to itself.	图形不能参照自身。
+str	The drawing could not be read: {}	无法读取图形: {}
+str	{} references loaded, {} not found.	已加载 {} 个参照,{} 个未找到。
+str	References are edited in their own drawing.	参照在其自身的图形中编辑。
+str	Invalid name.	无效的名称。
+str	Group "{}" already exists.	编组"{}"已存在。
+str	Group "{}" created with {} objects.	已创建编组"{}",包含 {} 个对象。
+str	Unnamed group created with {} objects.	已创建未命名编组,包含 {} 个对象。
+str	Enter a group name	输入编组名
+str	Enter a group description	输入编组说明
+str	{} groups exploded.	已分解 {} 个编组。
+str	The objects belong to no group.	对象不属于任何编组。
+str	Select group	选择编组
+str	Group not found.	未找到编组。
+str	Select objects to add	选择要添加的对象
+str	Select object to remove	选择要删除的对象
+str	Enter a new name for the group	输入编组的新名称
+str	The object is not in the group.	该对象不在编组中。
+str	1 object removed from the group.	已从编组中删除 1 个对象。
+str	Enter new value for PICKSTYLE	输入 PICKSTYLE 的新值
+str	Enter a whole number from 0 to 3.	输入 0 到 3 之间的整数。
+str	Click to raise the pen	单击以提笔
+str	Click to lower the pen, Enter to finish	单击以落笔,回车结束
+str	Specify sketch increment	指定徒手画增量
+str	The sketch was discarded.	已放弃徒手画。
+str	Select reference objects	选择参照对象
+str	Enter the name of the block to insert	输入要插入的块名
+str	Align block with object?	是否将块与对象对齐?
+str	{} blocks inserted.	已插入 {} 个块。
+str	{} collinear lines joined.	已合并 {} 条共线直线。
+str	Enter a vertex editing option	输入顶点编辑选项
+str	Specify location for new vertex	指定新顶点的位置
+str	Specify new location for marked vertex	指定标记顶点的新位置
+str	The polyline has too few vertices.	多段线的顶点太少。
+str	The polyline cannot be broken at its ends.	多段线不能在端点处打断。
+str	The spline cannot be closed.	无法闭合样条曲线。
+str	The spline is not a closed smooth one.	样条曲线不是闭合光滑的样条曲线。
+str	Pick a point on the boundary to remove	拾取要删除的边界上的点
+str	A hatch needs at least one boundary.	图案填充至少需要一个边界。
+str	Groups objects so that they are selected together	将对象编组以便一起选择
+str	Explodes groups	分解编组
+str	Adds and removes objects of a group, renames it	添加和删除编组中的对象,重命名编组
+str	Picking an object selects its group or not	拾取对象时是否选择其编组
+str	Draws freehand polylines	徒手绘制多段线
+str	"{}" attached.	已附着"{}"。
+str	The value must not be zero.	值不能为零。
+str	{}: {} (unloaded)	{}: {} (已卸载)
+str	"{}" unloaded.	已卸载"{}"。
+str	Current path: {}	当前路径: {}
+str	Enter the new path	输入新路径
+str	"{}" is now an overlay.	"{}"现在是覆盖型。
+str	"{}" is now an attachment.	"{}"现在是附着型。
+str	Lists, reloads, unloads, binds and detaches external references	列出、重载、卸载、绑定和拆离外部参照
+str	No dimensions selected.	未选择标注。
+str	Specify leader endpoint	指定引线端点
+str	Specify feature location	指定要素位置
+str	Specify dimension line position	指定尺寸线位置
+str	Select geometry to dimension	选择要标注的几何图形
+str	{} dimensions created.	已创建 {} 个标注。
+str	Select dimensions	选择标注
+str	Enter type of dimension editing	输入标注编辑类型
+str	Enter the dimension text (<> is the measurement)	输入标注文字 (<> 为测量值)
+str	Specify angle for dimension text	指定标注文字的角度
+str	Enter obliquing angle (Enter for none)	输入倾斜角度 (回车表示无)
+str	Specify new location for dimension text	指定标注文字的新位置
+str	Select dimension	选择标注
+str	Select base dimension	选择基准标注
+str	Select dimensions to space	选择要调整间距的标注
+str	Enter the spacing (0 to align)	输入间距 (0 表示对齐)
+str	{} dimensions moved.	已移动 {} 个标注。
+str	Select first line	选择第一条直线
+str	Select a line.	选择一条直线。
+str	Automatic	自动
+str	Ordinate dimension	坐标标注
+str	Several dimensions at once	一次创建多个标注
+str	Edits dimension text and extension lines	编辑标注文字和尺寸界线
+str	Moves and rotates dimension text	移动和旋转标注文字
+str	Equal spacing between linear dimensions	线性标注之间的等间距
+str	Center mark of an arc or circle	圆弧或圆的圆心标记
+str	Center axes of arcs and circles	圆弧和圆的中心线
+str	Line halfway between two lines	两条直线之间的中线
+str	Enter new value for DIMASSOC (1 or 2)	输入 DIMASSOC 的新值 (1 或 2)
+str	{} dimensions changed.	已更改 {} 个标注。
+str	New dimensions follow the objects or not	新标注是否随对象变化
+str	Dimensions no longer follow the objects	标注不再随对象变化
+str	Dimensions follow the objects their points lie on	标注随其点所在的对象变化
+str	. Simplified when saved: {}	。保存时简化: {}
+str	{} (simplified)	{} (已简化)
+str	multileaders	多重引线
+str	tables	表格
+str	dynamic blocks	动态块
+str	arc length and jogged dimensions	弧长标注和折弯标注
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	图形中有 Draftwork 不保留或以简化形式保存的对象:
+str	Saving over the file loses them. Save with another name to keep the original.	覆盖保存文件会丢失它们。请用其他名称保存以保留原文件。
+str	Not saved, or simplified: {}	未保存或已简化: {}
+str	not used	未使用
+str	{} references	{} 个参照
+str	Edit in the block editor	在块编辑器中编辑
+str	Select the references	选择参照
+str	Blocks	块
+str	Drawing	图形
+str	Recent	最近使用
+str	Libraries	库
+str	Filter by name	按名称过滤
+str	The blocks inserted from this palette are listed here.	从此选项板插入的块会在此列出。
+str	No library	没有库
+str	Add a drawing as a library	将图形添加为库
+str	Remove the library from the list (the file stays)	从列表中删除库 (文件保留)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	添加 DWG 或 DXF 图形: 其中的块可以插入到本图形中。
+str	A block cannot contain itself.	块不能包含自身。
+str	"{}" is already in the drawing: its definition is used.	"{}"已在图形中: 使用其定义。
+str	Shows or hides the blocks palette	显示或隐藏块选项板
+str	Blocks\nPalette	块\n选项板
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: 图形和库中的块
+str	3D objects (made flat)	三维对象 (已压平)
+str	true colors (nearest index color)	真彩色 (最接近的索引颜色)
+str	gradients (solid fill)	渐变色 (实体填充)
+str	text backgrounds (removed)	文字背景 (已删除)
+str	Save changes	保存更改
+str	Discard changes	放弃更改
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	正在在位编辑"{}"。REFCLOSE 保存或放弃更改。
+str	A block is already being edited in place: REFCLOSE ends it.	已有块正在在位编辑: 使用 REFCLOSE 结束。
+str	Select reference	选择参照
+str	No block is being edited in place.	没有正在在位编辑的块。
+str	Enter option	输入选项
+str	The changes were discarded.	已放弃更改。
+str	The block would be empty: it was left as it was.	块将为空: 保持原样。
+str	The object is not a block reference.	该对象不是块参照。
+str	This block cannot be edited in place.	此块无法在位编辑。
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	阵列中的块或 X、Y 比例不同的块无法在位编辑。
+str	Edits a block in place	在位编辑块
+str	Ends the editing in place, saving it or not	结束在位编辑,保存或不保存
+str	Editing in place: {}	在位编辑: {}
+str	Edit\nin Place	在位\n编辑
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: 在位编辑块 (REFCLOSE 结束)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	该表格现在是 Draftwork 表格,不再具有在 AutoCAD 中的单元格样式 (放弃可恢复)。
+str	Dynamic block	动态块
+str	Dynamic block parameters	动态块参数
+str	The block cannot have that value here: its actions are not all supported yet.	块在此处不能取该值: 其动作尚未全部支持。
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	将剪贴板内容粘贴为块 (Ctrl+Shift+V)
+str	Paste	粘贴
+str	Paste as Block	粘贴为块
+str	Paste to Original Coordinates	粘贴到原坐标
+str	Copy Clip	复制剪裁
+str	Copy with Base Point	带基点复制
+str	Cut	剪切
+str	Clipboard	剪贴板
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V): 粘贴剪贴板中的对象
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C): 将所选对象复制到剪贴板
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X): 将所选对象移到剪贴板
+str	Block "{}" inserted.	已插入块"{}"。
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: 按定义更新块参照的属性
+str	Adjust\nSpace	调整\n间距
+str	Area	面积
+str	Attach	附着
+str	Boundary	边界
+str	CAL: calculator on the command line	CAL: 命令行计算器
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	计算器
+str	Center Mark	圆心标记
+str	Centerline	中心线
+str	Centerlines	中心线
+str	Cleanup	清理
+str	Clip	剪裁
+str	Close\nReference	关闭\n参照
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: 平行标注的等间距
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): 前置、后置、置于其他对象之上或之下
+str	Delete\nDuplicates	删除\n重复对象
+str	Disassociate	解除关联
+str	Divide	定数等分
+str	Draw\nOrder	绘图\n次序
+str	Edit	编辑
+str	Edit\nText	编辑\n文字
+str	Edit Hatch	编辑图案填充
+str	Edit Polyline	编辑多段线
+str	Edit Spline	编辑样条曲线
+str	External\nReferences	外部\n参照
+str	FIND: finds and replaces text	FIND: 查找和替换文字
+str	Find	查找
+str	GROUP (G): makes a group of the selected objects	GROUP (G): 将所选对象编组
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: 添加和删除对象,重命名
+str	Group	编组
+str	Group\nEdit	编辑\n编组
+str	Group\nSelection	编组\n选择
+str	Groups	编组
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): 选择封闭边界 / BOUNDARY (BO)
+str	Isolate	隔离
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: 隔离所选对象的图层
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: 合并图层,删除图层及其对象
+str	Layer	图层
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): 通过视口编辑模型
+str	Measure	定距等分
+str	Merge	合并
+str	Model\nSpace	模型\n空间
+str	Multiple Points	多点
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: 删除重复和重叠的对象
+str	Oblique	倾斜
+str	Offset	偏移
+str	Ordinate	坐标
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: 拾取对象时是否选择整个编组
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): 多点 / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): 返回图纸空间
+str	Paper\nSpace	图纸\n空间
+str	QDIM: dimensions the selected objects at once	QDIM: 一次标注所选对象
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	快速\n标注
+str	Quick Select	快速选择
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: 结束在位编辑,保存或放弃更改
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): 重命名图层、块、样式
+str	Reassociate	重新关联
+str	Reference	参照
+str	SCALETEXT: new height for the selected texts	SCALETEXT: 所选文字的新高度
+str	Scale\nText	缩放\n文字
+str	Select Similar	选择类似对象
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): 就地编辑文字
+str	Text Angle	文字角度
+str	UNGROUP: removes groups	UNGROUP: 删除编组
+str	Ungroup	解除编组
+str	Unisolate	取消隔离
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: 用对象或多边形剪裁视口
+str	VPLAYER: layers frozen in a viewport	VPLAYER: 视口中冻结的图层
+str	Viewport\nLayers	视口\n图层
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): 将图形附着为外部参照
+str	XREF (XR): external references of the drawing	XREF (XR): 图形的外部参照
+str	Draftwork {} is the latest version.	Draftwork {} 是最新版本。
+str	The check failed: {}	检查失败: {}
+str	Restart to update	重新启动以更新
+str	Updating…	正在更新…
+str	Update {}	更新 {}
+str	A new version of Draftwork is available	Draftwork 有新版本可用
+str	Update Draftwork	更新 Draftwork
+str	Draftwork {} is available	Draftwork {} 可用
+str	You have version {}.	您的版本为 {}。
+str	No release notes.	没有发行说明。
+str	The release on GitHub	GitHub 上的发行版
+str	Update now	立即更新
+str	Download	下载
+str	Skip this version	跳过此版本
+str	Remind me later	稍后提醒我
+str	Checking for updates…	正在检查更新…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {} 已安装。重新启动即可使用。
+str	Restart now	立即重新启动
+str	The update failed: {}	更新失败: {}
+str	Try again	重试
+str	No update to install.	没有可安装的更新。
+str	Updates	更新
+str	Check for updates at startup	启动时检查更新
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	只向 GitHub 查询最新发行版的版本号: 不会发送有关您或您的图形的任何信息。
+str	Check now	立即检查
+str	Point Style	点样式
+str	Point Size:	点大小:
+str	Set Size Relative to Screen	相对于屏幕设置大小
+str	Set Size in Absolute Units	按绝对单位设置大小
+str	Enter new value for PDSIZE	输入 PDSIZE 的新值
+str	Enter new value for PDMODE	输入 PDMODE 的新值
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	需要 0-4,加上 32 (圆) 和/或 64 (方形)。
+str	Point style: symbol and size of the points	点样式: 点的符号和大小
+str	Symbol of the points	点的符号
+str	Size of the points	点的大小
+str	Point\nStyle	点\n样式
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): 点的符号和大小
+str	Downloading Draftwork {}…	正在下载 Draftwork {}…
+str	Checking and installing…	正在检查并安装…
+str	Reset Model space limits:	重新设置模型空间界限:
+str	Specify lower left corner	指定左下角点
+str	Specify upper right corner	指定右上角点
+str	The upper right corner must be above and to the right of the lower left one.	右上角点必须位于左下角点的右上方。
+str	**Outside limits	**超出图形界限
+str	Drawing units: lengths, angles, insertion units	图形单位: 长度、角度、插入单位
+str	Drawing limits and their check	图形界限及其检查
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): 图形的长度、角度和插入单位
+str	Drawing Units	图形单位
+str	Type:	类型:
+str	Precision:	精度:
+str	Clockwise	顺时针
+str	Insertion scale	插入时的缩放单位
+str	Units to scale inserted content:	用于缩放插入内容的单位:
+str	Sample Output	输出样例
+str	Decimal Degrees	十进制度数
+str	Deg/Min/Sec	度/分/秒
+str	Grads	百分度
+str	Unitless	无单位
+str	Inches	英寸
+str	Feet	英尺
+str	Miles	英里
+str	Millimeters	毫米
+str	Centimeters	厘米
+str	Meters	米
+str	Kilometers	千米
+str	Microinches	微英寸
+str	Mils	密耳
+str	Yards	码
+str	Angstroms	埃
+str	Nanometers	纳米
+str	Microns	微米
+str	Decimeters	分米
+str	Decameters	十米
+str	Hectometers	百米
+str	Gigameters	百万千米
+str	Astronomical units	天文单位
+str	Light years	光年
+str	Parsecs	秒差距
+str	Measures distance, radius, angle or area	测量距离、半径、角度或面积
+str	Select an arc or a circle.	选择圆弧或圆。
+str	Select arc or circle	选择圆弧或圆
+str	Radius = {}\nDiameter = {}	半径 = {}\n直径 = {}
+str	Specify angle vertex	指定角的顶点
+str	Specify first angle endpoint	指定角的第一个端点
+str	Specify second angle endpoint	指定角的第二个端点
+str	Select an arc or a line.	选择圆弧或直线。
+str	Select arc, circle, line, or <specify vertex>	选择圆弧、圆、直线或 <指定顶点>
+str	specify vertex	指定顶点
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): 距离、半径、角度、面积
+str	Select\nAll	全部\n选择
+str	Select All (Ctrl+A)	全部选择 (Ctrl+A)
+str	Fills closed boundaries with a gradient	用渐变色填充封闭边界
+str	Gradient: {} from {} to {}, angle {}	渐变色: {} 从 {} 到 {},角度 {}
+str	Gradient	渐变色
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	拾取内部点 (渐变色 {},角度 {}°)
+str	Gradient type ({})	渐变类型 ({})
+str	First color (index 1-255 or R,G,B)	第一种颜色 (索引 1-255 或 R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	第二种颜色 (索引 1-255、R,G,B,或回车表示单色)
+str	Centered: yes	居中: 是
+str	Centered: no	居中: 否
+str	Gradient angle	渐变角度
+str	Unknown gradient type "{}".	未知的渐变类型"{}"。
+str	Invalid color.	无效的颜色。
+str	Color 1	颜色 1
+str	Color 2	颜色 2
+str	One color	单色
+str	Shade / tint	暗 / 明
+str	{} of {} layers selected	已选择 {} 个图层 (共 {} 个)
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	单击一行将其选中,Ctrl+单击选择多行,Shift+单击选择连续范围。对选中行的更改会应用到所有选中行。双击名称可重命名,双击状态可置为当前。
+str	The current layer cannot be frozen	不能冻结当前图层
+str	Select all	全部选择
+str	Invert selection	反向选择
+str	Layer "{}" is frozen: thaw it before making it current.	图层"{}"已冻结: 请先解冻再置为当前。
+str	No matching layer for "{}".	没有与"{}"匹配的图层。
+str	Cannot freeze layer "{}": it is the current layer.	无法冻结图层"{}": 它是当前图层。
+str	Invalid layer name "{}".	无效的图层名"{}"。
+str	Current layer: "{}"	当前图层: "{}"
+str	Cannot set frozen layer "{}" current.	不能将冻结的图层"{}"置为当前。
+str	Cannot find layer "{}".	找不到图层"{}"。
+str	Invalid or already existing layer name "{}".	图层名"{}"无效或已存在。
+str	Linetype "{}" is not loaded.	线型"{}"未加载。
+str	Select Script File	选择脚本文件
+str	Script	脚本
+str	Script "{}" stopped.	脚本"{}"已停止。
+str	Running script "{}" (Esc stops it).	正在运行脚本"{}" (按 Esc 停止)。
+str	Cannot read "{}": {}	无法读取"{}": {}
+str	Script "{}" finished.	脚本"{}"已完成。
+str	Enter name list of layer(s) to turn On	输入要打开的图层名列表
+str	Enter name list of layer(s) to turn Off	输入要关闭的图层名列表
+str	Enter name list of layer(s) to freeze	输入要冻结的图层名列表
+str	Enter name list of layer(s) to thaw	输入要解冻的图层名列表
+str	Enter name list of layer(s) to lock	输入要锁定的图层名列表
+str	Enter name list of layer(s) to unlock	输入要解锁的图层名列表
+str	Enter name list of layer(s) for the color	输入要设置颜色的图层名列表
+str	Enter name list of layer(s) for the linetype	输入要设置线型的图层名列表
+str	Enter name list of layer(s) for the lineweight	输入要设置线宽的图层名列表
+str	Enter name list of layer(s) for this plot preference	输入要设置此打印首选项的图层名列表
+str	Enter name for new layer (becomes the current layer)	输入新图层的名称 (将成为当前图层)
+str	Enter layer name to make current	输入要置为当前的图层名
+str	Enter name list for new layer(s)	输入新图层的名称列表
+str	Enter old layer name	输入旧图层名
+str	Enter new layer name	输入新图层名
+str	New color (index 1-255, name or R,G,B)	新颜色 (索引 1-255、名称或 R,G,B)
+str	Enter a loaded linetype name	输入已加载的线型名
+str	Enter lineweight (0.0mm - 2.11mm)	输入线宽 (0.0mm - 2.11mm)
+str	Enter a plotting preference	输入打印首选项
+str	Layer 0 cannot be renamed.	不能重命名图层 0。
+str	Invalid lineweight.	无效的线宽。
+str	Off	关
+str	Frozen	冻结
+str	Thawed	解冻
+str	Locked	锁定
+str	Unlocked	解锁
+str	Enter script file name	输入脚本文件名
+str	Enter delay time (in milliseconds)	输入延迟时间 (毫秒)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	从命令行操作图层: 生成、设置、新建、重命名、开、关、颜色、线型、冻结、锁定...
+str	Runs a script file (.scr) of commands	运行命令脚本文件 (.scr)
+str	Runs the script file whose name is typed	运行键入名称的脚本文件
+str	Pauses a script	暂停脚本
+str	Run\nScript	运行\n脚本
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): 运行命令脚本文件 (.scr)
+str	Current ucs: origin {}, X axis at {}	当前 UCS: 原点 {},X 轴指向 {}
+str	Current ucs: *WORLD*	当前 UCS: *世界*
+str	Specify origin of UCS	指定 UCS 的原点
+str	Specify point on X-axis or <accept>	指定 X 轴上的点或 <接受>
+str	No previous UCS.	没有上一个 UCS。
+str	Select object to align UCS	选择对齐 UCS 的对象
+str	Specify rotation angle about Z axis	指定绕 Z 轴的旋转角度
+str	Specify new origin point	指定新原点
+str	The UCS cannot be aligned to this object.	UCS 无法与此对象对齐。
+str	User coordinate system: origin, X axis, rotation, object, previous, world	用户坐标系: 原点、X 轴、旋转、对象、上一个、世界
+str	Coordinates	坐标
+str	UCS	UCS
+str	World	世界
+str	Object	对象
+str	UCS\nIcon	UCS\n图标
+str	UCS: new origin and X axis of the user coordinate system	UCS: 用户坐标系的新原点和 X 轴
+str	UCS World: back to the world coordinate system	UCS 世界: 返回世界坐标系
+str	UCS Z: turns the UCS about the Z axis	UCS Z: 绕 Z 轴旋转 UCS
+str	UCS Object: aligns the UCS to an object	UCS 对象: 将 UCS 与对象对齐
+str	UCS Previous: the UCS before the last change	UCS 上一个: 上次更改前的 UCS
+str	UCSICON: shows or hides the UCS icon	UCSICON: 显示或隐藏 UCS 图标
+str	About Draftwork	关于 Draftwork
+str	Version {}	版本 {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	用纯 Rust 编写的快速二维 CAD,具有 AutoCAD 的命令和工作流程。原生打开和保存 DWG 与 DXF,无需外部工具,也不含 Autodesk 代码。
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	许可证: Apache 2.0 附加 Commons Clause (可免费使用,不得出售)。
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD 和 DWG 是 Autodesk, Inc. 的商标。Draftwork 与 Autodesk 无关联。
+str	Project page	项目主页
+str	Releases	发行版
+str	License	许可证
+str	Third-party components	第三方组件
+str	Check for updates	检查更新
+str	Version, license and links of the program	程序的版本、许可证和链接

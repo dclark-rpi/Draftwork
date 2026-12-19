@@ -910,6 +910,9 @@ pub fn windows(app: &mut DraftworkApp, ctx: &Context) {
         centered(egui::Window::new(t!("❓ Command List (F1)")).open(&mut open).default_size([560.0, 460.0]), ctx, "help").show(ctx, |ui| help(app, ui));
         app.show_help = open;
     }
+    if app.show_about {
+        about(app, ctx);
+    }
     if app.show_dimstyle {
         let mut open = true;
         centered(egui::Window::new(t!("📐 Dimension Style Manager")).open(&mut open).default_size([960.0, 430.0]).max_height(ctx.content_rect().height() * 0.9).vscroll(true), ctx, "dimstyle").show(ctx, |ui| dimstyle_manager(app, ui));
@@ -921,6 +924,61 @@ pub fn windows(app: &mut DraftworkApp, ctx: &Context) {
     if app.lossy_prompt {
         lossy_prompt(app, ctx);
     }
+}
+
+/// The About window: icon, name, version, license, author and links.
+fn about(app: &mut DraftworkApp, ctx: &Context) {
+    const REPO: &str = "https://github.com/manufino/Draftwork";
+    let mut open = true;
+    let mut close = false;
+    let c = theme::ui(app.settings.theme);
+    centered(egui::Window::new(t!("About Draftwork")).open(&mut open).resizable(false).collapsible(false), ctx, "about").show(ctx, |ui| {
+        ui.set_width(440.0);
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(88.0, 88.0), Sense::hover());
+            crate::icons::paint_app_icon(ui.painter(), r);
+            ui.add_space(12.0);
+            ui.vertical(|ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new("Draftwork").size(24.0).strong());
+                ui.label(RichText::new(tf!("Version {}", env!("CARGO_PKG_VERSION"))).size(13.5).color(theme::ACCENT));            });
+        });
+        ui.add_space(10.0);
+        ui.label(t!("A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code."));
+        ui.add_space(8.0);
+        ui.label(RichText::new("© 2026 Manuel Finessi").strong());
+        ui.label(t!("License: Apache 2.0 with the Commons Clause (free to use, not to sell)."));
+        ui.label(RichText::new(t!("AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.")).size(11.5).color(c.text_dim));
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.hyperlink_to(t!("Project page"), REPO);
+            ui.label("·");
+            ui.hyperlink_to(t!("Releases"), format!("{REPO}/releases"));
+            ui.label("·");
+            ui.hyperlink_to(t!("License"), format!("{REPO}/blob/main/LICENSE"));
+            ui.label("·");
+            ui.hyperlink_to(t!("Third-party components"), format!("{REPO}/blob/main/docs/THIRD_PARTY.md"));
+        });
+        ui.add_space(6.0);
+        let system = format!("{} {} · {}", std::env::consts::OS, std::env::consts::ARCH, if cfg!(debug_assertions) { "debug" } else { "release" });
+        ui.label(RichText::new(system).size(11.0).color(c.text_dim));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if crate::update::enabled() && ui.button(t!("Check for updates")).clicked() {
+                app.updater.check_now(true);
+                app.updater.window = true;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(t!("Close")).clicked() {
+                    close = true;
+                }
+            });
+        });
+    });
+    if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        open = false;
+    }
+    app.show_about = open;
 }
 
 /// Asked before saving over a file with objects Draftwork does not keep.

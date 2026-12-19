@@ -11,7 +11,7 @@ Legend: ✅ done · 🚧 partial · ⏳ planned
 ## Foundations ✅
 Multi-crate Cargo workspace, local git repository, automated tests (more than 200),
 documentation in `docs/`. The project is entirely in English; the user interface is
-localized through `draftwork-i18n` (English and Italian).
+localized through `draftwork-i18n` (13 languages).
 
 ## Geometry (`draftwork-geom`) ✅
 Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation with holes.
@@ -96,8 +96,12 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ⏳ Native writer of AutoCAD 2007 files (container of its own).
 
 ## Localization (`draftwork-i18n`) ✅
-English source strings, Italian translation table, language from the system or chosen
-in Options; commands and options accepted in both languages.
+English source strings, translation tables for Italian, German, Spanish, French, Portuguese,
+Polish, Russian, Chinese (simplified), Japanese, Korean, Turkish and Hindi; language from the
+system or chosen in Options. Commands and options are accepted in English and Italian in every
+language. The system fonts for Chinese, Japanese, Korean and Devanagari are loaded when found.
+Right-to-left scripts (Arabic, Hebrew) are not supported yet: the interface has no mirrored
+layout.
 
 ## Interface (`draftwork-app`) ✅
 - Integrated title bar, application menu, quick access toolbar, ribbon with the
@@ -197,10 +201,16 @@ and automation.
       fields, sheet and variable dictionaries, constraints, reactors), and so do the
       objects nobody touched (MTEXT columns, hatch associativity...). Draw order and
       invisible objects are read, shown and written. Checked with AutoCAD on files
-      opened and saved, and then edited. Missing: the same in AutoCAD 2007 files and
-      when the version changes; unread entities of AutoCAD 2000 files; inserts
-      with attributes and images are written from what is read; constraints of a
-      block go when an object they tie is erased.
+      opened and saved, and then edited. AutoCAD 2000 files too: their unread
+      entities (3D solids, regions, meshes, proxies...) and the untouched ones (tables,
+      multileaders...) are linked again to the entities around them, the proxies get
+      the new number of the class they stand for (as LibreDWG describes them), and
+      the attributes of their inserts are read (they name only the first and the last).
+      Checked with AutoCAD on 7 samples saved as AutoCAD 2000 and on the local ones.
+      Missing: the same in AutoCAD 2007 files and when the version changes; inserts
+      with attributes and images are written from what is read; 3D faces inside
+      blocks are made flat; constraints of a block go when an object they tie is
+      erased.
    5. ✅ DXF files (R12 to 2018) saved in DXF: the entities Draftwork does not read (3D
       solids, regions, OLE objects, proxies...), the objects of other programs and of
       AutoCAD (dictionaries, records, styles, materials...), the extended data and the
@@ -313,7 +323,8 @@ and automation.
 11. **Release** 🚧: done: a release with the portable package (zip) at every version
     tag, the icon of the executable. Missing: installers (MSI, AppImage / Flatpak / .deb, signed macOS .app),
     DWG and DXF file associations with the preview image, user
-    guide and help (F1), more interface languages. Automatic updates are done.
+    guide and help (F1), right-to-left interface languages. Automatic updates and 13 interface
+    languages are done.
 12. **Interface**: tool palettes and DesignCenter (layers and styles from other drawings),
     selection cycling, quick properties on hover, saved workspaces, ribbon
     customization.

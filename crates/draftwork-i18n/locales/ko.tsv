@@ -1,0 +1,1588 @@
+# Korean translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	{}개 객체가 잠긴 도면층에 있습니다.
+str	Command:	명령:
+str	Command: {}	명령: {}
+str	Undo: {}	명령 취소: {}
+str	Nothing to undo.	명령 취소할 작업이 없습니다.
+str	Redo: {}	명령 복구: {}
+str	Nothing to redo.	명령 복구할 작업이 없습니다.
+str	Unknown command "{}". Press F1 for help.	알 수 없는 명령 "{}". 도움말은 F1을 누르십시오.
+str	No objects found.	객체를 찾을 수 없습니다.
+str	*Cancel*	*취소*
+str	Invalid point.	잘못된 점입니다.
+str	Invalid point or option.	잘못된 점 또는 옵션입니다.
+str	Requires a numeric value or a point.	숫자 값 또는 점이 필요합니다.
+str	Requires a valid angle.	유효한 각도가 필요합니다.
+str	{} found	{}개를 찾음
+str	1 found	1개를 찾음
+str	Invalid option. Specify objects or ALL.	잘못된 옵션입니다. 객체 또는 ALL을 지정하십시오.
+str	Select an object.	객체를 선택하십시오.
+str	Invalid option.	잘못된 옵션입니다.
+str	Creates straight line segments	직선 세그먼트 작성
+str	Creates a 2D polyline	2D 폴리선 작성
+str	Creates a circle	원 작성
+str	Creates an arc	호 작성
+str	Creates a rectangular polyline	직사각형 폴리선 작성
+str	Creates a regular polygon	정다각형 작성
+str	Creates an ellipse	타원 작성
+str	Creates point objects	점 객체 작성
+str	Creates single-line text	단일 행 문자 작성
+str	Creates multiline text	여러 줄 문자 작성
+str	Creates an infinite construction line	무한 구성선 작성
+str	Creates a ray	광선 작성
+str	Horizontal or vertical linear dimension	수평 또는 수직 선형 치수
+str	Aligned dimension	정렬 치수
+str	Radius dimension of an arc or circle	호 또는 원의 반지름 치수
+str	Diameter dimension of an arc or circle	호 또는 원의 지름 치수
+str	Angular dimension	각도 치수
+str	Continued dimension from the previous one	이전 치수에서 계속되는 치수
+str	Baseline dimensions	기준선 치수
+str	Dimension style manager	치수 스타일 관리자
+str	Erases objects	객체 지우기
+str	Moves objects	객체 이동
+str	Copies objects	객체 복사
+str	Rotates objects around a base point	기준점을 중심으로 객체 회전
+str	Scales objects	객체 축척
+str	Creates a mirrored copy	대칭 복사본 작성
+str	Creates parallel lines and concentric circles	평행선 및 동심원 작성
+str	Trims objects at the edges of other objects	다른 객체의 모서리에서 객체 자르기
+str	Extends objects to the edges of other objects	다른 객체의 모서리까지 객체 연장
+str	Rounds the corner between two lines	두 선 사이의 모서리 모깎기
+str	Breaks a compound object into its parts	복합 객체를 구성 요소로 분해
+str	Bevels the corner between two lines	두 선 사이의 모서리 모따기
+str	Breaks an object between two points	두 점 사이에서 객체 끊기
+str	Breaks an object at a point	한 점에서 객체 끊기
+str	Rectangular array of objects	객체의 직사각형 배열
+str	Polar array of objects	객체의 원형 배열
+str	Stretches the objects crossed by a crossing window	걸치기 윈도우로 교차하는 객체 신축
+str	Copies properties from one object to others	한 객체의 특성을 다른 객체에 복사
+str	Hatches closed boundaries	닫힌 경계 해치
+str	Rectangle from the center point	중심점에서 직사각형
+str	Turns off the layer of the selected object	선택한 객체의 도면층 끄기
+str	Freezes the layer of the selected object	선택한 객체의 도면층 동결
+str	Locks the layer of the selected object	선택한 객체의 도면층 잠금
+str	Unlocks the layer of the selected object	선택한 객체의 도면층 잠금 해제
+str	Makes the layer of the selected object current	선택한 객체의 도면층을 현재로 설정
+str	Turns on all layers	모든 도면층 켜기
+str	Thaws all layers	모든 도면층 동결 해제
+str	Zooms the view in or out	뷰 확대 또는 축소
+str	Measures distance and angle between two points	두 점 사이의 거리와 각도 측정
+str	Displays the coordinates of a point	점의 좌표 표시
+str	Lists object properties	객체 특성 나열
+str	Global linetype scale factor	전역 선종류 축척 비율
+str	Regenerates the drawing	도면 재생성
+str	Layer properties manager	도면층 특성 관리자
+str	Properties palette	특성 팔레트
+str	Options and interface settings	옵션 및 인터페이스 설정
+str	Object snap settings	객체 스냅 설정
+str	New drawing	새 도면
+str	Opens a drawing	도면 열기
+str	Saves the drawing	도면 저장
+str	Saves the drawing under a new name	새 이름으로 도면 저장
+str	Closes the drawing	도면 닫기
+str	Creates a block definition from objects	객체에서 블록 정의 작성
+str	Inserts a block (dialog with previews)	블록 삽입 (미리보기가 있는 대화상자)
+str	Inserts a block from the command line	명령행에서 블록 삽입
+str	Writes objects or a block to a DXF file	객체 또는 블록을 DXF 파일에 쓰기
+str	Removes unused blocks and layers	사용하지 않는 블록 및 도면층 제거
+str	Joins contiguous lines, arcs and polylines	연속된 선, 호 및 폴리선 결합
+str	Changes the length of lines and arcs	선과 호의 길이 변경
+str	Aligns objects to destination points	객체를 대상 점에 정렬
+str	Array of objects along a path	경로를 따라 객체 배열
+str	Copies the selection to the clipboard (Ctrl+C)	선택 항목을 클립보드에 복사 (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	선택 항목을 클립보드로 잘라내기 (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	클립보드에서 붙여넣기 (Ctrl+V)
+str	Plots the drawing to PDF	도면을 PDF로 플롯
+str	Exits the application	응용프로그램 종료
+str	Specify next point	다음 점 지정
+str	Specify first point	첫 번째 점 지정
+str	All segments have already been undone.	모든 세그먼트가 이미 명령 취소되었습니다.
+str	Specify endpoint of arc	호의 끝점 지정
+str	Specify start point	시작점 지정
+str	Current line width is {}	현재 선 폭은 {}
+str	Specify width	폭 지정
+str	Specify center point for circle	원의 중심점 지정
+str	Specify radius of circle	원의 반지름 지정
+str	Specify first point on circle	원 위의 첫 번째 점 지정
+str	Specify first end point of circle's diameter	원 지름의 첫 번째 끝점 지정
+str	Specify diameter of circle	원의 지름 지정
+str	Value must be positive and nonzero.	값은 0이 아닌 양수여야 합니다.
+str	Specify second end point of circle's diameter	원 지름의 두 번째 끝점 지정
+str	Specify second point on circle	원 위의 두 번째 점 지정
+str	Specify third point on circle	원 위의 세 번째 점 지정
+str	The points are collinear: cannot create the circle.	점이 동일 직선상에 있습니다: 원을 작성할 수 없습니다.
+str	Specify start point of arc	호의 시작점 지정
+str	Specify second point of arc	호의 두 번째 점 지정
+str	Specify center point of arc	호의 중심점 지정
+str	The points are collinear: cannot create the arc.	점이 동일 직선상에 있습니다: 호를 작성할 수 없습니다.
+str	Specify point	점 지정
+str	Specify center point	중심점 지정
+str	Specify first corner point	첫 번째 구석점 지정
+str	Specify other corner point	다른 구석점 지정
+str	Specify length for rectangles	직사각형의 길이 지정
+str	Specify width for rectangles	직사각형의 폭 지정
+str	Enter number of sides	면의 수 입력
+str	Requires an integer between 3 and 1024.	3에서 1024 사이의 정수가 필요합니다.
+str	Specify center of polygon	다각형의 중심 지정
+str	Enter an option	옵션 입력
+str	Specify axis endpoint of ellipse	타원의 축 끝점 지정
+str	Specify center of ellipse	타원의 중심 지정
+str	Specify endpoint of axis	축의 끝점 지정
+str	Specify other endpoint of axis	축의 다른 끝점 지정
+str	Specify distance to other axis	다른 축까지의 거리 지정
+str	Current point modes: PDMODE={} PDSIZE={}	현재 점 모드: PDMODE={} PDSIZE={}
+str	Specify a point	점 지정
+str	Current text style: "{}"  Text height: {}	현재 문자 스타일: "{}"  문자 높이: {}
+str	Specify start point of text	문자의 시작점 지정
+str	Specify height	높이 지정
+str	Specify rotation angle of text	문자의 회전 각도 지정
+str	Enter text	문자 입력
+str	Text height: {}	문자 높이: {}
+str	Specify first corner	첫 번째 구석 지정
+str	Specify opposite corner	반대 구석 지정
+str	Enter text (\P for a new line)	문자 입력 (줄 바꿈은 \P)
+str	Specify through point	통과점 지정
+str	Select objects	객체 선택
+str	No objects selected.	선택된 객체가 없습니다.
+str	Specify base point	기준점 지정
+str	Displacement	변위
+str	use first point as displacement	첫 번째 점을 변위로 사용
+str	Exit	종료
+str	Specify second point	두 번째 점 지정
+str	Specify displacement	변위 지정
+str	Specify rotation angle	회전 각도 지정
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	UCS에서 현재 양의 각도: ANGDIR=시계 반대 방향 ANGBASE=0
+str	Rotating a copy of the selected objects.	선택한 객체의 복사본을 회전하는 중입니다.
+str	Rotating the selected objects.	선택한 객체를 회전하는 중입니다.
+str	Specify scale factor	축척 비율 지정
+str	Specify first point of mirror line	대칭선의 첫 번째 점 지정
+str	Specify second point of mirror line	대칭선의 두 번째 점 지정
+str	Erase source objects?	원본 객체를 지우시겠습니까?
+str	1 {} object cannot be exploded.	{} 객체 1개를 분해할 수 없습니다.
+str	{} objects exploded.	{}개 객체가 분해되었습니다.
+str	object does not exist	객체가 존재하지 않음
+str	Cannot trim a {} object.	{} 객체는 자를 수 없습니다.
+str	The closed boundary must be intersected in at least two points.	닫힌 경계는 최소 두 점에서 교차해야 합니다.
+str	No boundary found in the extension direction.	연장 방향에 경계가 없습니다.
+str	Extending arc segments is not supported yet.	호 세그먼트 연장은 아직 지원되지 않습니다.
+str	Cannot extend a {} object.	{} 객체는 연장할 수 없습니다.
+str	Cannot break a {} object.	{} 객체는 끊을 수 없습니다.
+str	A closed object cannot be broken at a single point.	닫힌 객체는 한 점에서 끊을 수 없습니다.
+str	The lines are parallel.	선이 평행합니다.
+str	Select the line away from the intersection.	교차점에서 떨어진 위치에서 선을 선택하십시오.
+str	Chamfer distance too large.	모따기 거리가 너무 큽니다.
+str	Select object to offset	간격띄우기할 객체 선택
+str	Specify point on side to offset	간격띄우기할 쪽의 점 지정
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	현재 설정: 원본 지우기=아니오  도면층=원본  OFFSETGAPTYPE=0
+str	Through	통과점
+str	Specify a numeric distance.	숫자 거리를 지정하십시오.
+str	Cannot offset this object.	이 객체는 간격띄우기할 수 없습니다.
+str	Cannot offset with this distance.	이 거리로 간격띄우기할 수 없습니다.
+str	Select object to extend	연장할 객체 선택
+str	Select object to trim	자를 객체 선택
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	현재 설정: 투영=UCS, 모서리=없음, 모드=빠른 작업
+str	Specify next fence point	다음 울타리 점 지정
+str	{} objects extended.	{}개 객체가 연장되었습니다.
+str	{} objects trimmed.	{}개 객체가 잘렸습니다.
+str	The object is on a locked layer.	객체가 잠긴 도면층에 있습니다.
+str	No boundary in the extension direction.	연장 방향에 경계가 없습니다.
+str	Cannot trim the object.	객체를 자를 수 없습니다.
+str	Specify first fence point	첫 번째 울타리 점 지정
+str	To undo, use U after the command.	명령 취소하려면 명령 후에 U를 사용하십시오.
+str	Cannot fillet collinear lines.	동일 직선상의 선은 모깎기할 수 없습니다.
+str	Radius too large.	반지름이 너무 큽니다.
+str	Select first object (radius = {})	첫 번째 객체 선택 (반지름 = {})
+str	Current settings: Mode = TRIM, Radius = {}	현재 설정: 모드 = 자르기, 반지름 = {}
+str	Value must be positive.	값은 양수여야 합니다.
+str	{} lines filleted.	{}개 선이 모깎기되었습니다.
+str	The selected object is not a polyline.	선택한 객체는 폴리선이 아닙니다.
+str	Select 2D polyline	2D 폴리선 선택
+str	Specify fillet radius	모깎기 반지름 지정
+str	FILLET supports lines and polylines.	FILLET은 선과 폴리선을 지원합니다.
+str	Select second object	두 번째 객체 선택
+str	Select two adjacent straight segments of the polyline.	폴리선의 인접한 두 직선 세그먼트를 선택하십시오.
+str	Select two different objects.	서로 다른 두 객체를 선택하십시오.
+str	FILLET currently supports lines only.	FILLET은 현재 선만 지원합니다.
+str	Pick internal point (pattern {}, scale {}, angle {}°)	내부 점 선택 (패턴 {}, 축척 {}, 각도 {}°)
+str	Select closed boundaries	닫힌 경계 선택
+str	No valid closed boundary.	유효한 닫힌 경계가 없습니다.
+str	Selecting everything... Analyzing the boundary.	모두 선택하는 중... 경계를 분석하는 중입니다.
+str	Boundary found ({} islands).	경계를 찾았습니다 (아일랜드 {}개).
+str	Pattern name ({})	패턴 이름 ({})
+str	Pattern scale	패턴 축척
+str	Pattern angle	패턴 각도
+str	Unknown pattern "{}".	알 수 없는 패턴 "{}".
+str	Select first line (dist1 = {}, dist2 = {})	첫 번째 선 선택 (거리1 = {}, 거리2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(자르기 모드) 현재 모따기 거리1 = {}, 거리2 = {}
+str	{} lines chamfered.	{}개 선이 모따기되었습니다.
+str	Specify first chamfer distance	첫 번째 모따기 거리 지정
+str	Specify second chamfer distance	두 번째 모따기 거리 지정
+str	CHAMFER supports lines and polylines.	CHAMFER는 선과 폴리선을 지원합니다.
+str	Select second line	두 번째 선 선택
+str	Select two different lines.	서로 다른 두 선을 선택하십시오.
+str	CHAMFER currently supports lines only.	CHAMFER는 현재 선만 지원합니다.
+str	Select object	객체 선택
+str	Specify break point	끊기점 지정
+str	Specify second break point	두 번째 끊기점 지정
+str	Specify first break point	첫 번째 끊기점 지정
+str	Specify center point of array	배열의 중심점 지정
+str	Enter the number of rows	행 수 입력
+str	{} copies created.	{}개 복사본이 작성되었습니다.
+str	Enter number of items	항목 수 입력
+str	Enter the number of columns	열 수 입력
+str	Specify the distance between rows	행 사이의 거리 지정
+str	Specify the distance between columns	열 사이의 거리 지정
+str	Select source object	원본 객체 선택
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	현재 활성 설정: 색상 도면층 선종류 선종류축척 선가중치
+str	Select destination object(s)	대상 객체 선택
+str	Select objects to stretch by crossing-window or crossing-polygon...	걸치기 윈도우 또는 걸치기 폴리곤으로 신축할 객체 선택...
+str	STRETCH requires a crossing window selection (right to left).	STRETCH에는 걸치기 윈도우 선택(오른쪽에서 왼쪽)이 필요합니다.
+str	All layers have been turned on.	모든 도면층이 켜졌습니다.
+str	All layers have been thawed.	모든 도면층이 동결 해제되었습니다.
+str	Select an object on the layer	도면층의 객체 선택
+str	The current layer cannot be turned off.	현재 도면층은 끌 수 없습니다.
+str	Layer "{}" has been turned off.	도면층 "{}"이(가) 꺼졌습니다.
+str	The current layer cannot be frozen.	현재 도면층은 동결할 수 없습니다.
+str	Layer "{}" has been frozen.	도면층 "{}"이(가) 동결되었습니다.
+str	Layer "{}" has been locked.	도면층 "{}"이(가) 잠겼습니다.
+str	Layer "{}" has been unlocked.	도면층 "{}"의 잠금이 해제되었습니다.
+str	{} is now the current layer.	{}이(가) 현재 도면층입니다.
+str	{} objects joined into 1.	{}개 객체가 1개로 결합되었습니다.
+str	Cannot join: the objects must touch at their ends.	결합할 수 없음: 객체의 끝이 서로 닿아야 합니다.
+str	Select objects to join	결합할 객체 선택
+str	Select an object to change near its end	끝 근처에서 변경할 객체 선택
+str	Enter delta length	증분 길이 입력
+str	Enter percentage length	길이 백분율 입력
+str	Specify total length	전체 길이 지정
+str	Cannot lengthen the object (lines and arcs).	객체의 길이를 변경할 수 없습니다 (선과 호).
+str	Specify first source point	첫 번째 원본 점 지정
+str	Specify first destination point	첫 번째 대상 점 지정
+str	Specify second source point	두 번째 원본 점 지정
+str	Specify second destination point	두 번째 대상 점 지정
+str	continue	계속
+str	Scale objects based on alignment points?	정렬 점을 기준으로 객체의 축척을 조정하시겠습니까?
+str	Select path curve	경로 곡선 선택
+str	Specify base point of objects	객체의 기준점 지정
+str	Enter number of items along the path	경로를 따라 항목 수 입력
+str	Dimension text = {}	치수 문자 = {}
+str	Angle = {}	각도 = {}
+str	Specify dimension line location	치수선 위치 지정
+str	select object	객체 선택
+str	Specify first extension line origin	첫 번째 치수보조선 원점 지정
+str	Select object to dimension	치수를 기입할 객체 선택
+str	Select a line, an arc or a circle.	선, 호 또는 원을 선택하십시오.
+str	Specify second extension line origin	두 번째 치수보조선 원점 지정
+str	Select an arc or a circle	호 또는 원 선택
+str	The selected object is not an arc or a circle.	선택한 객체는 호 또는 원이 아닙니다.
+str	Select arc or first line	호 또는 첫 번째 선 선택
+str	Specify dimension arc line location	치수 호 선 위치 지정
+str	Select a line or an arc.	선 또는 호를 선택하십시오.
+str	Done	완료
+str	Select base linear dimension	기준 선형 치수 선택
+str	Select a linear or aligned dimension.	선형 또는 정렬 치수를 선택하십시오.
+str	Specify offset distance	간격띄우기 거리 지정
+str	Specify corner of window, enter a scale factor (nX)	윈도우 구석 지정, 축척 비율 입력 (nX)
+str	real time	실시간
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	거리 = {},  XY 평면에서의 각도 = {},  XY 평면으로부터의 각도 = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  도면층: "{}"  색상: {}  선종류: {}
+str	  from point {}  to point {}	  시작점 {}  끝점 {}
+str	  Length = {},  Angle = {}	  길이 = {},  각도 = {}
+str	  center {}  radius {}	  중심 {}  반지름 {}
+str	  circumference {}  area {}	  원주 {}  면적 {}
+str	  start angle {}  end angle {}	  시작 각도 {}  끝 각도 {}
+str	  {} vertices, {}	  정점 {}개, {}
+str	closed	닫힘
+str	open	열림
+str	  length {}	  길이 {}
+str	  at point {}	  점 {}
+str	  text "{}"  height {}  point {}	  문자 "{}"  높이 {}  점 {}
+str	  text "{}"  height {}	  문자 "{}"  높이 {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  블록 "{}"  점 {}  축척 {}/{}  회전 {}
+str	  extents {} - {}	  범위 {} - {}
+str	Enter new linetype scale factor	새 선종류 축척 비율 입력
+str	Regenerating model.	모형을 재생성하는 중입니다.
+str	Specify plot area	플롯 영역 지정
+str	Extents	범위
+str	Enter block name	블록 이름 입력
+str	Invalid block name.	잘못된 블록 이름입니다.
+str	Block "{}" already exists and will be redefined.	블록 "{}"이(가) 이미 있으며 재정의됩니다.
+str	Specify insertion base point	삽입 기준점 지정
+str	No objects selected: block not created.	선택된 객체 없음: 블록이 작성되지 않았습니다.
+str	Block "{}" created with {} objects.	블록 "{}"이(가) {}개 객체로 작성되었습니다.
+str	Specify insertion point	삽입점 지정
+str	Block "{}" not found.	블록 "{}"을(를) 찾을 수 없습니다.
+str	Specify rotation angle (degrees)	회전 각도 지정 (도)
+str	Select objects to write to file	파일에 쓸 객체 선택
+str	Purged {} unused blocks and {} layers.	사용하지 않는 블록 {}개와 도면층 {}개를 소거했습니다.
+str	{} objects cut to the clipboard.	{}개 객체를 클립보드로 잘라냈습니다.
+str	{} objects copied to the clipboard.	{}개 객체를 클립보드에 복사했습니다.
+str	The clipboard is empty.	클립보드가 비어 있습니다.
+str	{} objects pasted.	{}개 객체를 붙여넣었습니다.
+str	The drawing is empty.	도면이 비어 있습니다.
+str	No closed boundary found around the point.	점 주변에서 닫힌 경계를 찾을 수 없습니다.
+str	Closed boundary not found.	닫힌 경계를 찾을 수 없습니다.
+str	Boundary not closed: check that the lines touch.	경계가 닫혀 있지 않음: 선이 닿아 있는지 확인하십시오.
+str	ByLayer	ByLayer
+str	ByBlock	ByBlock
+str	Red	빨간색
+str	Yellow	노란색
+str	Green	초록색
+str	Cyan	청록색
+str	Blue	파란색
+str	White	흰색
+str	Color {}	색상 {}
+str	Default	기본값
+str	Closed filled	닫고 채움
+str	Open arrow	열린 화살표
+str	Oblique (architectural)	기울기 (건축)
+str	Dot	점
+str	Drawing1.dxf	Drawing1.dxf
+str	Cannot delete layer 0 or the current layer	도면층 0 또는 현재 도면층은 삭제할 수 없습니다
+str	Layer "{}" contains objects	도면층 "{}"에 객체가 있습니다
+str	Endpoint	끝점
+str	Midpoint	중간점
+str	Center	중심
+str	Node	노드
+str	Quadrant	사분점
+str	Intersection	교차점
+str	Insertion	삽입
+str	Perpendicular	직교
+str	Tangent	접점
+str	Nearest	근처점
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {}: 객체 {}개, 블록 {}개, 도면층 {}개
+str	, {} objects in paper space	, 도면 공간에 객체 {}개
+str	. Not supported: {}	. 지원되지 않음: {}
+str	Home	홈
+str	Insert	삽입
+str	Annotate	주석
+str	View	뷰
+str	Manage	관리
+str	Application menu	응용프로그램 메뉴
+str	New	새로 만들기
+str	Open...	열기...
+str	Save	저장
+str	Save As...	다른 이름으로 저장...
+str	Plot...	플롯...
+str	Options...	옵션...
+str	Shortcuts and aliases...	단축키 및 별칭...
+str	Command list	명령 목록
+str	Exit Draftwork	Draftwork 종료
+str	New (Ctrl+N)	새로 만들기 (Ctrl+N)
+str	Open (Ctrl+O)	열기 (Ctrl+O)
+str	Save (Ctrl+S)	저장 (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	다른 이름으로 저장 (Ctrl+Shift+S)
+str	Undo (Ctrl+Z)	명령 취소 (Ctrl+Z)
+str	Redo (Ctrl+Y)	명령 복구 (Ctrl+Y)
+str	Options (OP)	옵션 (OP)
+str	Collapse/expand the ribbon	리본 접기/펼치기
+str	Close	닫기
+str	Restore Down	이전 크기로 복원
+str	Maximize	최대화
+str	Minimize	최소화
+str	Center, Radius	중심, 반지름
+str	Center, Diameter	중심, 지름
+str	2-Point	2점
+str	3-Point	3점
+str	Center, Start, End	중심, 시작점, 끝점
+str	Start, Center, End	시작점, 중심, 끝점
+str	Rectangle (two corners)	직사각형 (두 구석)
+str	Rectangle from center	중심에서 직사각형
+str	Rectangle with dimensions	치수로 직사각형
+str	Polygon	폴리곤
+str	Axis, End	축, 끝점
+str	Trim	자르기
+str	Extend	연장
+str	Fillet	모깎기
+str	Chamfer	모따기
+str	Rectangular Array	직사각형 배열
+str	Polar Array	원형 배열
+str	Path Array	경로 배열
+str	Break	끊기
+str	Break at Point	점에서 끊기
+str	Multiline Text	여러 줄 문자
+str	Single Line Text	단일 행 문자
+str	Linear	선형
+str	Aligned	정렬
+str	Angular	각도
+str	Radius	반지름
+str	Diameter	지름
+str	Continue	계속
+str	Baseline	기준선
+str	Draw	그리기
+str	Line	선
+str	LINE (L): creates line segments	LINE (L): 선 세그먼트 작성
+str	Polyline	폴리선
+str	PLINE (PL): creates a polyline	PLINE (PL): 폴리선 작성
+str	Circle	원
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	호
+str	ARC (A)	ARC (A)
+str	Rectangle	직사각형
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	타원
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	해치
+str	HATCH (H): select closed boundaries	HATCH (H): 닫힌 경계 선택
+str	Point	점
+str	POINT (PO): multiple points	POINT (PO): 여러 점
+str	Xline	구성선
+str	XLINE (XL): construction line	XLINE (XL): 구성선
+str	Ray	광선
+str	RAY: semi-infinite line	RAY: 반무한선
+str	Modify	수정
+str	Move	이동
+str	MOVE (M)	MOVE (M)
+str	Copy	복사
+str	COPY (CO)	COPY (CO)
+str	Stretch	신축
+str	STRETCH (S): select with a window from right to left	STRETCH (S): 오른쪽에서 왼쪽으로 윈도우 선택
+str	Rotate	회전
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	대칭
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	축척
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	배열
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	지우기
+str	ERASE (E / Del)	ERASE (E / Del)
+str	Explode	분해
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	특성 일치
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	결합
+str	JOIN (J): joins contiguous objects	JOIN (J): 연속된 객체 결합
+str	Lengthen	길이 조정
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	정렬
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	주석
+str	Text	문자
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	치수
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) 및 기타 치수
+str	Layer\nProperties	도면층\n특성
+str	LAYER (LA): layer properties manager	LAYER (LA): 도면층 특성 관리자
+str	Turn off the object's layer (LAYOFF)	객체의 도면층 끄기 (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	객체의 도면층 동결 (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	객체의 도면층 잠금 (LAYLCK)
+str	Unlock the object's layer (LAYULK)	객체의 도면층 잠금 해제 (LAYULK)
+str	Make the object's layer current (LAYMCUR)	객체의 도면층을 현재로 설정 (LAYMCUR)
+str	Turn all layers on (LAYON)	모든 도면층 켜기 (LAYON)
+str	Thaw all layers (LAYTHW)	모든 도면층 동결 해제 (LAYTHW)
+str	Properties	특성
+str	Utilities	유틸리티
+str	Distance	거리
+str	DIST (DI): measures distance	DIST (DI): 거리 측정
+str	ID Point	점 좌표
+str	ID: coordinates of a point	ID: 점의 좌표
+str	List	리스트
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	여러 줄\n문자
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	단일\n행
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	치수
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	치수 스타일
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	현재 스타일:
+str	Navigate	탐색
+str	ZOOM Extents (double-click the wheel)	ZOOM 범위 (휠 더블클릭)
+str	Window	윈도우
+str	ZOOM Window	ZOOM 윈도우
+str	Previous	이전
+str	ZOOM Previous	ZOOM 이전
+str	Interface	인터페이스
+str	Properties (Ctrl+1)	특성 (Ctrl+1)
+str	Command line (Ctrl+9)	명령행 (Ctrl+9)
+str	Status bar	상태 막대
+str	UCS icon	UCS 아이콘
+str	Lineweights	선가중치
+str	Grid (F7)	그리드 (F7)
+str	Clean\nScreen	화면\n정리
+str	Clean screen (Ctrl+0)	화면 정리 (Ctrl+0)
+str	Theme	테마
+str	Dark	어둡게
+str	Light	밝게
+str	Customization	사용자화
+str	Options	옵션
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	단축키
+str	Customize shortcut keys and command aliases	단축키 및 명령 별칭 사용자화
+str	Command\nList	명령\n목록
+str	List of commands and aliases (F1)	명령 및 별칭 목록 (F1)
+str	Application	응용프로그램
+str	Regen	재생성
+str	REGEN (RE)	REGEN (RE)
+str	Export	내보내기
+str	Save\nAs	다른 이름\n으로 저장
+str	Save as DXF or DWG	DXF 또는 DWG로 저장
+str	Plot	플롯
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P): PDF로 플롯
+str	Block	블록
+str	INSERT (I): inserts a block	INSERT (I): 블록 삽입
+str	Create	작성
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B): 선택한 객체로 블록 작성
+str	Write Block	블록 쓰기
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W): 객체를 DXF 파일에 저장
+str	Purge	소거
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU): 사용하지 않는 블록 및 도면층 제거
+str	Attributes	속성
+str	Edit\nAttributes	속성\n편집
+str	Select a block: attributes are edited in the Properties palette	블록 선택: 속성은 특성 팔레트에서 편집합니다
+str	Select a block: attribute values are edited in the Properties palette.	블록 선택: 속성 값은 특성 팔레트에서 편집합니다.
+str	Press F1 for the full list of commands	전체 명령 목록은 F1을 누르십시오
+str	Temporary snap: {}	임시 스냅: {}
+str	None	없음
+str	Object Snap Settings...	객체 스냅 설정...
+str	Temporary object snap	임시 객체 스냅
+str	Enter	Enter
+str	Cancel	취소
+str	Snap Overrides	스냅 재지정
+str	Zoom Extents	범위 줌
+str	Repeat {}	{} 반복
+str	Space	스페이스
+str	Recent Input	최근 입력
+str	Copy Selection	선택 항목 복사
+str	Match Properties	특성 일치
+str	Deselect All	모두 선택 해제
+str	Undo	명령 취소
+str	Redo	명령 복구
+str	middle button	가운데 버튼
+str	Pan: drag with the middle mouse button.	초점이동: 마우스 가운데 버튼으로 끌기.
+str	middle double-click	가운데 버튼 더블클릭
+str	Zoom Window	윈도우 줌
+str	Select All	모두 선택
+str	AutoCAD Color Index (ACI)	AutoCAD 색상 색인 (ACI)
+str	No selection	선택 없음
+str	Current properties for new objects:	새 객체의 현재 특성:
+str	Color	색상
+str	Linetype	선종류
+str	Lineweight	선가중치
+str	Text height	문자 높이
+str	Global linetype scale	전역 선종류 축척
+str	All	모두
+str	General	일반
+str	Linetype scale	선종류 축척
+str	Geometry	형상
+str	Start	시작
+str	End	끝
+str	Length	길이
+str	Angle	각도
+str	Circumference	원주
+str	Start angle	시작 각도
+str	End angle	끝 각도
+str	Arc length	호 길이
+str	Closed	닫힘
+str	Vertices	정점
+str	Global width	전역 폭
+str	Contents	내용
+str	Position	위치
+str	Height	높이
+str	Rotation	회전
+str	Width factor	폭 비율
+str	Width	폭
+str	Name	이름
+str	Attribute {}	속성 {}
+str	Scale X	축척 X
+str	Scale Y	축척 Y
+str	Major radius	주 반지름
+str	Radius ratio	반지름 비율
+str	Type	유형
+str	Measurement	측정값
+str	Style	스타일
+str	Text override	문자 재지정
+str	<> = measurement	<> = 측정값
+str	No editable geometric properties.	편집 가능한 형상 특성이 없습니다.
+str	🗂 Layer Properties Manager	🗂 도면층 특성 관리자
+str	🎯 Drafting Settings — Object Snap	🎯 제도 설정 — 객체 스냅
+str	⚙ Options	⚙ 옵션
+str	❓ Command List (F1)	❓ 명령 목록 (F1)
+str	📐 Dimension Style Manager	📐 치수 스타일 관리자
+str	Save changes to	변경 사항을 저장하시겠습니까
+str	If you don't save, your changes will be lost.	저장하지 않으면 변경 사항이 손실됩니다.
+str	Yes	예
+str	Object Snap On (F3)	객체 스냅 켜기 (F3)
+str	Clear All	모두 지우기
+str	Display	화면표시
+str	Drafting	제도
+str	Selection and input	선택 및 입력
+str	Open and Save	열기 및 저장
+str	Shortcut keys	단축키
+str	Command aliases	명령 별칭
+str	Object Snap	객체 스냅
+str	Aperture size (px):	조준창 크기 (px):
+str	Polar tracking and grid	극좌표 추적 및 그리드
+str	Polar angle increment:	극좌표 각도 증분:
+str	Snap and grid spacing:	스냅 및 그리드 간격:
+str	Selection	선택
+str	Pickbox size (px):	선택 상자 크기 (px):
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	왼쪽→오른쪽 = 윈도우 (파랑), 오른쪽→왼쪽 = 걸치기 (초록), Shift+클릭으로 제거.
+str	The space bar acts as Enter and repeats the last command	스페이스바는 Enter처럼 동작하며 마지막 명령을 반복합니다
+str	Right click acts as Enter (Shift+right click menu for snaps only)	오른쪽 클릭은 Enter처럼 동작합니다 (Shift+오른쪽 클릭: 스냅 전용 메뉴)
+str	Dynamic input near the cursor	커서 근처의 동적 입력
+str	Saving	저장
+str	Save DWG as:	DWG 저장 형식:
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	DXF 파일은 모든 버전에서 읽을 수 있는 AutoCAD 2000 형식 (AC1015)으로 저장됩니다.
+str	Automatic save every	자동 저장 간격
+str	(0 = off)	(0 = 끄기)
+str	Detected DWG converters	감지된 DWG 변환기
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	없음. DWG 파일은 기본적으로 열립니다. 저장하려면 ODA File Converter(무료)를 설치하십시오.
+str	Apply	적용
+str	Restore defaults	기본값 복원
+str	Appearance	모양
+str	Interface theme:	인터페이스 테마:
+str	🌙 Dark	🌙 어둡게
+str	☀ Light	☀ 밝게
+str	Interface size:	인터페이스 크기:
+str	Model space background:	모형 공간 배경:
+str	Black	검은색
+str	Window elements	창 요소
+str	Use the Windows title bar (at next startup)	Windows 제목 표시줄 사용 (다음 시작 시)
+str	Show the ribbon	리본 표시
+str	Show the text command line	텍스트 명령행 표시
+str	Visible history lines:	표시할 기록 행 수:
+str	Show the status bar	상태 막대 표시
+str	Show the Properties palette	특성 팔레트 표시
+str	Show the UCS icon	UCS 아이콘 표시
+str	Display lineweights (LWT)	선가중치 표시 (LWT)
+str	Crosshairs	십자선
+str	Crosshair size (%):	십자선 크기 (%):
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	조합을 클릭하고 새 키를 누르십시오 (Esc는 취소). 빨간색 조합은 중복입니다.
+str	Action	동작
+str	Combination	조합
+str	Press the keys...	키를 누르십시오...
+str	Remove	제거
+str	Add shortcut for:	단축키 추가:
+str	➕ Add	➕ 추가
+str	Command aliases (like acad.pgp)	명령 별칭 (acad.pgp와 유사)
+str	Personal aliases are added to the default ones (F1 shows the full list).	개인 별칭은 기본 별칭에 추가됩니다 (F1로 전체 목록 표시).
+str	Command	명령
+str	unknown command	알 수 없는 명령
+str	➕ New alias	➕ 새 별칭
+str	Search:	검색:
+str	English	영어
+str	Description	설명
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	키: Enter/스페이스는 마지막 명령 반복 · ESC 취소 · F2 기록 · F3 OSNAP · F7 그리드 · F8 직교 · F9 스냅 · F10 극좌표 · F11 명령행 · F12 동적 입력
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	좌표: x,y 절대 · @dx,dy 상대 · @거리<각도 극좌표 · 숫자 = 직접 거리 입력
+str	Invalid or already existing layer name.	잘못되었거나 이미 있는 도면층 이름입니다.
+str	New layer	새 도면층
+str	Delete	삭제
+str	Set current	현재로 설정
+str	Current layer: {}	현재 도면층: {}
+str	Status	상태
+str	On	켜기
+str	Freeze	동결
+str	Lock	잠금
+str	On/off	켜기/끄기
+str	Freeze/thaw	동결/동결 해제
+str	Lock/unlock	잠금/잠금 해제
+str	new drawing	새 도면
+str	closing	닫기
+str	opening	열기
+str	exit	종료
+str	Styles	스타일
+str	New (copy)	새로 만들기 (복사)
+str	Properties of "{}"	"{}"의 특성
+str	Arrow size	화살표 크기
+str	Offset from origin (extension)	원점에서 간격띄우기 (치수보조선)
+str	Extend beyond dimension line	치수선 너머로 연장
+str	Text offset from dimension line	치수선에서 문자 간격띄우기
+str	Baseline spacing	기준선 간격
+str	Overall scale (DIMSCALE)	전체 축척 (DIMSCALE)
+str	Precision	정밀도
+str	Decimal separator	소수 구분 기호
+str	Comma	쉼표
+str	Period	마침표
+str	Arrowheads	화살촉
+str	Line color	선 색상
+str	Text color	문자 색상
+str	Suffix	접미사
+str	Example: {}	예: {}
+str	Existing dimensions with this style are updated automatically.	이 스타일의 기존 치수는 자동으로 업데이트됩니다.
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: 기본 읽기. DWG 파일을 저장하려면 ODA File Converter를 설치하십시오.
+str	DWG: native reading, saving through {}	DWG: 기본 읽기, {}을(를) 통해 저장
+str	Command: *Cancel*	명령: *취소*
+str	Nothing to plot.	플롯할 항목이 없습니다.
+str	New drawing: {}	새 도면: {}
+str	Grid	그리드
+str	Ortho	직교
+str	Polar	극좌표
+str	Error: {}	오류: {}
+str	on	켜기
+str	off	끄기
+str	Select File	파일 선택
+str	Drawings (*.dxf, *.dwg)	도면 (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	{} 열림 [{}] — {} ({}초)
+str	Opened {} — {} ({} s)	{} 열림 — {} ({}초)
+str	Wait for the current operation to finish.	현재 작업이 끝날 때까지 기다리십시오.
+str	Drawing1	Drawing1
+str	Save Drawing As	다른 이름으로 도면 저장
+str	AutoCAD Drawing (*.dwg)	AutoCAD 도면 (*.dwg)
+str	Saving DWG ({})...	DWG 저장 중 ({})...
+str	Saved {} [{}]	{} 저장됨 [{}]
+str	Saved {}	{} 저장됨
+str	Save error: {}	저장 오류: {}
+str	** STRETCH ** Specify stretch point:	** 신축 ** 신축점 지정:
+str	Tracking intersection	추적 교차점
+str	Tracking	추적
+str	Snap to grid	그리드에 스냅
+str	Ortho mode	직교 모드
+str	Polar tracking	극좌표 추적
+str	Object snap tracking	객체 스냅 추적
+str	Show/hide lineweights	선가중치 표시/숨기기
+str	Dynamic input	동적 입력
+str	Clean screen	화면 정리
+str	Processing...	처리 중...
+str	{} objects  |  {} selected	객체 {}개  |  {}개 선택됨
+str	📜 Text Window (F2)	📜 문자 윈도우 (F2)
+str	Text Window (F2)	문자 윈도우 (F2)
+str	Tab runs it	Tab으로 실행
+str	Type {}	{} 입력
+str	Shift	Shift
+str	Text window	문자 윈도우
+str	Object Snap on/off	객체 스냅 켜기/끄기
+str	Grid on/off	그리드 켜기/끄기
+str	Ortho on/off	직교 켜기/끄기
+str	Grid snap on/off	그리드 스냅 켜기/끄기
+str	Polar on/off	극좌표 켜기/끄기
+str	Dynamic input on/off	동적 입력 켜기/끄기
+str	Object snap tracking on/off	객체 스냅 추적 켜기/끄기
+str	Lineweights on/off	선가중치 켜기/끄기
+str	Command line on/off	명령행 켜기/끄기
+str	Properties palette on/off	특성 팔레트 켜기/끄기
+str	Command {}	명령 {}
+str	Drawing{}.dxf	Drawing{}.dxf
+str	New drawing (Ctrl+N)	새 도면 (Ctrl+N)
+str	Drawing not saved yet	아직 저장되지 않은 도면
+str	🛟 Drawing Recovery	🛟 도면 복구
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork가 올바르게 종료되지 않았습니다. 다음 자동 저장 사본을 사용할 수 있습니다:
+str	{} minutes ago	{}분 전
+str	Open	열기
+str	Recovered {}	{} 복구됨
+str	Recovery error: {}	복구 오류: {}
+str	📦 Insert Block	📦 블록 삽입
+str	The drawing contains no blocks. Use BLOCK to create one.	도면에 블록이 없습니다. BLOCK으로 블록을 작성하십시오.
+str	Blocks in the drawing	도면의 블록
+str	Scale:	축척:
+str	Rotation:	회전:
+str	Write Block to File	파일에 블록 쓰기
+str	{} objects written to {}	객체 {}개를 {}에 썼습니다
+str	Model	모형
+str	Plot Layout to PDF	배치를 PDF로 플롯
+str	Layout "{}" plotted to {} (scale 1:1)	배치 "{}"을(를) {}에 플롯했습니다 (축척 1:1)
+str	Plot error: {}	플롯 오류: {}
+str	Object tracking	객체 추적
+str	Language:	언어:
+str	System	시스템
+str	Plots the drawing (plot dialog)	도면 플롯 (플롯 대화상자)
+str	Plots the drawing choosing the area on the command line	명령행에서 영역을 선택하여 도면 플롯
+str	Preview...	미리보기...
+str	More options	추가 옵션
+str	Page setup	페이지 설정
+str	Name:	이름:
+str	<None>	<없음>
+str	<Previous plot>	<이전 플롯>
+str	Printer/plotter	프린터/플로터
+str	Plotter:	플로터:
+str	Vector PDF writer	벡터 PDF 작성기
+str	Where:	위치:
+str	File	파일
+str	Description:	설명:
+str	Plots to an Adobe PDF file	Adobe PDF 파일로 플롯
+str	Plot to file	파일로 플롯
+str	Paper size	용지 크기
+str	Number of copies	복사 매수
+str	Plot area	플롯 영역
+str	What to plot:	플롯 대상:
+str	Plot offset (origin set to printable area)	플롯 간격띄우기 (원점을 인쇄 가능 영역으로 설정)
+str	Center the plot	플롯의 중심
+str	Plot scale	플롯 축척
+str	Fit to paper	용지에 맞춤
+str	Custom	사용자
+str	units	단위
+str	Scale lineweights	선가중치 축척
+str	Plot style table (pen assignments)	플롯 스타일 테이블 (펜 지정)
+str	Plot options	플롯 옵션
+str	Plot object lineweights	객체 선가중치 플롯
+str	Plot with plot styles	플롯 스타일로 플롯
+str	Plot stamp on	플롯 스탬프 켜기
+str	Open in PDF viewer when done	완료 후 PDF 뷰어에서 열기
+str	Drawing orientation	도면 방향
+str	Portrait	세로
+str	Landscape	가로
+str	Plot upside-down	대칭 이미지로 플롯
+str	Preview	미리보기
+str	Sheet:	용지:
+str	⚠ The plot area exceeds the printable area	⚠ 플롯 영역이 인쇄 가능 영역을 벗어납니다
+str	Close Preview	미리보기 닫기
+str	Esc or Enter closes the preview	Esc 또는 Enter로 미리보기를 닫습니다
+str	Browse for Plot File	플롯 파일 찾아보기
+str	Plot and Publish job complete: {} (scale {})	플롯 및 게시 작업 완료: {} (축척 {})
+str	Overall scale of the current dimension style	현재 치수 스타일의 전체 축척
+str	Text height of the current dimension style	현재 치수 스타일의 문자 높이
+str	Arrow size of the current dimension style	현재 치수 스타일의 화살표 크기
+str	Annotation scale of the drawing	도면의 주석 축척
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	치수 스타일 "{}"은(는) 주석입니다: 축척을 변경하려면 CANNOSCALE을 사용하십시오.
+str	Enter new value for {}	{}의 새 값 입력
+str	{} dimensions updated.	치수 {}개가 업데이트되었습니다.
+str	Enter the annotation scale (e.g. 1:50)	주석 축척 입력 (예: 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	주석 축척 {}: 주석 치수 {}개가 업데이트되었습니다.
+str	Invalid scale.	잘못된 축척입니다.
+str	Dim style	치수 스타일
+str	Annotative	주석
+str	● = override of the dimension style	● = 치수 스타일 재지정
+str	Use the style value	스타일 값 사용
+str	Overall scale	전체 축척
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	크기는 용지 기준입니다: 도면의 주석 축척 (CANNOSCALE)이 전체 축척을 정합니다
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	주석 축척: 주석 치수의 크기를 설정 (CANNOSCALE)
+str	Arrows	화살표
+str	DIMTXT: dimension text height	DIMTXT: 치수 문자 높이
+str	DIMASZ: arrow size	DIMASZ: 화살표 크기
+str	Continuous	Continuous
+str	Creates a layout viewport	배치 뷰포트 작성
+str	Specify corner of viewport	뷰포트의 구석 지정
+str	Invalid viewport size.	잘못된 뷰포트 크기입니다.
+str	Viewport created (scale 1:{}).	뷰포트가 작성되었습니다 (축척 1:{}).
+str	MVIEW works in a layout: select a layout tab first.	MVIEW는 배치에서 작동합니다: 먼저 배치 탭을 선택하십시오.
+str	Clips a layout viewport by an object or a polygon	객체 또는 폴리곤으로 배치 뷰포트 자르기
+str	Freezes or thaws layers in layout viewports	배치 뷰포트에서 도면층 동결 또는 동결 해제
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	객체는 닫힌 폴리선, 원, 타원 또는 스플라인이어야 합니다.
+str	Select object to clip viewport	뷰포트를 자를 객체 선택
+str	Viewport clipping removed.	뷰포트 자르기가 제거되었습니다.
+str	Viewport clipped.	뷰포트가 잘렸습니다.
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP은 배치에서 작동합니다: 먼저 배치 탭을 선택하십시오.
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER는 배치에서 작동합니다: 먼저 배치 탭을 선택하십시오.
+str	Select viewport to clip	자를 뷰포트 선택
+str	The object is not a viewport.	객체가 뷰포트가 아닙니다.
+str	Select clipping object or	자르기 객체 선택 또는
+str	{} viewports changed.	뷰포트 {}개가 변경되었습니다.
+str	Select viewports	뷰포트 선택
+str	Enter layer names (separated by commas, * and ? allowed)	도면층 이름 입력 (쉼표로 구분, * 및 ? 사용 가능)
+str	Layout "{}" created.	배치 "{}"이(가) 작성되었습니다.
+str	Layout "{}" deleted.	배치 "{}"이(가) 삭제되었습니다.
+str	Invalid or already existing layout name.	잘못되었거나 이미 있는 배치 이름입니다.
+str	New layout	새 배치
+str	Rename	이름 바꾸기
+str	landscape	가로
+str	portrait	세로
+str	Standard scale	표준 축척
+str	Custom scale	사용자 축척
+str	View center	뷰 중심
+str	Layouts	배치
+str	New\nLayout	새\n배치
+str	New layout (A3): draw in paper space, add viewports with MVIEW	새 배치 (A3): 도면 공간에 그리고 MVIEW로 뷰포트 추가
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV): 활성 배치에 뷰포트 작성
+str	Viewport	뷰포트
+str	Windows system printer driver	Windows 시스템 프린터 드라이버
+str	Vector output through the printer driver	프린터 드라이버를 통한 벡터 출력
+str	Plotting to {}...	{}에 플롯하는 중...
+str	Plot and Publish job complete: {}	플롯 및 게시 작업 완료: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	플롯 및 게시 작업 완료: {} (프린터 용지에 맞게 {}%로 축척됨)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	직교와 극좌표가 꺼져 있을 때 수평/수직 자석
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	수평 또는 수직에 가까운 세그먼트가 해당 방향에 고정되며 (약 8픽셀) 점선 정렬선이 표시됩니다
+str	Close (Ctrl+1)	닫기 (Ctrl+1)
+str	Floating palette (move it anywhere)	부동 팔레트 (아무 곳으로나 이동)
+str	Dock on the right	오른쪽에 고정
+str	Dock on the left	왼쪽에 고정
+str	Collapse (auto-hide)	축소 (자동 숨기기)
+str	Palette options	팔레트 옵션
+str	Text style	문자 스타일
+str	Text placement	문자 배치
+str	Above the line	선 위
+str	Centered	중심
+str	Suppress extension lines	치수보조선 억제
+str	1st	첫 번째
+str	2nd	두 번째
+str	Tolerances	공차
+str	Show (equal values = ±)	표시 (같은 값 = ±)
+str	Lines and arrows	선 및 화살표
+str	Fit	맞춤
+str	Units	단위
+str	Upper value	위쪽 값
+str	Lower value	아래쪽 값
+str	Creates filled rings	채워진 도넛 작성
+str	Creates a revision cloud	구름형 수정 기호 작성
+str	Creates a spline through fit points or control vertices	맞춤점 또는 조정 정점으로 스플라인 작성
+str	Changes the height of texts	문자의 높이 변경
+str	Command line calculator	명령행 계산기
+str	Specify inside diameter of donut	도넛의 내부 지름 지정
+str	Specify outside diameter of donut	도넛의 외부 지름 지정
+str	Specify center of donut or <exit>	도넛의 중심 지정 또는 <종료>
+str	The outside diameter must be greater than the inside diameter.	외부 지름은 내부 지름보다 커야 합니다.
+str	Revision cloud finished.	구름형 수정 기호가 완료되었습니다.
+str	Minimum arc length: {}	최소 호 길이: {}
+str	Specify the arc length	호 길이 지정
+str	Select a closed polyline, a circle or an ellipse.	닫힌 폴리선, 원 또는 타원을 선택하십시오.
+str	Specify next point or <close>	다음 점 지정 또는 <닫기>
+str	Enter next point	다음 점 입력
+str	Current settings: Method=Fit	현재 설정: 방법=맞춤
+str	Enter spline creation method	스플라인 작성 방법 입력
+str	Current settings: Method=CV  Degree=3	현재 설정: 방법=CV  차수=3
+str	Specify new model height	새 모형 높이 지정
+str	{} texts changed.	문자 {}개가 변경되었습니다.
+str	No texts selected.	선택된 문자가 없습니다.
+str	Expression	식
+str	Invalid expression.	잘못된 식입니다.
+str	Spline	스플라인
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): 맞춤점 또는 조정 정점을 통과하는 스플라인
+str	Donut	도넛
+str	DONUT (DO): filled rings	DONUT (DO): 채워진 도넛
+str	Rev. Cloud	구름형 수정 기호
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD: 구름형 수정 기호 (직사각형, 다각형, 객체)
+str	Quick selection by object type and property	객체 유형 및 특성별 빠른 선택
+str	Quick Select...	빠른 선택...
+str	⚡ Quick Select	⚡ 빠른 선택
+str	{} objects selected.	객체 {}개가 선택되었습니다.
+str	Apply to:	적용 대상:
+str	Current selection	현재 선택
+str	Entire drawing	전체 도면
+str	Object type:	객체 유형:
+str	Multiple	다중
+str	Properties:	특성:
+str	Operator:	연산자:
+str	= Equals	= 같음
+str	<> Not Equal	<> 같지 않음
+str	* Select All	* 모두 선택
+str	Value:	값:
+str	How to apply:	적용 방법:
+str	Include in new selection set	새 선택 세트에 포함
+str	Exclude from new selection set	새 선택 세트에서 제외
+str	Append to current selection set	현재 선택 세트에 추가
+str	Creates a leader with text	문자가 있는 지시선 작성
+str	Specify leader arrowhead location	지시선 화살촉 위치 지정
+str	Specify leader landing location	지시선 연결선 위치 지정
+str	Enter the text (\P for a new line)	문자 입력 (줄 바꿈은 \P)
+str	Leader	지시선
+str	MLEADER (MLD): leader with text	MLEADER (MLD): 문자가 있는 지시선
+str	Arrowhead	화살촉
+str	Creates a table	테이블 작성
+str	Title	제목
+str	Header {}	머리글 {}
+str	Enter the number of data rows	데이터 행 수 입력
+str	Requires an integer between 1 and 100.	1에서 100 사이의 정수가 필요합니다.
+str	Table created: edit the cells in the Properties palette.	테이블이 작성되었습니다: 특성 팔레트에서 셀을 편집하십시오.
+str	▦ Table Editor	▦ 테이블 편집기
+str	Title row (merged)	제목 행 (병합)
+str	Active cell: {}{}	활성 셀: {}{}
+str	Insert row below	아래에 행 삽입
+str	Delete row	행 삭제
+str	Insert column right	오른쪽에 열 삽입
+str	Delete column	열 삭제
+str	Rows / columns	행 / 열
+str	Edit cells...	셀 편집...
+str	Table	테이블
+str	TABLE (TB): table with editable cells	TABLE (TB): 편집 가능한 셀이 있는 테이블
+str	Column width	열 폭
+str	Row height	행 높이
+str	undecodable objects	디코딩할 수 없는 객체
+str	Edit Attributes	속성 편집
+str	Tag	태그
+str	Value	값
+str	Block: {}	블록: {}
+str	Prompt	프롬프트
+str	Invisible	숨김
+str	Constant	상수
+str	Preset	사전 설정
+str	Enter an option to change	변경할 옵션 입력
+str	Enter attribute tag name	속성 태그 이름 입력
+str	The tag cannot be empty or contain spaces.	태그는 비어 있거나 공백을 포함할 수 없습니다.
+str	Enter attribute value	속성 값 입력
+str	Enter attribute prompt	속성 프롬프트 입력
+str	Enter default attribute value	기본 속성 값 입력
+str	Select block reference	블록 참조 선택
+str	The selected object is not a block with attributes.	선택한 객체는 속성이 있는 블록이 아닙니다.
+str	Current attribute modes: Invisible={} Constant={} Preset={}	현재 속성 모드: 숨김={} 상수={} 사전 설정={}
+str	Creates an attribute definition for blocks	블록용 속성 정의 작성
+str	Edits the attribute values of a block reference	블록 참조의 속성 값 편집
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT): 블록용 속성 정의
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE): 블록의 속성 값 편집
+str	Define\nAttributes	속성\n정의
+str	{} block references updated.	블록 참조 {}개가 업데이트되었습니다.
+str	The block editor is already open on "{}".	블록 편집기가 이미 "{}"에 대해 열려 있습니다.
+str	The block editor is not open.	블록 편집기가 열려 있지 않습니다.
+str	Save changes to the block?	블록에 대한 변경 사항을 저장하시겠습니까?
+str	Define Attribute	속성 정의
+str	Save Block	블록 저장
+str	Close Block Editor	블록 편집기 닫기
+str	New block "{}".	새 블록 "{}".
+str	Block Editor - {}	블록 편집기 - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	블록 편집기: "{}". BSAVE로 블록 저장, BCLOSE로 편집기 닫기.
+str	Block "{}" saved.	블록 "{}"이(가) 저장되었습니다.
+str	Block Editor: {}	블록 편집기: {}
+str	Close the block editor first (BCLOSE).	먼저 블록 편집기를 닫으십시오 (BCLOSE).
+str	Block\nEditor	블록\n편집기
+str	BEDIT (BE): edits a block definition	BEDIT (BE): 블록 정의 편집
+str	Updates the attributes of the block references to the definitions	블록 참조의 속성을 정의에 맞게 업데이트
+str	Opens the block editor	블록 편집기 열기
+str	Saves the block in the block editor	블록 편집기에서 블록 저장
+str	Closes the block editor	블록 편집기 닫기
+str	Search commands	명령 검색
+str	No command found.	명령을 찾을 수 없습니다.
+str	All the commands of the group	그룹의 모든 명령
+str	More commands	추가 명령
+str	Leaders and tables	지시선 및 테이블
+str	Sync\nAttributes	속성\n동기화
+str	Write Block...	블록 쓰기...
+str	Search settings	설정 검색
+str	Restore the page defaults	페이지 기본값 복원
+str	Language, saving and file formats.	언어, 저장 및 파일 형식.
+str	APPEARANCE	모양
+str	Theme, size of the interface and colours of the drawing area.	테마, 인터페이스 크기 및 그리기 영역 색상.
+str	Which parts of the window are shown.	창의 어떤 부분을 표시할지.
+str	DRAWING	제도
+str	Object snaps, polar tracking and the grid.	객체 스냅, 극좌표 추적 및 그리드.
+str	Pickbox and selection windows.	선택 상자 및 선택 윈도우.
+str	INPUT	입력
+str	Input	입력
+str	Keyboard and mouse behaviour.	키보드 및 마우스 동작.
+str	Key combinations of commands and actions.	명령 및 동작의 키 조합.
+str	Short names typed on the command line, like acad.pgp.	명령행에 입력하는 짧은 이름 (acad.pgp와 유사).
+str	Language	언어
+str	Drawing area	그리기 영역
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	뷰포트 또는 도면 공간을 통해 모형 편집 (MSPACE / PSPACE). 뷰포트 안쪽이나 바깥쪽을 더블클릭해도 같습니다
+str	MODEL	모형
+str	PAPER	도면
+str	MSPACE works in a layout.	MSPACE는 배치에서 작동합니다.
+str	No viewport in this layout: create one with MVIEW.	이 배치에는 뷰포트가 없습니다: MVIEW로 작성하십시오.
+str	Edits the model through a viewport of the layout	배치의 뷰포트를 통해 모형 편집
+str	Back to the paper space of the layout	배치의 도면 공간으로 돌아가기
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	DWG 파일은 Draftwork가 직접 씁니다. AutoCAD 2007에는 변환기가 필요하며, 없으면 AutoCAD 2004로 저장됩니다.
+str	None (not needed): DWG files are opened and saved natively.	없음 (필요 없음): DWG 파일은 기본적으로 열고 저장합니다.
+str	native	기본
+str	Overwrite	덮어쓰기
+str	Alternate units	대체 단위
+str	Unit format	단위 형식
+str	Scientific	과학
+str	Decimal	십진
+str	Engineering	공학
+str	Architectural	건축
+str	Fractional	분수
+str	Decimal degrees	십진 도
+str	Degrees minutes seconds	도/분/초
+str	Gradians	그라디안
+str	Radians	라디안
+str	Measurement scale factor	측정 축척 비율
+str	Round off	반올림
+str	Prefix / suffix (<> = measurement)	접두사 / 접미사 (<> = 측정값)
+str	Angles	각도
+str	Angle precision	각도 정밀도
+str	Display alternate units	대체 단위 표시
+str	Multiplier for alternate units	대체 단위 승수
+str	Suffix ([] = alternate measurement)	접미사 ([] = 대체 측정값)
+str	Method	방법
+str	Symmetric / deviation	대칭 / 편차
+str	Limits	한계
+str	Scaling for height	높이 축척
+str	Zero suppression	0 억제
+str	0 feet	0피트
+str	0 inches	0인치
+str	Leading	선행
+str	Trailing	후행
+str	Area and perimeter by points or of objects	점 또는 객체로 면적 및 둘레 계산
+str	Points at a given distance along an object	객체를 따라 지정된 거리마다 점 배치
+str	Points dividing an object in equal parts	객체를 같은 부분으로 나누는 점
+str	Brings objects to the front or sends them to the back	객체를 맨 앞으로 가져오거나 맨 뒤로 보내기
+str	Deletes duplicate objects	중복 객체 삭제
+str	Edits polylines	폴리선 편집
+str	Finds and replaces text in the drawing	도면에서 문자 찾기 및 바꾸기
+str	Selects the objects of the same type and layer	같은 유형 및 도면층의 객체 선택
+str	Turns off every layer but those of the selected objects	선택한 객체의 도면층을 제외한 모든 도면층 끄기
+str	Restores the layers turned off by LAYISO	LAYISO로 끈 도면층 복원
+str	Merges a layer into another one	도면층을 다른 도면층에 병합
+str	Deletes a layer with its objects	도면층을 객체와 함께 삭제
+str	Area = {},  Perimeter = {}	면적 = {},  둘레 = {}
+str	Total area = {}	전체 면적 = {}
+str	The object has no area.	객체에 면적이 없습니다.
+str	Select object to divide	등분할할 객체 선택
+str	Select object to measure	길이 분할할 객체 선택
+str	The object cannot be divided.	객체를 분할할 수 없습니다.
+str	Enter the number of segments	세그먼트 수 입력
+str	Specify length of segment	세그먼트 길이 지정
+str	Enter a whole number from 2 to 32767.	2에서 32767 사이의 정수를 입력하십시오.
+str	The length must be positive.	길이는 양수여야 합니다.
+str	{} points created.	점 {}개가 작성되었습니다.
+str	Enter object ordering option	객체 순서 옵션 입력
+str	{} duplicates deleted.	중복 {}개가 삭제되었습니다.
+str	The object is not a polyline, a line or an arc.	객체가 폴리선, 선 또는 호가 아닙니다.
+str	Select polyline	폴리선 선택
+str	Specify new width for all segments	모든 세그먼트의 새 폭 지정
+str	Enter the text to find	찾을 문자 입력
+str	Enter the replacement text	바꿀 문자 입력
+str	{} occurrences replaced in {} objects.	{}개 항목을 객체 {}개에서 바꿨습니다.
+str	Select objects on the layers to isolate	분리할 도면층의 객체 선택
+str	{} layers isolated.	도면층 {}개가 분리되었습니다.
+str	Layers restored.	도면층이 복원되었습니다.
+str	Layer "{}" will be merged into "{}" and deleted.	도면층 "{}"은(는) "{}"에 병합된 후 삭제됩니다.
+str	Layer "{}" and all its objects will be deleted.	도면층 "{}" 및 모든 객체가 삭제됩니다.
+str	Do you wish to continue?	계속하시겠습니까?
+str	Layer "{}" deleted.	도면층 "{}"이(가) 삭제되었습니다.
+str	This command works in the model space only.	이 명령은 모형 공간에서만 작동합니다.
+str	Select an object on the layer to merge	병합할 도면층의 객체 선택
+str	Select an object on the layer to delete	삭제할 도면층의 객체 선택
+str	Select an object on the target layer	대상 도면층의 객체 선택
+str	The target layer is the same.	대상 도면층이 같습니다.
+str	Copies objects to the clipboard with a base point	기준점과 함께 객체를 클립보드에 복사
+str	Pastes at the original coordinates	원래 좌표에 붙여넣기
+str	Creates polylines around a closed area	닫힌 영역 주위에 폴리선 작성
+str	Changes the pattern, scale and angle of hatches	해치의 패턴, 축척 및 각도 변경
+str	Closes, opens, reverses or converts splines	스플라인 닫기, 열기, 반전 또는 변환
+str	Renames layers, blocks, styles and linetypes	도면층, 블록, 스타일 및 선종류 이름 바꾸기
+str	Edits a text in place	문자를 제자리에서 편집
+str	Pick internal point	내부 점 선택
+str	{} polylines created.	폴리선 {}개가 작성되었습니다.
+str	Select hatch objects	해치 객체 선택
+str	{} hatches changed.	해치 {}개가 변경되었습니다.
+str	Enter hatch option	해치 옵션 입력
+str	Select spline	스플라인 선택
+str	The object is not a spline.	객체가 스플라인이 아닙니다.
+str	Enter object type to rename	이름을 바꿀 객체 유형 입력
+str	Enter the old name	이전 이름 입력
+str	Enter the new name	새 이름 입력
+str	"{}" does not exist.	"{}"이(가) 없습니다.
+str	"{}" cannot be renamed.	"{}"의 이름을 바꿀 수 없습니다.
+str	The name "{}" is not valid or already exists.	이름 "{}"이(가) 잘못되었거나 이미 있습니다.
+str	"{}" renamed to "{}".	"{}"의 이름을 "{}"(으)로 바꿨습니다.
+str	Select a text	문자 선택
+str	The object is not a text.	객체가 문자가 아닙니다.
+str	Attaches another drawing as an external reference	다른 도면을 외부 참조로 부착
+str	The drawing has no external references.	도면에 외부 참조가 없습니다.
+str	{}: {} (loaded)	{}: {} (로드됨)
+str	{}: {} (not found)	{}: {} (찾을 수 없음)
+str	Enter the name of the reference	참조 이름 입력
+str	"{}" detached.	"{}"이(가) 분리되었습니다.
+str	"{}" is now part of the drawing.	"{}"이(가) 이제 도면의 일부입니다.
+str	A reference that was not found cannot be bound.	찾을 수 없는 참조는 결합할 수 없습니다.
+str	. References loaded: {}	. 로드된 참조: {}
+str	. References not found: {}	. 찾을 수 없는 참조: {}
+str	A drawing cannot refer to itself.	도면은 자기 자신을 참조할 수 없습니다.
+str	The drawing could not be read: {}	도면을 읽을 수 없습니다: {}
+str	{} references loaded, {} not found.	참조 {}개 로드됨, {}개 찾을 수 없음.
+str	References are edited in their own drawing.	참조는 해당 도면에서 편집합니다.
+str	Invalid name.	잘못된 이름입니다.
+str	Group "{}" already exists.	그룹 "{}"이(가) 이미 있습니다.
+str	Group "{}" created with {} objects.	그룹 "{}"이(가) 객체 {}개로 작성되었습니다.
+str	Unnamed group created with {} objects.	이름 없는 그룹이 객체 {}개로 작성되었습니다.
+str	Enter a group name	그룹 이름 입력
+str	Enter a group description	그룹 설명 입력
+str	{} groups exploded.	그룹 {}개가 분해되었습니다.
+str	The objects belong to no group.	객체가 어떤 그룹에도 속하지 않습니다.
+str	Select group	그룹 선택
+str	Group not found.	그룹을 찾을 수 없습니다.
+str	Select objects to add	추가할 객체 선택
+str	Select object to remove	제거할 객체 선택
+str	Enter a new name for the group	그룹의 새 이름 입력
+str	The object is not in the group.	객체가 그룹에 없습니다.
+str	1 object removed from the group.	객체 1개가 그룹에서 제거되었습니다.
+str	Enter new value for PICKSTYLE	PICKSTYLE의 새 값 입력
+str	Enter a whole number from 0 to 3.	0에서 3 사이의 정수를 입력하십시오.
+str	Click to raise the pen	클릭하여 펜 올리기
+str	Click to lower the pen, Enter to finish	클릭하여 펜 내리기, Enter로 끝내기
+str	Specify sketch increment	스케치 증분 지정
+str	The sketch was discarded.	스케치가 취소되었습니다.
+str	Select reference objects	참조 객체 선택
+str	Enter the name of the block to insert	삽입할 블록 이름 입력
+str	Align block with object?	블록을 객체에 정렬하시겠습니까?
+str	{} blocks inserted.	블록 {}개가 삽입되었습니다.
+str	{} collinear lines joined.	동일 직선상의 선 {}개가 결합되었습니다.
+str	Enter a vertex editing option	정점 편집 옵션 입력
+str	Specify location for new vertex	새 정점 위치 지정
+str	Specify new location for marked vertex	표시된 정점의 새 위치 지정
+str	The polyline has too few vertices.	폴리선의 정점이 너무 적습니다.
+str	The polyline cannot be broken at its ends.	폴리선은 끝점에서 끊을 수 없습니다.
+str	The spline cannot be closed.	스플라인을 닫을 수 없습니다.
+str	The spline is not a closed smooth one.	스플라인이 닫힌 부드러운 스플라인이 아닙니다.
+str	Pick a point on the boundary to remove	제거할 경계의 점 선택
+str	A hatch needs at least one boundary.	해치에는 경계가 하나 이상 필요합니다.
+str	Groups objects so that they are selected together	객체를 그룹으로 묶어 함께 선택되게 함
+str	Explodes groups	그룹 분해
+str	Adds and removes objects of a group, renames it	그룹의 객체 추가 및 제거, 이름 바꾸기
+str	Picking an object selects its group or not	객체를 선택하면 그룹이 선택될지 여부
+str	Draws freehand polylines	자유곡선 폴리선 그리기
+str	"{}" attached.	"{}"이(가) 부착되었습니다.
+str	The value must not be zero.	값은 0이 아니어야 합니다.
+str	{}: {} (unloaded)	{}: {} (언로드됨)
+str	"{}" unloaded.	"{}"이(가) 언로드되었습니다.
+str	Current path: {}	현재 경로: {}
+str	Enter the new path	새 경로 입력
+str	"{}" is now an overlay.	"{}"은(는) 이제 중첩입니다.
+str	"{}" is now an attachment.	"{}"은(는) 이제 부착입니다.
+str	Lists, reloads, unloads, binds and detaches external references	외부 참조 나열, 다시 로드, 언로드, 결합 및 분리
+str	No dimensions selected.	선택된 치수가 없습니다.
+str	Specify leader endpoint	지시선 끝점 지정
+str	Specify feature location	피쳐 위치 지정
+str	Specify dimension line position	치수선 위치 지정
+str	Select geometry to dimension	치수를 기입할 형상 선택
+str	{} dimensions created.	치수 {}개가 작성되었습니다.
+str	Select dimensions	치수 선택
+str	Enter type of dimension editing	치수 편집 유형 입력
+str	Enter the dimension text (<> is the measurement)	치수 문자 입력 (<>는 측정값)
+str	Specify angle for dimension text	치수 문자 각도 지정
+str	Enter obliquing angle (Enter for none)	기울기 각도 입력 (없으면 Enter)
+str	Specify new location for dimension text	치수 문자의 새 위치 지정
+str	Select dimension	치수 선택
+str	Select base dimension	기준 치수 선택
+str	Select dimensions to space	간격을 조정할 치수 선택
+str	Enter the spacing (0 to align)	간격 입력 (0이면 정렬)
+str	{} dimensions moved.	치수 {}개가 이동되었습니다.
+str	Select first line	첫 번째 선 선택
+str	Select a line.	선을 선택하십시오.
+str	Automatic	자동
+str	Ordinate dimension	세로좌표 치수
+str	Several dimensions at once	여러 치수를 한 번에
+str	Edits dimension text and extension lines	치수 문자 및 치수보조선 편집
+str	Moves and rotates dimension text	치수 문자 이동 및 회전
+str	Equal spacing between linear dimensions	선형 치수 사이의 간격 균등화
+str	Center mark of an arc or circle	호 또는 원의 중심 표식
+str	Center axes of arcs and circles	호와 원의 중심선
+str	Line halfway between two lines	두 선의 가운데 선
+str	Enter new value for DIMASSOC (1 or 2)	DIMASSOC의 새 값 입력 (1 또는 2)
+str	{} dimensions changed.	치수 {}개가 변경되었습니다.
+str	New dimensions follow the objects or not	새 치수가 객체를 따를지 여부
+str	Dimensions no longer follow the objects	치수가 더 이상 객체를 따르지 않습니다
+str	Dimensions follow the objects their points lie on	치수가 점이 놓인 객체를 따릅니다
+str	. Simplified when saved: {}	. 저장 시 단순화: {}
+str	{} (simplified)	{} (단순화됨)
+str	multileaders	다중 지시선
+str	tables	테이블
+str	dynamic blocks	동적 블록
+str	arc length and jogged dimensions	호 길이 및 꺾기 치수
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	도면에 Draftwork가 유지하지 않거나 단순한 형태로 저장하는 객체가 있습니다:
+str	Saving over the file loses them. Save with another name to keep the original.	파일을 덮어쓰면 이 객체가 손실됩니다. 원본을 유지하려면 다른 이름으로 저장하십시오.
+str	Not saved, or simplified: {}	저장되지 않거나 단순화됨: {}
+str	not used	사용되지 않음
+str	{} references	참조 {}개
+str	Edit in the block editor	블록 편집기에서 편집
+str	Select the references	참조 선택
+str	Blocks	블록
+str	Drawing	도면
+str	Recent	최근
+str	Libraries	라이브러리
+str	Filter by name	이름으로 필터
+str	The blocks inserted from this palette are listed here.	이 팔레트에서 삽입한 블록이 여기에 나열됩니다.
+str	No library	라이브러리 없음
+str	Add a drawing as a library	도면을 라이브러리로 추가
+str	Remove the library from the list (the file stays)	목록에서 라이브러리 제거 (파일은 유지됨)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	DWG 또는 DXF 도면을 추가하십시오: 해당 블록을 이 도면에 삽입할 수 있습니다.
+str	A block cannot contain itself.	블록은 자기 자신을 포함할 수 없습니다.
+str	"{}" is already in the drawing: its definition is used.	"{}"이(가) 이미 도면에 있습니다: 해당 정의를 사용합니다.
+str	Shows or hides the blocks palette	블록 팔레트 표시 또는 숨기기
+str	Blocks\nPalette	블록\n팔레트
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: 도면 및 라이브러리의 블록
+str	3D objects (made flat)	3D 객체 (평면화됨)
+str	true colors (nearest index color)	트루 컬러 (가장 가까운 색인 색상)
+str	gradients (solid fill)	그라데이션 (솔리드 채우기)
+str	text backgrounds (removed)	문자 배경 (제거됨)
+str	Save changes	변경 사항 저장
+str	Discard changes	변경 사항 취소
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	"{}"을(를) 제자리에서 편집 중입니다. REFCLOSE로 변경 사항을 저장하거나 취소합니다.
+str	A block is already being edited in place: REFCLOSE ends it.	이미 블록을 제자리에서 편집 중입니다: REFCLOSE로 끝냅니다.
+str	Select reference	참조 선택
+str	No block is being edited in place.	제자리에서 편집 중인 블록이 없습니다.
+str	Enter option	옵션 입력
+str	The changes were discarded.	변경 사항이 취소되었습니다.
+str	The block would be empty: it was left as it was.	블록이 비게 되므로 그대로 두었습니다.
+str	The object is not a block reference.	객체가 블록 참조가 아닙니다.
+str	This block cannot be edited in place.	이 블록은 제자리에서 편집할 수 없습니다.
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	배열 안의 블록이나 X, Y 축척이 다른 블록은 제자리에서 편집할 수 없습니다.
+str	Edits a block in place	블록을 제자리에서 편집
+str	Ends the editing in place, saving it or not	제자리 편집 끝내기 (저장 여부 선택)
+str	Editing in place: {}	제자리 편집: {}
+str	Edit\nin Place	제자리\n편집
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: 블록을 제자리에서 편집 (REFCLOSE로 끝냄)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	테이블이 이제 Draftwork 테이블이며 AutoCAD의 셀 스타일은 없습니다 (명령 취소로 되돌림).
+str	Dynamic block	동적 블록
+str	Dynamic block parameters	동적 블록 매개변수
+str	The block cannot have that value here: its actions are not all supported yet.	여기서는 블록에 이 값을 지정할 수 없습니다: 해당 동작이 아직 모두 지원되지 않습니다.
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	클립보드를 블록으로 붙여넣기 (Ctrl+Shift+V)
+str	Paste	붙여넣기
+str	Paste as Block	블록으로 붙여넣기
+str	Paste to Original Coordinates	원래 좌표에 붙여넣기
+str	Copy Clip	복사
+str	Copy with Base Point	기준점으로 복사
+str	Cut	잘라내기
+str	Clipboard	클립보드
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V): 클립보드의 객체 붙여넣기
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C): 선택한 객체를 클립보드에 복사
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X): 선택한 객체를 클립보드로 이동
+str	Block "{}" inserted.	블록 "{}"이(가) 삽입되었습니다.
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: 블록 참조의 속성을 정의에 맞게 업데이트
+str	Adjust\nSpace	간격\n조정
+str	Area	면적
+str	Attach	부착
+str	Boundary	경계
+str	CAL: calculator on the command line	CAL: 명령행 계산기
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	계산기
+str	Center Mark	중심 표식
+str	Centerline	중심선
+str	Centerlines	중심선
+str	Cleanup	정리
+str	Clip	자르기
+str	Close\nReference	참조\n닫기
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: 평행 치수의 간격 균등화
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): 다른 객체의 앞, 뒤, 위 또는 아래로
+str	Delete\nDuplicates	중복\n삭제
+str	Disassociate	연관 해제
+str	Divide	등분할
+str	Draw\nOrder	그리기\n순서
+str	Edit	편집
+str	Edit\nText	문자\n편집
+str	Edit Hatch	해치 편집
+str	Edit Polyline	폴리선 편집
+str	Edit Spline	스플라인 편집
+str	External\nReferences	외부\n참조
+str	FIND: finds and replaces text	FIND: 문자 찾기 및 바꾸기
+str	Find	찾기
+str	GROUP (G): makes a group of the selected objects	GROUP (G): 선택한 객체로 그룹 작성
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: 객체 추가 및 제거, 이름 바꾸기
+str	Group	그룹
+str	Group\nEdit	그룹\n편집
+str	Group\nSelection	그룹\n선택
+str	Groups	그룹
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): 닫힌 경계 선택 / BOUNDARY (BO)
+str	Isolate	분리
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: 선택한 객체의 도면층 분리
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: 도면층 병합, 도면층을 객체와 함께 삭제
+str	Layer	도면층
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): 뷰포트를 통해 모형 편집
+str	Measure	길이 분할
+str	Merge	병합
+str	Model\nSpace	모형\n공간
+str	Multiple Points	여러 점
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: 중복 및 겹치는 객체 삭제
+str	Oblique	기울기
+str	Offset	간격띄우기
+str	Ordinate	세로좌표
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: 객체를 선택하면 그룹 전체가 선택될지 여부
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): 여러 점 / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): 도면 공간으로 돌아가기
+str	Paper\nSpace	도면\n공간
+str	QDIM: dimensions the selected objects at once	QDIM: 선택한 객체에 한 번에 치수 기입
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	빠른\n치수
+str	Quick Select	빠른 선택
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: 제자리 편집을 끝내고 변경 사항을 저장하거나 취소
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): 도면층, 블록, 스타일 이름 바꾸기
+str	Reassociate	재연관
+str	Reference	참조
+str	SCALETEXT: new height for the selected texts	SCALETEXT: 선택한 문자의 새 높이
+str	Scale\nText	문자\n축척
+str	Select Similar	유사 객체 선택
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): 문자를 제자리에서 편집
+str	Text Angle	문자 각도
+str	UNGROUP: removes groups	UNGROUP: 그룹 제거
+str	Ungroup	그룹 해제
+str	Unisolate	분리 해제
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: 객체 또는 폴리곤으로 뷰포트 자르기
+str	VPLAYER: layers frozen in a viewport	VPLAYER: 뷰포트에서 동결된 도면층
+str	Viewport\nLayers	뷰포트\n도면층
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): 도면을 외부 참조로 부착
+str	XREF (XR): external references of the drawing	XREF (XR): 도면의 외부 참조
+str	Draftwork {} is the latest version.	Draftwork {}이(가) 최신 버전입니다.
+str	The check failed: {}	확인에 실패했습니다: {}
+str	Restart to update	다시 시작하여 업데이트
+str	Updating…	업데이트 중…
+str	Update {}	{}(으)로 업데이트
+str	A new version of Draftwork is available	새 버전의 Draftwork를 사용할 수 있습니다
+str	Update Draftwork	Draftwork 업데이트
+str	Draftwork {} is available	Draftwork {}을(를) 사용할 수 있습니다
+str	You have version {}.	현재 버전은 {}입니다.
+str	No release notes.	릴리스 정보가 없습니다.
+str	The release on GitHub	GitHub의 릴리스
+str	Update now	지금 업데이트
+str	Download	다운로드
+str	Skip this version	이 버전 건너뛰기
+str	Remind me later	나중에 알림
+str	Checking for updates…	업데이트 확인 중…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {}이(가) 설치되었습니다. 사용하려면 다시 시작하십시오.
+str	Restart now	지금 다시 시작
+str	The update failed: {}	업데이트에 실패했습니다: {}
+str	Try again	다시 시도
+str	No update to install.	설치할 업데이트가 없습니다.
+str	Updates	업데이트
+str	Check for updates at startup	시작 시 업데이트 확인
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	GitHub에는 최신 릴리스의 버전만 요청합니다: 사용자나 도면에 대한 정보는 전송되지 않습니다.
+str	Check now	지금 확인
+str	Point Style	점 스타일
+str	Point Size:	점 크기:
+str	Set Size Relative to Screen	화면에 상대적으로 크기 설정
+str	Set Size in Absolute Units	절대 단위로 크기 설정
+str	Enter new value for PDSIZE	PDSIZE의 새 값 입력
+str	Enter new value for PDMODE	PDMODE의 새 값 입력
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	0-4에 32 (원) 및/또는 64 (사각형)를 더한 값이 필요합니다.
+str	Point style: symbol and size of the points	점 스타일: 점의 기호와 크기
+str	Symbol of the points	점의 기호
+str	Size of the points	점의 크기
+str	Point\nStyle	점\n스타일
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): 점의 기호와 크기
+str	Downloading Draftwork {}…	Draftwork {} 다운로드 중…
+str	Checking and installing…	확인 및 설치 중…
+str	Reset Model space limits:	모형 공간 한계 재설정:
+str	Specify lower left corner	왼쪽 아래 구석 지정
+str	Specify upper right corner	오른쪽 위 구석 지정
+str	The upper right corner must be above and to the right of the lower left one.	오른쪽 위 구석은 왼쪽 아래 구석보다 위쪽 오른쪽에 있어야 합니다.
+str	**Outside limits	**한계 밖
+str	Drawing units: lengths, angles, insertion units	도면 단위: 길이, 각도, 삽입 단위
+str	Drawing limits and their check	도면 한계 및 한계 검사
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): 도면의 길이, 각도 및 삽입 단위
+str	Drawing Units	도면 단위
+str	Type:	유형:
+str	Precision:	정밀도:
+str	Clockwise	시계 방향
+str	Insertion scale	삽입 축척
+str	Units to scale inserted content:	삽입된 내용의 축척 단위:
+str	Sample Output	출력 예
+str	Decimal Degrees	십진 도
+str	Deg/Min/Sec	도/분/초
+str	Grads	그라디안
+str	Unitless	단위 없음
+str	Inches	인치
+str	Feet	피트
+str	Miles	마일
+str	Millimeters	밀리미터
+str	Centimeters	센티미터
+str	Meters	미터
+str	Kilometers	킬로미터
+str	Microinches	마이크로인치
+str	Mils	밀
+str	Yards	야드
+str	Angstroms	옹스트롬
+str	Nanometers	나노미터
+str	Microns	미크론
+str	Decimeters	데시미터
+str	Decameters	데카미터
+str	Hectometers	헥토미터
+str	Gigameters	기가미터
+str	Astronomical units	천문 단위
+str	Light years	광년
+str	Parsecs	파섹
+str	Measures distance, radius, angle or area	거리, 반지름, 각도 또는 면적 측정
+str	Select an arc or a circle.	호 또는 원을 선택하십시오.
+str	Select arc or circle	호 또는 원 선택
+str	Radius = {}\nDiameter = {}	반지름 = {}\n지름 = {}
+str	Specify angle vertex	각도의 정점 지정
+str	Specify first angle endpoint	각도의 첫 번째 끝점 지정
+str	Specify second angle endpoint	각도의 두 번째 끝점 지정
+str	Select an arc or a line.	호 또는 선을 선택하십시오.
+str	Select arc, circle, line, or <specify vertex>	호, 원, 선 선택 또는 <정점 지정>
+str	specify vertex	정점 지정
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): 거리, 반지름, 각도, 면적
+str	Select\nAll	모두\n선택
+str	Select All (Ctrl+A)	모두 선택 (Ctrl+A)
+str	Fills closed boundaries with a gradient	닫힌 경계를 그라데이션으로 채우기
+str	Gradient: {} from {} to {}, angle {}	그라데이션: {} {}에서 {}까지, 각도 {}
+str	Gradient	그라데이션
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	내부 점 선택 (그라데이션 {}, 각도 {}°)
+str	Gradient type ({})	그라데이션 유형 ({})
+str	First color (index 1-255 or R,G,B)	첫 번째 색상 (색인 1-255 또는 R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	두 번째 색상 (색인 1-255, R,G,B 또는 단색이면 Enter)
+str	Centered: yes	중심: 예
+str	Centered: no	중심: 아니오
+str	Gradient angle	그라데이션 각도
+str	Unknown gradient type "{}".	알 수 없는 그라데이션 유형 "{}".
+str	Invalid color.	잘못된 색상입니다.
+str	Color 1	색상 1
+str	Color 2	색상 2
+str	One color	단색
+str	Shade / tint	음영 / 색조
+str	{} of {} layers selected	도면층 {}/{}개 선택됨
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	행을 클릭하여 선택하고, Ctrl+클릭으로 여러 개, Shift+클릭으로 범위를 선택합니다. 선택한 행의 변경은 모든 선택 행에 적용됩니다. 이름을 더블클릭하면 이름 바꾸기, 상태를 더블클릭하면 현재로 설정됩니다.
+str	The current layer cannot be frozen	현재 도면층은 동결할 수 없습니다
+str	Select all	모두 선택
+str	Invert selection	선택 반전
+str	Layer "{}" is frozen: thaw it before making it current.	도면층 "{}"이(가) 동결되어 있습니다: 현재로 설정하기 전에 동결을 해제하십시오.
+str	No matching layer for "{}".	"{}"과(와) 일치하는 도면층이 없습니다.
+str	Cannot freeze layer "{}": it is the current layer.	도면층 "{}"을(를) 동결할 수 없습니다: 현재 도면층입니다.
+str	Invalid layer name "{}".	잘못된 도면층 이름 "{}".
+str	Current layer: "{}"	현재 도면층: "{}"
+str	Cannot set frozen layer "{}" current.	동결된 도면층 "{}"을(를) 현재로 설정할 수 없습니다.
+str	Cannot find layer "{}".	도면층 "{}"을(를) 찾을 수 없습니다.
+str	Invalid or already existing layer name "{}".	잘못되었거나 이미 있는 도면층 이름 "{}".
+str	Linetype "{}" is not loaded.	선종류 "{}"이(가) 로드되지 않았습니다.
+str	Select Script File	스크립트 파일 선택
+str	Script	스크립트
+str	Script "{}" stopped.	스크립트 "{}"이(가) 중지되었습니다.
+str	Running script "{}" (Esc stops it).	스크립트 "{}" 실행 중 (Esc로 중지).
+str	Cannot read "{}": {}	"{}"을(를) 읽을 수 없습니다: {}
+str	Script "{}" finished.	스크립트 "{}"이(가) 완료되었습니다.
+str	Enter name list of layer(s) to turn On	켤 도면층 이름 목록 입력
+str	Enter name list of layer(s) to turn Off	끌 도면층 이름 목록 입력
+str	Enter name list of layer(s) to freeze	동결할 도면층 이름 목록 입력
+str	Enter name list of layer(s) to thaw	동결 해제할 도면층 이름 목록 입력
+str	Enter name list of layer(s) to lock	잠글 도면층 이름 목록 입력
+str	Enter name list of layer(s) to unlock	잠금 해제할 도면층 이름 목록 입력
+str	Enter name list of layer(s) for the color	색상을 지정할 도면층 이름 목록 입력
+str	Enter name list of layer(s) for the linetype	선종류를 지정할 도면층 이름 목록 입력
+str	Enter name list of layer(s) for the lineweight	선가중치를 지정할 도면층 이름 목록 입력
+str	Enter name list of layer(s) for this plot preference	이 플롯 기본 설정을 지정할 도면층 이름 목록 입력
+str	Enter name for new layer (becomes the current layer)	새 도면층 이름 입력 (현재 도면층이 됨)
+str	Enter layer name to make current	현재로 설정할 도면층 이름 입력
+str	Enter name list for new layer(s)	새 도면층 이름 목록 입력
+str	Enter old layer name	이전 도면층 이름 입력
+str	Enter new layer name	새 도면층 이름 입력
+str	New color (index 1-255, name or R,G,B)	새 색상 (색인 1-255, 이름 또는 R,G,B)
+str	Enter a loaded linetype name	로드된 선종류 이름 입력
+str	Enter lineweight (0.0mm - 2.11mm)	선가중치 입력 (0.0mm - 2.11mm)
+str	Enter a plotting preference	플롯 기본 설정 입력
+str	Layer 0 cannot be renamed.	도면층 0의 이름은 바꿀 수 없습니다.
+str	Invalid lineweight.	잘못된 선가중치입니다.
+str	Off	끄기
+str	Frozen	동결됨
+str	Thawed	동결 해제됨
+str	Locked	잠김
+str	Unlocked	잠금 해제됨
+str	Enter script file name	스크립트 파일 이름 입력
+str	Enter delay time (in milliseconds)	지연 시간 입력 (밀리초)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	명령행에서 도면층 조작: 작성, 설정, 새로 만들기, 이름 바꾸기, 켜기, 끄기, 색상, 선종류, 동결, 잠금...
+str	Runs a script file (.scr) of commands	명령 스크립트 파일 (.scr) 실행
+str	Runs the script file whose name is typed	이름을 입력한 스크립트 파일 실행
+str	Pauses a script	스크립트 일시 중지
+str	Run\nScript	스크립트\n실행
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): 명령 스크립트 파일 (.scr) 실행
+str	Current ucs: origin {}, X axis at {}	현재 UCS: 원점 {}, X축 {}
+str	Current ucs: *WORLD*	현재 UCS: *표준*
+str	Specify origin of UCS	UCS의 원점 지정
+str	Specify point on X-axis or <accept>	X축 위의 점 지정 또는 <승인>
+str	No previous UCS.	이전 UCS가 없습니다.
+str	Select object to align UCS	UCS를 정렬할 객체 선택
+str	Specify rotation angle about Z axis	Z축을 중심으로 한 회전 각도 지정
+str	Specify new origin point	새 원점 지정
+str	The UCS cannot be aligned to this object.	UCS를 이 객체에 정렬할 수 없습니다.
+str	User coordinate system: origin, X axis, rotation, object, previous, world	사용자 좌표계: 원점, X축, 회전, 객체, 이전, 표준
+str	Coordinates	좌표
+str	UCS	UCS
+str	World	표준
+str	Object	객체
+str	UCS\nIcon	UCS\n아이콘
+str	UCS: new origin and X axis of the user coordinate system	UCS: 사용자 좌표계의 새 원점과 X축
+str	UCS World: back to the world coordinate system	UCS 표준: 표준 좌표계로 돌아가기
+str	UCS Z: turns the UCS about the Z axis	UCS Z: Z축을 중심으로 UCS 회전
+str	UCS Object: aligns the UCS to an object	UCS 객체: UCS를 객체에 정렬
+str	UCS Previous: the UCS before the last change	UCS 이전: 마지막 변경 전의 UCS
+str	UCSICON: shows or hides the UCS icon	UCSICON: UCS 아이콘 표시 또는 숨기기
+str	About Draftwork	Draftwork 정보
+str	Version {}	버전 {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	순수 Rust로 작성된 빠른 2D CAD로, AutoCAD의 명령과 작업 흐름을 갖추고 있습니다. 외부 도구나 Autodesk 코드 없이 DWG와 DXF를 기본적으로 열고 저장합니다.
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	라이선스: Apache 2.0 및 Commons Clause (무료 사용 가능, 판매 불가).
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD 및 DWG는 Autodesk, Inc.의 상표입니다. Draftwork는 Autodesk와 관련이 없습니다.
+str	Project page	프로젝트 페이지
+str	Releases	릴리스
+str	License	라이선스
+str	Third-party components	타사 구성 요소
+str	Check for updates	업데이트 확인
+str	Version, license and links of the program	프로그램의 버전, 라이선스 및 링크

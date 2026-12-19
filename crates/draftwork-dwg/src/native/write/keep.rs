@@ -3,12 +3,15 @@
 //! Writing back what was kept of the file the drawing comes from: objects copied bit by
 //! bit with their handles renumbered, extension dictionaries and extended data.
 
-use super::bitw::{BitW, r2007, r2010};
+use super::super::Ver;
+use super::super::bits::Bits;
+use super::super::preserve::proxy_class;
+use super::bitw::{BitW, r2004, r2007, r2010};
 use super::dxfin::{Dxf, Rec};
 use super::{Handles, enc, table_map};
 use draftwork_core::preserve::{Opaque, Preserved, TableKind};
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 /// What hangs from the objects being written, by their new handle.
@@ -90,6 +93,33 @@ fn owner_of(o: &Opaque) -> Option<u64> {
         return None;
     }
     o.handles.first().map(|h| h.1).filter(|h| *h != 0)
+}
+
+/// An AutoCAD 2000 entity made ready to be linked: its "no links" bit cleared and the
+/// links it had taken out of its handles; with the place where the new ones go.
+fn linked(o: &Opaque) -> Option<(Opaque, usize)> {
+    let mut r = Bits::new(&o.data, Ver::R2000);
+    if r.b().ok()? {
+        let n = r.rl().ok()? as usize;
+        r.pos += n * 8;
+    }
+    let mode = r.bb().ok()?;
+    let reactors = r.bl().ok()?.max(0) as usize;
+    let bit = r.pos;
+    let nolinks = r.b().ok()?;
+    // Owner, reactors and extension dictionary come first.
+    let at = usize::from(mode == 0) + reactors + 1;
+    let mut o = o.clone();
+    o.data[bit / 8] &= !(1 << (7 - bit % 8));
+    if !nolinks {
+        if o.handles.len() < at + 2 {
+            return None;
+        }
+        o.handles.drain(at..at + 2);
+    } else if o.handles.len() < at {
+        return None;
+    }
+    Some((o, at))
 }
 
 /// The objects to write back and their new handles.
@@ -217,12 +247,14 @@ impl<'a> Keep<'a> {
 
     /// Classes of the kept objects the drawing does not define yet.
     pub fn classes(&self, dxf: &mut Dxf) {
-        for c in self.p.classes.values() {
+        // The classes proxies stand for (AutoCAD 2000).
+        let proxied = |n: u16| self.kept.iter().filter(|h| proxy_class(&self.p.objects[*h].data, self.p.objects[*h].typ).is_some_and(|x| x.2 == u32::from(n))).count();
+        for (number, c) in &self.p.classes {
             if dxf.classes.iter().any(|r| r.s(1).eq_ignore_ascii_case(&c.dxf)) {
                 continue;
             }
             let of = |o: &Opaque| self.p.classes.get(&o.typ).is_some_and(|d| d.dxf == c.dxf);
-            let n = self.kept.iter().filter(|h| of(&self.p.objects[*h])).count() + self.p.read.values().filter(|o| of(o)).count();
+            let n = self.kept.iter().filter(|h| of(&self.p.objects[*h])).count() + self.p.read.values().filter(|o| of(o)).count() + proxied(*number);
             if n == 0 {
                 continue;
             }
@@ -268,20 +300,73 @@ impl<'a> Keep<'a> {
         out
     }
 
-    pub fn write(&self, classes: &HashMap<String, u16>, appids: &HashMap<String, u64>, objects: &mut BTreeMap<u64, Vec<u8>>) {
+    /// Writes the objects kept. `links`: previous and next entity of the entities of the
+    /// blocks, by new handle (AutoCAD 2000).
+    pub fn write(&self, classes: &HashMap<String, u16>, appids: &HashMap<String, u64>, links: &HashMap<u64, (u64, u64)>, objects: &mut BTreeMap<u64, Vec<u8>>) {
+        let chained = !r2004();
+        let top: HashSet<u64> = self.p.entities.values().flatten().filter_map(|h| self.map.get(h)).copied().collect();
+        // Entities owned by another one (the vertices of a mesh) are linked to each other.
+        let mut siblings: HashMap<u64, Vec<u64>> = HashMap::new();
+        for h in self.kept.iter().filter(|_| chained) {
+            let o = &self.p.objects[h];
+            if o.entity && o.typ != 6 && !top.contains(&self.map[h])
+                && let Some(owner) = owner_of(o)
+            {
+                siblings.entry(owner).or_default().push(self.map[h]);
+            }
+        }
         for h in &self.kept {
             let o = &self.p.objects[h];
             let Some(typ) = self.typ(o, classes) else { continue };
             let new = self.map[h];
             let eed = self.eed_of(&o.eed, appids);
+            let renumbered;
+            let o = match (chained, proxy_class(&o.data, o.typ)) {
+                (true, Some((from, to, id))) => {
+                    // The number of the class it stands for, in the file written.
+                    let Some(n) = self.p.classes.get(&(id as u16)).and_then(|c| classes.get(&c.dxf.to_uppercase())) else { continue };
+                    let mut d = BitW::new();
+                    let part = |d: &mut BitW, a: usize, b: usize| (a..b).for_each(|i| d.b(o.data[i / 8] >> (7 - i % 8) & 1 == 1));
+                    part(&mut d, 0, from);
+                    d.bl(i32::from(*n));
+                    part(&mut d, to, o.bits);
+                    let mut copy = o.clone();
+                    (copy.bits, copy.data) = (d.pos, d.buf);
+                    renumbered = copy;
+                    &renumbered
+                }
+                _ => o,
+            };
+            if chained && o.entity {
+                let (prev, next) = if top.contains(&new) {
+                    links.get(&new).copied().unwrap_or((0, 0))
+                } else {
+                    let list = owner_of(o).and_then(|w| siblings.get(&w)).map(Vec::as_slice).unwrap_or_default();
+                    match list.iter().position(|x| *x == new) {
+                        Some(i) => (if i > 0 { list[i - 1] } else { 0 }, list.get(i + 1).copied().unwrap_or(0)),
+                        None => (0, 0),
+                    }
+                };
+                let Some((o, at)) = linked(o) else { continue };
+                objects.insert(new, self.encode_with(&o, *h, typ, new, &eed, Some((at, prev, next))));
+                continue;
+            }
             objects.insert(new, self.encode(o, *h, typ, new, &eed));
         }
     }
 
     /// A copy of an entity of the file that nothing touched, if everything it names is
     /// written too. `r` is what would be written otherwise.
-    pub fn copy(&self, r: &Rec, old: u64, classes: &HashMap<String, u16>, appids: &HashMap<String, u64>) -> Option<Vec<u8>> {
-        let o = self.p.read.get(&old)?;
+    /// `links`: previous and next entity by new handle (AutoCAD 2000).
+    pub fn copy(&self, r: &Rec, old: u64, classes: &HashMap<String, u16>, appids: &HashMap<String, u64>, links: &HashMap<u64, (u64, u64)>) -> Option<Vec<u8>> {
+        let read = self.p.read.get(&old)?;
+        // AutoCAD 2000: linked again to the entities around it as they are written now.
+        let (linked_copy, at) = if r2004() { (None, None) } else { linked(read).map(|(o, at)| (Some(o), Some(at)))? };
+        let o = linked_copy.as_ref().unwrap_or(read);
+        let links = at.map(|at| {
+            let (prev, next) = links.get(&r.handle()).copied().unwrap_or((0, 0));
+            (at, prev, next)
+        });
         let class = self.p.classes.get(&o.typ).map(|c| c.dxf.as_str()).unwrap_or_default();
         // It is still the object it was read as.
         let same = match (r.kind.as_str(), o.typ) {
@@ -312,9 +397,9 @@ impl<'a> Keep<'a> {
             [10, 20, 30].into_iter().for_each(|c| d.bd(r.f(c, 0.0)));
             part(&mut d, b, o.bits);
             (moved.bits, moved.data) = (d.pos, d.buf);
-            return Some(self.encode(&moved, old, typ, r.handle(), &eed));
+            return Some(self.encode_with(&moved, old, typ, r.handle(), &eed, links));
         }
-        Some(self.encode(o, old, typ, r.handle(), &eed))
+        Some(self.encode_with(o, old, typ, r.handle(), &eed, links))
     }
 
     fn typ(&self, o: &Opaque, classes: &HashMap<String, u16>) -> Option<u16> {
@@ -325,6 +410,12 @@ impl<'a> Keep<'a> {
     }
 
     fn encode(&self, o: &Opaque, source: u64, typ: u16, handle: u64, eed: &[(u64, Vec<u8>)]) -> Vec<u8> {
+        self.encode_with(o, source, typ, handle, eed, None)
+    }
+
+    /// `links`: where the previous and next entity go among the handles, and their new
+    /// handles.
+    fn encode_with(&self, o: &Opaque, source: u64, typ: u16, handle: u64, eed: &[(u64, Vec<u8>)], links: Option<(usize, u64, u64)>) -> Vec<u8> {
         let mut d = BitW::new();
         d.ot(typ);
         let size_pos = d.pos;
@@ -342,15 +433,25 @@ impl<'a> Keep<'a> {
         body.buf = o.data.clone();
         body.pos = o.bits;
         d.append(&body);
+        let mut list: Vec<(u8, u64)> = o
+            .handles
+            .iter()
+            .map(|(code, old)| {
+                // Relative references have no kind of their own.
+                let code = match *code {
+                    c if c <= 5 => c,
+                    _ if self.p.objects.get(old).and_then(owner_of) == Some(source) => if o.typ == 42 { 2 } else { 3 },
+                    _ => 4,
+                };
+                (code, if *old == 0 { 0 } else { self.map.get(old).copied().unwrap_or(0) })
+            })
+            .collect();
+        if let Some((at, prev, next)) = links {
+            list.splice(at..at, [(4, prev), (4, next)]);
+        }
         let mut h = BitW::new();
-        for (code, old) in &o.handles {
-            // Relative references have no kind of their own.
-            let code = match *code {
-                c if c <= 5 => c,
-                _ if self.p.objects.get(old).and_then(owner_of) == Some(source) => if o.typ == 42 { 2 } else { 3 },
-                _ => 4,
-            };
-            h.h(code, if *old == 0 { 0 } else { self.map.get(old).copied().unwrap_or(0) });
+        for (code, v) in list {
+            h.h(code, v);
         }
         enc::finish_raw(d, &h, size_pos)
     }

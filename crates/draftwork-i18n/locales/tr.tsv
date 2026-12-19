@@ -1,0 +1,1588 @@
+# Turkish translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	{} nesne kilitli bir katman üzerinde.
+str	Command:	Komut:
+str	Command: {}	Komut: {}
+str	Undo: {}	Geri al: {}
+str	Nothing to undo.	Geri alınacak bir şey yok.
+str	Redo: {}	Yinele: {}
+str	Nothing to redo.	Yinelenecek bir şey yok.
+str	Unknown command "{}". Press F1 for help.	Bilinmeyen komut "{}". Yardım için F1 tuşuna basın.
+str	No objects found.	Nesne bulunamadı.
+str	*Cancel*	*İptal*
+str	Invalid point.	Geçersiz nokta.
+str	Invalid point or option.	Geçersiz nokta veya seçenek.
+str	Requires a numeric value or a point.	Sayısal bir değer veya nokta gerekli.
+str	Requires a valid angle.	Geçerli bir açı gerekli.
+str	{} found	{} bulundu
+str	1 found	1 bulundu
+str	Invalid option. Specify objects or ALL.	Geçersiz seçenek. Nesneleri veya ALL belirtin.
+str	Select an object.	Bir nesne seçin.
+str	Invalid option.	Geçersiz seçenek.
+str	Creates straight line segments	Düz çizgi parçaları oluşturur
+str	Creates a 2D polyline	2B çoklu çizgi oluşturur
+str	Creates a circle	Daire oluşturur
+str	Creates an arc	Yay oluşturur
+str	Creates a rectangular polyline	Dikdörtgen çoklu çizgi oluşturur
+str	Creates a regular polygon	Düzgün çokgen oluşturur
+str	Creates an ellipse	Elips oluşturur
+str	Creates point objects	Nokta nesneleri oluşturur
+str	Creates single-line text	Tek satırlı metin oluşturur
+str	Creates multiline text	Çok satırlı metin oluşturur
+str	Creates an infinite construction line	Sonsuz yapı çizgisi oluşturur
+str	Creates a ray	Işın oluşturur
+str	Horizontal or vertical linear dimension	Yatay veya dikey doğrusal ölçü
+str	Aligned dimension	Hizalı ölçü
+str	Radius dimension of an arc or circle	Yay veya dairenin yarıçap ölçüsü
+str	Diameter dimension of an arc or circle	Yay veya dairenin çap ölçüsü
+str	Angular dimension	Açısal ölçü
+str	Continued dimension from the previous one	Öncekinden devam eden ölçü
+str	Baseline dimensions	Taban çizgisi ölçüleri
+str	Dimension style manager	Ölçü stili yöneticisi
+str	Erases objects	Nesneleri siler
+str	Moves objects	Nesneleri taşır
+str	Copies objects	Nesneleri kopyalar
+str	Rotates objects around a base point	Nesneleri bir taban noktası etrafında döndürür
+str	Scales objects	Nesneleri ölçekler
+str	Creates a mirrored copy	Aynalanmış bir kopya oluşturur
+str	Creates parallel lines and concentric circles	Paralel çizgiler ve eş merkezli daireler oluşturur
+str	Trims objects at the edges of other objects	Nesneleri diğer nesnelerin kenarlarında budar
+str	Extends objects to the edges of other objects	Nesneleri diğer nesnelerin kenarlarına kadar uzatır
+str	Rounds the corner between two lines	İki çizgi arasındaki köşeyi yuvarlar
+str	Breaks a compound object into its parts	Bileşik bir nesneyi parçalarına ayırır
+str	Bevels the corner between two lines	İki çizgi arasındaki köşeye pah kırar
+str	Breaks an object between two points	Bir nesneyi iki nokta arasında koparır
+str	Breaks an object at a point	Bir nesneyi bir noktada koparır
+str	Rectangular array of objects	Nesnelerin dikdörtgen dizisi
+str	Polar array of objects	Nesnelerin kutupsal dizisi
+str	Stretches the objects crossed by a crossing window	Kesişen pencere ile kesilen nesneleri uzatır
+str	Copies properties from one object to others	Bir nesnenin özelliklerini diğerlerine kopyalar
+str	Hatches closed boundaries	Kapalı sınırları tarar
+str	Rectangle from the center point	Merkez noktasından dikdörtgen
+str	Turns off the layer of the selected object	Seçili nesnenin katmanını kapatır
+str	Freezes the layer of the selected object	Seçili nesnenin katmanını dondurur
+str	Locks the layer of the selected object	Seçili nesnenin katmanını kilitler
+str	Unlocks the layer of the selected object	Seçili nesnenin katmanının kilidini açar
+str	Makes the layer of the selected object current	Seçili nesnenin katmanını geçerli yapar
+str	Turns on all layers	Tüm katmanları açar
+str	Thaws all layers	Tüm katmanları çözer
+str	Zooms the view in or out	Görünümü yakınlaştırır veya uzaklaştırır
+str	Measures distance and angle between two points	İki nokta arasındaki mesafeyi ve açıyı ölçer
+str	Displays the coordinates of a point	Bir noktanın koordinatlarını gösterir
+str	Lists object properties	Nesne özelliklerini listeler
+str	Global linetype scale factor	Genel çizgi tipi ölçek faktörü
+str	Regenerates the drawing	Çizimi yeniden oluşturur
+str	Layer properties manager	Katman özellikleri yöneticisi
+str	Properties palette	Özellikler paleti
+str	Options and interface settings	Seçenekler ve arayüz ayarları
+str	Object snap settings	Nesne yakalama ayarları
+str	New drawing	Yeni çizim
+str	Opens a drawing	Bir çizim açar
+str	Saves the drawing	Çizimi kaydeder
+str	Saves the drawing under a new name	Çizimi yeni bir adla kaydeder
+str	Closes the drawing	Çizimi kapatır
+str	Creates a block definition from objects	Nesnelerden blok tanımı oluşturur
+str	Inserts a block (dialog with previews)	Blok ekler (önizlemeli iletişim kutusu)
+str	Inserts a block from the command line	Komut satırından blok ekler
+str	Writes objects or a block to a DXF file	Nesneleri veya bir bloğu DXF dosyasına yazar
+str	Removes unused blocks and layers	Kullanılmayan blokları ve katmanları kaldırır
+str	Joins contiguous lines, arcs and polylines	Bitişik çizgileri, yayları ve çoklu çizgileri birleştirir
+str	Changes the length of lines and arcs	Çizgilerin ve yayların uzunluğunu değiştirir
+str	Aligns objects to destination points	Nesneleri hedef noktalara hizalar
+str	Array of objects along a path	Nesnelerin bir yol boyunca dizisi
+str	Copies the selection to the clipboard (Ctrl+C)	Seçimi panoya kopyalar (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	Seçimi panoya keser (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	Panodan yapıştırır (Ctrl+V)
+str	Plots the drawing to PDF	Çizimi PDF olarak çizdirir
+str	Exits the application	Uygulamadan çıkar
+str	Specify next point	Sonraki noktayı belirtin
+str	Specify first point	İlk noktayı belirtin
+str	All segments have already been undone.	Tüm parçalar zaten geri alındı.
+str	Specify endpoint of arc	Yayın bitiş noktasını belirtin
+str	Specify start point	Başlangıç noktasını belirtin
+str	Current line width is {}	Geçerli çizgi genişliği {}
+str	Specify width	Genişliği belirtin
+str	Specify center point for circle	Dairenin merkez noktasını belirtin
+str	Specify radius of circle	Dairenin yarıçapını belirtin
+str	Specify first point on circle	Daire üzerindeki ilk noktayı belirtin
+str	Specify first end point of circle's diameter	Daire çapının ilk uç noktasını belirtin
+str	Specify diameter of circle	Dairenin çapını belirtin
+str	Value must be positive and nonzero.	Değer pozitif ve sıfırdan farklı olmalıdır.
+str	Specify second end point of circle's diameter	Daire çapının ikinci uç noktasını belirtin
+str	Specify second point on circle	Daire üzerindeki ikinci noktayı belirtin
+str	Specify third point on circle	Daire üzerindeki üçüncü noktayı belirtin
+str	The points are collinear: cannot create the circle.	Noktalar doğrusal: daire oluşturulamıyor.
+str	Specify start point of arc	Yayın başlangıç noktasını belirtin
+str	Specify second point of arc	Yayın ikinci noktasını belirtin
+str	Specify center point of arc	Yayın merkez noktasını belirtin
+str	The points are collinear: cannot create the arc.	Noktalar doğrusal: yay oluşturulamıyor.
+str	Specify point	Nokta belirtin
+str	Specify center point	Merkez noktasını belirtin
+str	Specify first corner point	İlk köşe noktasını belirtin
+str	Specify other corner point	Diğer köşe noktasını belirtin
+str	Specify length for rectangles	Dikdörtgenlerin uzunluğunu belirtin
+str	Specify width for rectangles	Dikdörtgenlerin genişliğini belirtin
+str	Enter number of sides	Kenar sayısını girin
+str	Requires an integer between 3 and 1024.	3 ile 1024 arasında bir tam sayı gerekli.
+str	Specify center of polygon	Çokgenin merkezini belirtin
+str	Enter an option	Bir seçenek girin
+str	Specify axis endpoint of ellipse	Elipsin eksen uç noktasını belirtin
+str	Specify center of ellipse	Elipsin merkezini belirtin
+str	Specify endpoint of axis	Eksenin uç noktasını belirtin
+str	Specify other endpoint of axis	Eksenin diğer uç noktasını belirtin
+str	Specify distance to other axis	Diğer eksene olan mesafeyi belirtin
+str	Current point modes: PDMODE={} PDSIZE={}	Geçerli nokta modları: PDMODE={} PDSIZE={}
+str	Specify a point	Bir nokta belirtin
+str	Current text style: "{}"  Text height: {}	Geçerli metin stili: "{}"  Metin yüksekliği: {}
+str	Specify start point of text	Metnin başlangıç noktasını belirtin
+str	Specify height	Yüksekliği belirtin
+str	Specify rotation angle of text	Metnin döndürme açısını belirtin
+str	Enter text	Metin girin
+str	Text height: {}	Metin yüksekliği: {}
+str	Specify first corner	İlk köşeyi belirtin
+str	Specify opposite corner	Karşı köşeyi belirtin
+str	Enter text (\P for a new line)	Metin girin (yeni satır için \P)
+str	Specify through point	Geçiş noktasını belirtin
+str	Select objects	Nesneleri seçin
+str	No objects selected.	Hiçbir nesne seçilmedi.
+str	Specify base point	Taban noktasını belirtin
+str	Displacement	Yer değiştirme
+str	use first point as displacement	ilk noktayı yer değiştirme olarak kullan
+str	Exit	Çıkış
+str	Specify second point	İkinci noktayı belirtin
+str	Specify displacement	Yer değiştirmeyi belirtin
+str	Specify rotation angle	Döndürme açısını belirtin
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	UCS'deki geçerli pozitif açı: ANGDIR=saat yönünün tersi ANGBASE=0
+str	Rotating a copy of the selected objects.	Seçili nesnelerin bir kopyası döndürülüyor.
+str	Rotating the selected objects.	Seçili nesneler döndürülüyor.
+str	Specify scale factor	Ölçek faktörünü belirtin
+str	Specify first point of mirror line	Ayna çizgisinin ilk noktasını belirtin
+str	Specify second point of mirror line	Ayna çizgisinin ikinci noktasını belirtin
+str	Erase source objects?	Kaynak nesneler silinsin mi?
+str	1 {} object cannot be exploded.	1 {} nesnesi patlatılamıyor.
+str	{} objects exploded.	{} nesne patlatıldı.
+str	object does not exist	nesne mevcut değil
+str	Cannot trim a {} object.	{} nesnesi budanamıyor.
+str	The closed boundary must be intersected in at least two points.	Kapalı sınır en az iki noktada kesişmelidir.
+str	No boundary found in the extension direction.	Uzatma yönünde sınır bulunamadı.
+str	Extending arc segments is not supported yet.	Yay parçalarının uzatılması henüz desteklenmiyor.
+str	Cannot extend a {} object.	{} nesnesi uzatılamıyor.
+str	Cannot break a {} object.	{} nesnesi koparılamıyor.
+str	A closed object cannot be broken at a single point.	Kapalı bir nesne tek bir noktada koparılamaz.
+str	The lines are parallel.	Çizgiler paralel.
+str	Select the line away from the intersection.	Çizgiyi kesişim noktasından uzakta seçin.
+str	Chamfer distance too large.	Pah mesafesi çok büyük.
+str	Select object to offset	Ötelenecek nesneyi seçin
+str	Specify point on side to offset	Öteleme yapılacak taraftaki noktayı belirtin
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	Geçerli ayarlar: Kaynağı sil=Hayır  Katman=Kaynak  OFFSETGAPTYPE=0
+str	Through	Geçiş
+str	Specify a numeric distance.	Sayısal bir mesafe belirtin.
+str	Cannot offset this object.	Bu nesne ötelenemiyor.
+str	Cannot offset with this distance.	Bu mesafeyle ötelenemiyor.
+str	Select object to extend	Uzatılacak nesneyi seçin
+str	Select object to trim	Budanacak nesneyi seçin
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	Geçerli ayarlar: İzdüşüm=UCS, Kenar=Yok, Mod=Hızlı
+str	Specify next fence point	Sonraki çit noktasını belirtin
+str	{} objects extended.	{} nesne uzatıldı.
+str	{} objects trimmed.	{} nesne budandı.
+str	The object is on a locked layer.	Nesne kilitli bir katman üzerinde.
+str	No boundary in the extension direction.	Uzatma yönünde sınır yok.
+str	Cannot trim the object.	Nesne budanamıyor.
+str	Specify first fence point	İlk çit noktasını belirtin
+str	To undo, use U after the command.	Geri almak için komuttan sonra U kullanın.
+str	Cannot fillet collinear lines.	Doğrusal çizgiler yuvarlatılamaz.
+str	Radius too large.	Yarıçap çok büyük.
+str	Select first object (radius = {})	İlk nesneyi seçin (yarıçap = {})
+str	Current settings: Mode = TRIM, Radius = {}	Geçerli ayarlar: Mod = BUDA, Yarıçap = {}
+str	Value must be positive.	Değer pozitif olmalıdır.
+str	{} lines filleted.	{} çizgi yuvarlatıldı.
+str	The selected object is not a polyline.	Seçili nesne bir çoklu çizgi değil.
+str	Select 2D polyline	2B çoklu çizgi seçin
+str	Specify fillet radius	Yuvarlatma yarıçapını belirtin
+str	FILLET supports lines and polylines.	FILLET çizgileri ve çoklu çizgileri destekler.
+str	Select second object	İkinci nesneyi seçin
+str	Select two adjacent straight segments of the polyline.	Çoklu çizginin bitişik iki düz parçasını seçin.
+str	Select two different objects.	İki farklı nesne seçin.
+str	FILLET currently supports lines only.	FILLET şu anda yalnızca çizgileri destekler.
+str	Pick internal point (pattern {}, scale {}, angle {}°)	İç nokta seçin (desen {}, ölçek {}, açı {}°)
+str	Select closed boundaries	Kapalı sınırları seçin
+str	No valid closed boundary.	Geçerli kapalı sınır yok.
+str	Selecting everything... Analyzing the boundary.	Her şey seçiliyor... Sınır analiz ediliyor.
+str	Boundary found ({} islands).	Sınır bulundu ({} ada).
+str	Pattern name ({})	Desen adı ({})
+str	Pattern scale	Desen ölçeği
+str	Pattern angle	Desen açısı
+str	Unknown pattern "{}".	Bilinmeyen desen "{}".
+str	Select first line (dist1 = {}, dist2 = {})	İlk çizgiyi seçin (mes1 = {}, mes2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(BUDA modu) Geçerli pah Mes1 = {}, Mes2 = {}
+str	{} lines chamfered.	{} çizgiye pah kırıldı.
+str	Specify first chamfer distance	İlk pah mesafesini belirtin
+str	Specify second chamfer distance	İkinci pah mesafesini belirtin
+str	CHAMFER supports lines and polylines.	CHAMFER çizgileri ve çoklu çizgileri destekler.
+str	Select second line	İkinci çizgiyi seçin
+str	Select two different lines.	İki farklı çizgi seçin.
+str	CHAMFER currently supports lines only.	CHAMFER şu anda yalnızca çizgileri destekler.
+str	Select object	Nesne seçin
+str	Specify break point	Kopma noktasını belirtin
+str	Specify second break point	İkinci kopma noktasını belirtin
+str	Specify first break point	İlk kopma noktasını belirtin
+str	Specify center point of array	Dizinin merkez noktasını belirtin
+str	Enter the number of rows	Satır sayısını girin
+str	{} copies created.	{} kopya oluşturuldu.
+str	Enter number of items	Öğe sayısını girin
+str	Enter the number of columns	Sütun sayısını girin
+str	Specify the distance between rows	Satırlar arasındaki mesafeyi belirtin
+str	Specify the distance between columns	Sütunlar arasındaki mesafeyi belirtin
+str	Select source object	Kaynak nesneyi seçin
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	Geçerli etkin ayarlar: Renk Katman Çizgi tipi Çizgi ölçeği Çizgi kalınlığı
+str	Select destination object(s)	Hedef nesne(ler)i seçin
+str	Select objects to stretch by crossing-window or crossing-polygon...	Uzatılacak nesneleri kesişen pencere veya kesişen çokgen ile seçin...
+str	STRETCH requires a crossing window selection (right to left).	STRETCH kesişen pencere seçimi gerektirir (sağdan sola).
+str	All layers have been turned on.	Tüm katmanlar açıldı.
+str	All layers have been thawed.	Tüm katmanlar çözüldü.
+str	Select an object on the layer	Katman üzerindeki bir nesneyi seçin
+str	The current layer cannot be turned off.	Geçerli katman kapatılamaz.
+str	Layer "{}" has been turned off.	"{}" katmanı kapatıldı.
+str	The current layer cannot be frozen.	Geçerli katman dondurulamaz.
+str	Layer "{}" has been frozen.	"{}" katmanı donduruldu.
+str	Layer "{}" has been locked.	"{}" katmanı kilitlendi.
+str	Layer "{}" has been unlocked.	"{}" katmanının kilidi açıldı.
+str	{} is now the current layer.	{} artık geçerli katman.
+str	{} objects joined into 1.	{} nesne 1 nesnede birleştirildi.
+str	Cannot join: the objects must touch at their ends.	Birleştirilemiyor: nesneler uçlarından birbirine değmelidir.
+str	Select objects to join	Birleştirilecek nesneleri seçin
+str	Select an object to change near its end	Ucuna yakın değiştirilecek bir nesne seçin
+str	Enter delta length	Uzunluk farkını girin
+str	Enter percentage length	Uzunluk yüzdesini girin
+str	Specify total length	Toplam uzunluğu belirtin
+str	Cannot lengthen the object (lines and arcs).	Nesnenin uzunluğu değiştirilemiyor (çizgiler ve yaylar).
+str	Specify first source point	İlk kaynak noktasını belirtin
+str	Specify first destination point	İlk hedef noktasını belirtin
+str	Specify second source point	İkinci kaynak noktasını belirtin
+str	Specify second destination point	İkinci hedef noktasını belirtin
+str	continue	devam
+str	Scale objects based on alignment points?	Nesneler hizalama noktalarına göre ölçeklensin mi?
+str	Select path curve	Yol eğrisini seçin
+str	Specify base point of objects	Nesnelerin taban noktasını belirtin
+str	Enter number of items along the path	Yol boyunca öğe sayısını girin
+str	Dimension text = {}	Ölçü metni = {}
+str	Angle = {}	Açı = {}
+str	Specify dimension line location	Ölçü çizgisinin konumunu belirtin
+str	select object	nesne seçin
+str	Specify first extension line origin	İlk uzatma çizgisinin başlangıcını belirtin
+str	Select object to dimension	Ölçülendirilecek nesneyi seçin
+str	Select a line, an arc or a circle.	Bir çizgi, yay veya daire seçin.
+str	Specify second extension line origin	İkinci uzatma çizgisinin başlangıcını belirtin
+str	Select an arc or a circle	Bir yay veya daire seçin
+str	The selected object is not an arc or a circle.	Seçili nesne bir yay veya daire değil.
+str	Select arc or first line	Yay veya ilk çizgiyi seçin
+str	Specify dimension arc line location	Ölçü yayı çizgisinin konumunu belirtin
+str	Select a line or an arc.	Bir çizgi veya yay seçin.
+str	Done	Tamam
+str	Select base linear dimension	Taban doğrusal ölçüyü seçin
+str	Select a linear or aligned dimension.	Doğrusal veya hizalı bir ölçü seçin.
+str	Specify offset distance	Öteleme mesafesini belirtin
+str	Specify corner of window, enter a scale factor (nX)	Pencere köşesini belirtin, ölçek faktörü girin (nX)
+str	real time	gerçek zamanlı
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	Mesafe = {},  XY düzlemindeki açı = {},  XY düzleminden açı = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  Katman: "{}"  Renk: {}  Çizgi tipi: {}
+str	  from point {}  to point {}	  başlangıç noktası {}  bitiş noktası {}
+str	  Length = {},  Angle = {}	  Uzunluk = {},  Açı = {}
+str	  center {}  radius {}	  merkez {}  yarıçap {}
+str	  circumference {}  area {}	  çevre {}  alan {}
+str	  start angle {}  end angle {}	  başlangıç açısı {}  bitiş açısı {}
+str	  {} vertices, {}	  {} köşe, {}
+str	closed	kapalı
+str	open	açık
+str	  length {}	  uzunluk {}
+str	  at point {}	  noktada {}
+str	  text "{}"  height {}  point {}	  metin "{}"  yükseklik {}  nokta {}
+str	  text "{}"  height {}	  metin "{}"  yükseklik {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  blok "{}"  nokta {}  ölçek {}/{}  döndürme {}
+str	  extents {} - {}	  sınırlar {} - {}
+str	Enter new linetype scale factor	Yeni çizgi tipi ölçek faktörünü girin
+str	Regenerating model.	Model yeniden oluşturuluyor.
+str	Specify plot area	Çizim alanını belirtin
+str	Extents	Sınırlar
+str	Enter block name	Blok adını girin
+str	Invalid block name.	Geçersiz blok adı.
+str	Block "{}" already exists and will be redefined.	"{}" bloğu zaten var ve yeniden tanımlanacak.
+str	Specify insertion base point	Ekleme taban noktasını belirtin
+str	No objects selected: block not created.	Hiçbir nesne seçilmedi: blok oluşturulmadı.
+str	Block "{}" created with {} objects.	"{}" bloğu {} nesneyle oluşturuldu.
+str	Specify insertion point	Ekleme noktasını belirtin
+str	Block "{}" not found.	"{}" bloğu bulunamadı.
+str	Specify rotation angle (degrees)	Döndürme açısını belirtin (derece)
+str	Select objects to write to file	Dosyaya yazılacak nesneleri seçin
+str	Purged {} unused blocks and {} layers.	Kullanılmayan {} blok ve {} katman temizlendi.
+str	{} objects cut to the clipboard.	{} nesne panoya kesildi.
+str	{} objects copied to the clipboard.	{} nesne panoya kopyalandı.
+str	The clipboard is empty.	Pano boş.
+str	{} objects pasted.	{} nesne yapıştırıldı.
+str	The drawing is empty.	Çizim boş.
+str	No closed boundary found around the point.	Noktanın çevresinde kapalı sınır bulunamadı.
+str	Closed boundary not found.	Kapalı sınır bulunamadı.
+str	Boundary not closed: check that the lines touch.	Sınır kapalı değil: çizgilerin birbirine değdiğini kontrol edin.
+str	ByLayer	ByLayer
+str	ByBlock	ByBlock
+str	Red	Kırmızı
+str	Yellow	Sarı
+str	Green	Yeşil
+str	Cyan	Camgöbeği
+str	Blue	Mavi
+str	White	Beyaz
+str	Color {}	Renk {}
+str	Default	Varsayılan
+str	Closed filled	Kapalı dolu
+str	Open arrow	Açık ok
+str	Oblique (architectural)	Eğik (mimari)
+str	Dot	Nokta
+str	Drawing1.dxf	Drawing1.dxf
+str	Cannot delete layer 0 or the current layer	Katman 0 veya geçerli katman silinemez
+str	Layer "{}" contains objects	"{}" katmanı nesne içeriyor
+str	Endpoint	Uç nokta
+str	Midpoint	Orta nokta
+str	Center	Merkez
+str	Node	Düğüm
+str	Quadrant	Çeyrek
+str	Intersection	Kesişim
+str	Insertion	Ekleme
+str	Perpendicular	Dik
+str	Tangent	Teğet
+str	Nearest	En yakın
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {}: {} nesne, {} blok, {} katman
+str	, {} objects in paper space	, kağıt alanında {} nesne
+str	. Not supported: {}	. Desteklenmeyen: {}
+str	Home	Giriş
+str	Insert	Ekle
+str	Annotate	Açıklama
+str	View	Görünüm
+str	Manage	Yönet
+str	Application menu	Uygulama menüsü
+str	New	Yeni
+str	Open...	Aç...
+str	Save	Kaydet
+str	Save As...	Farklı Kaydet...
+str	Plot...	Çizdir...
+str	Options...	Seçenekler...
+str	Shortcuts and aliases...	Kısayollar ve takma adlar...
+str	Command list	Komut listesi
+str	Exit Draftwork	Draftwork'ten çık
+str	New (Ctrl+N)	Yeni (Ctrl+N)
+str	Open (Ctrl+O)	Aç (Ctrl+O)
+str	Save (Ctrl+S)	Kaydet (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	Farklı Kaydet (Ctrl+Shift+S)
+str	Undo (Ctrl+Z)	Geri al (Ctrl+Z)
+str	Redo (Ctrl+Y)	Yinele (Ctrl+Y)
+str	Options (OP)	Seçenekler (OP)
+str	Collapse/expand the ribbon	Şeridi daralt/genişlet
+str	Close	Kapat
+str	Restore Down	Önceki boyuta getir
+str	Maximize	Ekranı kapla
+str	Minimize	Simge durumuna küçült
+str	Center, Radius	Merkez, Yarıçap
+str	Center, Diameter	Merkez, Çap
+str	2-Point	2 Nokta
+str	3-Point	3 Nokta
+str	Center, Start, End	Merkez, Başlangıç, Bitiş
+str	Start, Center, End	Başlangıç, Merkez, Bitiş
+str	Rectangle (two corners)	Dikdörtgen (iki köşe)
+str	Rectangle from center	Merkezden dikdörtgen
+str	Rectangle with dimensions	Ölçülü dikdörtgen
+str	Polygon	Çokgen
+str	Axis, End	Eksen, Uç
+str	Trim	Buda
+str	Extend	Uzat
+str	Fillet	Yuvarla
+str	Chamfer	Pah
+str	Rectangular Array	Dikdörtgen Dizi
+str	Polar Array	Kutupsal Dizi
+str	Path Array	Yol Dizisi
+str	Break	Kopar
+str	Break at Point	Noktada Kopar
+str	Multiline Text	Çok satırlı metin
+str	Single Line Text	Tek satırlı metin
+str	Linear	Doğrusal
+str	Aligned	Hizalı
+str	Angular	Açısal
+str	Radius	Yarıçap
+str	Diameter	Çap
+str	Continue	Devam
+str	Baseline	Taban çizgisi
+str	Draw	Çizim
+str	Line	Çizgi
+str	LINE (L): creates line segments	LINE (L): çizgi parçaları oluşturur
+str	Polyline	Çoklu çizgi
+str	PLINE (PL): creates a polyline	PLINE (PL): çoklu çizgi oluşturur
+str	Circle	Daire
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	Yay
+str	ARC (A)	ARC (A)
+str	Rectangle	Dikdörtgen
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	Elips
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	Tarama
+str	HATCH (H): select closed boundaries	HATCH (H): kapalı sınırları seçin
+str	Point	Nokta
+str	POINT (PO): multiple points	POINT (PO): birden çok nokta
+str	Xline	Yapı çizgisi
+str	XLINE (XL): construction line	XLINE (XL): yapı çizgisi
+str	Ray	Işın
+str	RAY: semi-infinite line	RAY: yarı sonsuz çizgi
+str	Modify	Değiştir
+str	Move	Taşı
+str	MOVE (M)	MOVE (M)
+str	Copy	Kopyala
+str	COPY (CO)	COPY (CO)
+str	Stretch	Uzat (esnet)
+str	STRETCH (S): select with a window from right to left	STRETCH (S): sağdan sola bir pencere ile seçin
+str	Rotate	Döndür
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	Ayna
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	Ölçekle
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	Dizi
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	Sil
+str	ERASE (E / Del)	ERASE (E / Del)
+str	Explode	Patlat
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	Özellik eşle
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	Birleştir
+str	JOIN (J): joins contiguous objects	JOIN (J): bitişik nesneleri birleştirir
+str	Lengthen	Uzunluk değiştir
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	Hizala
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	Açıklama
+str	Text	Metin
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	Ölçü
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) ve diğer ölçüler
+str	Layer\nProperties	Katman\nözellikleri
+str	LAYER (LA): layer properties manager	LAYER (LA): katman özellikleri yöneticisi
+str	Turn off the object's layer (LAYOFF)	Nesnenin katmanını kapat (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	Nesnenin katmanını dondur (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	Nesnenin katmanını kilitle (LAYLCK)
+str	Unlock the object's layer (LAYULK)	Nesnenin katmanının kilidini aç (LAYULK)
+str	Make the object's layer current (LAYMCUR)	Nesnenin katmanını geçerli yap (LAYMCUR)
+str	Turn all layers on (LAYON)	Tüm katmanları aç (LAYON)
+str	Thaw all layers (LAYTHW)	Tüm katmanları çöz (LAYTHW)
+str	Properties	Özellikler
+str	Utilities	Yardımcı programlar
+str	Distance	Mesafe
+str	DIST (DI): measures distance	DIST (DI): mesafeyi ölçer
+str	ID Point	Nokta kimliği
+str	ID: coordinates of a point	ID: bir noktanın koordinatları
+str	List	Liste
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	Çok satırlı\nmetin
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	Tek\nsatır
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	Ölçüler
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	Ölçü stilleri
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	Geçerli stil:
+str	Navigate	Gezinme
+str	ZOOM Extents (double-click the wheel)	ZOOM Sınırlar (tekerleğe çift tıklayın)
+str	Window	Pencere
+str	ZOOM Window	ZOOM Pencere
+str	Previous	Önceki
+str	ZOOM Previous	ZOOM Önceki
+str	Interface	Arayüz
+str	Properties (Ctrl+1)	Özellikler (Ctrl+1)
+str	Command line (Ctrl+9)	Komut satırı (Ctrl+9)
+str	Status bar	Durum çubuğu
+str	UCS icon	UCS simgesi
+str	Lineweights	Çizgi kalınlıkları
+str	Grid (F7)	Izgara (F7)
+str	Clean\nScreen	Temiz\nekran
+str	Clean screen (Ctrl+0)	Temiz ekran (Ctrl+0)
+str	Theme	Tema
+str	Dark	Koyu
+str	Light	Açık
+str	Customization	Özelleştirme
+str	Options	Seçenekler
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	Kısayol\ntuşları
+str	Customize shortcut keys and command aliases	Kısayol tuşlarını ve komut takma adlarını özelleştir
+str	Command\nList	Komut\nlistesi
+str	List of commands and aliases (F1)	Komut ve takma ad listesi (F1)
+str	Application	Uygulama
+str	Regen	Yenile
+str	REGEN (RE)	REGEN (RE)
+str	Export	Dışa aktar
+str	Save\nAs	Farklı\nkaydet
+str	Save as DXF or DWG	DXF veya DWG olarak kaydet
+str	Plot	Çizdir
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P): PDF'ye çizdirir
+str	Block	Blok
+str	INSERT (I): inserts a block	INSERT (I): blok ekler
+str	Create	Oluştur
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B): seçili nesnelerden blok oluşturur
+str	Write Block	Blok yaz
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W): nesneleri bir DXF dosyasına kaydeder
+str	Purge	Temizle
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU): kullanılmayan blokları ve katmanları kaldırır
+str	Attributes	Nitelikler
+str	Edit\nAttributes	Nitelikleri\ndüzenle
+str	Select a block: attributes are edited in the Properties palette	Bir blok seçin: nitelikler Özellikler paletinde düzenlenir
+str	Select a block: attribute values are edited in the Properties palette.	Bir blok seçin: nitelik değerleri Özellikler paletinde düzenlenir.
+str	Press F1 for the full list of commands	Komutların tam listesi için F1'e basın
+str	Temporary snap: {}	Geçici yakalama: {}
+str	None	Yok
+str	Object Snap Settings...	Nesne yakalama ayarları...
+str	Temporary object snap	Geçici nesne yakalama
+str	Enter	Enter
+str	Cancel	İptal
+str	Snap Overrides	Yakalama geçersiz kılmaları
+str	Zoom Extents	Sınırlara yakınlaştır
+str	Repeat {}	{} yinele
+str	Space	Boşluk
+str	Recent Input	Son girişler
+str	Copy Selection	Seçimi kopyala
+str	Match Properties	Özellikleri eşle
+str	Deselect All	Tüm seçimi kaldır
+str	Undo	Geri al
+str	Redo	Yinele
+str	middle button	orta düğme
+str	Pan: drag with the middle mouse button.	Kaydır: farenin orta düğmesiyle sürükleyin.
+str	middle double-click	orta düğmeye çift tıklama
+str	Zoom Window	Pencereye yakınlaştır
+str	Select All	Tümünü seç
+str	AutoCAD Color Index (ACI)	AutoCAD renk dizini (ACI)
+str	No selection	Seçim yok
+str	Current properties for new objects:	Yeni nesneler için geçerli özellikler:
+str	Color	Renk
+str	Linetype	Çizgi tipi
+str	Lineweight	Çizgi kalınlığı
+str	Text height	Metin yüksekliği
+str	Global linetype scale	Genel çizgi tipi ölçeği
+str	All	Tümü
+str	General	Genel
+str	Linetype scale	Çizgi tipi ölçeği
+str	Geometry	Geometri
+str	Start	Başlangıç
+str	End	Bitiş
+str	Length	Uzunluk
+str	Angle	Açı
+str	Circumference	Çevre
+str	Start angle	Başlangıç açısı
+str	End angle	Bitiş açısı
+str	Arc length	Yay uzunluğu
+str	Closed	Kapalı
+str	Vertices	Köşeler
+str	Global width	Genel genişlik
+str	Contents	İçerik
+str	Position	Konum
+str	Height	Yükseklik
+str	Rotation	Döndürme
+str	Width factor	Genişlik faktörü
+str	Width	Genişlik
+str	Name	Ad
+str	Attribute {}	Nitelik {}
+str	Scale X	Ölçek X
+str	Scale Y	Ölçek Y
+str	Major radius	Büyük yarıçap
+str	Radius ratio	Yarıçap oranı
+str	Type	Tür
+str	Measurement	Ölçüm
+str	Style	Stil
+str	Text override	Metin geçersiz kılma
+str	<> = measurement	<> = ölçüm
+str	No editable geometric properties.	Düzenlenebilir geometrik özellik yok.
+str	🗂 Layer Properties Manager	🗂 Katman Özellikleri Yöneticisi
+str	🎯 Drafting Settings — Object Snap	🎯 Çizim Ayarları — Nesne Yakalama
+str	⚙ Options	⚙ Seçenekler
+str	❓ Command List (F1)	❓ Komut Listesi (F1)
+str	📐 Dimension Style Manager	📐 Ölçü Stili Yöneticisi
+str	Save changes to	Değişiklikler kaydedilsin mi:
+str	If you don't save, your changes will be lost.	Kaydetmezseniz değişiklikleriniz kaybolur.
+str	Yes	Evet
+str	Object Snap On (F3)	Nesne yakalama açık (F3)
+str	Clear All	Tümünü temizle
+str	Display	Görüntü
+str	Drafting	Çizim
+str	Selection and input	Seçim ve giriş
+str	Open and Save	Açma ve kaydetme
+str	Shortcut keys	Kısayol tuşları
+str	Command aliases	Komut takma adları
+str	Object Snap	Nesne yakalama
+str	Aperture size (px):	Açıklık boyutu (px):
+str	Polar tracking and grid	Kutupsal izleme ve ızgara
+str	Polar angle increment:	Kutupsal açı artışı:
+str	Snap and grid spacing:	Yakalama ve ızgara aralığı:
+str	Selection	Seçim
+str	Pickbox size (px):	Seçim kutusu boyutu (px):
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	Soldan→sağa = pencere (mavi), sağdan→sola = kesişen (yeşil), Shift+tık çıkarır.
+str	The space bar acts as Enter and repeats the last command	Boşluk tuşu Enter gibi davranır ve son komutu yineler
+str	Right click acts as Enter (Shift+right click menu for snaps only)	Sağ tık Enter gibi davranır (Shift+sağ tık: yalnızca yakalama menüsü)
+str	Dynamic input near the cursor	İmlecin yanında dinamik giriş
+str	Saving	Kaydetme
+str	Save DWG as:	DWG'yi şu biçimde kaydet:
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	DXF dosyaları her sürümün okuyabildiği AutoCAD 2000 biçiminde (AC1015) kaydedilir.
+str	Automatic save every	Otomatik kaydetme aralığı
+str	(0 = off)	(0 = kapalı)
+str	Detected DWG converters	Algılanan DWG dönüştürücüleri
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	Yok. DWG dosyaları doğrudan açılır; kaydetmek için ODA File Converter'ı (ücretsiz) yükleyin.
+str	Apply	Uygula
+str	Restore defaults	Varsayılanları geri yükle
+str	Appearance	Görünüm
+str	Interface theme:	Arayüz teması:
+str	🌙 Dark	🌙 Koyu
+str	☀ Light	☀ Açık
+str	Interface size:	Arayüz boyutu:
+str	Model space background:	Model alanı arka planı:
+str	Black	Siyah
+str	Window elements	Pencere öğeleri
+str	Use the Windows title bar (at next startup)	Windows başlık çubuğunu kullan (sonraki başlatmada)
+str	Show the ribbon	Şeridi göster
+str	Show the text command line	Metin komut satırını göster
+str	Visible history lines:	Görünür geçmiş satırları:
+str	Show the status bar	Durum çubuğunu göster
+str	Show the Properties palette	Özellikler paletini göster
+str	Show the UCS icon	UCS simgesini göster
+str	Display lineweights (LWT)	Çizgi kalınlıklarını göster (LWT)
+str	Crosshairs	Artı imleç
+str	Crosshair size (%):	Artı imleç boyutu (%):
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	Bir kombinasyona tıklayın ve yeni tuşlara basın (Esc iptal eder). Kırmızı kombinasyonlar yineleniyor.
+str	Action	Eylem
+str	Combination	Kombinasyon
+str	Press the keys...	Tuşlara basın...
+str	Remove	Kaldır
+str	Add shortcut for:	Şunun için kısayol ekle:
+str	➕ Add	➕ Ekle
+str	Command aliases (like acad.pgp)	Komut takma adları (acad.pgp gibi)
+str	Personal aliases are added to the default ones (F1 shows the full list).	Kişisel takma adlar varsayılanlara eklenir (F1 tam listeyi gösterir).
+str	Command	Komut
+str	unknown command	bilinmeyen komut
+str	➕ New alias	➕ Yeni takma ad
+str	Search:	Ara:
+str	English	İngilizce
+str	Description	Açıklama
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	Tuşlar: Enter/Boşluk son komutu yineler · ESC iptal eder · F2 geçmiş · F3 OSNAP · F7 ızgara · F8 orto · F9 yakalama · F10 kutupsal · F11 komut satırı · F12 dinamik giriş
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	Koordinatlar: x,y mutlak · @dx,dy göreli · @mesafe<açı kutupsal · sayı = doğrudan mesafe
+str	Invalid or already existing layer name.	Geçersiz veya zaten var olan katman adı.
+str	New layer	Yeni katman
+str	Delete	Sil
+str	Set current	Geçerli yap
+str	Current layer: {}	Geçerli katman: {}
+str	Status	Durum
+str	On	Açık
+str	Freeze	Dondur
+str	Lock	Kilitle
+str	On/off	Aç/kapat
+str	Freeze/thaw	Dondur/çöz
+str	Lock/unlock	Kilitle/kilidi aç
+str	new drawing	yeni çizim
+str	closing	kapatma
+str	opening	açma
+str	exit	çıkış
+str	Styles	Stiller
+str	New (copy)	Yeni (kopya)
+str	Properties of "{}"	"{}" özellikleri
+str	Arrow size	Ok boyutu
+str	Offset from origin (extension)	Başlangıçtan uzaklık (uzatma çizgisi)
+str	Extend beyond dimension line	Ölçü çizgisinin ötesine uzat
+str	Text offset from dimension line	Metnin ölçü çizgisinden uzaklığı
+str	Baseline spacing	Taban çizgisi aralığı
+str	Overall scale (DIMSCALE)	Genel ölçek (DIMSCALE)
+str	Precision	Hassasiyet
+str	Decimal separator	Ondalık ayırıcı
+str	Comma	Virgül
+str	Period	Nokta
+str	Arrowheads	Ok uçları
+str	Line color	Çizgi rengi
+str	Text color	Metin rengi
+str	Suffix	Sonek
+str	Example: {}	Örnek: {}
+str	Existing dimensions with this style are updated automatically.	Bu stile sahip mevcut ölçüler otomatik olarak güncellenir.
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: doğrudan okuma; DWG dosyalarını kaydetmek için ODA File Converter'ı yükleyin.
+str	DWG: native reading, saving through {}	DWG: doğrudan okuma, {} ile kaydetme
+str	Command: *Cancel*	Komut: *İptal*
+str	Nothing to plot.	Çizdirilecek bir şey yok.
+str	New drawing: {}	Yeni çizim: {}
+str	Grid	Izgara
+str	Ortho	Orto
+str	Polar	Kutupsal
+str	Error: {}	Hata: {}
+str	on	açık
+str	off	kapalı
+str	Select File	Dosya Seç
+str	Drawings (*.dxf, *.dwg)	Çizimler (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	{} açıldı [{}] — {} ({} sn)
+str	Opened {} — {} ({} s)	{} açıldı — {} ({} sn)
+str	Wait for the current operation to finish.	Geçerli işlemin bitmesini bekleyin.
+str	Drawing1	Çizim1
+str	Save Drawing As	Çizimi Farklı Kaydet
+str	AutoCAD Drawing (*.dwg)	AutoCAD Çizimi (*.dwg)
+str	Saving DWG ({})...	DWG kaydediliyor ({})...
+str	Saved {} [{}]	{} kaydedildi [{}]
+str	Saved {}	{} kaydedildi
+str	Save error: {}	Kaydetme hatası: {}
+str	** STRETCH ** Specify stretch point:	** UZAT ** Uzatma noktasını belirtin:
+str	Tracking intersection	İzleme kesişimi
+str	Tracking	İzleme
+str	Snap to grid	Izgaraya yakala
+str	Ortho mode	Orto modu
+str	Polar tracking	Kutupsal izleme
+str	Object snap tracking	Nesne yakalama izleme
+str	Show/hide lineweights	Çizgi kalınlıklarını göster/gizle
+str	Dynamic input	Dinamik giriş
+str	Clean screen	Temiz ekran
+str	Processing...	İşleniyor...
+str	{} objects  |  {} selected	{} nesne  |  {} seçili
+str	📜 Text Window (F2)	📜 Metin Penceresi (F2)
+str	Text Window (F2)	Metin Penceresi (F2)
+str	Tab runs it	Tab çalıştırır
+str	Type {}	{} yazın
+str	Shift	Shift
+str	Text window	Metin penceresi
+str	Object Snap on/off	Nesne yakalama aç/kapat
+str	Grid on/off	Izgara aç/kapat
+str	Ortho on/off	Orto aç/kapat
+str	Grid snap on/off	Izgara yakalama aç/kapat
+str	Polar on/off	Kutupsal aç/kapat
+str	Dynamic input on/off	Dinamik giriş aç/kapat
+str	Object snap tracking on/off	Nesne yakalama izleme aç/kapat
+str	Lineweights on/off	Çizgi kalınlıkları aç/kapat
+str	Command line on/off	Komut satırı aç/kapat
+str	Properties palette on/off	Özellikler paleti aç/kapat
+str	Command {}	Komut {}
+str	Drawing{}.dxf	Çizim{}.dxf
+str	New drawing (Ctrl+N)	Yeni çizim (Ctrl+N)
+str	Drawing not saved yet	Çizim henüz kaydedilmedi
+str	🛟 Drawing Recovery	🛟 Çizim Kurtarma
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork düzgün kapatılmadı. Şu otomatik kayıt kopyaları mevcut:
+str	{} minutes ago	{} dakika önce
+str	Open	Aç
+str	Recovered {}	{} kurtarıldı
+str	Recovery error: {}	Kurtarma hatası: {}
+str	📦 Insert Block	📦 Blok Ekle
+str	The drawing contains no blocks. Use BLOCK to create one.	Çizimde blok yok. Bir blok oluşturmak için BLOCK kullanın.
+str	Blocks in the drawing	Çizimdeki bloklar
+str	Scale:	Ölçek:
+str	Rotation:	Döndürme:
+str	Write Block to File	Bloğu Dosyaya Yaz
+str	{} objects written to {}	{} nesne {} dosyasına yazıldı
+str	Model	Model
+str	Plot Layout to PDF	Düzeni PDF olarak çizdir
+str	Layout "{}" plotted to {} (scale 1:1)	"{}" düzeni {} dosyasına çizdirildi (ölçek 1:1)
+str	Plot error: {}	Çizdirme hatası: {}
+str	Object tracking	Nesne izleme
+str	Language:	Dil:
+str	System	Sistem
+str	Plots the drawing (plot dialog)	Çizimi çizdirir (çizdirme iletişim kutusu)
+str	Plots the drawing choosing the area on the command line	Alanı komut satırında seçerek çizimi çizdirir
+str	Preview...	Önizleme...
+str	More options	Diğer seçenekler
+str	Page setup	Sayfa yapısı
+str	Name:	Ad:
+str	<None>	<Yok>
+str	<Previous plot>	<Önceki çizdirme>
+str	Printer/plotter	Yazıcı/çizici
+str	Plotter:	Çizici:
+str	Vector PDF writer	Vektörel PDF yazıcı
+str	Where:	Konum:
+str	File	Dosya
+str	Description:	Açıklama:
+str	Plots to an Adobe PDF file	Bir Adobe PDF dosyasına çizdirir
+str	Plot to file	Dosyaya çizdir
+str	Paper size	Kağıt boyutu
+str	Number of copies	Kopya sayısı
+str	Plot area	Çizim alanı
+str	What to plot:	Ne çizdirilecek:
+str	Plot offset (origin set to printable area)	Çizim ötelemesi (başlangıç yazdırılabilir alana ayarlı)
+str	Center the plot	Çizimi ortala
+str	Plot scale	Çizim ölçeği
+str	Fit to paper	Kağıda sığdır
+str	Custom	Özel
+str	units	birim
+str	Scale lineweights	Çizgi kalınlıklarını ölçekle
+str	Plot style table (pen assignments)	Çizim stili tablosu (kalem atamaları)
+str	Plot options	Çizim seçenekleri
+str	Plot object lineweights	Nesne çizgi kalınlıklarını çizdir
+str	Plot with plot styles	Çizim stilleriyle çizdir
+str	Plot stamp on	Çizim damgası açık
+str	Open in PDF viewer when done	Bitince PDF görüntüleyicide aç
+str	Drawing orientation	Çizim yönü
+str	Portrait	Dikey
+str	Landscape	Yatay
+str	Plot upside-down	Ters çizdir
+str	Preview	Önizleme
+str	Sheet:	Sayfa:
+str	⚠ The plot area exceeds the printable area	⚠ Çizim alanı yazdırılabilir alanı aşıyor
+str	Close Preview	Önizlemeyi kapat
+str	Esc or Enter closes the preview	Esc veya Enter önizlemeyi kapatır
+str	Browse for Plot File	Çizim dosyasına gözat
+str	Plot and Publish job complete: {} (scale {})	Çizdirme ve yayımlama işi tamamlandı: {} (ölçek {})
+str	Overall scale of the current dimension style	Geçerli ölçü stilinin genel ölçeği
+str	Text height of the current dimension style	Geçerli ölçü stilinin metin yüksekliği
+str	Arrow size of the current dimension style	Geçerli ölçü stilinin ok boyutu
+str	Annotation scale of the drawing	Çizimin açıklama ölçeği
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	"{}" ölçü stili açıklamalı: ölçeğini değiştirmek için CANNOSCALE kullanın.
+str	Enter new value for {}	{} için yeni değer girin
+str	{} dimensions updated.	{} ölçü güncellendi.
+str	Enter the annotation scale (e.g. 1:50)	Açıklama ölçeğini girin (ör. 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	Açıklama ölçeği {}: {} açıklamalı ölçü güncellendi.
+str	Invalid scale.	Geçersiz ölçek.
+str	Dim style	Ölçü stili
+str	Annotative	Açıklamalı
+str	● = override of the dimension style	● = ölçü stilinin geçersiz kılınması
+str	Use the style value	Stil değerini kullan
+str	Overall scale	Genel ölçek
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	Boyutlar kağıt üzerindedir: çizimin açıklama ölçeği (CANNOSCALE) genel ölçeği belirler
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	Açıklama ölçeği: açıklamalı ölçülerin boyutunu ayarlar (CANNOSCALE)
+str	Arrows	Oklar
+str	DIMTXT: dimension text height	DIMTXT: ölçü metni yüksekliği
+str	DIMASZ: arrow size	DIMASZ: ok boyutu
+str	Continuous	Continuous
+str	Creates a layout viewport	Bir düzen görünüm alanı oluşturur
+str	Specify corner of viewport	Görünüm alanının köşesini belirtin
+str	Invalid viewport size.	Geçersiz görünüm alanı boyutu.
+str	Viewport created (scale 1:{}).	Görünüm alanı oluşturuldu (ölçek 1:{}).
+str	MVIEW works in a layout: select a layout tab first.	MVIEW bir düzende çalışır: önce bir düzen sekmesi seçin.
+str	Clips a layout viewport by an object or a polygon	Bir düzen görünüm alanını bir nesne veya çokgenle kırpar
+str	Freezes or thaws layers in layout viewports	Düzen görünüm alanlarında katmanları dondurur veya çözer
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	Nesne kapalı bir çoklu çizgi, daire, elips veya eğri olmalıdır.
+str	Select object to clip viewport	Görünüm alanını kırpacak nesneyi seçin
+str	Viewport clipping removed.	Görünüm alanı kırpması kaldırıldı.
+str	Viewport clipped.	Görünüm alanı kırpıldı.
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP bir düzende çalışır: önce bir düzen sekmesi seçin.
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER bir düzende çalışır: önce bir düzen sekmesi seçin.
+str	Select viewport to clip	Kırpılacak görünüm alanını seçin
+str	The object is not a viewport.	Nesne bir görünüm alanı değil.
+str	Select clipping object or	Kırpma nesnesini seçin veya
+str	{} viewports changed.	{} görünüm alanı değiştirildi.
+str	Select viewports	Görünüm alanlarını seçin
+str	Enter layer names (separated by commas, * and ? allowed)	Katman adlarını girin (virgülle ayrılmış, * ve ? kullanılabilir)
+str	Layout "{}" created.	"{}" düzeni oluşturuldu.
+str	Layout "{}" deleted.	"{}" düzeni silindi.
+str	Invalid or already existing layout name.	Geçersiz veya zaten var olan düzen adı.
+str	New layout	Yeni düzen
+str	Rename	Yeniden adlandır
+str	landscape	yatay
+str	portrait	dikey
+str	Standard scale	Standart ölçek
+str	Custom scale	Özel ölçek
+str	View center	Görünüm merkezi
+str	Layouts	Düzenler
+str	New\nLayout	Yeni\ndüzen
+str	New layout (A3): draw in paper space, add viewports with MVIEW	Yeni düzen (A3): kağıt alanında çizin, MVIEW ile görünüm alanları ekleyin
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV): etkin düzende bir görünüm alanı oluşturur
+str	Viewport	Görünüm alanı
+str	Windows system printer driver	Windows sistem yazıcı sürücüsü
+str	Vector output through the printer driver	Yazıcı sürücüsü üzerinden vektörel çıktı
+str	Plotting to {}...	{} hedefine çizdiriliyor...
+str	Plot and Publish job complete: {}	Çizdirme ve yayımlama işi tamamlandı: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	Çizdirme ve yayımlama işi tamamlandı: {} (yazıcı kağıdına sığması için %{} ölçeklendi)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	ORTO ve KUTUPSAL kapalıyken yatay/dikey mıknatıs
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	Yataya veya dikeye yakın parçalar o yöne kilitlenir (yaklaşık 8 piksel), noktalı bir hizalama çizgisiyle
+str	Close (Ctrl+1)	Kapat (Ctrl+1)
+str	Floating palette (move it anywhere)	Kayan palet (istediğiniz yere taşıyın)
+str	Dock on the right	Sağa yerleştir
+str	Dock on the left	Sola yerleştir
+str	Collapse (auto-hide)	Daralt (otomatik gizle)
+str	Palette options	Palet seçenekleri
+str	Text style	Metin stili
+str	Text placement	Metin yerleşimi
+str	Above the line	Çizginin üstünde
+str	Centered	Ortalanmış
+str	Suppress extension lines	Uzatma çizgilerini gizle
+str	1st	1.
+str	2nd	2.
+str	Tolerances	Toleranslar
+str	Show (equal values = ±)	Göster (eşit değerler = ±)
+str	Lines and arrows	Çizgiler ve oklar
+str	Fit	Sığdır
+str	Units	Birimler
+str	Upper value	Üst değer
+str	Lower value	Alt değer
+str	Creates filled rings	Dolu halkalar oluşturur
+str	Creates a revision cloud	Revizyon bulutu oluşturur
+str	Creates a spline through fit points or control vertices	Uydurma noktaları veya kontrol köşeleri üzerinden eğri oluşturur
+str	Changes the height of texts	Metinlerin yüksekliğini değiştirir
+str	Command line calculator	Komut satırı hesap makinesi
+str	Specify inside diameter of donut	Halkanın iç çapını belirtin
+str	Specify outside diameter of donut	Halkanın dış çapını belirtin
+str	Specify center of donut or <exit>	Halkanın merkezini belirtin veya <çık>
+str	The outside diameter must be greater than the inside diameter.	Dış çap iç çaptan büyük olmalıdır.
+str	Revision cloud finished.	Revizyon bulutu tamamlandı.
+str	Minimum arc length: {}	En küçük yay uzunluğu: {}
+str	Specify the arc length	Yay uzunluğunu belirtin
+str	Select a closed polyline, a circle or an ellipse.	Kapalı bir çoklu çizgi, daire veya elips seçin.
+str	Specify next point or <close>	Sonraki noktayı belirtin veya <kapat>
+str	Enter next point	Sonraki noktayı girin
+str	Current settings: Method=Fit	Geçerli ayarlar: Yöntem=Uydurma
+str	Enter spline creation method	Eğri oluşturma yöntemini girin
+str	Current settings: Method=CV  Degree=3	Geçerli ayarlar: Yöntem=KK  Derece=3
+str	Specify new model height	Yeni model yüksekliğini belirtin
+str	{} texts changed.	{} metin değiştirildi.
+str	No texts selected.	Hiçbir metin seçilmedi.
+str	Expression	İfade
+str	Invalid expression.	Geçersiz ifade.
+str	Spline	Eğri
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): uydurma noktaları veya kontrol köşeleri üzerinden eğri
+str	Donut	Halka
+str	DONUT (DO): filled rings	DONUT (DO): dolu halkalar
+str	Rev. Cloud	Rev. bulutu
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD: revizyon bulutu (dikdörtgen, çokgen, nesne)
+str	Quick selection by object type and property	Nesne türüne ve özelliğe göre hızlı seçim
+str	Quick Select...	Hızlı seçim...
+str	⚡ Quick Select	⚡ Hızlı Seçim
+str	{} objects selected.	{} nesne seçildi.
+str	Apply to:	Uygulama yeri:
+str	Current selection	Geçerli seçim
+str	Entire drawing	Tüm çizim
+str	Object type:	Nesne türü:
+str	Multiple	Çoklu
+str	Properties:	Özellikler:
+str	Operator:	İşleç:
+str	= Equals	= Eşittir
+str	<> Not Equal	<> Eşit değildir
+str	* Select All	* Tümünü seç
+str	Value:	Değer:
+str	How to apply:	Nasıl uygulanacak:
+str	Include in new selection set	Yeni seçim kümesine dahil et
+str	Exclude from new selection set	Yeni seçim kümesinden hariç tut
+str	Append to current selection set	Geçerli seçim kümesine ekle
+str	Creates a leader with text	Metinli bir kılavuz çizgisi oluşturur
+str	Specify leader arrowhead location	Kılavuz ok ucunun konumunu belirtin
+str	Specify leader landing location	Kılavuz bağlantısının konumunu belirtin
+str	Enter the text (\P for a new line)	Metni girin (yeni satır için \P)
+str	Leader	Kılavuz
+str	MLEADER (MLD): leader with text	MLEADER (MLD): metinli kılavuz çizgisi
+str	Arrowhead	Ok ucu
+str	Creates a table	Tablo oluşturur
+str	Title	Başlık
+str	Header {}	Üst bilgi {}
+str	Enter the number of data rows	Veri satırı sayısını girin
+str	Requires an integer between 1 and 100.	1 ile 100 arasında bir tam sayı gerekli.
+str	Table created: edit the cells in the Properties palette.	Tablo oluşturuldu: hücreleri Özellikler paletinde düzenleyin.
+str	▦ Table Editor	▦ Tablo Düzenleyici
+str	Title row (merged)	Başlık satırı (birleştirilmiş)
+str	Active cell: {}{}	Etkin hücre: {}{}
+str	Insert row below	Alta satır ekle
+str	Delete row	Satırı sil
+str	Insert column right	Sağa sütun ekle
+str	Delete column	Sütunu sil
+str	Rows / columns	Satırlar / sütunlar
+str	Edit cells...	Hücreleri düzenle...
+str	Table	Tablo
+str	TABLE (TB): table with editable cells	TABLE (TB): düzenlenebilir hücreli tablo
+str	Column width	Sütun genişliği
+str	Row height	Satır yüksekliği
+str	undecodable objects	çözülemeyen nesneler
+str	Edit Attributes	Nitelikleri düzenle
+str	Tag	Etiket
+str	Value	Değer
+str	Block: {}	Blok: {}
+str	Prompt	İstem
+str	Invisible	Görünmez
+str	Constant	Sabit
+str	Preset	Ön ayarlı
+str	Enter an option to change	Değiştirilecek bir seçenek girin
+str	Enter attribute tag name	Nitelik etiketi adını girin
+str	The tag cannot be empty or contain spaces.	Etiket boş olamaz veya boşluk içeremez.
+str	Enter attribute value	Nitelik değerini girin
+str	Enter attribute prompt	Nitelik istemini girin
+str	Enter default attribute value	Varsayılan nitelik değerini girin
+str	Select block reference	Blok referansını seçin
+str	The selected object is not a block with attributes.	Seçili nesne nitelikli bir blok değil.
+str	Current attribute modes: Invisible={} Constant={} Preset={}	Geçerli nitelik modları: Görünmez={} Sabit={} Ön ayarlı={}
+str	Creates an attribute definition for blocks	Bloklar için nitelik tanımı oluşturur
+str	Edits the attribute values of a block reference	Bir blok referansının nitelik değerlerini düzenler
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT): bloklar için nitelik tanımı
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE): bir bloğun nitelik değerlerini düzenler
+str	Define\nAttributes	Nitelikleri\ntanımla
+str	{} block references updated.	{} blok referansı güncellendi.
+str	The block editor is already open on "{}".	Blok düzenleyici zaten "{}" için açık.
+str	The block editor is not open.	Blok düzenleyici açık değil.
+str	Save changes to the block?	Bloktaki değişiklikler kaydedilsin mi?
+str	Define Attribute	Nitelik tanımla
+str	Save Block	Bloğu kaydet
+str	Close Block Editor	Blok düzenleyiciyi kapat
+str	New block "{}".	Yeni blok "{}".
+str	Block Editor - {}	Blok Düzenleyici - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	Blok düzenleyici: "{}". BSAVE bloğu kaydeder, BCLOSE düzenleyiciyi kapatır.
+str	Block "{}" saved.	"{}" bloğu kaydedildi.
+str	Block Editor: {}	Blok düzenleyici: {}
+str	Close the block editor first (BCLOSE).	Önce blok düzenleyiciyi kapatın (BCLOSE).
+str	Block\nEditor	Blok\ndüzenleyici
+str	BEDIT (BE): edits a block definition	BEDIT (BE): bir blok tanımını düzenler
+str	Updates the attributes of the block references to the definitions	Blok referanslarının niteliklerini tanımlara göre günceller
+str	Opens the block editor	Blok düzenleyiciyi açar
+str	Saves the block in the block editor	Bloğu blok düzenleyicide kaydeder
+str	Closes the block editor	Blok düzenleyiciyi kapatır
+str	Search commands	Komut ara
+str	No command found.	Komut bulunamadı.
+str	All the commands of the group	Grubun tüm komutları
+str	More commands	Diğer komutlar
+str	Leaders and tables	Kılavuzlar ve tablolar
+str	Sync\nAttributes	Nitelikleri\neşitle
+str	Write Block...	Blok yaz...
+str	Search settings	Ayarlarda ara
+str	Restore the page defaults	Sayfa varsayılanlarını geri yükle
+str	Language, saving and file formats.	Dil, kaydetme ve dosya biçimleri.
+str	APPEARANCE	GÖRÜNÜM
+str	Theme, size of the interface and colours of the drawing area.	Tema, arayüz boyutu ve çizim alanının renkleri.
+str	Which parts of the window are shown.	Pencerenin hangi bölümlerinin gösterileceği.
+str	DRAWING	ÇİZİM
+str	Object snaps, polar tracking and the grid.	Nesne yakalamaları, kutupsal izleme ve ızgara.
+str	Pickbox and selection windows.	Seçim kutusu ve seçim pencereleri.
+str	INPUT	GİRİŞ
+str	Input	Giriş
+str	Keyboard and mouse behaviour.	Klavye ve fare davranışı.
+str	Key combinations of commands and actions.	Komutların ve eylemlerin tuş kombinasyonları.
+str	Short names typed on the command line, like acad.pgp.	Komut satırına yazılan kısa adlar, acad.pgp gibi.
+str	Language	Dil
+str	Drawing area	Çizim alanı
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	Modeli bir görünüm alanı veya kağıt alanı üzerinden düzenle (MSPACE / PSPACE); görünüm alanının içine veya dışına çift tıklamak da aynı işi yapar
+str	MODEL	MODEL
+str	PAPER	KAĞIT
+str	MSPACE works in a layout.	MSPACE bir düzende çalışır.
+str	No viewport in this layout: create one with MVIEW.	Bu düzende görünüm alanı yok: MVIEW ile bir tane oluşturun.
+str	Edits the model through a viewport of the layout	Modeli düzenin bir görünüm alanı üzerinden düzenler
+str	Back to the paper space of the layout	Düzenin kağıt alanına geri döner
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	DWG dosyalarını Draftwork kendisi yazar. AutoCAD 2007 için bir dönüştürücü gerekir; yoksa dosya AutoCAD 2004 olarak kaydedilir.
+str	None (not needed): DWG files are opened and saved natively.	Yok (gerekli değil): DWG dosyaları doğrudan açılır ve kaydedilir.
+str	native	yerleşik
+str	Overwrite	Üzerine yaz
+str	Alternate units	Alternatif birimler
+str	Unit format	Birim biçimi
+str	Scientific	Bilimsel
+str	Decimal	Ondalık
+str	Engineering	Mühendislik
+str	Architectural	Mimari
+str	Fractional	Kesirli
+str	Decimal degrees	Ondalık derece
+str	Degrees minutes seconds	Derece dakika saniye
+str	Gradians	Grad
+str	Radians	Radyan
+str	Measurement scale factor	Ölçüm ölçek faktörü
+str	Round off	Yuvarlama
+str	Prefix / suffix (<> = measurement)	Önek / sonek (<> = ölçüm)
+str	Angles	Açılar
+str	Angle precision	Açı hassasiyeti
+str	Display alternate units	Alternatif birimleri göster
+str	Multiplier for alternate units	Alternatif birim çarpanı
+str	Suffix ([] = alternate measurement)	Sonek ([] = alternatif ölçüm)
+str	Method	Yöntem
+str	Symmetric / deviation	Simetrik / sapma
+str	Limits	Sınırlar
+str	Scaling for height	Yükseklik ölçeği
+str	Zero suppression	Sıfır gizleme
+str	0 feet	0 fit
+str	0 inches	0 inç
+str	Leading	Baştaki
+str	Trailing	Sondaki
+str	Area and perimeter by points or of objects	Noktalarla veya nesnelerin alanı ve çevresi
+str	Points at a given distance along an object	Bir nesne boyunca belirli mesafede noktalar
+str	Points dividing an object in equal parts	Bir nesneyi eşit parçalara bölen noktalar
+str	Brings objects to the front or sends them to the back	Nesneleri öne getirir veya arkaya gönderir
+str	Deletes duplicate objects	Yinelenen nesneleri siler
+str	Edits polylines	Çoklu çizgileri düzenler
+str	Finds and replaces text in the drawing	Çizimde metin bulur ve değiştirir
+str	Selects the objects of the same type and layer	Aynı tür ve katmandaki nesneleri seçer
+str	Turns off every layer but those of the selected objects	Seçili nesnelerinkiler dışındaki tüm katmanları kapatır
+str	Restores the layers turned off by LAYISO	LAYISO ile kapatılan katmanları geri yükler
+str	Merges a layer into another one	Bir katmanı başka bir katmanla birleştirir
+str	Deletes a layer with its objects	Bir katmanı nesneleriyle birlikte siler
+str	Area = {},  Perimeter = {}	Alan = {},  Çevre = {}
+str	Total area = {}	Toplam alan = {}
+str	The object has no area.	Nesnenin alanı yok.
+str	Select object to divide	Bölünecek nesneyi seçin
+str	Select object to measure	Ölçülecek nesneyi seçin
+str	The object cannot be divided.	Nesne bölünemiyor.
+str	Enter the number of segments	Parça sayısını girin
+str	Specify length of segment	Parça uzunluğunu belirtin
+str	Enter a whole number from 2 to 32767.	2 ile 32767 arasında bir tam sayı girin.
+str	The length must be positive.	Uzunluk pozitif olmalıdır.
+str	{} points created.	{} nokta oluşturuldu.
+str	Enter object ordering option	Nesne sıralama seçeneğini girin
+str	{} duplicates deleted.	{} yinelenen nesne silindi.
+str	The object is not a polyline, a line or an arc.	Nesne bir çoklu çizgi, çizgi veya yay değil.
+str	Select polyline	Çoklu çizgi seçin
+str	Specify new width for all segments	Tüm parçalar için yeni genişliği belirtin
+str	Enter the text to find	Bulunacak metni girin
+str	Enter the replacement text	Yeni metni girin
+str	{} occurrences replaced in {} objects.	{} eşleşme {} nesnede değiştirildi.
+str	Select objects on the layers to isolate	Yalıtılacak katmanlardaki nesneleri seçin
+str	{} layers isolated.	{} katman yalıtıldı.
+str	Layers restored.	Katmanlar geri yüklendi.
+str	Layer "{}" will be merged into "{}" and deleted.	"{}" katmanı "{}" ile birleştirilip silinecek.
+str	Layer "{}" and all its objects will be deleted.	"{}" katmanı ve tüm nesneleri silinecek.
+str	Do you wish to continue?	Devam etmek istiyor musunuz?
+str	Layer "{}" deleted.	"{}" katmanı silindi.
+str	This command works in the model space only.	Bu komut yalnızca model alanında çalışır.
+str	Select an object on the layer to merge	Birleştirilecek katmandaki bir nesneyi seçin
+str	Select an object on the layer to delete	Silinecek katmandaki bir nesneyi seçin
+str	Select an object on the target layer	Hedef katmandaki bir nesneyi seçin
+str	The target layer is the same.	Hedef katman aynı.
+str	Copies objects to the clipboard with a base point	Nesneleri bir taban noktasıyla panoya kopyalar
+str	Pastes at the original coordinates	Özgün koordinatlara yapıştırır
+str	Creates polylines around a closed area	Kapalı bir alanın çevresinde çoklu çizgiler oluşturur
+str	Changes the pattern, scale and angle of hatches	Taramaların desenini, ölçeğini ve açısını değiştirir
+str	Closes, opens, reverses or converts splines	Eğrileri kapatır, açar, ters çevirir veya dönüştürür
+str	Renames layers, blocks, styles and linetypes	Katmanları, blokları, stilleri ve çizgi tiplerini yeniden adlandırır
+str	Edits a text in place	Bir metni yerinde düzenler
+str	Pick internal point	İç nokta seçin
+str	{} polylines created.	{} çoklu çizgi oluşturuldu.
+str	Select hatch objects	Tarama nesnelerini seçin
+str	{} hatches changed.	{} tarama değiştirildi.
+str	Enter hatch option	Tarama seçeneğini girin
+str	Select spline	Eğri seçin
+str	The object is not a spline.	Nesne bir eğri değil.
+str	Enter object type to rename	Yeniden adlandırılacak nesne türünü girin
+str	Enter the old name	Eski adı girin
+str	Enter the new name	Yeni adı girin
+str	"{}" does not exist.	"{}" mevcut değil.
+str	"{}" cannot be renamed.	"{}" yeniden adlandırılamaz.
+str	The name "{}" is not valid or already exists.	"{}" adı geçersiz veya zaten var.
+str	"{}" renamed to "{}".	"{}", "{}" olarak yeniden adlandırıldı.
+str	Select a text	Bir metin seçin
+str	The object is not a text.	Nesne bir metin değil.
+str	Attaches another drawing as an external reference	Başka bir çizimi dış referans olarak ekler
+str	The drawing has no external references.	Çizimde dış referans yok.
+str	{}: {} (loaded)	{}: {} (yüklendi)
+str	{}: {} (not found)	{}: {} (bulunamadı)
+str	Enter the name of the reference	Referansın adını girin
+str	"{}" detached.	"{}" ayrıldı.
+str	"{}" is now part of the drawing.	"{}" artık çizimin bir parçası.
+str	A reference that was not found cannot be bound.	Bulunamayan bir referans bağlanamaz.
+str	. References loaded: {}	. Yüklenen referanslar: {}
+str	. References not found: {}	. Bulunamayan referanslar: {}
+str	A drawing cannot refer to itself.	Bir çizim kendisine referans veremez.
+str	The drawing could not be read: {}	Çizim okunamadı: {}
+str	{} references loaded, {} not found.	{} referans yüklendi, {} bulunamadı.
+str	References are edited in their own drawing.	Referanslar kendi çizimlerinde düzenlenir.
+str	Invalid name.	Geçersiz ad.
+str	Group "{}" already exists.	"{}" grubu zaten var.
+str	Group "{}" created with {} objects.	"{}" grubu {} nesneyle oluşturuldu.
+str	Unnamed group created with {} objects.	Adsız grup {} nesneyle oluşturuldu.
+str	Enter a group name	Bir grup adı girin
+str	Enter a group description	Bir grup açıklaması girin
+str	{} groups exploded.	{} grup çözüldü.
+str	The objects belong to no group.	Nesneler hiçbir gruba ait değil.
+str	Select group	Grup seçin
+str	Group not found.	Grup bulunamadı.
+str	Select objects to add	Eklenecek nesneleri seçin
+str	Select object to remove	Çıkarılacak nesneyi seçin
+str	Enter a new name for the group	Grup için yeni bir ad girin
+str	The object is not in the group.	Nesne grupta değil.
+str	1 object removed from the group.	1 nesne gruptan çıkarıldı.
+str	Enter new value for PICKSTYLE	PICKSTYLE için yeni değer girin
+str	Enter a whole number from 0 to 3.	0 ile 3 arasında bir tam sayı girin.
+str	Click to raise the pen	Kalemi kaldırmak için tıklayın
+str	Click to lower the pen, Enter to finish	Kalemi indirmek için tıklayın, bitirmek için Enter
+str	Specify sketch increment	Eskiz artışını belirtin
+str	The sketch was discarded.	Eskiz atıldı.
+str	Select reference objects	Referans nesnelerini seçin
+str	Enter the name of the block to insert	Eklenecek bloğun adını girin
+str	Align block with object?	Blok nesneye hizalansın mı?
+str	{} blocks inserted.	{} blok eklendi.
+str	{} collinear lines joined.	{} doğrusal çizgi birleştirildi.
+str	Enter a vertex editing option	Bir köşe düzenleme seçeneği girin
+str	Specify location for new vertex	Yeni köşenin konumunu belirtin
+str	Specify new location for marked vertex	İşaretli köşenin yeni konumunu belirtin
+str	The polyline has too few vertices.	Çoklu çizginin köşesi çok az.
+str	The polyline cannot be broken at its ends.	Çoklu çizgi uçlarından koparılamaz.
+str	The spline cannot be closed.	Eğri kapatılamıyor.
+str	The spline is not a closed smooth one.	Eğri kapalı düzgün bir eğri değil.
+str	Pick a point on the boundary to remove	Kaldırılacak sınır üzerinde bir nokta seçin
+str	A hatch needs at least one boundary.	Bir taramanın en az bir sınırı olmalıdır.
+str	Groups objects so that they are selected together	Nesneleri birlikte seçilmeleri için gruplar
+str	Explodes groups	Grupları çözer
+str	Adds and removes objects of a group, renames it	Bir gruba nesne ekler ve çıkarır, grubu yeniden adlandırır
+str	Picking an object selects its group or not	Bir nesneyi seçmek grubunu seçer veya seçmez
+str	Draws freehand polylines	Serbest el çoklu çizgileri çizer
+str	"{}" attached.	"{}" eklendi.
+str	The value must not be zero.	Değer sıfır olmamalıdır.
+str	{}: {} (unloaded)	{}: {} (kaldırıldı)
+str	"{}" unloaded.	"{}" kaldırıldı.
+str	Current path: {}	Geçerli yol: {}
+str	Enter the new path	Yeni yolu girin
+str	"{}" is now an overlay.	"{}" artık bir bindirme.
+str	"{}" is now an attachment.	"{}" artık bir ek.
+str	Lists, reloads, unloads, binds and detaches external references	Dış referansları listeler, yeniden yükler, kaldırır, bağlar ve ayırır
+str	No dimensions selected.	Hiçbir ölçü seçilmedi.
+str	Specify leader endpoint	Kılavuz bitiş noktasını belirtin
+str	Specify feature location	Öğe konumunu belirtin
+str	Specify dimension line position	Ölçü çizgisinin konumunu belirtin
+str	Select geometry to dimension	Ölçülendirilecek geometriyi seçin
+str	{} dimensions created.	{} ölçü oluşturuldu.
+str	Select dimensions	Ölçüleri seçin
+str	Enter type of dimension editing	Ölçü düzenleme türünü girin
+str	Enter the dimension text (<> is the measurement)	Ölçü metnini girin (<> ölçümdür)
+str	Specify angle for dimension text	Ölçü metninin açısını belirtin
+str	Enter obliquing angle (Enter for none)	Eğim açısını girin (yoksa Enter)
+str	Specify new location for dimension text	Ölçü metninin yeni konumunu belirtin
+str	Select dimension	Ölçü seçin
+str	Select base dimension	Taban ölçüyü seçin
+str	Select dimensions to space	Aralıklandırılacak ölçüleri seçin
+str	Enter the spacing (0 to align)	Aralığı girin (hizalamak için 0)
+str	{} dimensions moved.	{} ölçü taşındı.
+str	Select first line	İlk çizgiyi seçin
+str	Select a line.	Bir çizgi seçin.
+str	Automatic	Otomatik
+str	Ordinate dimension	Koordinat ölçüsü
+str	Several dimensions at once	Aynı anda birden çok ölçü
+str	Edits dimension text and extension lines	Ölçü metnini ve uzatma çizgilerini düzenler
+str	Moves and rotates dimension text	Ölçü metnini taşır ve döndürür
+str	Equal spacing between linear dimensions	Doğrusal ölçüler arasında eşit aralık
+str	Center mark of an arc or circle	Bir yayın veya dairenin merkez işareti
+str	Center axes of arcs and circles	Yayların ve dairelerin merkez eksenleri
+str	Line halfway between two lines	İki çizginin ortasındaki çizgi
+str	Enter new value for DIMASSOC (1 or 2)	DIMASSOC için yeni değer girin (1 veya 2)
+str	{} dimensions changed.	{} ölçü değiştirildi.
+str	New dimensions follow the objects or not	Yeni ölçüler nesneleri izler veya izlemez
+str	Dimensions no longer follow the objects	Ölçüler artık nesneleri izlemiyor
+str	Dimensions follow the objects their points lie on	Ölçüler, noktalarının bulunduğu nesneleri izler
+str	. Simplified when saved: {}	. Kaydederken basitleştirildi: {}
+str	{} (simplified)	{} (basitleştirildi)
+str	multileaders	çoklu kılavuzlar
+str	tables	tablolar
+str	dynamic blocks	dinamik bloklar
+str	arc length and jogged dimensions	yay uzunluğu ve kırık ölçüler
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	Çizimde Draftwork'ün korumadığı veya daha basit biçimde kaydettiği nesneler var:
+str	Saving over the file loses them. Save with another name to keep the original.	Dosyanın üzerine kaydetmek bunları kaybettirir. Özgün dosyayı korumak için başka bir adla kaydedin.
+str	Not saved, or simplified: {}	Kaydedilmedi veya basitleştirildi: {}
+str	not used	kullanılmıyor
+str	{} references	{} referans
+str	Edit in the block editor	Blok düzenleyicide düzenle
+str	Select the references	Referansları seç
+str	Blocks	Bloklar
+str	Drawing	Çizim
+str	Recent	Son kullanılanlar
+str	Libraries	Kitaplıklar
+str	Filter by name	Ada göre filtrele
+str	The blocks inserted from this palette are listed here.	Bu paletten eklenen bloklar burada listelenir.
+str	No library	Kitaplık yok
+str	Add a drawing as a library	Bir çizimi kitaplık olarak ekle
+str	Remove the library from the list (the file stays)	Kitaplığı listeden kaldır (dosya kalır)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	Bir DWG veya DXF çizimi ekleyin: blokları bu çizime eklenebilir.
+str	A block cannot contain itself.	Bir blok kendisini içeremez.
+str	"{}" is already in the drawing: its definition is used.	"{}" zaten çizimde: tanımı kullanılır.
+str	Shows or hides the blocks palette	Blok paletini gösterir veya gizler
+str	Blocks\nPalette	Blok\npaleti
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: çizimin ve kitaplıkların blokları
+str	3D objects (made flat)	3B nesneler (düzleştirildi)
+str	true colors (nearest index color)	gerçek renkler (en yakın dizin rengi)
+str	gradients (solid fill)	gradyanlar (düz dolgu)
+str	text backgrounds (removed)	metin arka planları (kaldırıldı)
+str	Save changes	Değişiklikleri kaydet
+str	Discard changes	Değişiklikleri at
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	"{}" yerinde düzenleniyor. REFCLOSE değişiklikleri kaydeder veya atar.
+str	A block is already being edited in place: REFCLOSE ends it.	Bir blok zaten yerinde düzenleniyor: REFCLOSE bunu bitirir.
+str	Select reference	Referans seçin
+str	No block is being edited in place.	Yerinde düzenlenen blok yok.
+str	Enter option	Seçenek girin
+str	The changes were discarded.	Değişiklikler atıldı.
+str	The block would be empty: it was left as it was.	Blok boş kalacaktı: olduğu gibi bırakıldı.
+str	The object is not a block reference.	Nesne bir blok referansı değil.
+str	This block cannot be edited in place.	Bu blok yerinde düzenlenemez.
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	Dizilerdeki veya farklı X ve Y ölçekli bloklar yerinde düzenlenemez.
+str	Edits a block in place	Bir bloğu yerinde düzenler
+str	Ends the editing in place, saving it or not	Yerinde düzenlemeyi kaydederek veya kaydetmeden bitirir
+str	Editing in place: {}	Yerinde düzenleme: {}
+str	Edit\nin Place	Yerinde\ndüzenle
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: bir bloğu yerinde düzenler (REFCLOSE bitirir)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	Tablo artık AutoCAD'deki hücre stilleri olmadan bir Draftwork tablosu (Geri al onu geri getirir).
+str	Dynamic block	Dinamik blok
+str	Dynamic block parameters	Dinamik blok parametreleri
+str	The block cannot have that value here: its actions are not all supported yet.	Blok burada bu değeri alamaz: eylemlerinin hepsi henüz desteklenmiyor.
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	Panoyu blok olarak yapıştırır (Ctrl+Shift+V)
+str	Paste	Yapıştır
+str	Paste as Block	Blok olarak yapıştır
+str	Paste to Original Coordinates	Özgün koordinatlara yapıştır
+str	Copy Clip	Kopyala
+str	Copy with Base Point	Taban noktasıyla kopyala
+str	Cut	Kes
+str	Clipboard	Pano
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V): panodaki nesneleri yapıştırır
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C): seçili nesneleri panoya kopyalar
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X): seçili nesneleri panoya taşır
+str	Block "{}" inserted.	"{}" bloğu eklendi.
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: blok referanslarının niteliklerini tanımlara göre günceller
+str	Adjust\nSpace	Aralığı\nayarla
+str	Area	Alan
+str	Attach	Ekle
+str	Boundary	Sınır
+str	CAL: calculator on the command line	CAL: komut satırında hesap makinesi
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	Hesap makinesi
+str	Center Mark	Merkez işareti
+str	Centerline	Merkez çizgisi
+str	Centerlines	Merkez çizgileri
+str	Cleanup	Temizlik
+str	Clip	Kırp
+str	Close\nReference	Referansı\nkapat
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: paralel ölçülerin eşit aralığı
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): diğer nesnelerin önüne, arkasına, üstüne veya altına
+str	Delete\nDuplicates	Yinelenenleri\nsil
+str	Disassociate	İlişkiyi kaldır
+str	Divide	Böl
+str	Draw\nOrder	Çizim\nsırası
+str	Edit	Düzenle
+str	Edit\nText	Metni\ndüzenle
+str	Edit Hatch	Taramayı düzenle
+str	Edit Polyline	Çoklu çizgiyi düzenle
+str	Edit Spline	Eğriyi düzenle
+str	External\nReferences	Dış\nreferanslar
+str	FIND: finds and replaces text	FIND: metin bulur ve değiştirir
+str	Find	Bul
+str	GROUP (G): makes a group of the selected objects	GROUP (G): seçili nesnelerden bir grup oluşturur
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: nesne ekler ve çıkarır, yeniden adlandırır
+str	Group	Grup
+str	Group\nEdit	Grubu\ndüzenle
+str	Group\nSelection	Grup\nseçimi
+str	Groups	Gruplar
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): kapalı sınırları seçin / BOUNDARY (BO)
+str	Isolate	Yalıt
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: seçili nesnelerin katmanlarını yalıtır
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: katmanları birleştirir, bir katmanı nesneleriyle siler
+str	Layer	Katman
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): modeli bir görünüm alanı üzerinden düzenler
+str	Measure	Ölç
+str	Merge	Birleştir
+str	Model\nSpace	Model\nalanı
+str	Multiple Points	Çoklu nokta
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: yinelenen ve çakışan nesneleri siler
+str	Oblique	Eğik
+str	Offset	Ötele
+str	Ordinate	Koordinat
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: bir nesneyi seçmek tüm grubunu seçer veya seçmez
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): çoklu nokta / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): kağıt alanına geri döner
+str	Paper\nSpace	Kağıt\nalanı
+str	QDIM: dimensions the selected objects at once	QDIM: seçili nesneleri tek seferde ölçülendirir
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	Hızlı\nölçü
+str	Quick Select	Hızlı seçim
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: yerinde düzenlemeyi bitirir, değişiklikleri kaydeder veya atar
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): katmanları, blokları, stilleri yeniden adlandırır
+str	Reassociate	Yeniden ilişkilendir
+str	Reference	Referans
+str	SCALETEXT: new height for the selected texts	SCALETEXT: seçili metinler için yeni yükseklik
+str	Scale\nText	Metni\nölçekle
+str	Select Similar	Benzerlerini seç
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): bir metni yerinde düzenler
+str	Text Angle	Metin açısı
+str	UNGROUP: removes groups	UNGROUP: grupları kaldırır
+str	Ungroup	Grubu çöz
+str	Unisolate	Yalıtımı kaldır
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: bir görünüm alanını bir nesne veya çokgenle kırpar
+str	VPLAYER: layers frozen in a viewport	VPLAYER: bir görünüm alanında dondurulan katmanlar
+str	Viewport\nLayers	Görünüm alanı\nkatmanları
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): bir çizimi dış referans olarak ekler
+str	XREF (XR): external references of the drawing	XREF (XR): çizimin dış referansları
+str	Draftwork {} is the latest version.	Draftwork {} en son sürüm.
+str	The check failed: {}	Denetim başarısız oldu: {}
+str	Restart to update	Güncellemek için yeniden başlat
+str	Updating…	Güncelleniyor…
+str	Update {}	{} sürümüne güncelle
+str	A new version of Draftwork is available	Draftwork'ün yeni bir sürümü var
+str	Update Draftwork	Draftwork'ü güncelle
+str	Draftwork {} is available	Draftwork {} kullanılabilir
+str	You have version {}.	Sizdeki sürüm {}.
+str	No release notes.	Sürüm notu yok.
+str	The release on GitHub	GitHub'daki sürüm
+str	Update now	Şimdi güncelle
+str	Download	İndir
+str	Skip this version	Bu sürümü atla
+str	Remind me later	Daha sonra hatırlat
+str	Checking for updates…	Güncellemeler denetleniyor…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {} yüklendi. Kullanmak için yeniden başlatın.
+str	Restart now	Şimdi yeniden başlat
+str	The update failed: {}	Güncelleme başarısız oldu: {}
+str	Try again	Yeniden dene
+str	No update to install.	Yüklenecek güncelleme yok.
+str	Updates	Güncellemeler
+str	Check for updates at startup	Başlangıçta güncellemeleri denetle
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	GitHub'a yalnızca son sürümün numarası sorulur: siz veya çizimleriniz hakkında hiçbir şey gönderilmez.
+str	Check now	Şimdi denetle
+str	Point Style	Nokta stili
+str	Point Size:	Nokta boyutu:
+str	Set Size Relative to Screen	Boyutu ekrana göre ayarla
+str	Set Size in Absolute Units	Boyutu mutlak birimlerle ayarla
+str	Enter new value for PDSIZE	PDSIZE için yeni değer girin
+str	Enter new value for PDMODE	PDMODE için yeni değer girin
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	0-4 gerekli, artı 32 (daire) ve/veya 64 (kare).
+str	Point style: symbol and size of the points	Nokta stili: noktaların simgesi ve boyutu
+str	Symbol of the points	Noktaların simgesi
+str	Size of the points	Noktaların boyutu
+str	Point\nStyle	Nokta\nstili
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): noktaların simgesi ve boyutu
+str	Downloading Draftwork {}…	Draftwork {} indiriliyor…
+str	Checking and installing…	Denetleniyor ve yükleniyor…
+str	Reset Model space limits:	Model alanı sınırlarını sıfırla:
+str	Specify lower left corner	Sol alt köşeyi belirtin
+str	Specify upper right corner	Sağ üst köşeyi belirtin
+str	The upper right corner must be above and to the right of the lower left one.	Sağ üst köşe, sol alt köşenin üstünde ve sağında olmalıdır.
+str	**Outside limits	**Sınırların dışında
+str	Drawing units: lengths, angles, insertion units	Çizim birimleri: uzunluklar, açılar, ekleme birimleri
+str	Drawing limits and their check	Çizim sınırları ve denetimi
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): çizimin uzunlukları, açıları ve ekleme birimleri
+str	Drawing Units	Çizim Birimleri
+str	Type:	Tür:
+str	Precision:	Hassasiyet:
+str	Clockwise	Saat yönünde
+str	Insertion scale	Ekleme ölçeği
+str	Units to scale inserted content:	Eklenen içeriği ölçeklemek için birimler:
+str	Sample Output	Örnek çıktı
+str	Decimal Degrees	Ondalık derece
+str	Deg/Min/Sec	Der/Dak/San
+str	Grads	Grad
+str	Unitless	Birimsiz
+str	Inches	İnç
+str	Feet	Fit
+str	Miles	Mil
+str	Millimeters	Milimetre
+str	Centimeters	Santimetre
+str	Meters	Metre
+str	Kilometers	Kilometre
+str	Microinches	Mikroinç
+str	Mils	Mils
+str	Yards	Yarda
+str	Angstroms	Angstrom
+str	Nanometers	Nanometre
+str	Microns	Mikron
+str	Decimeters	Desimetre
+str	Decameters	Dekametre
+str	Hectometers	Hektometre
+str	Gigameters	Gigametre
+str	Astronomical units	Astronomik birim
+str	Light years	Işık yılı
+str	Parsecs	Parsek
+str	Measures distance, radius, angle or area	Mesafe, yarıçap, açı veya alan ölçer
+str	Select an arc or a circle.	Bir yay veya daire seçin.
+str	Select arc or circle	Yay veya daire seçin
+str	Radius = {}\nDiameter = {}	Yarıçap = {}\nÇap = {}
+str	Specify angle vertex	Açının köşesini belirtin
+str	Specify first angle endpoint	Açının ilk uç noktasını belirtin
+str	Specify second angle endpoint	Açının ikinci uç noktasını belirtin
+str	Select an arc or a line.	Bir yay veya çizgi seçin.
+str	Select arc, circle, line, or <specify vertex>	Yay, daire, çizgi seçin veya <köşe belirt>
+str	specify vertex	köşe belirt
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): mesafe, yarıçap, açı, alan
+str	Select\nAll	Tümünü\nseç
+str	Select All (Ctrl+A)	Tümünü seç (Ctrl+A)
+str	Fills closed boundaries with a gradient	Kapalı sınırları gradyanla doldurur
+str	Gradient: {} from {} to {}, angle {}	Gradyan: {} {} - {} arası, açı {}
+str	Gradient	Gradyan
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	İç nokta seçin (gradyan {}, açı {}°)
+str	Gradient type ({})	Gradyan türü ({})
+str	First color (index 1-255 or R,G,B)	Birinci renk (dizin 1-255 veya R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	İkinci renk (dizin 1-255, R,G,B veya tek renk için Enter)
+str	Centered: yes	Ortalanmış: evet
+str	Centered: no	Ortalanmış: hayır
+str	Gradient angle	Gradyan açısı
+str	Unknown gradient type "{}".	Bilinmeyen gradyan türü "{}".
+str	Invalid color.	Geçersiz renk.
+str	Color 1	Renk 1
+str	Color 2	Renk 2
+str	One color	Tek renk
+str	Shade / tint	Gölge / ton
+str	{} of {} layers selected	{} / {} katman seçili
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	Seçmek için bir satıra tıklayın, birden çoğu için Ctrl+tık, bir aralık için Shift+tık. Seçili bir satırdaki değişiklik hepsine uygulanır. Yeniden adlandırmak için ada, geçerli yapmak için duruma çift tıklayın.
+str	The current layer cannot be frozen	Geçerli katman dondurulamaz
+str	Select all	Tümünü seç
+str	Invert selection	Seçimi ters çevir
+str	Layer "{}" is frozen: thaw it before making it current.	"{}" katmanı donduruldu: geçerli yapmadan önce çözün.
+str	No matching layer for "{}".	"{}" ile eşleşen katman yok.
+str	Cannot freeze layer "{}": it is the current layer.	"{}" katmanı dondurulamıyor: geçerli katman.
+str	Invalid layer name "{}".	Geçersiz katman adı "{}".
+str	Current layer: "{}"	Geçerli katman: "{}"
+str	Cannot set frozen layer "{}" current.	Dondurulmuş "{}" katmanı geçerli yapılamaz.
+str	Cannot find layer "{}".	"{}" katmanı bulunamıyor.
+str	Invalid or already existing layer name "{}".	Geçersiz veya zaten var olan katman adı "{}".
+str	Linetype "{}" is not loaded.	"{}" çizgi tipi yüklü değil.
+str	Select Script File	Komut Dosyası Seç
+str	Script	Komut dosyası
+str	Script "{}" stopped.	"{}" komut dosyası durduruldu.
+str	Running script "{}" (Esc stops it).	"{}" komut dosyası çalışıyor (Esc durdurur).
+str	Cannot read "{}": {}	"{}" okunamıyor: {}
+str	Script "{}" finished.	"{}" komut dosyası bitti.
+str	Enter name list of layer(s) to turn On	Açılacak katmanların ad listesini girin
+str	Enter name list of layer(s) to turn Off	Kapatılacak katmanların ad listesini girin
+str	Enter name list of layer(s) to freeze	Dondurulacak katmanların ad listesini girin
+str	Enter name list of layer(s) to thaw	Çözülecek katmanların ad listesini girin
+str	Enter name list of layer(s) to lock	Kilitlenecek katmanların ad listesini girin
+str	Enter name list of layer(s) to unlock	Kilidi açılacak katmanların ad listesini girin
+str	Enter name list of layer(s) for the color	Renk için katmanların ad listesini girin
+str	Enter name list of layer(s) for the linetype	Çizgi tipi için katmanların ad listesini girin
+str	Enter name list of layer(s) for the lineweight	Çizgi kalınlığı için katmanların ad listesini girin
+str	Enter name list of layer(s) for this plot preference	Bu çizim tercihi için katmanların ad listesini girin
+str	Enter name for new layer (becomes the current layer)	Yeni katmanın adını girin (geçerli katman olur)
+str	Enter layer name to make current	Geçerli yapılacak katmanın adını girin
+str	Enter name list for new layer(s)	Yeni katmanların ad listesini girin
+str	Enter old layer name	Eski katman adını girin
+str	Enter new layer name	Yeni katman adını girin
+str	New color (index 1-255, name or R,G,B)	Yeni renk (dizin 1-255, ad veya R,G,B)
+str	Enter a loaded linetype name	Yüklü bir çizgi tipi adı girin
+str	Enter lineweight (0.0mm - 2.11mm)	Çizgi kalınlığını girin (0.0mm - 2.11mm)
+str	Enter a plotting preference	Bir çizim tercihi girin
+str	Layer 0 cannot be renamed.	Katman 0 yeniden adlandırılamaz.
+str	Invalid lineweight.	Geçersiz çizgi kalınlığı.
+str	Off	Kapalı
+str	Frozen	Donduruldu
+str	Thawed	Çözüldü
+str	Locked	Kilitli
+str	Unlocked	Kilidi açık
+str	Enter script file name	Komut dosyası adını girin
+str	Enter delay time (in milliseconds)	Gecikme süresini girin (milisaniye)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	Komut satırından katmanlar: oluştur, ayarla, yeni, yeniden adlandır, aç, kapat, renk, çizgi tipi, dondur, kilitle...
+str	Runs a script file (.scr) of commands	Komutlardan oluşan bir komut dosyasını (.scr) çalıştırır
+str	Runs the script file whose name is typed	Adı yazılan komut dosyasını çalıştırır
+str	Pauses a script	Bir komut dosyasını duraklatır
+str	Run\nScript	Komut dosyası\nçalıştır
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): komutlardan oluşan bir komut dosyasını (.scr) çalıştırır
+str	Current ucs: origin {}, X axis at {}	Geçerli UCS: başlangıç {}, X ekseni {}
+str	Current ucs: *WORLD*	Geçerli UCS: *DÜNYA*
+str	Specify origin of UCS	UCS başlangıcını belirtin
+str	Specify point on X-axis or <accept>	X ekseni üzerinde nokta belirtin veya <kabul et>
+str	No previous UCS.	Önceki UCS yok.
+str	Select object to align UCS	UCS'yi hizalamak için nesne seçin
+str	Specify rotation angle about Z axis	Z ekseni etrafında döndürme açısını belirtin
+str	Specify new origin point	Yeni başlangıç noktasını belirtin
+str	The UCS cannot be aligned to this object.	UCS bu nesneye hizalanamaz.
+str	User coordinate system: origin, X axis, rotation, object, previous, world	Kullanıcı koordinat sistemi: başlangıç, X ekseni, döndürme, nesne, önceki, dünya
+str	Coordinates	Koordinatlar
+str	UCS	UCS
+str	World	Dünya
+str	Object	Nesne
+str	UCS\nIcon	UCS\nsimgesi
+str	UCS: new origin and X axis of the user coordinate system	UCS: kullanıcı koordinat sisteminin yeni başlangıcı ve X ekseni
+str	UCS World: back to the world coordinate system	UCS Dünya: dünya koordinat sistemine geri döner
+str	UCS Z: turns the UCS about the Z axis	UCS Z: UCS'yi Z ekseni etrafında döndürür
+str	UCS Object: aligns the UCS to an object	UCS Nesne: UCS'yi bir nesneye hizalar
+str	UCS Previous: the UCS before the last change	UCS Önceki: son değişiklikten önceki UCS
+str	UCSICON: shows or hides the UCS icon	UCSICON: UCS simgesini gösterir veya gizler
+str	About Draftwork	Draftwork Hakkında
+str	Version {}	Sürüm {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	Saf Rust ile yazılmış, AutoCAD'in komutlarına ve çalışma akışına sahip hızlı bir 2B CAD. DWG ve DXF dosyalarını harici araç ve Autodesk kodu olmadan doğrudan açar ve kaydeder.
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	Lisans: Commons Clause ile Apache 2.0 (kullanımı ücretsiz, satışı yasak).
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD ve DWG, Autodesk, Inc. şirketinin ticari markalarıdır. Draftwork'ün Autodesk ile bağlantısı yoktur.
+str	Project page	Proje sayfası
+str	Releases	Sürümler
+str	License	Lisans
+str	Third-party components	Üçüncü taraf bileşenler
+str	Check for updates	Güncellemeleri denetle
+str	Version, license and links of the program	Programın sürümü, lisansı ve bağlantıları

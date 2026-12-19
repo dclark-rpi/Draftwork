@@ -262,6 +262,15 @@ fn build(
             }
         }
     }
+    // AutoCAD 2000: the entities kept are linked with the others of their block.
+    if let Some(k) = kept.as_ref().filter(|_| !bitw::r2004()) {
+        for record in infos.keys() {
+            let extra = k.entities_of(*record);
+            if !extra.is_empty() {
+                owned.entry(*record).or_default().extend(extra);
+            }
+        }
+    }
     for (owner, list) in &owned {
         for (i, h) in list.iter().enumerate() {
             let prev = if i > 0 { list[i - 1] } else { 0 };
@@ -274,7 +283,7 @@ fn build(
             info.entities = list.clone();
         }
     }
-    if let Some(k) = &kept {
+    if let Some(k) = kept.as_ref().filter(|_| bitw::r2004()) {
         for (record, info) in infos.iter_mut() {
             info.entities.extend(k.entities_of(*record));
         }
@@ -479,13 +488,13 @@ fn build(
     let origin: HashMap<u64, u64> = sources.iter().filter(|(_, n)| untouched.contains(n)).map(|(o, n)| (*n, *o)).collect();
     let encoded = parallel(&entity_recs, start, |r| {
         let copy = match (&kept, origin.get(&r.handle())) {
-            (Some(k), Some(old)) => k.copy(r, *old, &ctx.classes, &ctx.appids),
+            (Some(k), Some(old)) => k.copy(r, *old, &ctx.classes, &ctx.appids, &ctx.links),
             _ => None,
         };
         copy.or_else(|| enc::entity(r, &ctx, &attribs))
     });
     if let Some(k) = &kept {
-        k.write(&ctx.classes, &ctx.appids, &mut objects);
+        k.write(&ctx.classes, &ctx.appids, &ctx.links, &mut objects);
     }
     for (r, bytes) in entity_recs.iter().zip(encoded) {
         match bytes {

@@ -1,43 +1,68 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 Manuel Finessi. See LICENSE.
-//! The application icon as pixels: a blue rounded tile with a white circle, a yellow
-//! diagonal "drafting line" and a crosshair, in unit coordinates 0..1. Used for the
-//! window icon and, by `build.rs`, for the icon of the executable.
+//! The application icon as pixels: an orange rounded tile with a white "D", a dark "w"
+//! and a white crosshair, in unit coordinates 0..1 (y down). The letters are drawn
+//! from simple shapes, no font. Used for the window icon, the title bar and, by
+//! `build.rs`, for the icon of the executable.
 
-pub const BG: [u8; 3] = [28, 112, 208];
-pub const BG_DARK: [u8; 3] = [16, 70, 140];
-pub const LINE: [u8; 3] = [255, 200, 40];
+/// Orange of the tile at the top and at the bottom.
+const TOP: [u8; 3] = [255, 160, 60];
+const BOTTOM: [u8; 3] = [228, 96, 28];
 const WHITE: [u8; 3] = [255, 255, 255];
+const BROWN: [u8; 3] = [120, 44, 8];
 
-/// Distance from point `p` to segment `a-b`.
-fn seg_dist(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
-    ((p.0 - a.0 - t * dx).powi(2) + (p.1 - a.1 - t * dy).powi(2)).sqrt()
+/// Inside a rectangle with sharp left corners and a half ellipse on the right: the
+/// straight part goes from `x0` to `xs`, the ellipse reaches `x1`.
+fn d_shape(x: f32, y: f32, x0: f32, xs: f32, x1: f32, y0: f32, y1: f32) -> bool {
+    if !(y0..=y1).contains(&y) || x < x0 {
+        return false;
+    }
+    if x <= xs {
+        return true;
+    }
+    let (rx, ry, cy) = (x1 - xs, (y1 - y0) / 2.0, (y0 + y1) / 2.0);
+    ((x - xs) / rx).powi(2) + ((y - cy) / ry).powi(2) <= 1.0
+}
+
+/// The "D".
+fn letter_d(x: f32, y: f32) -> bool {
+    d_shape(x, y, 0.161, 0.40, 0.584, 0.264, 0.712) && !d_shape(x, y, 0.296, 0.33, 0.44, 0.376, 0.600)
+}
+
+/// The "w": four slanted strokes cut by its top and bottom.
+fn letter_w(x: f32, y: f32) -> bool {
+    if !(0.508..=0.748).contains(&y) {
+        return false;
+    }
+    let t = 0.258 * (y - 0.628);
+    [(0.542 + t, 0.086), (0.645 - t, 0.058), (0.714 + t, 0.075), (0.803 - t, 0.072)].iter().any(|(left, w)| (*left..=left + w).contains(&x))
+}
+
+/// The crosshair with its pick box.
+fn crosshair(x: f32, y: f32) -> bool {
+    let (cx, cy, arm, half, boxr) = (0.78, 0.22, 0.11, 0.009, 0.03);
+    let (dx, dy) = ((x - cx).abs(), (y - cy).abs());
+    let lines = (dx <= half && dy <= arm) || (dy <= half && dx <= arm);
+    let pick = dx.max(dy) <= boxr + 0.0072 && dx.max(dy) >= boxr - 0.0072;
+    lines || pick
 }
 
 /// Color of the icon at unit coordinates (x, y), or None if transparent.
 pub fn sample(x: f32, y: f32) -> Option<[u8; 3]> {
     // Rounded tile.
-    let rr = 0.2;
-    let (cx, cy) = (x.clamp(rr, 1.0 - rr), y.clamp(rr, 1.0 - rr));
+    let (m, rr) = (0.016, 0.2);
+    let (cx, cy) = (x.clamp(m + rr, 1.0 - m - rr), y.clamp(m + rr, 1.0 - m - rr));
     if ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() > rr {
         return None;
     }
-    let inner_r = 0.16;
-    let (ix, iy) = (x.clamp(0.06 + inner_r, 0.94 - inner_r), y.clamp(0.06 + inner_r, 0.94 - inner_r));
-    let inner = ((x - ix).powi(2) + (y - iy).powi(2)).sqrt() <= inner_r;
-    let d_center = ((x - 0.5).powi(2) + (y - 0.5).powi(2)).sqrt();
-    if seg_dist((x, y), (0.2, 0.8), (0.8, 0.2)) < 0.045 || ((x - 0.8).powi(2) + (y - 0.2).powi(2)).sqrt() < 0.07 {
-        return Some(LINE);
-    }
-    if (d_center - 0.26).abs() < 0.04 {
+    if crosshair(x, y) || letter_d(x, y) {
         return Some(WHITE);
     }
-    if ((x - 0.5).abs() < 0.02 && (0.2..0.8).contains(&y)) || ((y - 0.5).abs() < 0.02 && (0.2..0.8).contains(&x)) {
-        return Some(WHITE);
+    if letter_w(x, y) {
+        return Some(BROWN);
     }
-    Some(if inner { BG } else { BG_DARK })
+    let t = ((y - m) / (1.0 - 2.0 * m)).clamp(0.0, 1.0);
+    Some(std::array::from_fn(|i| (TOP[i] as f32 * (1.0 - t) + BOTTOM[i] as f32 * t).round() as u8))
 }
 
 /// The icon at `n`×`n` pixels, RGBA, 4×4 supersampled.

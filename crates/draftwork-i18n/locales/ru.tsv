@@ -1,0 +1,1588 @@
+# Russian translation of Draftwork (interface strings; command names and
+# options stay in English).
+# Format (tab separated): str <English> <translation>
+str	{} objects are on a locked layer.	Объектов на заблокированном слое: {}.
+str	Command:	Команда:
+str	Command: {}	Команда: {}
+str	Undo: {}	Отменить: {}
+str	Nothing to undo.	Нечего отменять.
+str	Redo: {}	Повторить: {}
+str	Nothing to redo.	Нечего повторять.
+str	Unknown command "{}". Press F1 for help.	Неизвестная команда "{}". Нажмите F1 для справки.
+str	No objects found.	Объекты не найдены.
+str	*Cancel*	*Прервано*
+str	Invalid point.	Недопустимая точка.
+str	Invalid point or option.	Недопустимая точка или опция.
+str	Requires a numeric value or a point.	Требуется числовое значение или точка.
+str	Requires a valid angle.	Требуется допустимый угол.
+str	{} found	Найдено: {}
+str	1 found	Найдено: 1
+str	Invalid option. Specify objects or ALL.	Недопустимая опция. Укажите объекты или ВСЕ.
+str	Select an object.	Выберите объект.
+str	Invalid option.	Недопустимая опция.
+str	Creates straight line segments	Создает прямолинейные отрезки
+str	Creates a 2D polyline	Создает 2D полилинию
+str	Creates a circle	Создает круг
+str	Creates an arc	Создает дугу
+str	Creates a rectangular polyline	Создает прямоугольную полилинию
+str	Creates a regular polygon	Создает правильный многоугольник
+str	Creates an ellipse	Создает эллипс
+str	Creates point objects	Создает точечные объекты
+str	Creates single-line text	Создает однострочный текст
+str	Creates multiline text	Создает многострочный текст
+str	Creates an infinite construction line	Создает бесконечную вспомогательную прямую
+str	Creates a ray	Создает луч
+str	Horizontal or vertical linear dimension	Горизонтальный или вертикальный линейный размер
+str	Aligned dimension	Параллельный размер
+str	Radius dimension of an arc or circle	Радиальный размер дуги или круга
+str	Diameter dimension of an arc or circle	Диаметр дуги или круга
+str	Angular dimension	Угловой размер
+str	Continued dimension from the previous one	Цепь размеров от предыдущего
+str	Baseline dimensions	Размеры от базовой линии
+str	Dimension style manager	Диспетчер размерных стилей
+str	Erases objects	Стирает объекты
+str	Moves objects	Перемещает объекты
+str	Copies objects	Копирует объекты
+str	Rotates objects around a base point	Поворачивает объекты вокруг базовой точки
+str	Scales objects	Масштабирует объекты
+str	Creates a mirrored copy	Создает зеркальную копию
+str	Creates parallel lines and concentric circles	Создает параллельные линии и концентрические круги
+str	Trims objects at the edges of other objects	Обрезает объекты по кромкам других объектов
+str	Extends objects to the edges of other objects	Удлиняет объекты до кромок других объектов
+str	Rounds the corner between two lines	Сопрягает угол между двумя линиями
+str	Breaks a compound object into its parts	Расчленяет составной объект на части
+str	Bevels the corner between two lines	Снимает фаску в углу между двумя линиями
+str	Breaks an object between two points	Разрывает объект между двумя точками
+str	Breaks an object at a point	Разрывает объект в точке
+str	Rectangular array of objects	Прямоугольный массив объектов
+str	Polar array of objects	Круговой массив объектов
+str	Stretches the objects crossed by a crossing window	Растягивает объекты, пересеченные секущей рамкой
+str	Copies properties from one object to others	Копирует свойства одного объекта на другие
+str	Hatches closed boundaries	Штрихует замкнутые контуры
+str	Rectangle from the center point	Прямоугольник от центральной точки
+str	Turns off the layer of the selected object	Отключает слой выбранного объекта
+str	Freezes the layer of the selected object	Замораживает слой выбранного объекта
+str	Locks the layer of the selected object	Блокирует слой выбранного объекта
+str	Unlocks the layer of the selected object	Разблокирует слой выбранного объекта
+str	Makes the layer of the selected object current	Делает текущим слой выбранного объекта
+str	Turns on all layers	Включает все слои
+str	Thaws all layers	Размораживает все слои
+str	Zooms the view in or out	Увеличивает или уменьшает вид
+str	Measures distance and angle between two points	Измеряет расстояние и угол между двумя точками
+str	Displays the coordinates of a point	Показывает координаты точки
+str	Lists object properties	Выводит список свойств объектов
+str	Global linetype scale factor	Глобальный масштаб типов линий
+str	Regenerates the drawing	Регенерирует чертеж
+str	Layer properties manager	Диспетчер свойств слоев
+str	Properties palette	Палитра свойств
+str	Options and interface settings	Параметры и настройки интерфейса
+str	Object snap settings	Настройки объектной привязки
+str	New drawing	Новый чертеж
+str	Opens a drawing	Открывает чертеж
+str	Saves the drawing	Сохраняет чертеж
+str	Saves the drawing under a new name	Сохраняет чертеж под новым именем
+str	Closes the drawing	Закрывает чертеж
+str	Creates a block definition from objects	Создает описание блока из объектов
+str	Inserts a block (dialog with previews)	Вставляет блок (диалог с предварительным просмотром)
+str	Inserts a block from the command line	Вставляет блок из командной строки
+str	Writes objects or a block to a DXF file	Записывает объекты или блок в файл DXF
+str	Removes unused blocks and layers	Удаляет неиспользуемые блоки и слои
+str	Joins contiguous lines, arcs and polylines	Соединяет смежные отрезки, дуги и полилинии
+str	Changes the length of lines and arcs	Изменяет длину отрезков и дуг
+str	Aligns objects to destination points	Выравнивает объекты по точкам назначения
+str	Array of objects along a path	Массив объектов вдоль траектории
+str	Copies the selection to the clipboard (Ctrl+C)	Копирует выбранное в буфер обмена (Ctrl+C)
+str	Cuts the selection to the clipboard (Ctrl+X)	Вырезает выбранное в буфер обмена (Ctrl+X)
+str	Pastes from the clipboard (Ctrl+V)	Вставляет из буфера обмена (Ctrl+V)
+str	Plots the drawing to PDF	Печатает чертеж в PDF
+str	Exits the application	Выход из приложения
+str	Specify next point	Следующая точка
+str	Specify first point	Первая точка
+str	All segments have already been undone.	Все сегменты уже отменены.
+str	Specify endpoint of arc	Конечная точка дуги
+str	Specify start point	Начальная точка
+str	Current line width is {}	Текущая ширина линии: {}
+str	Specify width	Ширина
+str	Specify center point for circle	Центр круга
+str	Specify radius of circle	Радиус круга
+str	Specify first point on circle	Первая точка круга
+str	Specify first end point of circle's diameter	Первая конечная точка диаметра круга
+str	Specify diameter of circle	Диаметр круга
+str	Value must be positive and nonzero.	Значение должно быть положительным и ненулевым.
+str	Specify second end point of circle's diameter	Вторая конечная точка диаметра круга
+str	Specify second point on circle	Вторая точка круга
+str	Specify third point on circle	Третья точка круга
+str	The points are collinear: cannot create the circle.	Точки лежат на одной прямой: невозможно создать круг.
+str	Specify start point of arc	Начальная точка дуги
+str	Specify second point of arc	Вторая точка дуги
+str	Specify center point of arc	Центр дуги
+str	The points are collinear: cannot create the arc.	Точки лежат на одной прямой: невозможно создать дугу.
+str	Specify point	Укажите точку
+str	Specify center point	Центральная точка
+str	Specify first corner point	Первый угол
+str	Specify other corner point	Другой угол
+str	Specify length for rectangles	Длина прямоугольников
+str	Specify width for rectangles	Ширина прямоугольников
+str	Enter number of sides	Число сторон
+str	Requires an integer between 3 and 1024.	Требуется целое число от 3 до 1024.
+str	Specify center of polygon	Центр многоугольника
+str	Enter an option	Введите опцию
+str	Specify axis endpoint of ellipse	Конечная точка оси эллипса
+str	Specify center of ellipse	Центр эллипса
+str	Specify endpoint of axis	Конечная точка оси
+str	Specify other endpoint of axis	Другая конечная точка оси
+str	Specify distance to other axis	Расстояние до другой оси
+str	Current point modes: PDMODE={} PDSIZE={}	Текущие режимы точек: PDMODE={} PDSIZE={}
+str	Specify a point	Укажите точку
+str	Current text style: "{}"  Text height: {}	Текущий текстовый стиль: "{}"  Высота текста: {}
+str	Specify start point of text	Начальная точка текста
+str	Specify height	Высота
+str	Specify rotation angle of text	Угол поворота текста
+str	Enter text	Введите текст
+str	Text height: {}	Высота текста: {}
+str	Specify first corner	Первый угол
+str	Specify opposite corner	Противоположный угол
+str	Enter text (\P for a new line)	Введите текст (\P для новой строки)
+str	Specify through point	Точка, через которую проходит
+str	Select objects	Выберите объекты
+str	No objects selected.	Объекты не выбраны.
+str	Specify base point	Базовая точка
+str	Displacement	Перемещение
+str	use first point as displacement	использовать первую точку как перемещение
+str	Exit	Выход
+str	Specify second point	Вторая точка
+str	Specify displacement	Перемещение
+str	Specify rotation angle	Угол поворота
+str	Current positive angle in UCS: ANGDIR=counterclockwise ANGBASE=0	Текущий положительный угол в ПСК: ANGDIR=против часовой стрелки ANGBASE=0
+str	Rotating a copy of the selected objects.	Поворот копии выбранных объектов.
+str	Rotating the selected objects.	Поворот выбранных объектов.
+str	Specify scale factor	Масштабный коэффициент
+str	Specify first point of mirror line	Первая точка оси отражения
+str	Specify second point of mirror line	Вторая точка оси отражения
+str	Erase source objects?	Удалить исходные объекты?
+str	1 {} object cannot be exploded.	1 объект {} не может быть расчленен.
+str	{} objects exploded.	Расчленено объектов: {}.
+str	object does not exist	объект не существует
+str	Cannot trim a {} object.	Невозможно обрезать объект {}.
+str	The closed boundary must be intersected in at least two points.	Замкнутый контур должен пересекаться не менее чем в двух точках.
+str	No boundary found in the extension direction.	В направлении удлинения не найдено граничных кромок.
+str	Extending arc segments is not supported yet.	Удлинение дуговых сегментов пока не поддерживается.
+str	Cannot extend a {} object.	Невозможно удлинить объект {}.
+str	Cannot break a {} object.	Невозможно разорвать объект {}.
+str	A closed object cannot be broken at a single point.	Замкнутый объект нельзя разорвать в одной точке.
+str	The lines are parallel.	Линии параллельны.
+str	Select the line away from the intersection.	Выберите линию вдали от пересечения.
+str	Chamfer distance too large.	Длина фаски слишком велика.
+str	Select object to offset	Выберите объект для смещения
+str	Specify point on side to offset	Укажите точку со стороны смещения
+str	Current settings: Erase source=No  Layer=Source  OFFSETGAPTYPE=0	Текущие настройки: Удалить исходные=Нет  Слой=Источник  OFFSETGAPTYPE=0
+str	Through	Через
+str	Specify a numeric distance.	Укажите числовое расстояние.
+str	Cannot offset this object.	Невозможно сместить этот объект.
+str	Cannot offset with this distance.	Невозможно сместить на это расстояние.
+str	Select object to extend	Выберите объект для удлинения
+str	Select object to trim	Выберите объект для обрезки
+str	Current settings: Projection=UCS, Edge=None, Mode=Quick	Текущие настройки: Проекция=ПСК, Кромки=Без продолжения, Режим=Быстрый
+str	Specify next fence point	Следующая точка линии выбора
+str	{} objects extended.	Удлинено объектов: {}.
+str	{} objects trimmed.	Обрезано объектов: {}.
+str	The object is on a locked layer.	Объект находится на заблокированном слое.
+str	No boundary in the extension direction.	Нет граничной кромки в направлении удлинения.
+str	Cannot trim the object.	Невозможно обрезать объект.
+str	Specify first fence point	Первая точка линии выбора
+str	To undo, use U after the command.	Для отмены используйте О после команды.
+str	Cannot fillet collinear lines.	Невозможно сопрячь коллинеарные линии.
+str	Radius too large.	Радиус слишком велик.
+str	Select first object (radius = {})	Выберите первый объект (радиус = {})
+str	Current settings: Mode = TRIM, Radius = {}	Текущие настройки: Режим = С ОБРЕЗКОЙ, Радиус = {}
+str	Value must be positive.	Значение должно быть положительным.
+str	{} lines filleted.	Сопряжено линий: {}.
+str	The selected object is not a polyline.	Выбранный объект не является полилинией.
+str	Select 2D polyline	Выберите 2D полилинию
+str	Specify fillet radius	Радиус сопряжения
+str	FILLET supports lines and polylines.	СОПРЯЖЕНИЕ поддерживает отрезки и полилинии.
+str	Select second object	Выберите второй объект
+str	Select two adjacent straight segments of the polyline.	Выберите два соседних прямолинейных сегмента полилинии.
+str	Select two different objects.	Выберите два разных объекта.
+str	FILLET currently supports lines only.	СОПРЯЖЕНИЕ пока поддерживает только отрезки.
+str	Pick internal point (pattern {}, scale {}, angle {}°)	Укажите внутреннюю точку (образец {}, масштаб {}, угол {}°)
+str	Select closed boundaries	Выберите замкнутые контуры
+str	No valid closed boundary.	Нет допустимого замкнутого контура.
+str	Selecting everything... Analyzing the boundary.	Выбор всех объектов... Анализ контура.
+str	Boundary found ({} islands).	Контур найден (островков: {}).
+str	Pattern name ({})	Имя образца ({})
+str	Pattern scale	Масштаб образца
+str	Pattern angle	Угол образца
+str	Unknown pattern "{}".	Неизвестный образец "{}".
+str	Select first line (dist1 = {}, dist2 = {})	Выберите первую линию (длина1 = {}, длина2 = {})
+str	(TRIM mode) Current chamfer Dist1 = {}, Dist2 = {}	(Режим С ОБРЕЗКОЙ) Текущая фаска Длина1 = {}, Длина2 = {}
+str	{} lines chamfered.	Снято фасок на линиях: {}.
+str	Specify first chamfer distance	Первая длина фаски
+str	Specify second chamfer distance	Вторая длина фаски
+str	CHAMFER supports lines and polylines.	ФАСКА поддерживает отрезки и полилинии.
+str	Select second line	Выберите вторую линию
+str	Select two different lines.	Выберите две разные линии.
+str	CHAMFER currently supports lines only.	ФАСКА пока поддерживает только отрезки.
+str	Select object	Выберите объект
+str	Specify break point	Точка разрыва
+str	Specify second break point	Вторая точка разрыва
+str	Specify first break point	Первая точка разрыва
+str	Specify center point of array	Центр массива
+str	Enter the number of rows	Число строк
+str	{} copies created.	Создано копий: {}.
+str	Enter number of items	Число элементов
+str	Enter the number of columns	Число столбцов
+str	Specify the distance between rows	Расстояние между строками
+str	Specify the distance between columns	Расстояние между столбцами
+str	Select source object	Выберите исходный объект
+str	Current active settings: Color Layer Ltype Ltscale Lineweight	Текущие активные настройки: Цвет Слой Типлин Масштаб Вес
+str	Select destination object(s)	Выберите конечные объекты
+str	Select objects to stretch by crossing-window or crossing-polygon...	Выберите объекты для растягивания секущей рамкой или секущим многоугольником...
+str	STRETCH requires a crossing window selection (right to left).	РАСТЯНУТЬ требует выбора секущей рамкой (справа налево).
+str	All layers have been turned on.	Все слои включены.
+str	All layers have been thawed.	Все слои разморожены.
+str	Select an object on the layer	Выберите объект на слое
+str	The current layer cannot be turned off.	Текущий слой нельзя отключить.
+str	Layer "{}" has been turned off.	Слой "{}" отключен.
+str	The current layer cannot be frozen.	Текущий слой нельзя заморозить.
+str	Layer "{}" has been frozen.	Слой "{}" заморожен.
+str	Layer "{}" has been locked.	Слой "{}" заблокирован.
+str	Layer "{}" has been unlocked.	Слой "{}" разблокирован.
+str	{} is now the current layer.	{} теперь текущий слой.
+str	{} objects joined into 1.	Объединено объектов: {} в 1.
+str	Cannot join: the objects must touch at their ends.	Невозможно соединить: объекты должны касаться концами.
+str	Select objects to join	Выберите объекты для соединения
+str	Select an object to change near its end	Выберите объект для изменения рядом с его концом
+str	Enter delta length	Введите приращение длины
+str	Enter percentage length	Введите длину в процентах
+str	Specify total length	Укажите полную длину
+str	Cannot lengthen the object (lines and arcs).	Невозможно увеличить объект (отрезки и дуги).
+str	Specify first source point	Первая исходная точка
+str	Specify first destination point	Первая точка назначения
+str	Specify second source point	Вторая исходная точка
+str	Specify second destination point	Вторая точка назначения
+str	continue	продолжить
+str	Scale objects based on alignment points?	Масштабировать объекты по точкам выравнивания?
+str	Select path curve	Выберите кривую траектории
+str	Specify base point of objects	Базовая точка объектов
+str	Enter number of items along the path	Число элементов вдоль траектории
+str	Dimension text = {}	Размерный текст = {}
+str	Angle = {}	Угол = {}
+str	Specify dimension line location	Положение размерной линии
+str	select object	выберите объект
+str	Specify first extension line origin	Начало первой выносной линии
+str	Select object to dimension	Выберите объект для нанесения размера
+str	Select a line, an arc or a circle.	Выберите отрезок, дугу или круг.
+str	Specify second extension line origin	Начало второй выносной линии
+str	Select an arc or a circle	Выберите дугу или круг
+str	The selected object is not an arc or a circle.	Выбранный объект не является дугой или кругом.
+str	Select arc or first line	Выберите дугу или первую линию
+str	Specify dimension arc line location	Положение размерной дуги
+str	Select a line or an arc.	Выберите отрезок или дугу.
+str	Done	Готово
+str	Select base linear dimension	Выберите базовый линейный размер
+str	Select a linear or aligned dimension.	Выберите линейный или параллельный размер.
+str	Specify offset distance	Расстояние смещения
+str	Specify corner of window, enter a scale factor (nX)	Угол рамки или масштабный коэффициент (nX)
+str	real time	реальное время
+str	Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0	Расстояние = {},  Угол в плоскости XY = {},  Угол от плоскости XY = 0
+str	{}  Layer: "{}"  Color: {}  Linetype: {}	{}  Слой: "{}"  Цвет: {}  Тип линий: {}
+str	  from point {}  to point {}	  от точки {}  до точки {}
+str	  Length = {},  Angle = {}	  Длина = {},  Угол = {}
+str	  center {}  radius {}	  центр {}  радиус {}
+str	  circumference {}  area {}	  длина окружности {}  площадь {}
+str	  start angle {}  end angle {}	  начальный угол {}  конечный угол {}
+str	  {} vertices, {}	  вершин: {}, {}
+str	closed	замкнутая
+str	open	разомкнутая
+str	  length {}	  длина {}
+str	  at point {}	  в точке {}
+str	  text "{}"  height {}  point {}	  текст "{}"  высота {}  точка {}
+str	  text "{}"  height {}	  текст "{}"  высота {}
+str	  block "{}"  point {}  scale {}/{}  rotation {}	  блок "{}"  точка {}  масштаб {}/{}  поворот {}
+str	  extents {} - {}	  границы {} - {}
+str	Enter new linetype scale factor	Новый глобальный масштаб типов линий
+str	Regenerating model.	Регенерация модели.
+str	Specify plot area	Укажите область печати
+str	Extents	Границы
+str	Enter block name	Имя блока
+str	Invalid block name.	Недопустимое имя блока.
+str	Block "{}" already exists and will be redefined.	Блок "{}" уже существует и будет переопределен.
+str	Specify insertion base point	Базовая точка вставки
+str	No objects selected: block not created.	Объекты не выбраны: блок не создан.
+str	Block "{}" created with {} objects.	Блок "{}" создан, объектов: {}.
+str	Specify insertion point	Точка вставки
+str	Block "{}" not found.	Блок "{}" не найден.
+str	Specify rotation angle (degrees)	Угол поворота (градусы)
+str	Select objects to write to file	Выберите объекты для записи в файл
+str	Purged {} unused blocks and {} layers.	Удалено неиспользуемых блоков: {}, слоев: {}.
+str	{} objects cut to the clipboard.	Вырезано в буфер обмена объектов: {}.
+str	{} objects copied to the clipboard.	Скопировано в буфер обмена объектов: {}.
+str	The clipboard is empty.	Буфер обмена пуст.
+str	{} objects pasted.	Вставлено объектов: {}.
+str	The drawing is empty.	Чертеж пуст.
+str	No closed boundary found around the point.	Вокруг точки не найден замкнутый контур.
+str	Closed boundary not found.	Замкнутый контур не найден.
+str	Boundary not closed: check that the lines touch.	Контур не замкнут: проверьте, что линии соприкасаются.
+str	ByLayer	ПоСлою
+str	ByBlock	ПоБлоку
+str	Red	Красный
+str	Yellow	Желтый
+str	Green	Зеленый
+str	Cyan	Голубой
+str	Blue	Синий
+str	White	Белый
+str	Color {}	Цвет {}
+str	Default	По умолчанию
+str	Closed filled	Замкнутая закрашенная
+str	Open arrow	Открытая стрелка
+str	Oblique (architectural)	Наклон (архитектурная)
+str	Dot	Точка
+str	Drawing1.dxf	Чертеж1.dxf
+str	Cannot delete layer 0 or the current layer	Невозможно удалить слой 0 или текущий слой
+str	Layer "{}" contains objects	Слой "{}" содержит объекты
+str	Endpoint	Конточка
+str	Midpoint	Середина
+str	Center	Центр
+str	Node	Узел
+str	Quadrant	Квадрант
+str	Intersection	Пересечение
+str	Insertion	Вставка
+str	Perpendicular	Нормаль
+str	Tangent	Касательная
+str	Nearest	Ближайшая
+str	DXF {}: {} objects, {} blocks, {} layers	DXF {}: объектов {}, блоков {}, слоев {}
+str	, {} objects in paper space	, объектов в пространстве листа: {}
+str	. Not supported: {}	. Не поддерживается: {}
+str	Home	Главная
+str	Insert	Вставка
+str	Annotate	Аннотации
+str	View	Вид
+str	Manage	Управление
+str	Application menu	Меню приложения
+str	New	Создать
+str	Open...	Открыть...
+str	Save	Сохранить
+str	Save As...	Сохранить как...
+str	Plot...	Печать...
+str	Options...	Параметры...
+str	Shortcuts and aliases...	Сочетания клавиш и псевдонимы...
+str	Command list	Список команд
+str	Exit Draftwork	Выход из Draftwork
+str	New (Ctrl+N)	Создать (Ctrl+N)
+str	Open (Ctrl+O)	Открыть (Ctrl+O)
+str	Save (Ctrl+S)	Сохранить (Ctrl+S)
+str	Save As (Ctrl+Shift+S)	Сохранить как (Ctrl+Shift+S)
+str	Undo (Ctrl+Z)	Отменить (Ctrl+Z)
+str	Redo (Ctrl+Y)	Повторить (Ctrl+Y)
+str	Options (OP)	Параметры (OP)
+str	Collapse/expand the ribbon	Свернуть/развернуть ленту
+str	Close	Закрыть
+str	Restore Down	Свернуть в окно
+str	Maximize	Развернуть
+str	Minimize	Свернуть
+str	Center, Radius	Центр, радиус
+str	Center, Diameter	Центр, диаметр
+str	2-Point	2 точки
+str	3-Point	3 точки
+str	Center, Start, End	Центр, начало, конец
+str	Start, Center, End	Начало, центр, конец
+str	Rectangle (two corners)	Прямоугольник (два угла)
+str	Rectangle from center	Прямоугольник от центра
+str	Rectangle with dimensions	Прямоугольник с размерами
+str	Polygon	Многоугольник
+str	Axis, End	Ось, конец
+str	Trim	Обрезать
+str	Extend	Удлинить
+str	Fillet	Сопряжение
+str	Chamfer	Фаска
+str	Rectangular Array	Прямоугольный массив
+str	Polar Array	Круговой массив
+str	Path Array	Массив по траектории
+str	Break	Разорвать
+str	Break at Point	Разорвать в точке
+str	Multiline Text	Многострочный текст
+str	Single Line Text	Однострочный текст
+str	Linear	Линейный
+str	Aligned	Параллельный
+str	Angular	Угловой
+str	Radius	Радиус
+str	Diameter	Диаметр
+str	Continue	Цепь
+str	Baseline	Базовый
+str	Draw	Рисование
+str	Line	Отрезок
+str	LINE (L): creates line segments	LINE (L): создаёт отрезки
+str	Polyline	Полилиния
+str	PLINE (PL): creates a polyline	PLINE (PL): создаёт полилинию
+str	Circle	Круг
+str	CIRCLE (C)	CIRCLE (C)
+str	Arc	Дуга
+str	ARC (A)	ARC (A)
+str	Rectangle	Прямоугольник
+str	RECTANG (REC)	RECTANG (REC)
+str	Ellipse	Эллипс
+str	ELLIPSE (EL)	ELLIPSE (EL)
+str	Hatch	Штриховка
+str	HATCH (H): select closed boundaries	HATCH (H): выберите замкнутые контуры
+str	Point	Точка
+str	POINT (PO): multiple points	POINT (PO): несколько точек
+str	Xline	Прямая
+str	XLINE (XL): construction line	XLINE (XL): вспомогательная прямая
+str	Ray	Луч
+str	RAY: semi-infinite line	RAY: полубесконечная линия
+str	Modify	Редактирование
+str	Move	Перенести
+str	MOVE (M)	MOVE (M)
+str	Copy	Копировать
+str	COPY (CO)	COPY (CO)
+str	Stretch	Растянуть
+str	STRETCH (S): select with a window from right to left	STRETCH (S): выберите рамкой справа налево
+str	Rotate	Повернуть
+str	ROTATE (RO)	ROTATE (RO)
+str	Mirror	Зеркало
+str	MIRROR (MI)	MIRROR (MI)
+str	Scale	Масштаб
+str	SCALE (SC)	SCALE (SC)
+str	TRIM (TR) / EXTEND (EX)	TRIM (TR) / EXTEND (EX)
+str	FILLET (F) / CHAMFER (CHA)	FILLET (F) / CHAMFER (CHA)
+str	Array	Массив
+str	ARRAY (AR)	ARRAY (AR)
+str	Erase	Стереть
+str	ERASE (E / Del)	ERASE (E / Del)
+str	Explode	Расчленить
+str	EXPLODE (X)	EXPLODE (X)
+str	BREAK (BR)	BREAK (BR)
+str	Match Prop.	Копир. свойства
+str	MATCHPROP (MA)	MATCHPROP (MA)
+str	Join	Соединить
+str	JOIN (J): joins contiguous objects	JOIN (J): соединяет смежные объекты
+str	Lengthen	Увеличить
+str	LENGTHEN (LEN)	LENGTHEN (LEN)
+str	Align	Выровнять
+str	ALIGN (AL)	ALIGN (AL)
+str	Annotation	Аннотации
+str	Text	Текст
+str	MTEXT (T) / TEXT (DT)	MTEXT (T) / TEXT (DT)
+str	Dimension	Размер
+str	DIMLINEAR (DLI) and other dimensions	DIMLINEAR (DLI) и другие размеры
+str	Layer\nProperties	Свойства\nслоёв
+str	LAYER (LA): layer properties manager	LAYER (LA): диспетчер свойств слоёв
+str	Turn off the object's layer (LAYOFF)	Отключить слой объекта (LAYOFF)
+str	Freeze the object's layer (LAYFRZ)	Заморозить слой объекта (LAYFRZ)
+str	Lock the object's layer (LAYLCK)	Блокировать слой объекта (LAYLCK)
+str	Unlock the object's layer (LAYULK)	Разблокировать слой объекта (LAYULK)
+str	Make the object's layer current (LAYMCUR)	Сделать слой объекта текущим (LAYMCUR)
+str	Turn all layers on (LAYON)	Включить все слои (LAYON)
+str	Thaw all layers (LAYTHW)	Разморозить все слои (LAYTHW)
+str	Properties	Свойства
+str	Utilities	Утилиты
+str	Distance	Расстояние
+str	DIST (DI): measures distance	DIST (DI): измеряет расстояние
+str	ID Point	Координаты
+str	ID: coordinates of a point	ID: координаты точки
+str	List	Список
+str	LIST (LI)	LIST (LI)
+str	Multiline\nText	Многострочный\nтекст
+str	MTEXT (T)	MTEXT (T)
+str	Single\nLine	Одна\nстрока
+str	TEXT (DT)	TEXT (DT)
+str	HATCH (H)	HATCH (H)
+str	Dimensions	Размеры
+str	DIMCONTINUE (DCO)	DIMCONTINUE (DCO)
+str	DIMBASELINE (DBA)	DIMBASELINE (DBA)
+str	Dim Styles	Размерные стили
+str	DIMSTYLE (D)	DIMSTYLE (D)
+str	Current style:	Текущий стиль:
+str	Navigate	Навигация
+str	ZOOM Extents (double-click the wheel)	ZOOM Границы (двойной щелчок колесом)
+str	Window	Рамка
+str	ZOOM Window	ZOOM Рамка
+str	Previous	Предыдущий
+str	ZOOM Previous	ZOOM Предыдущий
+str	Interface	Интерфейс
+str	Properties (Ctrl+1)	Свойства (Ctrl+1)
+str	Command line (Ctrl+9)	Командная строка (Ctrl+9)
+str	Status bar	Строка состояния
+str	UCS icon	Знак ПСК
+str	Lineweights	Веса линий
+str	Grid (F7)	Сетка (F7)
+str	Clean\nScreen	Чистый\nэкран
+str	Clean screen (Ctrl+0)	Чистый экран (Ctrl+0)
+str	Theme	Тема
+str	Dark	Тёмная
+str	Light	Светлая
+str	Customization	Адаптация
+str	Options	Параметры
+str	OPTIONS (OP)	OPTIONS (OP)
+str	Shortcut\nKeys	Горячие\nклавиши
+str	Customize shortcut keys and command aliases	Настроить горячие клавиши и псевдонимы команд
+str	Command\nList	Список\nкоманд
+str	List of commands and aliases (F1)	Список команд и псевдонимов (F1)
+str	Application	Приложение
+str	Regen	Регенерировать
+str	REGEN (RE)	REGEN (RE)
+str	Export	Экспорт
+str	Save\nAs	Сохранить\nкак
+str	Save as DXF or DWG	Сохранить как DXF или DWG
+str	Plot	Печать
+str	PLOT (Ctrl+P): plots to PDF	PLOT (Ctrl+P): печать в PDF
+str	Block	Блок
+str	INSERT (I): inserts a block	INSERT (I): вставляет блок
+str	Create	Создать
+str	BLOCK (B): creates a block from the selected objects	BLOCK (B): создаёт блок из выбранных объектов
+str	Write Block	Записать блок
+str	WBLOCK (W): saves objects to a DXF file	WBLOCK (W): сохраняет объекты в файл DXF
+str	Purge	Очистить
+str	PURGE (PU): removes unused blocks and layers	PURGE (PU): удаляет неиспользуемые блоки и слои
+str	Attributes	Атрибуты
+str	Edit\nAttributes	Редактировать\nатрибуты
+str	Select a block: attributes are edited in the Properties palette	Выберите блок: атрибуты редактируются в палитре свойств
+str	Select a block: attribute values are edited in the Properties palette.	Выберите блок: значения атрибутов редактируются в палитре свойств.
+str	Press F1 for the full list of commands	Нажмите F1 для полного списка команд
+str	Temporary snap: {}	Временная привязка: {}
+str	None	Нет
+str	Object Snap Settings...	Настройки объектной привязки...
+str	Temporary object snap	Временная объектная привязка
+str	Enter	Ввод
+str	Cancel	Отмена
+str	Snap Overrides	Переопределения привязки
+str	Zoom Extents	Зумировать границы
+str	Repeat {}	Повторить {}
+str	Space	Пробел
+str	Recent Input	Последний ввод
+str	Copy Selection	Копировать выбранное
+str	Match Properties	Копировать свойства
+str	Deselect All	Отменить выбор
+str	Undo	Отменить
+str	Redo	Повторить
+str	middle button	средняя кнопка
+str	Pan: drag with the middle mouse button.	Панорамирование: перетаскивание средней кнопкой мыши.
+str	middle double-click	двойной щелчок средней кнопкой
+str	Zoom Window	Зумировать рамкой
+str	Select All	Выбрать всё
+str	AutoCAD Color Index (ACI)	Индекс цвета AutoCAD (ACI)
+str	No selection	Ничего не выбрано
+str	Current properties for new objects:	Текущие свойства для новых объектов:
+str	Color	Цвет
+str	Linetype	Тип линий
+str	Lineweight	Вес линий
+str	Text height	Высота текста
+str	Global linetype scale	Глобальный масштаб типа линий
+str	All	Все
+str	General	Общие
+str	Linetype scale	Масштаб типа линий
+str	Geometry	Геометрия
+str	Start	Начало
+str	End	Конец
+str	Length	Длина
+str	Angle	Угол
+str	Circumference	Длина окружности
+str	Start angle	Начальный угол
+str	End angle	Конечный угол
+str	Arc length	Длина дуги
+str	Closed	Замкнута
+str	Vertices	Вершины
+str	Global width	Глобальная ширина
+str	Contents	Содержимое
+str	Position	Положение
+str	Height	Высота
+str	Rotation	Поворот
+str	Width factor	Коэффициент сжатия
+str	Width	Ширина
+str	Name	Имя
+str	Attribute {}	Атрибут {}
+str	Scale X	Масштаб X
+str	Scale Y	Масштаб Y
+str	Major radius	Большой радиус
+str	Radius ratio	Отношение радиусов
+str	Type	Тип
+str	Measurement	Измерение
+str	Style	Стиль
+str	Text override	Переопределение текста
+str	<> = measurement	<> = измерение
+str	No editable geometric properties.	Нет редактируемых геометрических свойств.
+str	🗂 Layer Properties Manager	🗂 Диспетчер свойств слоёв
+str	🎯 Drafting Settings — Object Snap	🎯 Режимы рисования — Объектная привязка
+str	⚙ Options	⚙ Параметры
+str	❓ Command List (F1)	❓ Список команд (F1)
+str	📐 Dimension Style Manager	📐 Диспетчер размерных стилей
+str	Save changes to	Сохранить изменения в
+str	If you don't save, your changes will be lost.	Если не сохранить, изменения будут потеряны.
+str	Yes	Да
+str	Object Snap On (F3)	Объектная привязка вкл. (F3)
+str	Clear All	Очистить все
+str	Display	Экран
+str	Drafting	Построения
+str	Selection and input	Выбор и ввод
+str	Open and Save	Открытие и сохранение
+str	Shortcut keys	Горячие клавиши
+str	Command aliases	Псевдонимы команд
+str	Object Snap	Объектная привязка
+str	Aperture size (px):	Размер апертуры (пикс.):
+str	Polar tracking and grid	Полярное отслеживание и сетка
+str	Polar angle increment:	Шаг полярных углов:
+str	Snap and grid spacing:	Шаг привязки и сетки:
+str	Selection	Выбор
+str	Pickbox size (px):	Размер прицела (пикс.):
+str	Left→right = window (blue), right→left = crossing (green), Shift+click removes.	Слева→направо = рамка (синяя), справа→налево = секущая рамка (зелёная), Shift+щелчок исключает.
+str	The space bar acts as Enter and repeats the last command	Пробел действует как Enter и повторяет последнюю команду
+str	Right click acts as Enter (Shift+right click menu for snaps only)	Правый щелчок действует как Enter (Shift+правый щелчок: меню только привязок)
+str	Dynamic input near the cursor	Динамический ввод рядом с курсором
+str	Saving	Сохранение
+str	Save DWG as:	Сохранять DWG как:
+str	DXF files are saved in AutoCAD 2000 format (AC1015), readable by every version.	Файлы DXF сохраняются в формате AutoCAD 2000 (AC1015), читаемом всеми версиями.
+str	Automatic save every	Автосохранение каждые
+str	(0 = off)	(0 = выкл.)
+str	Detected DWG converters	Обнаруженные конвертеры DWG
+str	None. DWG files are opened natively; install ODA File Converter (free) to save them.	Нет. Файлы DWG открываются напрямую; установите ODA File Converter (бесплатно), чтобы сохранять их.
+str	Apply	Применить
+str	Restore defaults	Восстановить по умолчанию
+str	Appearance	Внешний вид
+str	Interface theme:	Тема интерфейса:
+str	🌙 Dark	🌙 Тёмная
+str	☀ Light	☀ Светлая
+str	Interface size:	Размер интерфейса:
+str	Model space background:	Фон пространства модели:
+str	Black	Чёрный
+str	Window elements	Элементы окна
+str	Use the Windows title bar (at next startup)	Использовать заголовок окна Windows (при следующем запуске)
+str	Show the ribbon	Показывать ленту
+str	Show the text command line	Показывать текстовую командную строку
+str	Visible history lines:	Видимые строки истории:
+str	Show the status bar	Показывать строку состояния
+str	Show the Properties palette	Показывать палитру свойств
+str	Show the UCS icon	Показывать знак ПСК
+str	Display lineweights (LWT)	Отображать веса линий (ВЕС)
+str	Crosshairs	Перекрестье
+str	Crosshair size (%):	Размер перекрестья (%):
+str	Click a combination and press the new keys (Esc cancels). Combinations in red are duplicates.	Щёлкните сочетание и нажмите новые клавиши (Esc — отмена). Сочетания красным цветом повторяются.
+str	Action	Действие
+str	Combination	Сочетание
+str	Press the keys...	Нажмите клавиши...
+str	Remove	Удалить
+str	Add shortcut for:	Добавить сочетание для:
+str	➕ Add	➕ Добавить
+str	Command aliases (like acad.pgp)	Псевдонимы команд (как acad.pgp)
+str	Personal aliases are added to the default ones (F1 shows the full list).	Личные псевдонимы добавляются к стандартным (F1 показывает полный список).
+str	Command	Команда
+str	unknown command	неизвестная команда
+str	➕ New alias	➕ Новый псевдоним
+str	Search:	Поиск:
+str	English	Английский
+str	Description	Описание
+str	Keys: Enter/Space repeats the last command · ESC cancels · F2 history · F3 OSNAP · F7 grid · F8 ortho · F9 snap · F10 polar · F11 command line · F12 dynamic input	Клавиши: Enter/Пробел повторяет последнюю команду · ESC отмена · F2 история · F3 ПРИВЯЗКА · F7 сетка · F8 орто · F9 шаг · F10 полярное · F11 командная строка · F12 динамический ввод
+str	Coordinates: x,y absolute · @dx,dy relative · @dist<angle polar · number = direct distance	Координаты: x,y абсолютные · @dx,dy относительные · @расст<угол полярные · число = прямой ввод расстояния
+str	Invalid or already existing layer name.	Недопустимое или уже существующее имя слоя.
+str	New layer	Новый слой
+str	Delete	Удалить
+str	Set current	Сделать текущим
+str	Current layer: {}	Текущий слой: {}
+str	Status	Состояние
+str	On	Вкл
+str	Freeze	Заморозить
+str	Lock	Блокировать
+str	On/off	Вкл/выкл
+str	Freeze/thaw	Заморозить/разморозить
+str	Lock/unlock	Блокировать/разблокировать
+str	new drawing	новый чертёж
+str	closing	закрытие
+str	opening	открытие
+str	exit	выход
+str	Styles	Стили
+str	New (copy)	Новый (копия)
+str	Properties of "{}"	Свойства "{}"
+str	Arrow size	Размер стрелки
+str	Offset from origin (extension)	Отступ от начала (выносная линия)
+str	Extend beyond dimension line	Удлинение за размерную линию
+str	Text offset from dimension line	Отступ текста от размерной линии
+str	Baseline spacing	Шаг базовых размеров
+str	Overall scale (DIMSCALE)	Глобальный масштаб (DIMSCALE)
+str	Precision	Точность
+str	Decimal separator	Десятичный разделитель
+str	Comma	Запятая
+str	Period	Точка
+str	Arrowheads	Стрелки
+str	Line color	Цвет линий
+str	Text color	Цвет текста
+str	Suffix	Суффикс
+str	Example: {}	Пример: {}
+str	Existing dimensions with this style are updated automatically.	Существующие размеры с этим стилем обновляются автоматически.
+str	DWG: native reading; install ODA File Converter to save DWG files.	DWG: прямое чтение; установите ODA File Converter, чтобы сохранять файлы DWG.
+str	DWG: native reading, saving through {}	DWG: прямое чтение, сохранение через {}
+str	Command: *Cancel*	Команда: *Прервано*
+str	Nothing to plot.	Нечего печатать.
+str	New drawing: {}	Новый чертёж: {}
+str	Grid	Сетка
+str	Ortho	Орто
+str	Polar	Полярное
+str	Error: {}	Ошибка: {}
+str	on	вкл
+str	off	выкл
+str	Select File	Выбор файла
+str	Drawings (*.dxf, *.dwg)	Чертежи (*.dxf, *.dwg)
+str	Opened {} [{}] — {} ({} s)	Открыт {} [{}] — {} ({} с)
+str	Opened {} — {} ({} s)	Открыт {} — {} ({} с)
+str	Wait for the current operation to finish.	Дождитесь завершения текущей операции.
+str	Drawing1	Чертёж1
+str	Save Drawing As	Сохранить чертёж как
+str	AutoCAD Drawing (*.dwg)	Чертёж AutoCAD (*.dwg)
+str	Saving DWG ({})...	Сохранение DWG ({})...
+str	Saved {} [{}]	Сохранён {} [{}]
+str	Saved {}	Сохранён {}
+str	Save error: {}	Ошибка сохранения: {}
+str	** STRETCH ** Specify stretch point:	** РАСТЯНУТЬ ** Укажите точку растяжения:
+str	Tracking intersection	Пересечение отслеживания
+str	Tracking	Отслеживание
+str	Snap to grid	Привязка к сетке
+str	Ortho mode	Режим «Орто»
+str	Polar tracking	Полярное отслеживание
+str	Object snap tracking	Объектное отслеживание
+str	Show/hide lineweights	Показать/скрыть веса линий
+str	Dynamic input	Динамический ввод
+str	Clean screen	Чистый экран
+str	Processing...	Обработка...
+str	{} objects  |  {} selected	Объектов: {}  |  выбрано: {}
+str	📜 Text Window (F2)	📜 Текстовое окно (F2)
+str	Text Window (F2)	Текстовое окно (F2)
+str	Tab runs it	Tab выполняет
+str	Type {}	Введите {}
+str	Shift	Shift
+str	Text window	Текстовое окно
+str	Object Snap on/off	Объектная привязка вкл/выкл
+str	Grid on/off	Сетка вкл/выкл
+str	Ortho on/off	Орто вкл/выкл
+str	Grid snap on/off	Шаговая привязка вкл/выкл
+str	Polar on/off	Полярное вкл/выкл
+str	Dynamic input on/off	Динамический ввод вкл/выкл
+str	Object snap tracking on/off	Объектное отслеживание вкл/выкл
+str	Lineweights on/off	Веса линий вкл/выкл
+str	Command line on/off	Командная строка вкл/выкл
+str	Properties palette on/off	Палитра свойств вкл/выкл
+str	Command {}	Команда {}
+str	Drawing{}.dxf	Чертёж{}.dxf
+str	New drawing (Ctrl+N)	Новый чертёж (Ctrl+N)
+str	Drawing not saved yet	Чертёж ещё не сохранён
+str	🛟 Drawing Recovery	🛟 Восстановление чертежей
+str	Draftwork was not closed properly. These automatic save copies are available:	Draftwork был закрыт некорректно. Доступны эти копии автосохранения:
+str	{} minutes ago	{} мин. назад
+str	Open	Открыть
+str	Recovered {}	Восстановлен {}
+str	Recovery error: {}	Ошибка восстановления: {}
+str	📦 Insert Block	📦 Вставка блока
+str	The drawing contains no blocks. Use BLOCK to create one.	В чертеже нет блоков. Создайте блок командой BLOCK.
+str	Blocks in the drawing	Блоки в чертеже
+str	Scale:	Масштаб:
+str	Rotation:	Поворот:
+str	Write Block to File	Запись блока в файл
+str	{} objects written to {}	Объектов записано: {} в {}
+str	Model	Модель
+str	Plot Layout to PDF	Печать листа в PDF
+str	Layout "{}" plotted to {} (scale 1:1)	Лист "{}" напечатан в {} (масштаб 1:1)
+str	Plot error: {}	Ошибка печати: {}
+str	Object tracking	Отслеживание объектов
+str	Language:	Язык:
+str	System	Системный
+str	Plots the drawing (plot dialog)	Печатает чертёж (диалог печати)
+str	Plots the drawing choosing the area on the command line	Печатает чертёж с выбором области в командной строке
+str	Preview...	Просмотр...
+str	More options	Другие параметры
+str	Page setup	Параметры листа
+str	Name:	Имя:
+str	<None>	<Нет>
+str	<Previous plot>	<Предыдущая печать>
+str	Printer/plotter	Принтер/плоттер
+str	Plotter:	Плоттер:
+str	Vector PDF writer	Векторный PDF
+str	Where:	Расположение:
+str	File	Файл
+str	Description:	Описание:
+str	Plots to an Adobe PDF file	Печать в файл Adobe PDF
+str	Plot to file	Печать в файл
+str	Paper size	Формат бумаги
+str	Number of copies	Число экземпляров
+str	Plot area	Область печати
+str	What to plot:	Что печатать:
+str	Plot offset (origin set to printable area)	Смещение печати (начало в области печати)
+str	Center the plot	Центрировать печать
+str	Plot scale	Масштаб печати
+str	Fit to paper	Вписать в формат
+str	Custom	Пользовательский
+str	units	единиц
+str	Scale lineweights	Масштабировать веса линий
+str	Plot style table (pen assignments)	Таблица стилей печати (назначение перьев)
+str	Plot options	Параметры печати
+str	Plot object lineweights	Учитывать веса линий объектов
+str	Plot with plot styles	Учитывать стили печати
+str	Plot stamp on	Штемпель включён
+str	Open in PDF viewer when done	Открыть в просмотрщике PDF по завершении
+str	Drawing orientation	Ориентация чертежа
+str	Portrait	Книжная
+str	Landscape	Альбомная
+str	Plot upside-down	Перевёрнутая печать
+str	Preview	Просмотр
+str	Sheet:	Лист:
+str	⚠ The plot area exceeds the printable area	⚠ Область печати выходит за пределы печатаемой области
+str	Close Preview	Закрыть просмотр
+str	Esc or Enter closes the preview	Esc или Enter закрывает просмотр
+str	Browse for Plot File	Выбор файла печати
+str	Plot and Publish job complete: {} (scale {})	Задание печати и публикации завершено: {} (масштаб {})
+str	Overall scale of the current dimension style	Глобальный масштаб текущего размерного стиля
+str	Text height of the current dimension style	Высота текста текущего размерного стиля
+str	Arrow size of the current dimension style	Размер стрелки текущего размерного стиля
+str	Annotation scale of the drawing	Масштаб аннотаций чертежа
+str	The dimension style "{}" is annotative: use CANNOSCALE to change its scale.	Размерный стиль "{}" аннотативный: используйте CANNOSCALE, чтобы изменить его масштаб.
+str	Enter new value for {}	Введите новое значение для {}
+str	{} dimensions updated.	Обновлено размеров: {}.
+str	Enter the annotation scale (e.g. 1:50)	Введите масштаб аннотаций (например, 1:50)
+str	Annotation scale {}: {} annotative dimensions updated.	Масштаб аннотаций {}: обновлено аннотативных размеров: {}.
+str	Invalid scale.	Недопустимый масштаб.
+str	Dim style	Размерный стиль
+str	Annotative	Аннотативный
+str	● = override of the dimension style	● = переопределение размерного стиля
+str	Use the style value	Использовать значение стиля
+str	Overall scale	Глобальный масштаб
+str	Sizes are on paper: the drawing annotation scale (CANNOSCALE) sets the overall scale	Размеры задаются на бумаге: масштаб аннотаций чертежа (CANNOSCALE) задаёт глобальный масштаб
+str	Annotation scale: sets the size of annotative dimensions (CANNOSCALE)	Масштаб аннотаций: задаёт размер аннотативных размеров (CANNOSCALE)
+str	Arrows	Стрелки
+str	DIMTXT: dimension text height	DIMTXT: высота размерного текста
+str	DIMASZ: arrow size	DIMASZ: размер стрелки
+str	Continuous	Continuous
+str	Creates a layout viewport	Создаёт видовой экран листа
+str	Specify corner of viewport	Укажите угол видового экрана
+str	Invalid viewport size.	Недопустимый размер видового экрана.
+str	Viewport created (scale 1:{}).	Видовой экран создан (масштаб 1:{}).
+str	MVIEW works in a layout: select a layout tab first.	MVIEW работает на листе: сначала выберите вкладку листа.
+str	Clips a layout viewport by an object or a polygon	Подрезает видовой экран листа объектом или многоугольником
+str	Freezes or thaws layers in layout viewports	Замораживает или размораживает слои в видовых экранах листа
+str	The object must be a closed polyline, a circle, an ellipse or a spline.	Объект должен быть замкнутой полилинией, кругом, эллипсом или сплайном.
+str	Select object to clip viewport	Выберите объект для подрезки видового экрана
+str	Viewport clipping removed.	Подрезка видового экрана удалена.
+str	Viewport clipped.	Видовой экран подрезан.
+str	VPCLIP works in a layout: select a layout tab first.	VPCLIP работает на листе: сначала выберите вкладку листа.
+str	VPLAYER works in a layout: select a layout tab first.	VPLAYER работает на листе: сначала выберите вкладку листа.
+str	Select viewport to clip	Выберите видовой экран для подрезки
+str	The object is not a viewport.	Объект не является видовым экраном.
+str	Select clipping object or	Выберите подрезающий объект или
+str	{} viewports changed.	Изменено видовых экранов: {}.
+str	Select viewports	Выберите видовые экраны
+str	Enter layer names (separated by commas, * and ? allowed)	Введите имена слоёв (через запятую, допускаются * и ?)
+str	Layout "{}" created.	Лист "{}" создан.
+str	Layout "{}" deleted.	Лист "{}" удалён.
+str	Invalid or already existing layout name.	Недопустимое или уже существующее имя листа.
+str	New layout	Новый лист
+str	Rename	Переименовать
+str	landscape	альбомная
+str	portrait	книжная
+str	Standard scale	Стандартный масштаб
+str	Custom scale	Пользовательский масштаб
+str	View center	Центр вида
+str	Layouts	Листы
+str	New\nLayout	Новый\nлист
+str	New layout (A3): draw in paper space, add viewports with MVIEW	Новый лист (A3): рисуйте в пространстве листа, добавляйте видовые экраны командой MVIEW
+str	MVIEW (MV): creates a viewport in the active layout	MVIEW (MV): создаёт видовой экран на активном листе
+str	Viewport	Видовой экран
+str	Windows system printer driver	Системный драйвер принтера Windows
+str	Vector output through the printer driver	Векторный вывод через драйвер принтера
+str	Plotting to {}...	Печать в {}...
+str	Plot and Publish job complete: {}	Задание печати и публикации завершено: {}
+str	Plot and Publish job complete: {} (scaled to {}% to fit the printer paper)	Задание печати и публикации завершено: {} (масштабировано до {}%, чтобы поместиться на бумаге принтера)
+str	Horizontal/vertical magnet when ORTHO and POLAR are off	Горизонтальный/вертикальный магнит, когда ОРТО и ПОЛЯРНОЕ выключены
+str	Segments close to horizontal or vertical lock to it (about 8 pixels), with a dotted alignment line	Сегменты, близкие к горизонтали или вертикали, фиксируются на них (около 8 пикселей) с пунктирной линией выравнивания
+str	Close (Ctrl+1)	Закрыть (Ctrl+1)
+str	Floating palette (move it anywhere)	Плавающая палитра (перемещается куда угодно)
+str	Dock on the right	Закрепить справа
+str	Dock on the left	Закрепить слева
+str	Collapse (auto-hide)	Свернуть (автоскрытие)
+str	Palette options	Параметры палитры
+str	Text style	Текстовый стиль
+str	Text placement	Размещение текста
+str	Above the line	Над линией
+str	Centered	По центру
+str	Suppress extension lines	Подавить выносные линии
+str	1st	1-я
+str	2nd	2-я
+str	Tolerances	Допуски
+str	Show (equal values = ±)	Показывать (равные значения = ±)
+str	Lines and arrows	Линии и стрелки
+str	Fit	Размещение
+str	Units	Единицы
+str	Upper value	Верхнее значение
+str	Lower value	Нижнее значение
+str	Creates filled rings	Создаёт закрашенные кольца
+str	Creates a revision cloud	Создаёт облако для пометок
+str	Creates a spline through fit points or control vertices	Создаёт сплайн по определяющим точкам или управляющим вершинам
+str	Changes the height of texts	Изменяет высоту текстов
+str	Command line calculator	Калькулятор командной строки
+str	Specify inside diameter of donut	Укажите внутренний диаметр кольца
+str	Specify outside diameter of donut	Укажите внешний диаметр кольца
+str	Specify center of donut or <exit>	Укажите центр кольца или <выход>
+str	The outside diameter must be greater than the inside diameter.	Внешний диаметр должен быть больше внутреннего.
+str	Revision cloud finished.	Облако для пометок готово.
+str	Minimum arc length: {}	Минимальная длина дуги: {}
+str	Specify the arc length	Укажите длину дуги
+str	Select a closed polyline, a circle or an ellipse.	Выберите замкнутую полилинию, круг или эллипс.
+str	Specify next point or <close>	Укажите следующую точку или <замкнуть>
+str	Enter next point	Введите следующую точку
+str	Current settings: Method=Fit	Текущие настройки: Способ=Определяющие
+str	Enter spline creation method	Введите способ построения сплайна
+str	Current settings: Method=CV  Degree=3	Текущие настройки: Способ=Управляющие  Порядок=3
+str	Specify new model height	Укажите новую высоту в модели
+str	{} texts changed.	Изменено текстов: {}.
+str	No texts selected.	Тексты не выбраны.
+str	Expression	Выражение
+str	Invalid expression.	Недопустимое выражение.
+str	Spline	Сплайн
+str	SPLINE (SPL): spline through fit points or control vertices	SPLINE (SPL): сплайн по определяющим точкам или управляющим вершинам
+str	Donut	Кольцо
+str	DONUT (DO): filled rings	DONUT (DO): закрашенные кольца
+str	Rev. Cloud	Облако
+str	REVCLOUD: revision cloud (rectangular, polygonal, object)	REVCLOUD: облако для пометок (прямоугольное, многоугольное, объект)
+str	Quick selection by object type and property	Быстрый выбор по типу объекта и свойству
+str	Quick Select...	Быстрый выбор...
+str	⚡ Quick Select	⚡ Быстрый выбор
+str	{} objects selected.	Выбрано объектов: {}.
+str	Apply to:	Применить к:
+str	Current selection	Текущий набор
+str	Entire drawing	Весь чертёж
+str	Object type:	Тип объекта:
+str	Multiple	Несколько
+str	Properties:	Свойства:
+str	Operator:	Оператор:
+str	= Equals	= Равно
+str	<> Not Equal	<> Не равно
+str	* Select All	* Выбрать всё
+str	Value:	Значение:
+str	How to apply:	Способ применения:
+str	Include in new selection set	Включить в новый набор
+str	Exclude from new selection set	Исключить из нового набора
+str	Append to current selection set	Добавить к текущему набору
+str	Creates a leader with text	Создаёт выноску с текстом
+str	Specify leader arrowhead location	Укажите положение стрелки выноски
+str	Specify leader landing location	Укажите положение полки выноски
+str	Enter the text (\P for a new line)	Введите текст (\P — новая строка)
+str	Leader	Выноска
+str	MLEADER (MLD): leader with text	MLEADER (MLD): выноска с текстом
+str	Arrowhead	Стрелка
+str	Creates a table	Создаёт таблицу
+str	Title	Заголовок
+str	Header {}	Шапка {}
+str	Enter the number of data rows	Введите количество строк данных
+str	Requires an integer between 1 and 100.	Требуется целое число от 1 до 100.
+str	Table created: edit the cells in the Properties palette.	Таблица создана: редактируйте ячейки в палитре свойств.
+str	▦ Table Editor	▦ Редактор таблицы
+str	Title row (merged)	Строка заголовка (объединённая)
+str	Active cell: {}{}	Активная ячейка: {}{}
+str	Insert row below	Вставить строку ниже
+str	Delete row	Удалить строку
+str	Insert column right	Вставить столбец справа
+str	Delete column	Удалить столбец
+str	Rows / columns	Строки / столбцы
+str	Edit cells...	Редактировать ячейки...
+str	Table	Таблица
+str	TABLE (TB): table with editable cells	TABLE (TB): таблица с редактируемыми ячейками
+str	Column width	Ширина столбца
+str	Row height	Высота строки
+str	undecodable objects	нераспознаваемые объекты
+str	Edit Attributes	Редактировать атрибуты
+str	Tag	Имя
+str	Value	Значение
+str	Block: {}	Блок: {}
+str	Prompt	Подсказка
+str	Invisible	Скрытый
+str	Constant	Постоянный
+str	Preset	Установленный
+str	Enter an option to change	Введите параметр для изменения
+str	Enter attribute tag name	Введите имя атрибута
+str	The tag cannot be empty or contain spaces.	Имя не может быть пустым или содержать пробелы.
+str	Enter attribute value	Введите значение атрибута
+str	Enter attribute prompt	Введите подсказку атрибута
+str	Enter default attribute value	Введите значение атрибута по умолчанию
+str	Select block reference	Выберите вхождение блока
+str	The selected object is not a block with attributes.	Выбранный объект не является блоком с атрибутами.
+str	Current attribute modes: Invisible={} Constant={} Preset={}	Текущие режимы атрибута: Скрытый={} Постоянный={} Установленный={}
+str	Creates an attribute definition for blocks	Создаёт определение атрибута для блоков
+str	Edits the attribute values of a block reference	Редактирует значения атрибутов вхождения блока
+str	ATTDEF (ATT): attribute definition for blocks	ATTDEF (ATT): определение атрибута для блоков
+str	ATTEDIT (ATE): edits the attribute values of a block	ATTEDIT (ATE): редактирует значения атрибутов блока
+str	Define\nAttributes	Определить\nатрибуты
+str	{} block references updated.	Обновлено вхождений блока: {}.
+str	The block editor is already open on "{}".	Редактор блоков уже открыт для "{}".
+str	The block editor is not open.	Редактор блоков не открыт.
+str	Save changes to the block?	Сохранить изменения блока?
+str	Define Attribute	Определить атрибут
+str	Save Block	Сохранить блок
+str	Close Block Editor	Закрыть редактор блоков
+str	New block "{}".	Новый блок "{}".
+str	Block Editor - {}	Редактор блоков - {}
+str	Block editor: "{}". BSAVE saves the block, BCLOSE closes the editor.	Редактор блоков: "{}". BSAVE сохраняет блок, BCLOSE закрывает редактор.
+str	Block "{}" saved.	Блок "{}" сохранён.
+str	Block Editor: {}	Редактор блоков: {}
+str	Close the block editor first (BCLOSE).	Сначала закройте редактор блоков (BCLOSE).
+str	Block\nEditor	Редактор\nблоков
+str	BEDIT (BE): edits a block definition	BEDIT (BE): редактирует определение блока
+str	Updates the attributes of the block references to the definitions	Обновляет атрибуты вхождений блока по определениям
+str	Opens the block editor	Открывает редактор блоков
+str	Saves the block in the block editor	Сохраняет блок в редакторе блоков
+str	Closes the block editor	Закрывает редактор блоков
+str	Search commands	Поиск команд
+str	No command found.	Команда не найдена.
+str	All the commands of the group	Все команды группы
+str	More commands	Другие команды
+str	Leaders and tables	Выноски и таблицы
+str	Sync\nAttributes	Синхронизировать\nатрибуты
+str	Write Block...	Записать блок...
+str	Search settings	Поиск настроек
+str	Restore the page defaults	Восстановить значения страницы по умолчанию
+str	Language, saving and file formats.	Язык, сохранение и форматы файлов.
+str	APPEARANCE	ВНЕШНИЙ ВИД
+str	Theme, size of the interface and colours of the drawing area.	Тема, размер интерфейса и цвета области рисования.
+str	Which parts of the window are shown.	Какие части окна отображаются.
+str	DRAWING	ПОСТРОЕНИЯ
+str	Object snaps, polar tracking and the grid.	Объектные привязки, полярное отслеживание и сетка.
+str	Pickbox and selection windows.	Прицел и рамки выбора.
+str	INPUT	ВВОД
+str	Input	Ввод
+str	Keyboard and mouse behaviour.	Поведение клавиатуры и мыши.
+str	Key combinations of commands and actions.	Сочетания клавиш для команд и действий.
+str	Short names typed on the command line, like acad.pgp.	Короткие имена для командной строки, как в acad.pgp.
+str	Language	Язык
+str	Drawing area	Область рисования
+str	Edit the model through a viewport or the paper space (MSPACE / PSPACE); double click inside or outside a viewport does the same	Редактировать модель через видовой экран или пространство листа (MSPACE / PSPACE); двойной щелчок внутри или вне видового экрана делает то же самое
+str	MODEL	МОДЕЛЬ
+str	PAPER	ЛИСТ
+str	MSPACE works in a layout.	MSPACE работает на листе.
+str	No viewport in this layout: create one with MVIEW.	На этом листе нет видовых экранов: создайте его командой MVIEW.
+str	Edits the model through a viewport of the layout	Редактирует модель через видовой экран листа
+str	Back to the paper space of the layout	Возврат в пространство листа
+str	DWG files are written by Draftwork itself. AutoCAD 2007 needs a converter; without one the file is saved as AutoCAD 2004.	Файлы DWG записывает сам Draftwork. Для AutoCAD 2007 нужен конвертер; без него файл сохраняется как AutoCAD 2004.
+str	None (not needed): DWG files are opened and saved natively.	Нет (не требуется): файлы DWG открываются и сохраняются напрямую.
+str	native	встроенный
+str	Overwrite	Заменить
+str	Alternate units	Альтернативные единицы
+str	Unit format	Формат единиц
+str	Scientific	Научные
+str	Decimal	Десятичные
+str	Engineering	Инженерные
+str	Architectural	Архитектурные
+str	Fractional	Дробные
+str	Decimal degrees	Десятичные градусы
+str	Degrees minutes seconds	Градусы минуты секунды
+str	Gradians	Грады
+str	Radians	Радианы
+str	Measurement scale factor	Масштабный коэффициент измерений
+str	Round off	Округление
+str	Prefix / suffix (<> = measurement)	Префикс / суффикс (<> = измерение)
+str	Angles	Углы
+str	Angle precision	Точность углов
+str	Display alternate units	Показывать альтернативные единицы
+str	Multiplier for alternate units	Множитель альтернативных единиц
+str	Suffix ([] = alternate measurement)	Суффикс ([] = альтернативное измерение)
+str	Method	Способ
+str	Symmetric / deviation	Симметричный / отклонение
+str	Limits	Предельные размеры
+str	Scaling for height	Масштаб высоты
+str	Zero suppression	Подавление нулей
+str	0 feet	0 футов
+str	0 inches	0 дюймов
+str	Leading	Ведущие
+str	Trailing	Хвостовые
+str	Area and perimeter by points or of objects	Площадь и периметр по точкам или объектов
+str	Points at a given distance along an object	Точки на заданном расстоянии вдоль объекта
+str	Points dividing an object in equal parts	Точки, делящие объект на равные части
+str	Brings objects to the front or sends them to the back	Переносит объекты на передний или задний план
+str	Deletes duplicate objects	Удаляет повторяющиеся объекты
+str	Edits polylines	Редактирует полилинии
+str	Finds and replaces text in the drawing	Находит и заменяет текст в чертеже
+str	Selects the objects of the same type and layer	Выбирает объекты того же типа и слоя
+str	Turns off every layer but those of the selected objects	Отключает все слои, кроме слоёв выбранных объектов
+str	Restores the layers turned off by LAYISO	Восстанавливает слои, отключённые командой LAYISO
+str	Merges a layer into another one	Объединяет один слой с другим
+str	Deletes a layer with its objects	Удаляет слой вместе с его объектами
+str	Area = {},  Perimeter = {}	Площадь = {},  Периметр = {}
+str	Total area = {}	Общая площадь = {}
+str	The object has no area.	У объекта нет площади.
+str	Select object to divide	Выберите объект для деления
+str	Select object to measure	Выберите объект для разметки
+str	The object cannot be divided.	Объект нельзя поделить.
+str	Enter the number of segments	Введите число сегментов
+str	Specify length of segment	Укажите длину сегмента
+str	Enter a whole number from 2 to 32767.	Введите целое число от 2 до 32767.
+str	The length must be positive.	Длина должна быть положительной.
+str	{} points created.	Создано точек: {}.
+str	Enter object ordering option	Введите параметр порядка объектов
+str	{} duplicates deleted.	Удалено дубликатов: {}.
+str	The object is not a polyline, a line or an arc.	Объект не является полилинией, отрезком или дугой.
+str	Select polyline	Выберите полилинию
+str	Specify new width for all segments	Укажите новую ширину для всех сегментов
+str	Enter the text to find	Введите текст для поиска
+str	Enter the replacement text	Введите текст замены
+str	{} occurrences replaced in {} objects.	Заменено вхождений: {} в объектах: {}.
+str	Select objects on the layers to isolate	Выберите объекты на слоях для изоляции
+str	{} layers isolated.	Изолировано слоёв: {}.
+str	Layers restored.	Слои восстановлены.
+str	Layer "{}" will be merged into "{}" and deleted.	Слой "{}" будет объединён со слоем "{}" и удалён.
+str	Layer "{}" and all its objects will be deleted.	Слой "{}" и все его объекты будут удалены.
+str	Do you wish to continue?	Продолжить?
+str	Layer "{}" deleted.	Слой "{}" удалён.
+str	This command works in the model space only.	Эта команда работает только в пространстве модели.
+str	Select an object on the layer to merge	Выберите объект на объединяемом слое
+str	Select an object on the layer to delete	Выберите объект на удаляемом слое
+str	Select an object on the target layer	Выберите объект на целевом слое
+str	The target layer is the same.	Целевой слой тот же самый.
+str	Copies objects to the clipboard with a base point	Копирует объекты в буфер обмена с базовой точкой
+str	Pastes at the original coordinates	Вставляет по исходным координатам
+str	Creates polylines around a closed area	Создаёт полилинии вокруг замкнутой области
+str	Changes the pattern, scale and angle of hatches	Изменяет образец, масштаб и угол штриховок
+str	Closes, opens, reverses or converts splines	Замыкает, размыкает, обращает или преобразует сплайны
+str	Renames layers, blocks, styles and linetypes	Переименовывает слои, блоки, стили и типы линий
+str	Edits a text in place	Редактирует текст на месте
+str	Pick internal point	Укажите внутреннюю точку
+str	{} polylines created.	Создано полилиний: {}.
+str	Select hatch objects	Выберите объекты штриховки
+str	{} hatches changed.	Изменено штриховок: {}.
+str	Enter hatch option	Введите параметр штриховки
+str	Select spline	Выберите сплайн
+str	The object is not a spline.	Объект не является сплайном.
+str	Enter object type to rename	Введите тип объекта для переименования
+str	Enter the old name	Введите старое имя
+str	Enter the new name	Введите новое имя
+str	"{}" does not exist.	"{}" не существует.
+str	"{}" cannot be renamed.	"{}" нельзя переименовать.
+str	The name "{}" is not valid or already exists.	Имя "{}" недопустимо или уже существует.
+str	"{}" renamed to "{}".	"{}" переименован в "{}".
+str	Select a text	Выберите текст
+str	The object is not a text.	Объект не является текстом.
+str	Attaches another drawing as an external reference	Присоединяет другой чертёж как внешнюю ссылку
+str	The drawing has no external references.	В чертеже нет внешних ссылок.
+str	{}: {} (loaded)	{}: {} (загружена)
+str	{}: {} (not found)	{}: {} (не найдена)
+str	Enter the name of the reference	Введите имя ссылки
+str	"{}" detached.	"{}" отсоединена.
+str	"{}" is now part of the drawing.	"{}" теперь является частью чертежа.
+str	A reference that was not found cannot be bound.	Ненайденную ссылку нельзя внедрить.
+str	. References loaded: {}	. Загружено ссылок: {}
+str	. References not found: {}	. Не найдено ссылок: {}
+str	A drawing cannot refer to itself.	Чертёж не может ссылаться сам на себя.
+str	The drawing could not be read: {}	Не удалось прочитать чертёж: {}
+str	{} references loaded, {} not found.	Загружено ссылок: {}, не найдено: {}.
+str	References are edited in their own drawing.	Ссылки редактируются в своём собственном чертеже.
+str	Invalid name.	Недопустимое имя.
+str	Group "{}" already exists.	Группа "{}" уже существует.
+str	Group "{}" created with {} objects.	Группа "{}" создана, объектов: {}.
+str	Unnamed group created with {} objects.	Создана безымянная группа, объектов: {}.
+str	Enter a group name	Введите имя группы
+str	Enter a group description	Введите описание группы
+str	{} groups exploded.	Расформировано групп: {}.
+str	The objects belong to no group.	Объекты не входят ни в одну группу.
+str	Select group	Выберите группу
+str	Group not found.	Группа не найдена.
+str	Select objects to add	Выберите объекты для добавления
+str	Select object to remove	Выберите объект для удаления
+str	Enter a new name for the group	Введите новое имя группы
+str	The object is not in the group.	Объект не входит в группу.
+str	1 object removed from the group.	1 объект удалён из группы.
+str	Enter new value for PICKSTYLE	Введите новое значение PICKSTYLE
+str	Enter a whole number from 0 to 3.	Введите целое число от 0 до 3.
+str	Click to raise the pen	Щёлкните, чтобы поднять перо
+str	Click to lower the pen, Enter to finish	Щёлкните, чтобы опустить перо, Enter — завершить
+str	Specify sketch increment	Укажите шаг эскиза
+str	The sketch was discarded.	Эскиз отменён.
+str	Select reference objects	Выберите опорные объекты
+str	Enter the name of the block to insert	Введите имя вставляемого блока
+str	Align block with object?	Выровнять блок по объекту?
+str	{} blocks inserted.	Вставлено блоков: {}.
+str	{} collinear lines joined.	Соединено коллинеарных отрезков: {}.
+str	Enter a vertex editing option	Введите параметр редактирования вершин
+str	Specify location for new vertex	Укажите положение новой вершины
+str	Specify new location for marked vertex	Укажите новое положение отмеченной вершины
+str	The polyline has too few vertices.	У полилинии слишком мало вершин.
+str	The polyline cannot be broken at its ends.	Полилинию нельзя разорвать в её концах.
+str	The spline cannot be closed.	Сплайн нельзя замкнуть.
+str	The spline is not a closed smooth one.	Сплайн не является замкнутым гладким.
+str	Pick a point on the boundary to remove	Укажите точку на удаляемом контуре
+str	A hatch needs at least one boundary.	Для штриховки нужен хотя бы один контур.
+str	Groups objects so that they are selected together	Группирует объекты, чтобы они выбирались вместе
+str	Explodes groups	Расформировывает группы
+str	Adds and removes objects of a group, renames it	Добавляет и удаляет объекты группы, переименовывает её
+str	Picking an object selects its group or not	Выбор объекта выбирает его группу или нет
+str	Draws freehand polylines	Рисует полилинии от руки
+str	"{}" attached.	"{}" вставлена.
+str	The value must not be zero.	Значение не должно быть нулевым.
+str	{}: {} (unloaded)	{}: {} (выгружена)
+str	"{}" unloaded.	"{}" выгружена.
+str	Current path: {}	Текущий путь: {}
+str	Enter the new path	Введите новый путь
+str	"{}" is now an overlay.	"{}" теперь наложение.
+str	"{}" is now an attachment.	"{}" теперь вставка.
+str	Lists, reloads, unloads, binds and detaches external references	Выводит список, обновляет, выгружает, внедряет и отсоединяет внешние ссылки
+str	No dimensions selected.	Размеры не выбраны.
+str	Specify leader endpoint	Укажите конечную точку выноски
+str	Specify feature location	Укажите положение элемента
+str	Specify dimension line position	Укажите положение размерной линии
+str	Select geometry to dimension	Выберите геометрию для нанесения размеров
+str	{} dimensions created.	Создано размеров: {}.
+str	Select dimensions	Выберите размеры
+str	Enter type of dimension editing	Введите тип редактирования размера
+str	Enter the dimension text (<> is the measurement)	Введите размерный текст (<> — измеренное значение)
+str	Specify angle for dimension text	Укажите угол размерного текста
+str	Enter obliquing angle (Enter for none)	Введите угол наклона (Enter — без наклона)
+str	Specify new location for dimension text	Укажите новое положение размерного текста
+str	Select dimension	Выберите размер
+str	Select base dimension	Выберите базовый размер
+str	Select dimensions to space	Выберите размеры для выравнивания интервалов
+str	Enter the spacing (0 to align)	Введите интервал (0 — выровнять)
+str	{} dimensions moved.	Перемещено размеров: {}.
+str	Select first line	Выберите первый отрезок
+str	Select a line.	Выберите отрезок.
+str	Automatic	Автоматически
+str	Ordinate dimension	Ординатный размер
+str	Several dimensions at once	Несколько размеров сразу
+str	Edits dimension text and extension lines	Редактирует размерный текст и выносные линии
+str	Moves and rotates dimension text	Перемещает и поворачивает размерный текст
+str	Equal spacing between linear dimensions	Равные интервалы между линейными размерами
+str	Center mark of an arc or circle	Маркер центра дуги или круга
+str	Center axes of arcs and circles	Осевые линии дуг и кругов
+str	Line halfway between two lines	Линия посередине между двумя отрезками
+str	Enter new value for DIMASSOC (1 or 2)	Введите новое значение DIMASSOC (1 или 2)
+str	{} dimensions changed.	Изменено размеров: {}.
+str	New dimensions follow the objects or not	Новые размеры следуют за объектами или нет
+str	Dimensions no longer follow the objects	Размеры больше не следуют за объектами
+str	Dimensions follow the objects their points lie on	Размеры следуют за объектами, на которых лежат их точки
+str	. Simplified when saved: {}	. Упрощено при сохранении: {}
+str	{} (simplified)	{} (упрощено)
+str	multileaders	мультивыноски
+str	tables	таблицы
+str	dynamic blocks	динамические блоки
+str	arc length and jogged dimensions	размеры длины дуги и с изломом
+str	The drawing has objects that Draftwork does not keep, or that are saved in a simpler form:	В чертеже есть объекты, которые Draftwork не сохраняет или сохраняет в упрощённом виде:
+str	Saving over the file loses them. Save with another name to keep the original.	При сохранении поверх файла они будут потеряны. Сохраните под другим именем, чтобы сохранить оригинал.
+str	Not saved, or simplified: {}	Не сохранено или упрощено: {}
+str	not used	не используется
+str	{} references	Вхождений: {}
+str	Edit in the block editor	Редактировать в редакторе блоков
+str	Select the references	Выбрать вхождения
+str	Blocks	Блоки
+str	Drawing	Чертёж
+str	Recent	Недавние
+str	Libraries	Библиотеки
+str	Filter by name	Фильтр по имени
+str	The blocks inserted from this palette are listed here.	Здесь перечислены блоки, вставленные из этой палитры.
+str	No library	Нет библиотеки
+str	Add a drawing as a library	Добавить чертёж как библиотеку
+str	Remove the library from the list (the file stays)	Удалить библиотеку из списка (файл сохраняется)
+str	Add a DWG or DXF drawing: its blocks can be inserted in this one.	Добавьте чертёж DWG или DXF: его блоки можно вставлять в этот чертёж.
+str	A block cannot contain itself.	Блок не может содержать сам себя.
+str	"{}" is already in the drawing: its definition is used.	"{}" уже есть в чертеже: используется его определение.
+str	Shows or hides the blocks palette	Показывает или скрывает палитру блоков
+str	Blocks\nPalette	Палитра\nблоков
+str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: блоки чертежа и библиотек
+str	3D objects (made flat)	3D-объекты (сплющены)
+str	true colors (nearest index color)	истинные цвета (ближайший индексный цвет)
+str	gradients (solid fill)	градиенты (сплошная заливка)
+str	text backgrounds (removed)	фон текста (удалён)
+str	Save changes	Сохранить изменения
+str	Discard changes	Отменить изменения
+str	Editing "{}" in place. REFCLOSE saves or discards the changes.	Редактирование "{}" по месту. REFCLOSE сохраняет или отменяет изменения.
+str	A block is already being edited in place: REFCLOSE ends it.	Блок уже редактируется по месту: REFCLOSE завершает редактирование.
+str	Select reference	Выберите вхождение
+str	No block is being edited in place.	Ни один блок не редактируется по месту.
+str	Enter option	Введите параметр
+str	The changes were discarded.	Изменения отменены.
+str	The block would be empty: it was left as it was.	Блок оказался бы пустым: он оставлен без изменений.
+str	The object is not a block reference.	Объект не является вхождением блока.
+str	This block cannot be edited in place.	Этот блок нельзя редактировать по месту.
+str	Blocks in arrays or with different X and Y scales cannot be edited in place.	Блоки в массивах или с разными масштабами по X и Y нельзя редактировать по месту.
+str	Edits a block in place	Редактирует блок по месту
+str	Ends the editing in place, saving it or not	Завершает редактирование по месту с сохранением или без
+str	Editing in place: {}	Редактирование по месту: {}
+str	Edit\nin Place	Редактировать\nпо месту
+str	REFEDIT: edits a block in place (REFCLOSE ends)	REFEDIT: редактирует блок по месту (REFCLOSE завершает)
+str	The table is now a Draftwork table, without the cell styles it had in AutoCAD (Undo brings it back).	Таблица теперь является таблицей Draftwork, без стилей ячеек из AutoCAD (Отменить возвращает её).
+str	Dynamic block	Динамический блок
+str	Dynamic block parameters	Параметры динамического блока
+str	The block cannot have that value here: its actions are not all supported yet.	Блок не может иметь здесь это значение: не все его операции пока поддерживаются.
+str	Pastes the clipboard as a block (Ctrl+Shift+V)	Вставляет буфер обмена как блок (Ctrl+Shift+V)
+str	Paste	Вставить
+str	Paste as Block	Вставить как блок
+str	Paste to Original Coordinates	Вставить по исходным координатам
+str	Copy Clip	Копировать
+str	Copy with Base Point	Копировать с базовой точкой
+str	Cut	Вырезать
+str	Clipboard	Буфер обмена
+str	PASTECLIP (Ctrl+V): pastes the objects of the clipboard	PASTECLIP (Ctrl+V): вставляет объекты из буфера обмена
+str	COPYCLIP (Ctrl+C): copies the selected objects to the clipboard	COPYCLIP (Ctrl+C): копирует выбранные объекты в буфер обмена
+str	CUTCLIP (Ctrl+X): moves the selected objects to the clipboard	CUTCLIP (Ctrl+X): перемещает выбранные объекты в буфер обмена
+str	Block "{}" inserted.	Блок "{}" вставлен.
+str	ATTSYNC: updates the attributes of the block references to the definitions	ATTSYNC: обновляет атрибуты вхождений блока по определениям
+str	Adjust\nSpace	Выровнять\nинтервалы
+str	Area	Площадь
+str	Attach	Вставить ссылку
+str	Boundary	Контур
+str	CAL: calculator on the command line	CAL: калькулятор в командной строке
+str	CENTERMARK / CENTERLINE	CENTERMARK / CENTERLINE
+str	Calculator	Калькулятор
+str	Center Mark	Маркер центра
+str	Centerline	Осевая линия
+str	Centerlines	Осевые линии
+str	Cleanup	Очистка
+str	Clip	Подрезать
+str	Close\nReference	Закрыть\nссылку
+str	DIMEDIT (DED) / DIMTEDIT (DIMTED)	DIMEDIT (DED) / DIMTEDIT (DIMTED)
+str	DIMREASSOCIATE / DIMDISASSOCIATE	DIMREASSOCIATE / DIMDISASSOCIATE
+str	DIMSPACE: equal spacing of parallel dimensions	DIMSPACE: равные интервалы параллельных размеров
+str	DIST (DI) / AREA (AA)	DIST (DI) / AREA (AA)
+str	DRAWORDER (DR): front, back, above or under other objects	DRAWORDER (DR): на передний план, назад, над или под другими объектами
+str	Delete\nDuplicates	Удалить\nдубликаты
+str	Disassociate	Отменить ассоциацию
+str	Divide	Поделить
+str	Draw\nOrder	Порядок\nпрорисовки
+str	Edit	Редактировать
+str	Edit\nText	Редактировать\nтекст
+str	Edit Hatch	Редактировать штриховку
+str	Edit Polyline	Редактировать полилинию
+str	Edit Spline	Редактировать сплайн
+str	External\nReferences	Внешние\nссылки
+str	FIND: finds and replaces text	FIND: находит и заменяет текст
+str	Find	Найти
+str	GROUP (G): makes a group of the selected objects	GROUP (G): создаёт группу из выбранных объектов
+str	GROUPEDIT: adds and removes objects, renames	GROUPEDIT: добавляет и удаляет объекты, переименовывает
+str	Group	Группа
+str	Group\nEdit	Редактировать\nгруппу
+str	Group\nSelection	Выбор\nгрупп
+str	Groups	Группы
+str	HATCH (H): select closed boundaries / BOUNDARY (BO)	HATCH (H): выберите замкнутые контуры / BOUNDARY (BO)
+str	Isolate	Изолировать
+str	LAYISO / LAYUNISO: isolates the layers of the selected objects	LAYISO / LAYUNISO: изолирует слои выбранных объектов
+str	LAYMRG / LAYDEL: merges layers, deletes a layer with its objects	LAYMRG / LAYDEL: объединяет слои, удаляет слой с его объектами
+str	Layer	Слой
+str	MSPACE (MS): edits the model through a viewport	MSPACE (MS): редактирует модель через видовой экран
+str	Measure	Разметить
+str	Merge	Объединить
+str	Model\nSpace	Пространство\nмодели
+str	Multiple Points	Несколько точек
+str	OFFSET (O)	OFFSET (O)
+str	OVERKILL: deletes duplicate and overlapping objects	OVERKILL: удаляет повторяющиеся и перекрывающиеся объекты
+str	Oblique	Наклонный
+str	Offset	Подобие
+str	Ordinate	Ординатный
+str	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)	PEDIT (PE) / SPLINEDIT (SPE) / HATCHEDIT (HE)
+str	PICKSTYLE: picking an object selects its whole group, or not	PICKSTYLE: выбор объекта выбирает всю его группу или нет
+str	POINT (PO): multiple points / DIVIDE (DIV) / MEASURE (ME)	POINT (PO): несколько точек / DIVIDE (DIV) / MEASURE (ME)
+str	PSPACE (PS): back to the paper space	PSPACE (PS): возврат в пространство листа
+str	Paper\nSpace	Пространство\nлиста
+str	QDIM: dimensions the selected objects at once	QDIM: наносит размеры на выбранные объекты сразу
+str	QSELECT / SELECTSIMILAR	QSELECT / SELECTSIMILAR
+str	Quick\nDimension	Быстрые\nразмеры
+str	Quick Select	Быстрый выбор
+str	REFCLOSE: ends the editing in place, saving or discarding the changes	REFCLOSE: завершает редактирование по месту, сохраняя или отменяя изменения
+str	RENAME (REN): renames layers, blocks, styles	RENAME (REN): переименовывает слои, блоки, стили
+str	Reassociate	Восстановить ассоциацию
+str	Reference	Ссылка
+str	SCALETEXT: new height for the selected texts	SCALETEXT: новая высота для выбранных текстов
+str	Scale\nText	Масштаб\nтекста
+str	Select Similar	Выбрать подобные
+str	TEXTEDIT (ED): edits a text in place	TEXTEDIT (ED): редактирует текст на месте
+str	Text Angle	Угол текста
+str	UNGROUP: removes groups	UNGROUP: удаляет группы
+str	Ungroup	Разгруппировать
+str	Unisolate	Отменить изоляцию
+str	VPCLIP: clips a viewport by an object or a polygon	VPCLIP: подрезает видовой экран объектом или многоугольником
+str	VPLAYER: layers frozen in a viewport	VPLAYER: слои, замороженные в видовом экране
+str	Viewport\nLayers	Слои видового\nэкрана
+str	XATTACH (XA): attaches a drawing as an external reference	XATTACH (XA): вставляет чертёж как внешнюю ссылку
+str	XREF (XR): external references of the drawing	XREF (XR): внешние ссылки чертежа
+str	Draftwork {} is the latest version.	Draftwork {} — последняя версия.
+str	The check failed: {}	Проверка не удалась: {}
+str	Restart to update	Перезапустить для обновления
+str	Updating…	Обновление…
+str	Update {}	Обновить {}
+str	A new version of Draftwork is available	Доступна новая версия Draftwork
+str	Update Draftwork	Обновление Draftwork
+str	Draftwork {} is available	Доступен Draftwork {}
+str	You have version {}.	У вас версия {}.
+str	No release notes.	Нет примечаний к выпуску.
+str	The release on GitHub	Выпуск на GitHub
+str	Update now	Обновить сейчас
+str	Download	Скачать
+str	Skip this version	Пропустить эту версию
+str	Remind me later	Напомнить позже
+str	Checking for updates…	Проверка обновлений…
+str	Draftwork {} is installed. Restart to use it.	Draftwork {} установлен. Перезапустите, чтобы им пользоваться.
+str	Restart now	Перезапустить сейчас
+str	The update failed: {}	Обновление не удалось: {}
+str	Try again	Повторить
+str	No update to install.	Нет обновлений для установки.
+str	Updates	Обновления
+str	Check for updates at startup	Проверять обновления при запуске
+str	Only the version of the latest release is asked to GitHub: nothing about you or your drawings is sent.	У GitHub запрашивается только номер последнего выпуска: ничего о вас или ваших чертежах не отправляется.
+str	Check now	Проверить сейчас
+str	Point Style	Стиль точки
+str	Point Size:	Размер точки:
+str	Set Size Relative to Screen	Размер относительно экрана
+str	Set Size in Absolute Units	Размер в абсолютных единицах
+str	Enter new value for PDSIZE	Введите новое значение PDSIZE
+str	Enter new value for PDMODE	Введите новое значение PDMODE
+str	Requires 0-4, plus 32 (circle) and/or 64 (square).	Требуется 0-4, плюс 32 (круг) и/или 64 (квадрат).
+str	Point style: symbol and size of the points	Стиль точки: символ и размер точек
+str	Symbol of the points	Символ точек
+str	Size of the points	Размер точек
+str	Point\nStyle	Стиль\nточки
+str	DDPTYPE (PTYPE): symbol and size of the points	DDPTYPE (PTYPE): символ и размер точек
+str	Downloading Draftwork {}…	Загрузка Draftwork {}…
+str	Checking and installing…	Проверка и установка…
+str	Reset Model space limits:	Сброс лимитов пространства модели:
+str	Specify lower left corner	Укажите левый нижний угол
+str	Specify upper right corner	Укажите правый верхний угол
+str	The upper right corner must be above and to the right of the lower left one.	Правый верхний угол должен быть выше и правее левого нижнего.
+str	**Outside limits	**За пределами лимитов
+str	Drawing units: lengths, angles, insertion units	Единицы чертежа: длины, углы, единицы вставки
+str	Drawing limits and their check	Лимиты чертежа и их контроль
+str	UNITS (UN): lengths, angles and insertion units of the drawing	UNITS (UN): длины, углы и единицы вставки чертежа
+str	Drawing Units	Единицы чертежа
+str	Type:	Тип:
+str	Precision:	Точность:
+str	Clockwise	По часовой стрелке
+str	Insertion scale	Масштаб вставки
+str	Units to scale inserted content:	Единицы для масштабирования вставляемого содержимого:
+str	Sample Output	Пример вывода
+str	Decimal Degrees	Десятичные градусы
+str	Deg/Min/Sec	Град/мин/сек
+str	Grads	Грады
+str	Unitless	Безразмерные
+str	Inches	Дюймы
+str	Feet	Футы
+str	Miles	Мили
+str	Millimeters	Миллиметры
+str	Centimeters	Сантиметры
+str	Meters	Метры
+str	Kilometers	Километры
+str	Microinches	Микродюймы
+str	Mils	Милы
+str	Yards	Ярды
+str	Angstroms	Ангстремы
+str	Nanometers	Нанометры
+str	Microns	Микроны
+str	Decimeters	Дециметры
+str	Decameters	Декаметры
+str	Hectometers	Гектометры
+str	Gigameters	Гигаметры
+str	Astronomical units	Астрономические единицы
+str	Light years	Световые годы
+str	Parsecs	Парсеки
+str	Measures distance, radius, angle or area	Измеряет расстояние, радиус, угол или площадь
+str	Select an arc or a circle.	Выберите дугу или круг.
+str	Select arc or circle	Выберите дугу или круг
+str	Radius = {}\nDiameter = {}	Радиус = {}\nДиаметр = {}
+str	Specify angle vertex	Укажите вершину угла
+str	Specify first angle endpoint	Укажите первую конечную точку угла
+str	Specify second angle endpoint	Укажите вторую конечную точку угла
+str	Select an arc or a line.	Выберите дугу или отрезок.
+str	Select arc, circle, line, or <specify vertex>	Выберите дугу, круг, отрезок или <указать вершину>
+str	specify vertex	указать вершину
+str	MEASUREGEOM (MEA): distance, radius, angle, area	MEASUREGEOM (MEA): расстояние, радиус, угол, площадь
+str	Select\nAll	Выбрать\nвсё
+str	Select All (Ctrl+A)	Выбрать всё (Ctrl+A)
+str	Fills closed boundaries with a gradient	Заливает замкнутые контуры градиентом
+str	Gradient: {} from {} to {}, angle {}	Градиент: {} от {} до {}, угол {}
+str	Gradient	Градиент
+str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	Pick internal point (gradient {}, angle {}°)	Укажите внутреннюю точку (градиент {}, угол {}°)
+str	Gradient type ({})	Тип градиента ({})
+str	First color (index 1-255 or R,G,B)	Первый цвет (индекс 1-255 или R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	Второй цвет (индекс 1-255, R,G,B или Enter для одного цвета)
+str	Centered: yes	По центру: да
+str	Centered: no	По центру: нет
+str	Gradient angle	Угол градиента
+str	Unknown gradient type "{}".	Неизвестный тип градиента "{}".
+str	Invalid color.	Недопустимый цвет.
+str	Color 1	Цвет 1
+str	Color 2	Цвет 2
+str	One color	Один цвет
+str	Shade / tint	Тень / оттенок
+str	{} of {} layers selected	Выбрано слоёв: {} из {}
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	Щёлкните строку, чтобы выбрать её, Ctrl+щелчок — несколько, Shift+щелчок — диапазон. Изменение в выбранной строке применяется ко всем. Двойной щелчок по имени — переименовать, по состоянию — сделать текущим.
+str	The current layer cannot be frozen	Текущий слой нельзя заморозить
+str	Select all	Выбрать всё
+str	Invert selection	Инвертировать выбор
+str	Layer "{}" is frozen: thaw it before making it current.	Слой "{}" заморожен: разморозьте его, прежде чем сделать текущим.
+str	No matching layer for "{}".	Нет слоя, соответствующего "{}".
+str	Cannot freeze layer "{}": it is the current layer.	Нельзя заморозить слой "{}": это текущий слой.
+str	Invalid layer name "{}".	Недопустимое имя слоя "{}".
+str	Current layer: "{}"	Текущий слой: "{}"
+str	Cannot set frozen layer "{}" current.	Нельзя сделать текущим замороженный слой "{}".
+str	Cannot find layer "{}".	Слой "{}" не найден.
+str	Invalid or already existing layer name "{}".	Недопустимое или уже существующее имя слоя "{}".
+str	Linetype "{}" is not loaded.	Тип линий "{}" не загружен.
+str	Select Script File	Выбор файла сценария
+str	Script	Сценарий
+str	Script "{}" stopped.	Сценарий "{}" остановлен.
+str	Running script "{}" (Esc stops it).	Выполняется сценарий "{}" (Esc останавливает).
+str	Cannot read "{}": {}	Не удаётся прочитать "{}": {}
+str	Script "{}" finished.	Сценарий "{}" завершён.
+str	Enter name list of layer(s) to turn On	Введите список имён включаемых слоёв
+str	Enter name list of layer(s) to turn Off	Введите список имён отключаемых слоёв
+str	Enter name list of layer(s) to freeze	Введите список имён замораживаемых слоёв
+str	Enter name list of layer(s) to thaw	Введите список имён размораживаемых слоёв
+str	Enter name list of layer(s) to lock	Введите список имён блокируемых слоёв
+str	Enter name list of layer(s) to unlock	Введите список имён разблокируемых слоёв
+str	Enter name list of layer(s) for the color	Введите список имён слоёв для цвета
+str	Enter name list of layer(s) for the linetype	Введите список имён слоёв для типа линий
+str	Enter name list of layer(s) for the lineweight	Введите список имён слоёв для веса линий
+str	Enter name list of layer(s) for this plot preference	Введите список имён слоёв для этого параметра печати
+str	Enter name for new layer (becomes the current layer)	Введите имя нового слоя (становится текущим)
+str	Enter layer name to make current	Введите имя слоя, который сделать текущим
+str	Enter name list for new layer(s)	Введите список имён новых слоёв
+str	Enter old layer name	Введите старое имя слоя
+str	Enter new layer name	Введите новое имя слоя
+str	New color (index 1-255, name or R,G,B)	Новый цвет (индекс 1-255, имя или R,G,B)
+str	Enter a loaded linetype name	Введите имя загруженного типа линий
+str	Enter lineweight (0.0mm - 2.11mm)	Введите вес линий (0.0mm - 2.11mm)
+str	Enter a plotting preference	Введите параметр печати
+str	Layer 0 cannot be renamed.	Слой 0 нельзя переименовать.
+str	Invalid lineweight.	Недопустимый вес линий.
+str	Off	Откл
+str	Frozen	Заморожен
+str	Thawed	Разморожен
+str	Locked	Заблокирован
+str	Unlocked	Разблокирован
+str	Enter script file name	Введите имя файла сценария
+str	Enter delay time (in milliseconds)	Введите время задержки (в миллисекундах)
+str	Layers from the command line: make, set, new, rename, on, off, color, linetype, freeze, lock...	Слои из командной строки: создать, установить, новый, переименовать, вкл, откл, цвет, тип линий, заморозить, блокировать...
+str	Runs a script file (.scr) of commands	Выполняет файл сценария (.scr) с командами
+str	Runs the script file whose name is typed	Выполняет файл сценария, имя которого введено
+str	Pauses a script	Приостанавливает сценарий
+str	Run\nScript	Выполнить\nсценарий
+str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): выполняет файл сценария (.scr) с командами
+str	Current ucs: origin {}, X axis at {}	Текущая ПСК: начало {}, ось X в {}
+str	Current ucs: *WORLD*	Текущая ПСК: *МИРОВАЯ*
+str	Specify origin of UCS	Укажите начало ПСК
+str	Specify point on X-axis or <accept>	Укажите точку на оси X или <принять>
+str	No previous UCS.	Нет предыдущей ПСК.
+str	Select object to align UCS	Выберите объект для выравнивания ПСК
+str	Specify rotation angle about Z axis	Укажите угол поворота вокруг оси Z
+str	Specify new origin point	Укажите новую точку начала
+str	The UCS cannot be aligned to this object.	ПСК нельзя выровнять по этому объекту.
+str	User coordinate system: origin, X axis, rotation, object, previous, world	Пользовательская система координат: начало, ось X, поворот, объект, предыдущая, мировая
+str	Coordinates	Координаты
+str	UCS	ПСК
+str	World	Мировая
+str	Object	Объект
+str	UCS\nIcon	Знак\nПСК
+str	UCS: new origin and X axis of the user coordinate system	ПСК: новое начало и ось X пользовательской системы координат
+str	UCS World: back to the world coordinate system	ПСК Мировая: возврат к мировой системе координат
+str	UCS Z: turns the UCS about the Z axis	ПСК Z: поворачивает ПСК вокруг оси Z
+str	UCS Object: aligns the UCS to an object	ПСК Объект: выравнивает ПСК по объекту
+str	UCS Previous: the UCS before the last change	ПСК Предыдущая: ПСК до последнего изменения
+str	UCSICON: shows or hides the UCS icon	UCSICON: показывает или скрывает знак ПСК
+str	About Draftwork	О программе Draftwork
+str	Version {}	Версия {}
+str	A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD. Opens and saves DWG and DXF natively, with no external tools and no Autodesk code.	Быстрая 2D-САПР на чистом Rust с командами и рабочим процессом AutoCAD. Открывает и сохраняет DWG и DXF напрямую, без внешних инструментов и без кода Autodesk.
+str	License: Apache 2.0 with the Commons Clause (free to use, not to sell).	Лицензия: Apache 2.0 с Commons Clause (свободное использование, продажа запрещена).
+str	AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is not affiliated with Autodesk.	AutoCAD и DWG являются товарными знаками Autodesk, Inc. Draftwork не связан с Autodesk.
+str	Project page	Страница проекта
+str	Releases	Выпуски
+str	License	Лицензия
+str	Third-party components	Сторонние компоненты
+str	Check for updates	Проверить обновления
+str	Version, license and links of the program	Версия, лицензия и ссылки программы

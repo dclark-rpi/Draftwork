@@ -181,10 +181,6 @@ fn decode(data: &[u8], keep: bool) -> Result<Decoded, String> {
     Ok((objs, stats, version, header, kept))
 }
 
-fn ver_of(data: &[u8]) -> Option<Ver> {
-    Ver::from_magic(data)
-}
-
 /// Reads a DWG file into a document with the native reader.
 pub fn read_document(
     data: &[u8],
@@ -225,15 +221,12 @@ pub fn read_document(
     doc.dxf_kept = None;
     if let Some(mut p) = kept {
         // What comes back when the drawing is saved in the same version.
-        if ver_of(data) >= Some(Ver::R2004) {
+        {
             p.kept.extend(report.unsupported.keys().filter(|k| !matches!(k.as_str(), "DIMASSOC" | "GROUP")).cloned());
         }
-        let mut back = vec!["dynamic blocks"];
-        if ver_of(data) >= Some(Ver::R2004) {
-            back.extend(["multileaders", "tables", "arc length and jogged dimensions"]);
-            if data.len() < 24 << 20 {
-                back.push("3D objects (made flat)");
-            }
+        let mut back = vec!["dynamic blocks", "multileaders", "tables", "arc length and jogged dimensions"];
+        if data.len() < 24 << 20 {
+            back.push("3D objects (made flat)");
         }
         for k in back {
             let k = draftwork_i18n::tf!("{} (simplified)", draftwork_i18n::tr(k)).to_string();
