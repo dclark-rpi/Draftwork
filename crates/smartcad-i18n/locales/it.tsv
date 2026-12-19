@@ -1694,3 +1694,5 @@ str	Fills closed boundaries with a gradient	Riempie contorni chiusi con una sfum
 str	Gradient: {} from {} to {}, angle {}	Sfumatura: {} da {} a {}, angolo {}
 str	Gradient	Sfumatura
 str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
+str	{} layers selected	{} layer selezionati
+str	Ctrl+click or Shift+click to select several layers: a change on one of them is made on all.	Ctrl+clic o Maiusc+clic per selezionare più layer: una modifica su uno di essi vale per tutti.

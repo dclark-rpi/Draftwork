@@ -1269,10 +1269,43 @@ fn rename_layer(app: &mut SmartCadApp, old: &str, new: &str) {
     app.doc.commit();
 }
 
+/// The same change on every selected layer: what differs between `before` and `after`
+/// of the row that was edited, applied to `other`.
+fn same_change(before: &Layer, after: &Layer, other: &mut Layer, current: bool) {
+    if after.on != before.on {
+        other.on = after.on;
+    }
+    // The current layer is never frozen.
+    if after.frozen != before.frozen && !current {
+        other.frozen = after.frozen;
+    }
+    if after.locked != before.locked {
+        other.locked = after.locked;
+    }
+    if after.color != before.color {
+        other.color = after.color;
+    }
+    if after.linetype != before.linetype {
+        other.linetype = after.linetype.clone();
+    }
+    if after.lineweight != before.lineweight {
+        other.lineweight = after.lineweight;
+    }
+    if after.plot != before.plot {
+        other.plot = after.plot;
+    }
+}
+
 fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
     let sel_id = Id::NULL.with("layer_sel");
+    let anchor_id = Id::NULL.with("layer_anchor");
     let edit_id = Id::NULL.with("layer_edit");
-    let mut sel: String = ui.data_mut(|d| d.get_temp_mut_or_default::<String>(sel_id).clone());
+    // The selected layers (Ctrl+click adds or removes one, Shift+click a range from the
+    // last one clicked).
+    let mut sel: Vec<String> = ui.data_mut(|d| d.get_temp_mut_or_default::<Vec<String>>(sel_id).clone());
+    let mut anchor: String = ui.data_mut(|d| d.get_temp_mut_or_default::<String>(anchor_id).clone());
+    sel.retain(|n| app.doc.layers.contains(n));
+    let single = (sel.len() == 1).then(|| sel[0].clone()).unwrap_or_default();
     let dark = app.settings.theme == UiTheme::Dark;
     ui.horizontal(|ui| {
         if crate::icons::icon_button(ui, "layers", "New layer").clicked() {
@@ -1284,23 +1317,33 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
             app.doc.begin("LAYER");
             app.doc.set_layer(Layer::new(&name));
             app.doc.commit();
-            sel = name;
+            anchor = name.clone();
+            sel = vec![name];
         }
         if crate::icons::icon_button(ui, "erase", "Delete").clicked() && !sel.is_empty() {
             app.doc.begin("LAYER");
-            if let Err(e) = app.doc.delete_layer(&sel) {
-                app.engine.print(e);
+            for name in std::mem::take(&mut sel) {
+                if let Err(e) = app.doc.delete_layer(&name) {
+                    app.engine.print(e);
+                }
             }
             app.doc.commit();
         }
-        if crate::icons::icon_button(ui, "check", "Set current").clicked() && !sel.is_empty() {
-            app.doc.header.current_layer = sel.clone();
+        if crate::icons::icon_button(ui, "check", "Set current").clicked() && !single.is_empty() {
+            app.doc.header.current_layer = single.clone();
         }
         ui.label(RichText::new(tf!("Current layer: {}", app.doc.header.current_layer)).strong());
+        if sel.len() > 1 {
+            ui.label(RichText::new(tf!("{} layers selected", sel.len())).color(theme::ACCENT));
+        }
     });
+    ui.label(RichText::new(t!("Ctrl+click or Shift+click to select several layers: a change on one of them is made on all.")).small().weak());
     ui.separator();
     let layers: Vec<Layer> = app.doc.layers.iter().cloned().collect();
+    let names: Vec<String> = layers.iter().map(|l| l.name.clone()).collect();
     let mut changed: Vec<Layer> = vec![];
+    // A change made on a selected layer: for all of them.
+    let mut for_all: Option<(Layer, Layer)> = None;
     let mut rename: Option<(String, String)> = None;
     egui::ScrollArea::both().show(ui, |ui| {
         egui::Grid::new("layers_grid").striped(true).num_columns(9).spacing(vec2(10.0, 4.0)).show(ui, |ui| {
@@ -1312,7 +1355,8 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                 let mut nl = l.clone();
                 let current = app.doc.header.current_layer.eq_ignore_ascii_case(&l.name);
                 ui.label(if current { "✔" } else { "" });
-                if sel == l.name && l.name != "0" {
+                let selected = sel.iter().any(|n| *n == l.name);
+                if single == l.name && l.name != "0" {
                     let mut buf: String = ui.data_mut(|d| d.get_temp::<String>(edit_id)).filter(|_| true).unwrap_or_else(|| l.name.clone());
                     let r = ui.add(egui::TextEdit::singleline(&mut buf).desired_width(140.0));
                     if r.lost_focus() && buf != l.name {
@@ -1321,8 +1365,33 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                     } else {
                         ui.data_mut(|d| d.insert_temp(edit_id, buf));
                     }
-                } else if ui.selectable_label(sel == l.name, &l.name).clicked() {
-                    sel = l.name.clone();
+                } else if ui.selectable_label(selected, &l.name).clicked() {
+                    let m = ui.input(|i| i.modifiers);
+                    if m.shift && !anchor.is_empty() {
+                        // From the last layer clicked to this one.
+                        let (a, b) = (names.iter().position(|n| *n == anchor), names.iter().position(|n| *n == l.name));
+                        if let (Some(a), Some(b)) = (a, b) {
+                            let range = &names[a.min(b)..=a.max(b)];
+                            if !m.command {
+                                sel.clear();
+                            }
+                            for n in range {
+                                if !sel.contains(n) {
+                                    sel.push(n.clone());
+                                }
+                            }
+                        }
+                    } else if m.command {
+                        if selected {
+                            sel.retain(|n| *n != l.name);
+                        } else {
+                            sel.push(l.name.clone());
+                        }
+                        anchor = l.name.clone();
+                    } else {
+                        sel = vec![l.name.clone()];
+                        anchor = l.name.clone();
+                    }
                     ui.data_mut(|d| d.remove::<String>(edit_id));
                 }
                 if crate::ribbon::tool_icon(ui, if l.on { "bulb_on" } else { "bulb_off" }, 20.0, dark).on_hover_text(t!("On/off")).clicked() {
@@ -1342,12 +1411,26 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
                 ui.checkbox(&mut nl.plot, "");
                 ui.end_row();
                 if nl != l {
-                    changed.push(nl);
+                    if selected && sel.len() > 1 && nl.name == l.name {
+                        for_all = Some((l.clone(), nl));
+                    } else {
+                        changed.push(nl);
+                    }
                 }
             }
         });
     });
+    if let Some((before, after)) = for_all {
+        for name in &sel {
+            if let Some(mut other) = app.doc.layers.get(name).cloned() {
+                let current = app.doc.header.current_layer.eq_ignore_ascii_case(name);
+                same_change(&before, &after, &mut other, current);
+                changed.push(other);
+            }
+        }
+    }
     ui.data_mut(|d| d.insert_temp(sel_id, sel));
+    ui.data_mut(|d| d.insert_temp(anchor_id, anchor));
     if !changed.is_empty() {
         app.doc.begin("LAYER");
         for l in changed {
@@ -1358,7 +1441,8 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
     }
     if let Some((old, new)) = rename {
         rename_layer(app, &old, &new);
-        ui.data_mut(|d| d.insert_temp(sel_id, new));
+        ui.data_mut(|d| d.insert_temp(anchor_id, new.clone()));
+        ui.data_mut(|d| d.insert_temp(sel_id, vec![new]));
     }
     let _ = theme::ACCENT;
 }
@@ -1751,5 +1835,27 @@ fn dynamic_parameter(ui: &mut egui::Ui, q: &smartcad_core::dynamic::Property) ->
             let v = if r.changed() { v } else { was? };
             ((v - shown).abs() > 1e-9).then_some(if angle { v.to_radians() } else { v })
         }
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+
+    #[test]
+    fn a_change_on_one_selected_layer_is_made_on_the_others() {
+        let before = Layer::new("A");
+        let mut after = before.clone();
+        (after.on, after.frozen, after.color) = (false, true, smartcad_core::Color::Aci(1));
+        let mut other = Layer::new("B");
+        other.linetype = "DASHED".into();
+        same_change(&before, &after, &mut other, false);
+        assert!(!other.on && other.frozen && other.color == smartcad_core::Color::Aci(1));
+        // What was not changed stays as it was.
+        assert_eq!(other.linetype, "DASHED");
+        // The current layer is turned off, but never frozen.
+        let mut current = Layer::new("C");
+        same_change(&before, &after, &mut current, true);
+        assert!(!current.on && !current.frozen);
     }
 }
