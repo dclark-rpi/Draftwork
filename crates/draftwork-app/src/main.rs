@@ -109,5 +109,20 @@ fn main() -> eframe::Result {
     if std::env::var_os("DRAFTWORK_PROFILE").is_some() {
         options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
     }
+    
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut options.wgpu_options.wgpu_setup {
+        create_new.device_descriptor = std::sync::Arc::new(|adapter| {
+            eframe::wgpu::DeviceDescriptor {
+                label: Some("eframe device"),
+                required_features: eframe::wgpu::Features::default(),
+                required_limits: eframe::wgpu::Limits::downlevel_defaults()
+                    .using_resolution(adapter.limits()),
+                memory_hints: Default::default(),
+                experimental_features: Default::default(),
+                trace: Default::default(),
+            }
+        });
+    }
+    
     eframe::run_native("Draftwork", options, Box::new(move |cc| Ok(Box::new(app::DraftworkApp::new(cc, file)))))
 }
