@@ -655,6 +655,13 @@ fn write_header(w: &mut W, doc: &Document) {
     w.pt(10, h.limmin);
     w.pair(9, "$LIMMAX");
     w.pt(10, h.limmax);
+    let (ux, uy) = h.ucs.axes();
+    for (name, p) in [("$UCSORG", h.ucs.origin), ("$UCSXDIR", Point2::new(ux.x, ux.y)), ("$UCSYDIR", Point2::new(uy.x, uy.y))] {
+        w.pair(9, name);
+        w.f(10, p.x);
+        w.f(20, p.y);
+        w.f(30, 0.0);
+    }
     w.pair(9, "$MEASUREMENT");
     w.pair(70, h.measurement);
     w.pair(0, "ENDSEC");

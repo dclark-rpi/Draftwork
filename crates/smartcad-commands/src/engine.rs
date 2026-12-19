@@ -2,7 +2,7 @@
 // Copyright 2026 Manuel Finessi. See LICENSE.
 //! Command engine: registry, context, prompt/input loop.
 
-use crate::coords::{parse_number, parse_point};
+use crate::coords::{parse_number, parse_point_in};
 use crate::prompt::{Input, InputMode, Prompt, Step};
 use smartcad_core::{Document, Entity, EntityId};
 use smartcad_geom::{BBox, Point2, deg_to_rad};
@@ -120,6 +120,8 @@ pub struct Vars {
     /// TABLE columns and data rows.
     /// Layers turned off by LAYISO.
     pub isolated: Vec<String>,
+    /// The UCSs before the last changes (UCS Previous).
+    pub ucs_previous: Vec<smartcad_core::Ucs>,
     /// Picking an object selects its groups (PICKSTYLE).
     pub pick_groups: bool,
     /// Reference just defined, that XATTACH places.
@@ -179,6 +181,7 @@ impl Default for Vars {
             donut: (0.5, 1.0),
             revcloud_arc: 15.0,
             isolated: vec![],
+            ucs_previous: vec![],
             pick_groups: true,
             placing_xref: None,
             sketch_increment: 0.0,
@@ -592,13 +595,13 @@ impl Engine {
             self.deliver(Input::Keyword(key), doc, selection, pick_tol);
             return;
         }
-        if prompt.accepts_text && parse_point(t, self.last_point).is_none() && parse_number(t).is_none() {
+        if prompt.accepts_text && parse_point_in(t, self.last_point, &doc.header.ucs).is_none() && parse_number(t).is_none() {
             self.deliver(Input::Text(t.to_string()), doc, selection, pick_tol);
             return;
         }
         match prompt.mode {
             InputMode::Point => {
-                if let Some(p) = parse_point(t, self.last_point.or(prompt.base)) {
+                if let Some(p) = parse_point_in(t, self.last_point.or(prompt.base), &doc.header.ucs) {
                     self.deliver(Input::Point(p), doc, selection, pick_tol);
                 } else if let Some(d) = parse_number(t) {
                     // Direct distance entry along the cursor direction.
@@ -616,7 +619,7 @@ impl Engine {
             }
             InputMode::Value => match parse_number(t) {
                 Some(v) => self.deliver(Input::Value(v), doc, selection, pick_tol),
-                None => match parse_point(t, self.last_point) {
+                None => match parse_point_in(t, self.last_point, &doc.header.ucs) {
                     Some(p) => self.deliver(Input::Point(p), doc, selection, pick_tol),
                     None => self.print("Requires a numeric value or a point."),
                 },
@@ -632,7 +635,7 @@ impl Engine {
                         doc.entities().filter(|e| doc.is_visible(e)).map(|e| e.id).collect();
                     self.history.push(smartcad_i18n::tf!("{} found", ids.len()));
                     smartcad_core::change_selection(selection, &ids, false);
-                } else if let Some(p) = parse_point(t, self.last_point) {
+                } else if let Some(p) = parse_point_in(t, self.last_point, &doc.header.ucs) {
                     if let Some(id) = doc.pick(p, pick_tol) {
                         let ids = self.vars.expand_groups(doc, vec![id]);
                         smartcad_core::change_selection(selection, &ids, false);
@@ -642,7 +645,7 @@ impl Engine {
                     self.print("Invalid option. Specify objects or ALL.");
                 }
             }
-            InputMode::Entity => match parse_point(t, self.last_point) {
+            InputMode::Entity => match parse_point_in(t, self.last_point, &doc.header.ucs) {
                 Some(p) => self.point(p, doc, selection, pick_tol),
                 None => self.print("Select an object."),
             },

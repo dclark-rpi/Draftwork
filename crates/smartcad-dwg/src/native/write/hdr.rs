@@ -245,7 +245,7 @@ pub fn header_vars(vars: &HashMap<String, Rec>, h: &HeaderHandles) -> Vec<u8> {
     let lmax = v.pt("$LIMMAX", if metric { [420.0, 297.0, 0.0] } else { [12.0, 9.0, 0.0] });
     w.rd2(lmax[0], lmax[1]);
     w.bd(v.f("$ELEVATION", 40, 0.0));
-    ucs(&mut w);
+    ucs_at(&mut w, v.pt("$UCSORG", [0.0; 3]), v.pt("$UCSXDIR", [1.0, 0.0, 0.0]), v.pt("$UCSYDIR", [0.0, 1.0, 0.0]));
     w.t(&v.s("$DIMPOST", 1));
     w.t(&v.s("$DIMAPOST", 1));
     // Dimension variables.
@@ -455,9 +455,14 @@ fn r2007_vars(w: &mut Hw) {
 
 /// UCS origin and axes (world) and the R2000 orthographic UCS fields.
 fn ucs(w: &mut Hw) {
-    w.bd3([0.0, 0.0, 0.0]);
-    w.bd3([1.0, 0.0, 0.0]);
-    w.bd3([0.0, 1.0, 0.0]);
+    ucs_at(w, [0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+}
+
+/// The UCS with this origin and axes.
+fn ucs_at(w: &mut Hw, origin: [f64; 3], x: [f64; 3], y: [f64; 3]) {
+    w.bd3(origin);
+    w.bd3(x);
+    w.bd3(y);
     w.hd(5, 0); // UCSNAME
     w.hd(5, 0); // UCSORTHOREF
     w.bs(0); // UCSORTHOVIEW

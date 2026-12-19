@@ -146,6 +146,7 @@ pub fn default_registry() -> Registry {
         cmd!("MEASUREGEOM", ["MEA"], "Measures distance, radius, angle or area", crate::utility::MeasureGeomCmd::default()),
         cmd!("UNITS", ["UN", "DDUNITS"], "Drawing units: lengths, angles, insertion units", RequestCmd(Request::Units)),
         cmd!("LIMITS", [], "Drawing limits and their check", crate::utility::LimitsCmd::default()),
+        cmd!("UCS", [], "User coordinate system: origin, X axis, rotation, object, previous, world", crate::utility::UcsCmd::default()),
         cmd!("DDPTYPE", ["PTYPE"], "Point style: symbol and size of the points", RequestCmd(Request::PointStyle)),
         cmd!("PDMODE", [], "Symbol of the points", crate::utility::PointVarCmd(false)),
         cmd!("PDSIZE", [], "Size of the points", crate::utility::PointVarCmd(true)),

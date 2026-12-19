@@ -38,5 +38,6 @@ pub use geometry::SnapKind;
 pub use group::{Group, change_selection};
 pub use snap::{OsnapModes, SnapHit};
 pub use style::{Layer, LineWeight, Linetype, TextStyle};
+pub use units::Ucs;
 
 pub use smartcad_geom as geom;

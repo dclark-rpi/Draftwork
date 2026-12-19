@@ -487,4 +487,30 @@ mod tests {
         assert!(!b.frozen);
         assert_eq!(b.color, Color::Aci(7));
     }
+
+    #[test]
+    fn ucs_command_and_points_typed_in_it() {
+        let mut d = Document::new();
+        // Origin 100,50 and X axis towards 100,60: X is the world Y.
+        run(&mut d, "UCS 100,50 100,60\nLINE 0,0 10,0\n\n");
+        let u = d.header.ucs;
+        assert!(u.origin.distance(Point2::new(100.0, 50.0)) < 1e-9 && (u.angle - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+        let l = d.entities().find_map(|e| match &e.kind {
+            smartcad_core::EntityKind::Line(l) => Some(*l),
+            _ => None,
+        });
+        let l = l.unwrap();
+        assert!(l.start.distance(Point2::new(100.0, 50.0)) < 1e-9 && l.end.distance(Point2::new(100.0, 60.0)) < 1e-9);
+        // Z turns it, Previous goes back, World resets.
+        run(&mut d, "UCS Z 90\n");
+        assert!((d.header.ucs.angle - std::f64::consts::PI).abs() < 1e-9);
+        let mut e = Engine::new(crate::default_registry());
+        let mut sel = vec![];
+        e.vars.ucs_previous = vec![u];
+        e.text("UCS", Point2::new(0.0, 0.0), &mut d, &mut sel, 0.1);
+        e.text("P", Point2::new(0.0, 0.0), &mut d, &mut sel, 0.1);
+        assert_eq!(d.header.ucs, u);
+        run(&mut d, "UCS W\n");
+        assert!(d.header.ucs.is_world());
+    }
 }

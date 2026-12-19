@@ -339,7 +339,7 @@ impl SmartCadApp {
         let tol = self.pick_tol();
         if self.grip.is_some() && !self.engine.is_active() {
             // Coordinates typed while editing with a grip.
-            if let Some(p) = smartcad_commands::coords::parse_point(&text, self.grip.map(|g| g.origin)) {
+            if let Some(p) = smartcad_commands::coords::parse_point_in(&text, self.grip.map(|g| g.origin), &self.doc.header.ucs) {
                 self.finish_grip(p);
             }
             return;

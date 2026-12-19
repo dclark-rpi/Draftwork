@@ -8,6 +8,9 @@
 //! - `@d<a`     relative polar
 //! - `@`        last point
 //! - `#x,y`     explicit absolute (dynamic input)
+//! - `*x,y`     world coordinates, whatever the current UCS (`@*` relative)
+//!
+//! With a UCS (`parse_point_in`), coordinates and polar angles are along its axes.
 
 use smartcad_geom::{Point2, deg_to_rad};
 
@@ -43,6 +46,33 @@ pub fn parse_number(s: &str) -> Option<f64> {
 
 /// Parses a point. `last` is the last entered point (for `@`).
 pub fn parse_point(s: &str, last: Option<Point2>) -> Option<Point2> {
+    parse_point_in(s, last, &smartcad_core::Ucs::WORLD)
+}
+
+/// Parses a point typed in the current UCS; the result is in world coordinates.
+pub fn parse_point_in(s: &str, last: Option<Point2>, ucs: &smartcad_core::Ucs) -> Option<Point2> {
+    let s = s.trim().replace(' ', "");
+    let (relative, rest) = match s.strip_prefix('@') {
+        Some(r) => (true, r.to_string()),
+        None => (false, s.strip_prefix('#').unwrap_or(&s).to_string()),
+    };
+    // "*": world coordinates.
+    let (world, body) = match rest.strip_prefix('*') {
+        Some(b) => (true, b.to_string()),
+        None => (false, rest),
+    };
+    let ucs = if world { smartcad_core::Ucs::WORLD } else { *ucs };
+    let local = parse_plain(&format!("{}{}", if relative { "@" } else { "" }, body), relative.then_some(Point2::ZERO))?;
+    Some(if relative {
+        let d = ucs.dir_to_world(local - Point2::ZERO);
+        last.unwrap_or(Point2::ZERO) + d
+    } else {
+        ucs.to_world(local)
+    })
+}
+
+/// A point without UCS: absolute, or relative to `last`.
+fn parse_plain(s: &str, last: Option<Point2>) -> Option<Point2> {
     let s = s.trim().replace(' ', "");
     let (relative, body) = if let Some(rest) = s.strip_prefix('@') {
         (true, rest.to_string())
@@ -231,5 +261,20 @@ mod tests {
         assert_eq!(parse_number("100/4"), Some(25.0));
         assert_eq!(parse_number("abc"), None);
         assert_eq!(parse_point("abc", None), None);
+    }
+
+    #[test]
+    fn points_typed_in_a_ucs() {
+        let u = smartcad_core::Ucs { origin: Point2::new(100.0, 50.0), angle: std::f64::consts::FRAC_PI_2 };
+        let near = |a: Point2, b: Point2| a.distance(b) < 1e-9;
+        assert!(near(parse_point_in("10,0", None, &u).unwrap(), Point2::new(100.0, 60.0)));
+        assert!(near(parse_point_in("10<90", None, &u).unwrap(), Point2::new(90.0, 50.0)));
+        // Relative: along the axes of the UCS, from the last point.
+        let last = Some(Point2::new(5.0, 5.0));
+        assert!(near(parse_point_in("@10,0", last, &u).unwrap(), Point2::new(5.0, 15.0)));
+        assert!(near(parse_point_in("@10<0", last, &u).unwrap(), Point2::new(5.0, 15.0)));
+        // "*": world coordinates.
+        assert!(near(parse_point_in("*10,0", None, &u).unwrap(), Point2::new(10.0, 0.0)));
+        assert!(near(parse_point_in("@*10,0", last, &u).unwrap(), Point2::new(15.0, 5.0)));
     }
 }

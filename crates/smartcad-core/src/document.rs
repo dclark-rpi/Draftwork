@@ -52,6 +52,8 @@ pub struct Header {
     pub limmin: Point2,
     pub limmax: Point2,
     pub limcheck: bool,
+    /// Current user coordinate system of the model space (UCSORG, UCSXDIR, UCSYDIR).
+    pub ucs: crate::units::Ucs,
 }
 
 impl Default for Header {
@@ -83,6 +85,7 @@ impl Default for Header {
             limmin: Point2::ZERO,
             limmax: Point2::new(420.0, 297.0),
             limcheck: false,
+            ucs: crate::units::Ucs::WORLD,
         }
     }
 }

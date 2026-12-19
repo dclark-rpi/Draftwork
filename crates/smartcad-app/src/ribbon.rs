@@ -495,6 +495,18 @@ fn tab_groups(tab: usize) -> Vec<Group> {
                 ],
             },
             Group {
+                label: "Coordinates",
+                icon: "ucs",
+                items: vec![
+                    b("ucs", "UCS", "UCS", "UCS: new origin and X axis of the user coordinate system"),
+                    Item::Button(Button { icon: "ucs_world", label: "World", tip: "UCS World: back to the world coordinate system", act: Act::Macro(&["UCS", "W"]), variants: &[] }),
+                    Item::Button(Button { icon: "ucs_z", label: "Z", tip: "UCS Z: turns the UCS about the Z axis", act: Act::Macro(&["UCS", "Z"]), variants: &[] }),
+                    Item::Button(Button { icon: "ucs_object", label: "Object", tip: "UCS Object: aligns the UCS to an object", act: Act::Macro(&["UCS", "OB"]), variants: &[] }),
+                    Item::Button(Button { icon: "ucs_prev", label: "Previous", tip: "UCS Previous: the UCS before the last change", act: Act::Macro(&["UCS", "P"]), variants: &[] }),
+                    app_b("ucs_icon", "UCS\nIcon", |a| a.settings.show_ucs_icon = !a.settings.show_ucs_icon, "UCSICON: shows or hides the UCS icon"),
+                ],
+            },
+            Group {
                 label: "Layouts",
                 icon: "zoom_win",
                 items: vec![

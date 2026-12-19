@@ -5,7 +5,58 @@
 
 use crate::dimension::{AngleUnit, DimStyle, LinearUnit};
 use crate::document::Header;
-use smartcad_geom::Point2;
+use smartcad_geom::{Point2, Vec2};
+
+/// A user coordinate system in the plane of the drawing (UCS): its origin and the
+/// direction of its X axis, in world coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Ucs {
+    pub origin: Point2,
+    /// Angle of the X axis from the world X axis (radians, counterclockwise).
+    pub angle: f64,
+}
+
+impl Ucs {
+    pub const WORLD: Ucs = Ucs { origin: Point2::ZERO, angle: 0.0 };
+
+    pub fn is_world(&self) -> bool {
+        self.origin == Point2::ZERO && self.angle == 0.0
+    }
+
+    /// A point given in this UCS, in world coordinates.
+    pub fn to_world(&self, p: Point2) -> Point2 {
+        self.origin + Vec2::new(p.x, p.y).rotate(self.angle)
+    }
+
+    /// A world point in this UCS.
+    pub fn to_ucs(&self, p: Point2) -> Point2 {
+        let v = (p - self.origin).rotate(-self.angle);
+        Point2::new(v.x, v.y)
+    }
+
+    /// A displacement given along the axes of this UCS, in world directions.
+    pub fn dir_to_world(&self, v: Vec2) -> Vec2 {
+        v.rotate(self.angle)
+    }
+
+    /// The X and Y directions (world) of the axes.
+    pub fn axes(&self) -> (Vec2, Vec2) {
+        (Vec2::from_angle(self.angle), Vec2::from_angle(self.angle + std::f64::consts::FRAC_PI_2))
+    }
+
+    /// From the UCSORG, UCSXDIR and UCSYDIR of a file: only one in the plane of the
+    /// drawing and not mirrored is kept, others are the world.
+    pub fn from_axes(origin: [f64; 3], x: [f64; 3], y: [f64; 3]) -> Ucs {
+        let (lx, ly) = (x[0].hypot(x[1]), y[0].hypot(y[1]));
+        let planar = x[2].abs() < 1e-9 && y[2].abs() < 1e-9 && origin[2].abs() < 1e-9 && lx > 1e-12 && ly > 1e-12;
+        // Y must be X turned counterclockwise by 90 degrees.
+        if !planar || ((x[0] * y[1] - x[1] * y[0]) / (lx * ly) - 1.0).abs() > 1e-6 {
+            return Ucs::WORLD;
+        }
+        let angle = x[1].atan2(x[0]);
+        Ucs { origin: Point2::new(origin[0], origin[1]), angle: if angle.abs() < 1e-12 { 0.0 } else { angle } }
+    }
+}
 
 /// Insertion units (INSUNITS): code and name.
 pub const INSERTION_UNITS: [(i16, &str); 21] = [
@@ -83,6 +134,11 @@ impl Header {
         format!("{}, {}", self.format_length(p.x), self.format_length(p.y))
     }
 
+    /// A world point as it is shown: in the current UCS, in the units of the drawing.
+    pub fn format_ucs_point(&self, p: Point2) -> String {
+        self.format_point(self.ucs.to_ucs(p))
+    }
+
     /// The name of the insertion units.
     pub fn insertion_units_name(&self) -> &'static str {
         INSERTION_UNITS.iter().find(|u| u.0 == self.insunits).map_or("Unitless", |u| u.1)
@@ -125,5 +181,22 @@ mod tests {
         assert!(h.within_limits(Point2::new(10.0, 10.0)));
         assert!(!h.within_limits(Point2::new(-1.0, 10.0)));
         assert!(!h.within_limits(Point2::new(10.0, 500.0)));
+    }
+
+    #[test]
+    fn ucs_turned_and_moved() {
+        let u = Ucs { origin: Point2::new(100.0, 50.0), angle: std::f64::consts::FRAC_PI_2 };
+        // X of the UCS is the world Y.
+        assert!(u.to_world(Point2::new(10.0, 0.0)).distance(Point2::new(100.0, 60.0)) < 1e-9);
+        assert!(u.to_world(Point2::new(0.0, 10.0)).distance(Point2::new(90.0, 50.0)) < 1e-9);
+        assert!(u.to_ucs(Point2::new(90.0, 50.0)).distance(Point2::new(0.0, 10.0)) < 1e-9);
+        let mut h = Header::default();
+        h.ucs = u;
+        assert_eq!(h.format_ucs_point(Point2::new(100.0, 60.0)), "10.0000, 0.0000");
+        // From a file: in the plane, mirrored, out of the plane.
+        let f = Ucs::from_axes([100.0, 50.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]);
+        assert!(f.origin == u.origin && (f.angle - u.angle).abs() < 1e-12);
+        assert!(Ucs::from_axes([0.0; 3], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]).is_world());
+        assert!(Ucs::from_axes([0.0; 3], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).is_world());
     }
 }

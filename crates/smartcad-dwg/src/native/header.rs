@@ -222,8 +222,11 @@ fn read_vars(data: &[u8], ver: Ver, maint: u8, out: &mut Vec<HeaderVar>) -> R<()
         let p = x.d.rd2()?;
         out.push((name.into(), vec![(10, f(p[0])), (20, f(p[1]))]));
     }
-    x.skip_bd(1)?;
-    x.skip_3bd(3)?;
+    x.skip_bd(1)?; // ELEVATION
+    for name in ["$UCSORG", "$UCSXDIR", "$UCSYDIR"] {
+        let p = x.d.bd3()?;
+        out.push((name.into(), vec![(10, f(p[0])), (20, f(p[1])), (30, f(p[2]))]));
+    }
     x.href()?; // UCSNAME
     x.href()?; // UCSORTHOREF
     x.skip_bs(1)?;

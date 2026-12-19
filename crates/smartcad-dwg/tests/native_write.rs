@@ -164,6 +164,7 @@ fn drawing_units_and_limits_round_trip() {
     let h = &mut doc.header;
     (h.lunits, h.luprec, h.aunits, h.auprec, h.angdir, h.insunits) = (4, 3, 1, 4, true, 1);
     (h.limmin, h.limmax, h.limcheck) = (Point2::new(-10.0, -5.0), Point2::new(500.0, 300.0), true);
+    h.ucs = smartcad_core::Ucs { origin: Point2::new(100.0, 50.0), angle: 30f64.to_radians() };
     doc.add(smartcad_core::Entity::new(smartcad_core::entity::Line::new(Point2::ZERO, Point2::new(10.0, 0.0))));
     let want = doc.header.clone();
     let dxf = smartcad_dxf::read_bytes(smartcad_dxf::write_string(&doc).as_bytes()).unwrap().0;
@@ -171,5 +172,6 @@ fn drawing_units_and_limits_round_trip() {
         let h = &back.header;
         assert_eq!((h.lunits, h.luprec, h.aunits, h.auprec, h.angdir, h.insunits), (want.lunits, want.luprec, want.aunits, want.auprec, want.angdir, want.insunits));
         assert_eq!((h.limmin, h.limmax, h.limcheck), (want.limmin, want.limmax, want.limcheck));
+        assert!(h.ucs.origin.distance(want.ucs.origin) < 1e-9 && (h.ucs.angle - want.ucs.angle).abs() < 1e-9, "{:?}", h.ucs);
     }
 }

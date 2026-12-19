@@ -43,7 +43,7 @@ pub fn show(app: &mut SmartCadApp, ui: &mut Ui) {
                 let coords = app
                     .cursor
                     .or(app.raw_cursor)
-                    .map(|p| format!("{}, {}", app.doc.header.format_point(p), app.doc.header.format_length(0.0)))
+                    .map(|p| format!("{}, {}", app.doc.header.format_ucs_point(p), app.doc.header.format_length(0.0)))
                     .unwrap_or_else(|| "—".into());
                 let count = tf!("{} objects  |  {} selected", app.doc.entity_count(), app.selection.len()).to_string();
                 // Adaptive layout: when the window is narrow the object count is hidden

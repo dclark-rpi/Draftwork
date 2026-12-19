@@ -445,6 +445,8 @@ fn split_records(pairs: &[Pair]) -> Vec<Rec<'_>> {
 
 fn read_header(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
     let mut i = 0;
+    // UCSORG, UCSXDIR, UCSYDIR as they are read.
+    let mut ucs = ([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
     while i < pairs.len() {
         if pairs[i].code == 9 {
             let name = pairs[i].value.trim().to_uppercase();
@@ -483,6 +485,15 @@ fn read_header(pairs: &[Pair], doc: &mut Document, report: &mut ImportReport) {
                 "$LIMMIN" => h.limmin = vals.pt0(10),
                 "$LIMMAX" => h.limmax = vals.pt0(10),
                 "$LIMCHECK" => h.limcheck = vals.i(70).unwrap_or(0) == 1,
+                "$UCSORG" | "$UCSXDIR" | "$UCSYDIR" => {
+                    let v = [vals.fd(10, 0.0), vals.fd(20, 0.0), vals.fd(30, 0.0)];
+                    match name.as_str() {
+                        "$UCSORG" => ucs.0 = v,
+                        "$UCSXDIR" => ucs.1 = v,
+                        _ => ucs.2 = v,
+                    }
+                    h.ucs = smartcad_core::Ucs::from_axes(ucs.0, ucs.1, ucs.2);
+                }
                 "$TEXTSTYLE" => h.current_text_style = vals.s(7).unwrap_or_else(|| "Standard".into()),
                 "$DIMSTYLE" => h.current_dim_style = vals.s(2).unwrap_or_else(|| "ISO-25".into()),
                 _ => {}

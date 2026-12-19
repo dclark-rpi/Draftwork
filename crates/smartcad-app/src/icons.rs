@@ -301,6 +301,28 @@ pub fn paint(painter: &Painter, rect: Rect, name: &str, dark: bool) {
             p.poly(&[(0.45, 0.45), (0.9, 0.45), (0.9, 0.9), (0.45, 0.9)], true, if name == "qselect" { DIM } else { BLUE });
             p.text((0.72, 0.25), if name == "qselect" { "?" } else { "=" }, 0.38, YEL);
         }
+        "ucs" | "ucs_world" | "ucs_z" | "ucs_object" | "ucs_prev" | "ucs_icon" => {
+            // The two axes of a UCS, red X and green Y; then what the option does.
+            // Turned for Z and Object: X along (0.8, -0.45), Y across it.
+            let (o, x, y) = match name {
+                "ucs_z" => ((0.2, 0.75), (0.6, 0.52), (0.02, 0.43)),
+                "ucs_object" => ((0.25, 0.8), (0.62, 0.55), (0.0, 0.43)),
+                _ => ((0.2, 0.8), (0.65, 0.8), (0.2, 0.35)),
+            };
+            p.line(o, x, RED);
+            p.line(o, y, GRN);
+            match name {
+                "ucs_world" => p.text((0.68, 0.32), "W", 0.42, FG),
+                "ucs_z" => p.arc((0.2, 0.75), 0.3, -0.1, -1.2, YEL),
+                "ucs_object" => p.line((0.15, 0.95), (0.9, 0.38), BLUE),
+                "ucs_prev" => {
+                    p.arc((0.66, 0.36), 0.22, 0.6, 5.2, YEL);
+                    p.poly(&[(0.75, 0.12), (0.88, 0.2), (0.74, 0.28)], true, YEL);
+                }
+                "ucs_icon" => p.poly(&[(0.6, 0.15), (0.9, 0.15), (0.9, 0.45), (0.6, 0.45)], true, BLUE),
+                _ => p.dot(o, YEL),
+            }
+        }
         "script" => {
             // A page of command lines with a play arrow.
             p.poly(&[(0.12, 0.08), (0.62, 0.08), (0.78, 0.24), (0.78, 0.92), (0.12, 0.92)], true, FG);

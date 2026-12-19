@@ -74,6 +74,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 | MEASUREGEOM | MEA | distance, radius, angle (of an arc, between two lines, of three points), area |
 | UNITS | UN | drawing units: lengths, angles, insertion units |
 | LIMITS | | drawing limits; ON / OFF checks them |
+| UCS | | user coordinate system: origin and point on the X axis, World, Previous, Object, Z (rotation), 3point; kept in DXF and DWG |
 | DDPTYPE | PTYPE | point style: the 20 symbols and their size (also PDMODE, PDSIZE) |
 | PASTEBLOCK | Ctrl+Shift+V | pastes the clipboard as a block (named `A$C…` as in AutoCAD) |
 | SCALETEXT | | new height or Scale factor of the selected texts |
@@ -114,6 +115,8 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 ## Coordinates
 - `100,50` absolute · `@20,0` relative to the last point · `@50<30` relative polar
 - a single number = direct distance in the cursor direction
+- with a UCS (UCS command) coordinates and polar angles are along its axes; `*100,50` and `@*20,0` are world coordinates
+- ORTHO, POLAR, snap, grid, crosshairs, the status bar, ID and DIST follow the current UCS
 - simple expressions: `100/3`, `25+12.5`
 
 ## Customization

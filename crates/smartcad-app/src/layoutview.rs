@@ -86,6 +86,8 @@ impl SmartCadApp {
         }
         let mut paper = self.doc.extract_space(&l.block);
         paper.modified = self.doc.modified;
+        // The UCS is the one of the model space: the paper is drawn in world coordinates.
+        paper.header.ucs = smartcad_core::Ucs::WORLD;
         let model = std::mem::replace(&mut self.doc, paper);
         self.model_doc = Some(model);
         self.model_view = self.view;

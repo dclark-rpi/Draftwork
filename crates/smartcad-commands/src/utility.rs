@@ -119,8 +119,9 @@ impl Command for DistCmd {
                 Step::Prompt(Prompt::point("Specify second point").with_base(p))
             }
             (Some(a), Input::Point(b)) => {
-                let d = b - a;
                 let h = &ctx.doc.header;
+                // Along the axes of the current UCS.
+                let d = (b - a).rotate(-h.ucs.angle);
                 let text = smartcad_i18n::tf!("Distance = {},  Angle in XY Plane = {},  Angle from XY Plane = 0", h.format_length(d.length()), h.format_angle(smartcad_geom::normalize_angle(d.angle())));
                 let delta = format!("Delta X = {},  Delta Y = {},  Delta Z = 0", h.format_length(d.x), h.format_length(d.y));
                 ctx.print(text);
@@ -147,6 +148,7 @@ impl Command for IdCmd {
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
         if let Input::Point(p) = input {
             let h = &ctx.doc.header;
+            let p = h.ucs.to_ucs(p);
             let text = format!("X = {}     Y = {}     Z = {}", h.format_length(p.x), h.format_length(p.y), h.format_length(0.0));
             ctx.print(text);
         }
@@ -637,5 +639,148 @@ impl Command for AnnoScaleCmd {
             None => ctx.print("Invalid scale."),
         }
         Step::Done
+    }
+}
+
+// ------------------------------------------------------------------ UCS
+
+/// UCS: the user coordinate system, in the plane of the drawing: a new origin, an X
+/// axis through a point, turned about Z, aligned to an object, the previous one or the
+/// world.
+#[derive(Default)]
+pub struct UcsCmd {
+    stage: u8,
+    origin: Option<Point2>,
+}
+
+impl UcsCmd {
+    fn set(ctx: &mut Ctx, ucs: smartcad_core::Ucs) {
+        let old = ctx.doc.header.ucs;
+        if old != ucs {
+            ctx.vars.ucs_previous.push(old);
+            if ctx.vars.ucs_previous.len() > 10 {
+                ctx.vars.ucs_previous.remove(0);
+            }
+            ctx.doc.header.ucs = ucs;
+            ctx.doc.modified = true;
+        }
+    }
+
+    /// Origin and X direction of an object: where it starts and along its first segment
+    /// or its rotation.
+    fn of_object(e: &Entity) -> Option<smartcad_core::Ucs> {
+        let (origin, angle) = match &e.kind {
+            EntityKind::Line(l) => (l.start, (l.end - l.start).angle()),
+            EntityKind::Polyline(p) if p.vertices.len() >= 2 => (p.vertices[0].pos, (p.vertices[1].pos - p.vertices[0].pos).angle()),
+            EntityKind::Arc(a) => (a.center, a.start_angle),
+            EntityKind::Circle(c) => (c.center, 0.0),
+            EntityKind::Text(t) => (t.insert, t.rotation),
+            EntityKind::MText(m) => (m.insert, m.rotation),
+            EntityKind::Insert(i) => (i.insert, i.rotation),
+            EntityKind::Point(p) => (p.pos, 0.0),
+            _ => return None,
+        };
+        Some(smartcad_core::Ucs { origin, angle: smartcad_geom::normalize_angle(angle) })
+    }
+
+    fn main() -> Step {
+        Step::Prompt(
+            Prompt::point("Specify origin of UCS")
+                .keywords(&[("World", "W"), ("Previous", "P"), ("Object", "OB"), ("Z", "Z"), ("3point", "3")])
+                .with_default("World"),
+        )
+    }
+
+    fn x_axis(&mut self, ctx: &Ctx) -> Step {
+        let o = self.origin.unwrap_or(ctx.doc.header.ucs.origin);
+        Step::Prompt(Prompt::point("Specify point on X-axis or <accept>").with_base(o))
+    }
+}
+
+impl Command for UcsCmd {
+    fn start(&mut self, ctx: &mut Ctx) -> Step {
+        let u = ctx.doc.header.ucs;
+        ctx.print(if u.is_world() {
+            "Current ucs: *WORLD*".to_string()
+        } else {
+            smartcad_i18n::tf!("Current ucs: origin {}, X axis at {}", ctx.doc.header.format_point(u.origin), ctx.doc.header.format_angle(u.angle))
+        });
+        Self::main()
+    }
+
+    fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
+        match (self.stage, input) {
+            (0, Input::Enter) => {
+                Self::set(ctx, smartcad_core::Ucs::WORLD);
+                Step::Done
+            }
+            (0, Input::Keyword(k)) => match k.as_str() {
+                "W" => {
+                    Self::set(ctx, smartcad_core::Ucs::WORLD);
+                    Step::Done
+                }
+                "P" => {
+                    match ctx.vars.ucs_previous.pop() {
+                        Some(u) => {
+                            ctx.doc.header.ucs = u;
+                            ctx.doc.modified = true;
+                        }
+                        None => ctx.print("No previous UCS."),
+                    }
+                    Step::Done
+                }
+                "OB" => {
+                    self.stage = 3;
+                    Step::Prompt(Prompt::entity("Select object to align UCS"))
+                }
+                "Z" => {
+                    self.stage = 4;
+                    Step::Prompt(Prompt::new("Specify rotation angle about Z axis", crate::prompt::InputMode::Angle).with_default("90").with_base(ctx.doc.header.ucs.origin))
+                }
+                _ => {
+                    self.stage = 5;
+                    Step::Prompt(Prompt::point("Specify new origin point").with_default("0,0,0"))
+                }
+            },
+            // A new origin, then a point on the X axis.
+            (0 | 5, Input::Point(p)) => {
+                self.origin = Some(p);
+                self.stage = 1;
+                self.x_axis(ctx)
+            }
+            (5, Input::Enter) => {
+                self.origin = Some(ctx.doc.header.ucs.origin);
+                self.stage = 1;
+                self.x_axis(ctx)
+            }
+            (1, input) => {
+                let o = self.origin.unwrap_or(ctx.doc.header.ucs.origin);
+                let angle = match input {
+                    Input::Point(p) if p.distance(o) > 1e-12 => (p - o).angle(),
+                    _ => ctx.doc.header.ucs.angle,
+                };
+                Self::set(ctx, smartcad_core::Ucs { origin: o, angle: smartcad_geom::normalize_angle(angle) });
+                Step::Done
+            }
+            (3, Input::Entity(id, _)) => {
+                match ctx.doc.entity(id).and_then(Self::of_object) {
+                    Some(u) => Self::set(ctx, u),
+                    None => ctx.print("The UCS cannot be aligned to this object."),
+                }
+                Step::Done
+            }
+            (4, input) => {
+                let a = match input {
+                    Input::Value(a) => a,
+                    Input::Point(p) => (p - ctx.doc.header.ucs.origin).angle(),
+                    _ => std::f64::consts::FRAC_PI_2,
+                };
+                let u = ctx.doc.header.ucs;
+                Self::set(ctx, smartcad_core::Ucs { origin: u.origin, angle: smartcad_geom::normalize_angle(u.angle + a) });
+                Step::Done
+            }
+            (_, Input::Enter) => Step::Done,
+            _ => Step::Done,
+        }
     }
 }

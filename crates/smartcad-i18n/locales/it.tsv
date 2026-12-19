@@ -1777,3 +1777,27 @@ kw	Unlock	Sblocca	SB
 kw	No plot	Non stampare	NS
 str	Run\nScript	Esegui\nscript
 str	SCRIPT (SCR): runs a script file (.scr) of commands	SCRIPT (SCR): esegue un file di script (.scr) di comandi
+str	Current ucs: origin {}, X axis at {}	UCS corrente: origine {}, asse X a {}
+str	Current ucs: *WORLD*	UCS corrente: *GLOBALE*
+str	Specify origin of UCS	Specificare l'origine dell'UCS
+str	Specify point on X-axis or <accept>	Specificare un punto sull'asse X o <accetta>
+str	No previous UCS.	Nessun UCS precedente.
+str	Select object to align UCS	Selezionare l'oggetto a cui allineare l'UCS
+str	Specify rotation angle about Z axis	Specificare l'angolo di rotazione attorno all'asse Z
+str	Specify new origin point	Specificare il nuovo punto di origine
+str	The UCS cannot be aligned to this object.	Impossibile allineare l'UCS a questo oggetto.
+str	User coordinate system: origin, X axis, rotation, object, previous, world	Sistema di coordinate utente: origine, asse X, rotazione, oggetto, precedente, globale
+str	Coordinates	Coordinate
+str	UCS	UCS
+str	World	Globale
+str	Object	Oggetto
+str	UCS\nIcon	Icona\nUCS
+str	UCS: new origin and X axis of the user coordinate system	UCS: nuova origine e asse X del sistema di coordinate utente
+str	UCS World: back to the world coordinate system	UCS Globale: torna al sistema di coordinate globale
+str	UCS Z: turns the UCS about the Z axis	UCS Z: ruota l'UCS attorno all'asse Z
+str	UCS Object: aligns the UCS to an object	UCS Oggetto: allinea l'UCS a un oggetto
+str	UCS Previous: the UCS before the last change	UCS Precedente: l'UCS prima dell'ultima modifica
+str	UCSICON: shows or hides the UCS icon	UCSICON: mostra o nasconde l'icona UCS
+kw	World	Globale	G
+kw	Z	Z	Z
+kw	3point	3punti	3

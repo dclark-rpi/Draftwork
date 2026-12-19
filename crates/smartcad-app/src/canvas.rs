@@ -112,6 +112,9 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
     // while the segment stays horizontal/vertical. An explicit snap override (Shift +
     // right click) uses the exact snap point, as in AutoCAD.
     let ortho_base = base.filter(|_| app.settings.ortho && app.osnap_override.is_none());
+    // ORTHO, POLAR, snap and grid follow the axes of the current UCS.
+    let ucs = app.doc.header.ucs;
+    let ucs_angle = ucs.angle;
     if let Some(modes) = modes {
         let ap = app.view.px(app.settings.aperture as f64);
         if let Some(hit) = app.doc.find_snap(raw, ap, modes, base) {
@@ -119,7 +122,7 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
             acquire_tracking_point(app, hit.point);
             app.track_lines.clear();
             if let Some(b) = ortho_base {
-                let q = ortho_through(b, raw, hit.point);
+                let q = ortho_through(b, raw, hit.point, ucs_angle);
                 if !q.approx_eq(hit.point, app.view.px(0.5)) {
                     app.track_lines = vec![(hit.point, (q - hit.point).angle())];
                 }
@@ -138,7 +141,7 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
                 let aligned = base.filter(|_| (app.settings.polar || app.settings.axis_magnet) && app.track_lines.len() == 1);
                 if let Some(b) = aligned {
                     let inc = if app.settings.polar { deg_to_rad(app.settings.polar_angle) } else { std::f64::consts::FRAC_PI_2 };
-                    if let Some((q, snapped)) = align_with_axis(b, p, app.track_lines[0], inc, 12.0 / app.view.scale) {
+                    if let Some((q, snapped)) = align_with_axis(b, p, app.track_lines[0], inc, ucs_angle, 12.0 / app.view.scale) {
                         app.polar_track = Some((b, snapped));
                         return q;
                     }
@@ -147,7 +150,7 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
             }
             Some(b) => {
                 // Intersection of the ortho line with the first alignment not parallel to it.
-                let axis = ortho_axis(b, raw);
+                let axis = ortho_axis(b, raw, ucs_angle);
                 let lines = app.track_lines.clone();
                 if let Some((t, a)) = lines.into_iter().find(|(_, a)| Vec2::from_angle(*a).cross(axis).abs() > 1e-6) {
                     if let Some((q, _, _)) = smartcad_geom::intersect::line_line(b, b + axis, t, t + Vec2::from_angle(a)) {
@@ -162,17 +165,19 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
     let mut p = raw;
     if app.settings.snap {
         let s = app.settings.snap_spacing;
-        p = Point2::new((p.x / s).round() * s, (p.y / s).round() * s);
+        let l = ucs.to_ucs(p);
+        p = ucs.to_world(Point2::new((l.x / s).round() * s, (l.y / s).round() * s));
     }
     if let Some(b) = base {
         let d = p - b;
         if app.settings.ortho {
-            p = if d.x.abs() >= d.y.abs() { Point2::new(p.x, b.y) } else { Point2::new(b.x, p.y) };
+            let axis = ortho_axis(b, p, ucs_angle);
+            p = b + axis * d.dot(axis);
         } else if (app.settings.polar || app.settings.axis_magnet) && d.length() > 0.0 {
             // POLAR uses its increment; otherwise the horizontal/vertical magnet (90°).
             let inc = if app.settings.polar { deg_to_rad(app.settings.polar_angle) } else { std::f64::consts::FRAC_PI_2 };
             let a = d.angle();
-            let snapped = (a / inc).round() * inc;
+            let snapped = ((a - ucs_angle) / inc).round() * inc + ucs_angle;
             // Snapping tolerance perpendicular to the ray: 10 pixels for POLAR, 8 for the magnet.
             let tol_px = if app.settings.polar { 10.0 } else { 8.0 };
             let perp = d.length() * (a - snapped).sin().abs();
@@ -189,12 +194,12 @@ fn effective_point(app: &mut SmartCadApp, raw: Point2) -> Point2 {
 /// Intersection of a tracking alignment `(t, a)` with the polar/axis ray from `base`
 /// closest to the tracked point `p`, when `p` is within `tol` (drawing units) of that
 /// ray. Returns the point and the ray angle.
-fn align_with_axis(base: Point2, p: Point2, (t, a): (Point2, f64), inc: f64, tol: f64) -> Option<(Point2, f64)> {
+fn align_with_axis(base: Point2, p: Point2, (t, a): (Point2, f64), inc: f64, a0: f64, tol: f64) -> Option<(Point2, f64)> {
     let d = p - base;
     if d.length() <= 0.0 {
         return None;
     }
-    let snapped = (d.angle() / inc).round() * inc;
+    let snapped = ((d.angle() - a0) / inc).round() * inc + a0;
     let dir = Vec2::from_angle(snapped);
     if d.cross(dir).abs() >= tol || Vec2::from_angle(a).cross(dir).abs() <= 1e-6 {
         return None;
@@ -202,15 +207,17 @@ fn align_with_axis(base: Point2, p: Point2, (t, a): (Point2, f64), inc: f64, tol
     smartcad_geom::intersect::line_line(base, base + dir, t, t + Vec2::from_angle(a)).map(|(q, _, _)| (q, snapped))
 }
 
-/// ORTHO direction (horizontal or vertical) chosen by the cursor position from the base.
-fn ortho_axis(base: Point2, cursor: Point2) -> Vec2 {
-    let d = cursor - base;
-    if d.x.abs() >= d.y.abs() { Vec2::X } else { Vec2::Y }
+/// ORTHO direction (along the X or the Y axis of the UCS turned by `a0`) chosen by the
+/// cursor position from the base.
+fn ortho_axis(base: Point2, cursor: Point2, a0: f64) -> Vec2 {
+    let d = (cursor - base).rotate(-a0);
+    (if d.x.abs() >= d.y.abs() { Vec2::X } else { Vec2::Y }).rotate(a0)
 }
 
 /// Point on the ORTHO line from `base` at the coordinate of `target`.
-fn ortho_through(base: Point2, cursor: Point2, target: Point2) -> Point2 {
-    if ortho_axis(base, cursor) == Vec2::X { Point2::new(target.x, base.y) } else { Point2::new(base.x, target.y) }
+fn ortho_through(base: Point2, cursor: Point2, target: Point2, a0: f64) -> Point2 {
+    let axis = ortho_axis(base, cursor, a0);
+    base + axis * (target - base).dot(axis)
 }
 
 /// Object snap tracking: hovering a snap point for a moment acquires it (again = release).
@@ -682,7 +689,7 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
         let pts = [app.view.w2s(b), app.view.w2s(far)];
         painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_rgb(100, 200, 120)), 3.0, 3.0));
         let dist = b.distance(c);
-        let label = format!("{}: {:.4} < {:.0}°", t!("Polar"), dist, smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(ang)));
+        let label = format!("{}: {:.4} < {:.0}°", t!("Polar"), dist, smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(ang - app.doc.header.ucs.angle)));
         tooltip(painter, app.view.w2s(c) + vec2(16.0, 22.0), &label);
     }
 
@@ -691,7 +698,7 @@ fn draw(app: &mut SmartCadApp, painter: &Painter, hovered: bool) {
     }
 
     if app.settings.show_ucs_icon {
-        draw_ucs_icon(painter, rect);
+        draw_ucs_icon(app, painter, rect);
     }
 
     if hovered {
@@ -715,23 +722,34 @@ fn draw_grid(app: &SmartCadApp, painter: &Painter) {
     while step * app.view.scale > 80.0 {
         step /= 5.0;
     }
+    // The grid of the UCS: the corners of the view in its coordinates.
+    let ucs = app.doc.header.ucs;
     let vb = app.view.world_bbox();
-    let i0 = (vb.min.x / step).floor() as i64;
-    let i1 = (vb.max.x / step).ceil() as i64;
-    let j0 = (vb.min.y / step).floor() as i64;
-    let j1 = (vb.max.y / step).ceil() as i64;
+    let corners = [vb.min, Point2::new(vb.max.x, vb.min.y), vb.max, Point2::new(vb.min.x, vb.max.y)].map(|c| ucs.to_ucs(c));
+    let (mut lo, mut hi) = (corners[0], corners[0]);
+    for c in corners {
+        (lo.x, lo.y, hi.x, hi.y) = (lo.x.min(c.x), lo.y.min(c.y), hi.x.max(c.x), hi.y.max(c.y));
+    }
+    let i0 = (lo.x / step).floor() as i64;
+    let i1 = (hi.x / step).ceil() as i64;
+    let j0 = (lo.y / step).floor() as i64;
+    let j1 = (hi.y / step).ceil() as i64;
     if (i1 - i0) > 600 || (j1 - j0) > 600 {
         return;
     }
+    let painter = painter.with_clip_rect(rect);
+    let seg = |a: Point2, b: Point2, c: Color32| {
+        painter.line_segment([app.view.w2s(ucs.to_world(a)), app.view.w2s(ucs.to_world(b))], Stroke::new(1.0, c));
+    };
     for i in i0..=i1 {
-        let x = app.view.w2s(Point2::new(i as f64 * step, 0.0)).x;
+        let x = i as f64 * step;
         let c = if i == 0 { theme::AXIS_Y } else if i % 5 == 0 { major } else { minor };
-        painter.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, c));
+        seg(Point2::new(x, lo.y), Point2::new(x, hi.y), c);
     }
     for j in j0..=j1 {
-        let y = app.view.w2s(Point2::new(0.0, j as f64 * step)).y;
+        let y = j as f64 * step;
         let c = if j == 0 { theme::AXIS_X } else if j % 5 == 0 { major } else { minor };
-        painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0, c));
+        seg(Point2::new(lo.x, y), Point2::new(hi.x, y), c);
     }
 }
 
@@ -825,12 +843,20 @@ fn draw_crosshair(app: &SmartCadApp, painter: &Painter, p: Pos2) {
     let st = Stroke::new(1.0, col);
     let entity_mode = mode(app) == Some(InputMode::Entity);
     if !entity_mode {
-        let arm = rect.width().max(rect.height()) * app.settings.cursor_size / 100.0;
+        let mut arm = rect.width().max(rect.height()) * app.settings.cursor_size / 100.0;
         let gap = if selecting(app) { app.settings.pickbox / 2.0 } else { 0.0 };
-        painter.line_segment([pos2(p.x - arm, p.y), pos2(p.x - gap, p.y)], st);
-        painter.line_segment([pos2(p.x + gap, p.y), pos2(p.x + arm, p.y)], st);
-        painter.line_segment([pos2(p.x, p.y - arm), pos2(p.x, p.y - gap)], st);
-        painter.line_segment([pos2(p.x, p.y + gap), pos2(p.x, p.y + arm)], st);
+        // Along the axes of the UCS.
+        let (ax, ay) = app.doc.header.ucs.axes();
+        let (dx, dy) = (vec2(ax.x as f32, -ax.y as f32), vec2(ay.x as f32, -ay.y as f32));
+        if app.doc.header.ucs.angle != 0.0 && app.settings.cursor_size >= 100.0 {
+            // Full screen arms turned: long enough to cross the whole view.
+            arm *= 1.5;
+        }
+        let paint = painter.with_clip_rect(rect);
+        for d in [dx, dy] {
+            paint.line_segment([p - d * arm, p - d * gap], st);
+            paint.line_segment([p + d * gap, p + d * arm], st);
+        }
     }
     if selecting(app) || entity_mode {
         let b = app.settings.pickbox;
@@ -863,7 +889,7 @@ fn draw_dynamic_input(app: &SmartCadApp, painter: &Painter, p: Pos2) {
         text = format!(
             "{text}   {:.4} < {:.0}°",
             d.length(),
-            smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(d.angle()))
+            smartcad_geom::rad_to_deg(smartcad_geom::normalize_angle(d.angle() - app.doc.header.ucs.angle))
         );
     } else if text.is_empty() {
         return;
@@ -871,18 +897,30 @@ fn draw_dynamic_input(app: &SmartCadApp, painter: &Painter, p: Pos2) {
     tooltip(painter, p + vec2(18.0, 18.0), &text);
 }
 
-fn draw_ucs_icon(painter: &Painter, rect: Rect) {
-    let o = pos2(rect.left() + 30.0, rect.bottom() - 30.0);
+/// The UCS icon: at the origin of the UCS when it is in sight, otherwise in the corner;
+/// its axes are those of the UCS, a "W" marks the world.
+fn draw_ucs_icon(app: &SmartCadApp, painter: &Painter, rect: Rect) {
+    let ucs = app.doc.header.ucs;
     let len = 42.0;
+    let corner = pos2(rect.left() + 30.0, rect.bottom() - 30.0);
+    let at = app.view.w2s(ucs.origin);
+    let inner = rect.shrink(len + 20.0);
+    let o = if !ucs.is_world() && inner.contains(at) { at } else { corner };
+    // Screen y grows downwards.
+    let (ax, ay) = ucs.axes();
+    let (dx, dy) = (vec2(ax.x as f32, -ax.y as f32), vec2(ay.x as f32, -ay.y as f32));
+    let perp = |d: egui::Vec2| vec2(-d.y, d.x);
     let rx = Stroke::new(2.0, Color32::from_rgb(230, 70, 70));
     let gy = Stroke::new(2.0, Color32::from_rgb(90, 200, 90));
-    painter.line_segment([o, o + vec2(len, 0.0)], rx);
-    painter.add(Shape::convex_polygon(vec![o + vec2(len + 6.0, 0.0), o + vec2(len - 2.0, -4.0), o + vec2(len - 2.0, 4.0)], rx.color, Stroke::NONE));
-    painter.line_segment([o, o - vec2(0.0, len)], gy);
-    painter.add(Shape::convex_polygon(vec![o - vec2(0.0, len + 6.0), o - vec2(4.0, len - 2.0), o - vec2(-4.0, len - 2.0)], gy.color, Stroke::NONE));
-    painter.text(o + vec2(len + 10.0, 0.0), Align2::LEFT_CENTER, "X", FontId::proportional(12.0), rx.color);
-    painter.text(o - vec2(0.0, len + 12.0), Align2::CENTER_BOTTOM, "Y", FontId::proportional(12.0), gy.color);
+    for (d, st, name) in [(dx, rx, "X"), (dy, gy, "Y")] {
+        painter.line_segment([o, o + d * len], st);
+        painter.add(Shape::convex_polygon(vec![o + d * (len + 6.0), o + d * (len - 2.0) + perp(d) * 4.0, o + d * (len - 2.0) - perp(d) * 4.0], st.color, Stroke::NONE));
+        painter.text(o + d * (len + 14.0), Align2::CENTER_CENTER, name, FontId::proportional(12.0), st.color);
+    }
     painter.rect_filled(Rect::from_center_size(o, vec2(6.0, 6.0)), 0.0, Color32::from_rgb(200, 200, 200));
+    if ucs.is_world() {
+        painter.text(o + (dx + dy) * 14.0, Align2::CENTER_CENTER, "W", FontId::proportional(11.0), Color32::from_rgb(200, 200, 200));
+    }
 }
 
 /// OSNAP marker with the standard shape for each snap kind.
@@ -965,11 +1003,11 @@ mod tests {
         // Rectangle 100 x 60: drawing the top side from (100, 60) to the left; the first
         // point (0, 0) is acquired: vertical tracking line x = 0. The tracked point is a
         // little below the top side: the result is the exact corner (0, 60).
-        let corner = align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 59.2), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 2.0);
+        let corner = align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 59.2), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 0.0, 2.0);
         let (q, ang) = corner.unwrap();
         assert!(q.approx_eq(Point2::new(0.0, 60.0), 1e-9), "{q:?}");
         assert!((smartcad_geom::normalize_angle(ang) - std::f64::consts::PI).abs() < 1e-9);
         // Too far from the horizontal: no alignment with the axis.
-        assert!(align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 40.0), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 2.0).is_none());
+        assert!(align_with_axis(Point2::new(100.0, 60.0), Point2::new(0.0, 40.0), (Point2::ZERO, std::f64::consts::FRAC_PI_2), std::f64::consts::FRAC_PI_2, 0.0, 2.0).is_none());
     }
 }
