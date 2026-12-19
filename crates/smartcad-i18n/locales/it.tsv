@@ -1694,5 +1694,25 @@ str	Fills closed boundaries with a gradient	Riempie contorni chiusi con una sfum
 str	Gradient: {} from {} to {}, angle {}	Sfumatura: {} da {} a {}, angolo {}
 str	Gradient	Sfumatura
 str	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)	HATCH (H) / GRADIENT (GD) / BOUNDARY (BO)
-str	{} layers selected	{} layer selezionati
-str	Ctrl+click or Shift+click to select several layers: a change on one of them is made on all.	Ctrl+clic o Maiusc+clic per selezionare più layer: una modifica su uno di essi vale per tutti.
+str	Pick internal point (gradient {}, angle {}°)	Selezionare punto interno (sfumatura {}, angolo {}°)
+str	Gradient type ({})	Tipo di sfumatura ({})
+str	First color (index 1-255 or R,G,B)	Primo colore (indice 1-255 o R,G,B)
+str	Second color (index 1-255, R,G,B, or Enter for one color)	Secondo colore (indice 1-255, R,G,B, o Invio per un colore solo)
+str	Centered: yes	Centrata: sì
+str	Centered: no	Centrata: no
+str	Gradient angle	Angolo sfumatura
+str	Unknown gradient type "{}".	Tipo di sfumatura "{}" sconosciuto.
+str	Invalid color.	Colore non valido.
+str	Color 1	Colore 1
+str	Color 2	Colore 2
+str	One color	Un colore
+str	Shade / tint	Ombra / tinta
+kw	Type	Tipo	T
+kw	Colors	Colori	C
+kw	Centered	Centrata	CE
+str	{} of {} layers selected	{} di {} layer selezionati
+str	Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current.	Clic su una riga per selezionarla, Ctrl+clic per più righe, Maiusc+clic per un blocco. Una modifica su una riga selezionata vale per tutte. Doppio clic sul nome per rinominare, sullo stato per rendere corrente.
+str	The current layer cannot be frozen	Il layer corrente non può essere congelato
+str	Select all	Seleziona tutto
+str	Invert selection	Inverti selezione
+str	Layer "{}" is frozen: thaw it before making it current.	Il layer "{}" è congelato: scongelarlo prima di renderlo corrente.

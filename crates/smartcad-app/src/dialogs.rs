@@ -665,6 +665,48 @@ fn info(ui: &mut Ui, label: &str, v: f64) {
 fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
     let mut ch = false;
     egui::Grid::new("geom_props").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| match k {
+        EntityKind::Hatch(h) if h.gradient.is_some() => {
+            let Some(g) = h.gradient.as_deref_mut() else { return };
+            ui.label(t!("Gradient"));
+            ComboBox::from_id_salt("gradient_type").selected_text(g.name.clone()).show_ui(ui, |ui| {
+                for n in smartcad_core::entity::Gradient::NAMES {
+                    if ui.selectable_label(g.name == n, n).clicked() && g.name != n {
+                        g.name = n.to_string();
+                        ch = true;
+                    }
+                }
+            });
+            ui.end_row();
+            let rgb = |ui: &mut Ui, label: &str, c: &mut smartcad_core::color::Rgb| {
+                ui.label(t!(label));
+                let mut v = [c.0, c.1, c.2];
+                let changed = ui.color_edit_button_srgb(&mut v).changed();
+                if changed {
+                    *c = smartcad_core::color::Rgb(v[0], v[1], v[2]);
+                }
+                ui.end_row();
+                changed
+            };
+            ch |= rgb(ui, "Color 1", &mut g.color1);
+            ui.label(t!("One color"));
+            ch |= ui.checkbox(&mut g.one_color, "").changed();
+            ui.end_row();
+            if g.one_color {
+                ui.label(t!("Shade / tint"));
+                ch |= ui.add(egui::Slider::new(&mut g.tint, 0.0..=1.0)).changed();
+                ui.end_row();
+            } else {
+                ch |= rgb(ui, "Color 2", &mut g.color2);
+            }
+            ch |= angle(ui, "Angle", &mut g.angle);
+            ui.label(t!("Centered"));
+            let mut centered = g.shift == 0.0;
+            if ui.checkbox(&mut centered, "").changed() {
+                g.shift = if centered { 0.0 } else { 0.25 };
+                ch = true;
+            }
+            ui.end_row();
+        }
         EntityKind::Line(l) => {
             ch |= xy(ui, "Start", &mut l.start);
             ch |= xy(ui, "End", &mut l.end);
@@ -851,8 +893,9 @@ fn geometry_editor(ui: &mut Ui, k: &mut EntityKind) -> bool {
 pub fn windows(app: &mut SmartCadApp, ctx: &Context) {
     if app.show_layers {
         let mut open = true;
-        centered(egui::Window::new(t!("🗂 Layer Properties Manager")).open(&mut open).default_size([760.0, 380.0]), ctx, "layers").show(ctx, |ui| layer_manager(app, ui));
+        centered(egui::Window::new(t!("🗂 Layer Properties Manager")).open(&mut open).default_size([900.0, 420.0]), ctx, "layers").show(ctx, |ui| layer_manager(app, ui));
         app.show_layers = open;
+        app.layer_keys &= open;
     }
     if app.show_osnap {
         let mut open = true;
@@ -1296,130 +1339,270 @@ fn same_change(before: &Layer, after: &Layer, other: &mut Layer, current: bool) 
     }
 }
 
+/// Columns of the layer list: header and width.
+const LAYER_COLS: [(&str, f32); 9] =
+    [("Status", 48.0), ("Name", 180.0), ("On", 40.0), ("Freeze", 52.0), ("Lock", 44.0), ("Color", 128.0), ("Linetype", 158.0), ("Lineweight", 128.0), ("Plot", 40.0)];
+
+/// The selection after a click on a row, as in the lists of Windows and AutoCAD: a click
+/// selects that row alone, Ctrl+click adds or removes it, Shift+click selects the block
+/// from the last row clicked to this one (Ctrl+Shift adds the block to the selection).
+fn click_select(sel: &mut Vec<String>, anchor: &mut String, names: &[String], clicked: &str, ctrl: bool, shift: bool) {
+    let a = names.iter().position(|n| n == anchor);
+    let b = names.iter().position(|n| n == clicked);
+    match (shift, a, b) {
+        (true, Some(a), Some(b)) => {
+            if !ctrl {
+                sel.clear();
+            }
+            for n in &names[a.min(b)..=a.max(b)] {
+                if !sel.contains(n) {
+                    sel.push(n.clone());
+                }
+            }
+        }
+        _ if ctrl => {
+            if let Some(k) = sel.iter().position(|n| n == clicked) {
+                sel.remove(k);
+            } else {
+                sel.push(clicked.to_string());
+            }
+            *anchor = clicked.to_string();
+        }
+        _ => {
+            *sel = vec![clicked.to_string()];
+            *anchor = clicked.to_string();
+        }
+    }
+}
+
 fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
     let sel_id = Id::NULL.with("layer_sel");
     let anchor_id = Id::NULL.with("layer_anchor");
+    // The layer being renamed and the name typed so far.
     let edit_id = Id::NULL.with("layer_edit");
-    // The selected layers (Ctrl+click adds or removes one, Shift+click a range from the
-    // last one clicked).
     let mut sel: Vec<String> = ui.data_mut(|d| d.get_temp_mut_or_default::<Vec<String>>(sel_id).clone());
     let mut anchor: String = ui.data_mut(|d| d.get_temp_mut_or_default::<String>(anchor_id).clone());
+    let mut editing: Option<(String, String)> = ui.data_mut(|d| d.get_temp::<(String, String)>(edit_id));
     sel.retain(|n| app.doc.layers.contains(n));
-    let single = (sel.len() == 1).then(|| sel[0].clone()).unwrap_or_default();
+    let names: Vec<String> = app.doc.layers.iter().map(|l| l.name.clone()).collect();
     let dark = app.settings.theme == UiTheme::Dark;
+    let mut new_layer = false;
+    let mut delete = false;
+    let mut set_current: Option<String> = None;
+    let mut start_rename: Option<String> = None;
+
+    // The list has the keyboard once clicked, until a click elsewhere.
+    if ui.input(|i| i.pointer.any_pressed()) {
+        app.layer_keys = ui.ui_contains_pointer();
+    }
+    if app.layer_keys && editing.is_none() && !ui.ctx().egui_wants_keyboard_input() {
+        let (m, del, all, up, down, home, end, f2) = ui.input(|i| {
+            (i.modifiers, i.key_pressed(egui::Key::Delete), i.key_pressed(egui::Key::A) && i.modifiers.command, i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown), i.key_pressed(egui::Key::Home), i.key_pressed(egui::Key::End), i.key_pressed(egui::Key::F2))
+        });
+        delete |= del;
+        if all {
+            sel = names.clone();
+        }
+        // Arrows move the selection; with Shift they stretch the block.
+        let last = names.iter().position(|n| sel.last() == Some(n));
+        let to = match (up, down, home, end) {
+            (true, ..) => Some(last.map_or(0, |k| k.saturating_sub(1))),
+            (_, true, ..) => Some(last.map_or(0, |k| (k + 1).min(names.len().saturating_sub(1)))),
+            (_, _, true, _) => Some(0),
+            (.., true) => Some(names.len().saturating_sub(1)),
+            _ => None,
+        };
+        if let Some(n) = to.and_then(|k| names.get(k)) {
+            if m.shift {
+                click_select(&mut sel, &mut anchor, &names, n, false, true);
+                // The moving end stays last, so the next arrow goes on from it.
+                sel.retain(|x| x != n);
+                sel.push(n.clone());
+            } else {
+                click_select(&mut sel, &mut anchor, &names, n, false, false);
+            }
+        }
+        if f2 && sel.len() == 1 {
+            start_rename = Some(sel[0].clone());
+        }
+    }
+
     ui.horizontal(|ui| {
-        if crate::icons::icon_button(ui, "layers", "New layer").clicked() {
-            let mut i = 1;
-            while app.doc.layers.contains(&format!("Layer{i}")) {
-                i += 1;
-            }
-            let name = format!("Layer{i}");
-            app.doc.begin("LAYER");
-            app.doc.set_layer(Layer::new(&name));
-            app.doc.commit();
-            anchor = name.clone();
-            sel = vec![name];
-        }
-        if crate::icons::icon_button(ui, "erase", "Delete").clicked() && !sel.is_empty() {
-            app.doc.begin("LAYER");
-            for name in std::mem::take(&mut sel) {
-                if let Err(e) = app.doc.delete_layer(&name) {
-                    app.engine.print(e);
-                }
-            }
-            app.doc.commit();
-        }
-        if crate::icons::icon_button(ui, "check", "Set current").clicked() && !single.is_empty() {
-            app.doc.header.current_layer = single.clone();
+        new_layer |= crate::icons::icon_button(ui, "layers", "New layer").clicked();
+        delete |= crate::icons::icon_button(ui, "erase", "Delete").clicked();
+        if crate::icons::icon_button(ui, "check", "Set current").clicked() && sel.len() == 1 {
+            set_current = Some(sel[0].clone());
         }
         ui.label(RichText::new(tf!("Current layer: {}", app.doc.header.current_layer)).strong());
-        if sel.len() > 1 {
-            ui.label(RichText::new(tf!("{} layers selected", sel.len())).color(theme::ACCENT));
-        }
+        ui.label(RichText::new(tf!("{} of {} layers selected", sel.len(), names.len())).color(theme::ACCENT));
     });
-    ui.label(RichText::new(t!("Ctrl+click or Shift+click to select several layers: a change on one of them is made on all.")).small().weak());
+    ui.label(
+        RichText::new(t!("Click a row to select it, Ctrl+click for several, Shift+click for a block. A change on a selected row is made on all of them. Double-click the name to rename, the status to set current."))
+            .small()
+            .weak(),
+    );
     ui.separator();
+
     let layers: Vec<Layer> = app.doc.layers.iter().cloned().collect();
-    let names: Vec<String> = layers.iter().map(|l| l.name.clone()).collect();
     let mut changed: Vec<Layer> = vec![];
-    // A change made on a selected layer: for all of them.
+    // A change made on a selected row: for all of them.
     let mut for_all: Option<(Layer, Layer)> = None;
     let mut rename: Option<(String, String)> = None;
-    egui::ScrollArea::both().show(ui, |ui| {
-        egui::Grid::new("layers_grid").striped(true).num_columns(9).spacing(vec2(10.0, 4.0)).show(ui, |ui| {
-            for h in ["Status", "Name", "On", "Freeze", "Lock", "Color", "Linetype", "Lineweight", "Plot"] {
-                ui.label(RichText::new(t!(h)).strong());
+    let width: f32 = LAYER_COLS.iter().map(|c| c.1).sum();
+    let row_h = 26.0;
+    let visuals = ui.visuals().clone();
+    // Header.
+    let (head, _) = ui.allocate_exact_size(vec2(width, 22.0), Sense::hover());
+    let mut x = head.left();
+    for (h, w) in LAYER_COLS {
+        ui.painter().text(egui::pos2(x + 6.0, head.center().y), egui::Align2::LEFT_CENTER, t!(h), egui::FontId::proportional(13.0), visuals.strong_text_color());
+        x += w;
+    }
+    ui.painter().hline(head.x_range(), head.bottom(), visuals.widgets.noninteractive.bg_stroke);
+    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (row, l) in layers.into_iter().enumerate() {
+            let current = app.doc.header.current_layer.eq_ignore_ascii_case(&l.name);
+            let selected = sel.iter().any(|n| *n == l.name);
+            let (rect, resp) = ui.allocate_exact_size(vec2(width, row_h), Sense::click());
+            let fill = if selected {
+                visuals.selection.bg_fill
+            } else if resp.hovered() {
+                visuals.widgets.hovered.weak_bg_fill
+            } else if row % 2 == 1 {
+                visuals.faint_bg_color
+            } else {
+                Color32::TRANSPARENT
+            };
+            ui.painter().rect_filled(rect, 2.0, fill);
+            let text_color = if selected { visuals.selection.stroke.color } else { visuals.text_color() };
+            let cell = |k: usize| {
+                let x0 = rect.left() + LAYER_COLS[..k].iter().map(|c| c.1).sum::<f32>();
+                egui::Rect::from_min_max(egui::pos2(x0 + 4.0, rect.top() + 1.0), egui::pos2(x0 + LAYER_COLS[k].1 - 4.0, rect.bottom() - 1.0))
+            };
+            let mut nl = l.clone();
+            let mut touched = false;
+            let put = |ui: &mut Ui, k: usize, add: &mut dyn FnMut(&mut Ui)| {
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(cell(k)).id_salt((row, k)).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                add(&mut child);
+            };
+            // Status and name: painted, so a click on them is a click on the row.
+            if current {
+                ui.painter().text(cell(0).left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, "✔", egui::FontId::proportional(14.0), Color32::from_rgb(70, 180, 90));
             }
-            ui.end_row();
-            for l in layers {
-                let mut nl = l.clone();
-                let current = app.doc.header.current_layer.eq_ignore_ascii_case(&l.name);
-                ui.label(if current { "✔" } else { "" });
-                let selected = sel.iter().any(|n| *n == l.name);
-                if single == l.name && l.name != "0" {
-                    let mut buf: String = ui.data_mut(|d| d.get_temp::<String>(edit_id)).filter(|_| true).unwrap_or_else(|| l.name.clone());
-                    let r = ui.add(egui::TextEdit::singleline(&mut buf).desired_width(140.0));
-                    if r.lost_focus() && buf != l.name {
-                        rename = Some((l.name.clone(), buf.clone()));
-                        ui.data_mut(|d| d.remove::<String>(edit_id));
-                    } else {
-                        ui.data_mut(|d| d.insert_temp(edit_id, buf));
+            let renaming = editing.as_ref().is_some_and(|(n, _)| *n == l.name);
+            if renaming {
+                let (_, buf) = editing.as_mut().expect("renaming");
+                let mut done = None;
+                put(ui, 1, &mut |ui| {
+                    let r = ui.add(egui::TextEdit::singleline(buf).desired_width(ui.available_width()));
+                    if !r.has_focus() && !r.lost_focus() {
+                        r.request_focus();
                     }
-                } else if ui.selectable_label(selected, &l.name).clicked() {
-                    let m = ui.input(|i| i.modifiers);
-                    if m.shift && !anchor.is_empty() {
-                        // From the last layer clicked to this one.
-                        let (a, b) = (names.iter().position(|n| *n == anchor), names.iter().position(|n| *n == l.name));
-                        if let (Some(a), Some(b)) = (a, b) {
-                            let range = &names[a.min(b)..=a.max(b)];
-                            if !m.command {
-                                sel.clear();
-                            }
-                            for n in range {
-                                if !sel.contains(n) {
-                                    sel.push(n.clone());
-                                }
-                            }
-                        }
-                    } else if m.command {
-                        if selected {
-                            sel.retain(|n| *n != l.name);
-                        } else {
-                            sel.push(l.name.clone());
-                        }
-                        anchor = l.name.clone();
-                    } else {
-                        sel = vec![l.name.clone()];
-                        anchor = l.name.clone();
+                    if r.lost_focus() {
+                        done = Some(!ui.input(|i| i.key_pressed(egui::Key::Escape)));
                     }
-                    ui.data_mut(|d| d.remove::<String>(edit_id));
+                });
+                if let Some(ok) = done {
+                    let (old, new) = editing.take().expect("renaming");
+                    if ok && new != old {
+                        rename = Some((old, new));
+                    }
                 }
+            } else {
+                let galley = ui.painter().layout_no_wrap(l.name.clone(), egui::FontId::proportional(14.0), text_color);
+                let c = cell(1);
+                ui.painter().with_clip_rect(c).galley(egui::pos2(c.left() + 2.0, c.center().y - galley.size().y / 2.0), galley, text_color);
+            }
+            put(ui, 2, &mut |ui| {
                 if crate::ribbon::tool_icon(ui, if l.on { "bulb_on" } else { "bulb_off" }, 20.0, dark).on_hover_text(t!("On/off")).clicked() {
                     nl.on = !nl.on;
                 }
-                if crate::ribbon::tool_icon(ui, if l.frozen { "snow" } else { "sun" }, 20.0, dark).on_hover_text(t!("Freeze/thaw")).clicked() && !current {
+            });
+            put(ui, 3, &mut |ui| {
+                let r = crate::ribbon::tool_icon(ui, if l.frozen { "snow" } else { "sun" }, 20.0, dark);
+                if r.on_hover_text(t!(if current { "The current layer cannot be frozen" } else { "Freeze/thaw" })).clicked() && !current {
                     nl.frozen = !nl.frozen;
                 }
+            });
+            put(ui, 4, &mut |ui| {
                 if crate::ribbon::tool_icon(ui, if l.locked { "lock" } else { "lock_open" }, 20.0, dark).on_hover_text(t!("Lock/unlock")).clicked() {
                     nl.locked = !nl.locked;
                 }
+            });
+            put(ui, 5, &mut |ui| {
                 ui.push_id(format!("c_{}", l.name), |ui| {
-                    color_picker(ui, &mut nl.color, false);
+                    touched |= color_picker(ui, &mut nl.color, false);
                 });
-                linetype_combo(ui, &format!("lt_{}", l.name), &app.doc, &mut nl.linetype, false);
-                lineweight_combo(ui, &format!("lw_{}", l.name), &mut nl.lineweight, false);
+            });
+            put(ui, 6, &mut |ui| {
+                touched |= linetype_combo(ui, &format!("lt_{}", l.name), &app.doc, &mut nl.linetype, false);
+            });
+            put(ui, 7, &mut |ui| {
+                touched |= lineweight_combo(ui, &format!("lw_{}", l.name), &mut nl.lineweight, false);
+            });
+            put(ui, 8, &mut |ui| {
                 ui.checkbox(&mut nl.plot, "");
-                ui.end_row();
-                if nl != l {
-                    if selected && sel.len() > 1 && nl.name == l.name {
-                        for_all = Some((l.clone(), nl));
-                    } else {
-                        changed.push(nl);
-                    }
+            });
+            let _ = touched;
+            // A click on the row (outside its buttons) selects it.
+            let m = ui.input(|i| i.modifiers);
+            if resp.clicked() && !renaming {
+                click_select(&mut sel, &mut anchor, &names, &l.name, m.command, m.shift);
+                editing = None;
+            }
+            if resp.secondary_clicked() && !selected {
+                click_select(&mut sel, &mut anchor, &names, &l.name, false, false);
+            }
+            if resp.double_clicked() {
+                let p = resp.interact_pointer_pos().unwrap_or(rect.center());
+                if cell(0).contains(p) {
+                    set_current = Some(l.name.clone());
+                } else if cell(1).contains(p) {
+                    start_rename = Some(l.name.clone());
                 }
             }
-        });
+            resp.context_menu(|ui| {
+                if sel.len() == 1 && ui.button(t!("Set current")).clicked() {
+                    set_current = Some(l.name.clone());
+                    ui.close();
+                }
+                if sel.len() == 1 && ui.button(t!("Rename")).clicked() {
+                    start_rename = Some(l.name.clone());
+                    ui.close();
+                }
+                if ui.button(t!("New layer")).clicked() {
+                    new_layer = true;
+                    ui.close();
+                }
+                if ui.button(t!("Delete")).clicked() {
+                    delete = true;
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(t!("Select all")).clicked() {
+                    sel = names.clone();
+                    ui.close();
+                }
+                if ui.button(t!("Invert selection")).clicked() {
+                    sel = names.iter().filter(|n| !sel.contains(n)).cloned().collect();
+                    ui.close();
+                }
+            });
+            if nl != l {
+                if selected && sel.len() > 1 {
+                    for_all = Some((l.clone(), nl));
+                } else {
+                    // A change on a row not selected: that row alone, which becomes the selection.
+                    if !selected {
+                        click_select(&mut sel, &mut anchor, &names, &l.name, false, false);
+                    }
+                    changed.push(nl);
+                }
+            }
+        }
     });
+
     if let Some((before, after)) = for_all {
         for name in &sel {
             if let Some(mut other) = app.doc.layers.get(name).cloned() {
@@ -1429,8 +1612,6 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
             }
         }
     }
-    ui.data_mut(|d| d.insert_temp(sel_id, sel));
-    ui.data_mut(|d| d.insert_temp(anchor_id, anchor));
     if !changed.is_empty() {
         app.doc.begin("LAYER");
         for l in changed {
@@ -1439,12 +1620,63 @@ fn layer_manager(app: &mut SmartCadApp, ui: &mut Ui) {
         app.doc.commit();
         app.cache.invalidate();
     }
+    if let Some(name) = set_current {
+        if app.doc.layers.get(&name).is_some_and(|l| l.frozen) {
+            app.engine.print(tf!("Layer \"{}\" is frozen: thaw it before making it current.", name));
+        } else {
+            app.doc.header.current_layer = name;
+        }
+    }
+    if new_layer {
+        let mut i = 1;
+        while app.doc.layers.contains(&format!("Layer{i}")) {
+            i += 1;
+        }
+        let name = format!("Layer{i}");
+        // The new layer takes the properties of the selected one, as in AutoCAD.
+        let mut l = sel.last().and_then(|n| app.doc.layers.get(n)).cloned().unwrap_or_else(|| Layer::new(&name));
+        l.name = name.clone();
+        app.doc.begin("LAYER");
+        app.doc.set_layer(l);
+        app.doc.commit();
+        anchor = name.clone();
+        sel = vec![name.clone()];
+        start_rename = Some(name);
+    }
+    if delete && !sel.is_empty() {
+        app.doc.begin("LAYER");
+        for name in std::mem::take(&mut sel) {
+            if let Err(e) = app.doc.delete_layer(&name) {
+                app.engine.print(e);
+                // Layers that cannot be deleted stay selected.
+                sel.push(name);
+            }
+        }
+        app.doc.commit();
+        app.cache.invalidate();
+    }
+    if let Some(name) = start_rename.filter(|n| n != "0") {
+        sel = vec![name.clone()];
+        anchor = name.clone();
+        editing = Some((name.clone(), name));
+    }
     if let Some((old, new)) = rename {
         rename_layer(app, &old, &new);
-        ui.data_mut(|d| d.insert_temp(anchor_id, new.clone()));
-        ui.data_mut(|d| d.insert_temp(sel_id, vec![new]));
+        if app.doc.layers.contains(&new) {
+            anchor = new.clone();
+            sel = vec![new];
+        }
     }
-    let _ = theme::ACCENT;
+    ui.data_mut(|d| {
+        d.insert_temp(sel_id, sel);
+        d.insert_temp(anchor_id, anchor);
+        match editing {
+            Some(e) => {
+                d.insert_temp(edit_id, e);
+            }
+            None => d.remove::<(String, String)>(edit_id),
+        }
+    });
 }
 
 #[allow(dead_code)]

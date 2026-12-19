@@ -55,7 +55,14 @@ pub struct HatchCmd {
 }
 
 impl HatchCmd {
-    fn main_prompt(ctx: &Ctx) -> Step {
+    fn main_prompt(&self, ctx: &Ctx) -> Step {
+        if self.gradient {
+            let g = &ctx.vars.gradient;
+            return Step::Prompt(
+                Prompt::point(&smartcad_i18n::tf!("Pick internal point (gradient {}, angle {}°)", g.name, deg_label(g.angle)))
+                    .keywords(&[("Select objects", "S"), ("Type", "T"), ("Colors", "C"), ("Angle", "A"), ("Centered", "CE")]),
+            );
+        }
         Step::Prompt(
             Prompt::point(&smartcad_i18n::tf!(
                 "Pick internal point (pattern {}, scale {}, angle {}°)",
@@ -120,7 +127,7 @@ impl Command for HatchCmd {
         if pre_or_select(ctx, &mut ids) {
             return Self::create(ctx, ids);
         }
-        Self::main_prompt(ctx)
+        self.main_prompt(ctx)
     }
 
     fn input(&mut self, ctx: &mut Ctx, input: Input) -> Step {
@@ -134,7 +141,7 @@ impl Command for HatchCmd {
                     }
                     Err(m) => ctx.print(m),
                 }
-                Self::main_prompt(ctx)
+                self.main_prompt(ctx)
             }
             (0, Input::Enter) => Self::create_loops(ctx, std::mem::take(&mut self.loops)),
             (4, Input::SelectionDone) => {
@@ -142,6 +149,63 @@ impl Command for HatchCmd {
                 let mut loops = std::mem::take(&mut self.loops);
                 loops.extend(ids.iter().filter_map(|id| ctx.doc.entity(*id)).filter_map(|e| boundary_of(&e.kind)));
                 Self::create_loops(ctx, loops)
+            }
+            (0, Input::Keyword(k)) if self.gradient && k != "S" => {
+                let (s, p) = match k.as_str() {
+                    "T" => (10, Step::Prompt(Prompt::text(&smartcad_i18n::tf!("Gradient type ({})", smartcad_core::entity::Gradient::NAMES.join(", "))))),
+                    "C" => (11, Step::Prompt(Prompt::text("First color (index 1-255 or R,G,B)"))),
+                    "CE" => {
+                        let g = &mut ctx.vars.gradient;
+                        g.shift = if g.shift == 0.0 { 0.25 } else { 0.0 };
+                        let now = if g.shift == 0.0 { "Centered: yes" } else { "Centered: no" };
+                        ctx.print(now);
+                        (0, self.main_prompt(ctx))
+                    }
+                    _ => (13, Step::Prompt(Prompt::new("Gradient angle", InputMode::Value).with_default(deg_label(ctx.vars.gradient.angle)))),
+                };
+                self.stage = s;
+                p
+            }
+            (10, Input::Text(t)) => {
+                let name = t.trim().to_uppercase();
+                if smartcad_core::entity::Gradient::NAMES.contains(&name.as_str()) {
+                    ctx.vars.gradient.name = name;
+                } else {
+                    ctx.print(smartcad_i18n::tf!("Unknown gradient type \"{}\".", name));
+                }
+                self.stage = 0;
+                self.main_prompt(ctx)
+            }
+            (11 | 12, Input::Text(t)) => match parse_rgb(&t) {
+                Some(c) if self.stage == 11 => {
+                    ctx.vars.gradient.color1 = c;
+                    self.stage = 12;
+                    Step::Prompt(Prompt::text("Second color (index 1-255, R,G,B, or Enter for one color)"))
+                }
+                Some(c) => {
+                    (ctx.vars.gradient.color2, ctx.vars.gradient.one_color) = (c, false);
+                    self.stage = 0;
+                    self.main_prompt(ctx)
+                }
+                None if self.stage == 12 && t.trim().is_empty() => {
+                    ctx.vars.gradient.one_color = true;
+                    self.stage = 0;
+                    self.main_prompt(ctx)
+                }
+                None => {
+                    ctx.print("Invalid color.");
+                    Step::Prompt(Prompt::text(if self.stage == 11 { "First color (index 1-255 or R,G,B)" } else { "Second color (index 1-255, R,G,B, or Enter for one color)" }))
+                }
+            },
+            (12, Input::Enter) => {
+                ctx.vars.gradient.one_color = true;
+                self.stage = 0;
+                self.main_prompt(ctx)
+            }
+            (13, Input::Value(v)) => {
+                ctx.vars.gradient.angle = deg_to_rad(v);
+                self.stage = 0;
+                self.main_prompt(ctx)
             }
             (0, Input::Keyword(k)) => {
                 let (s, p) = match k.as_str() {
@@ -161,22 +225,22 @@ impl Command for HatchCmd {
                     ctx.print(smartcad_i18n::tf!("Unknown pattern \"{}\".", name));
                 }
                 self.stage = 0;
-                Self::main_prompt(ctx)
+                self.main_prompt(ctx)
             }
             (2, Input::Value(v)) if v > 0.0 => {
                 ctx.vars.hatch_scale = v;
                 self.stage = 0;
-                Self::main_prompt(ctx)
+                self.main_prompt(ctx)
             }
             (3, Input::Value(v)) => {
                 ctx.vars.hatch_angle = v;
                 self.stage = 0;
-                Self::main_prompt(ctx)
+                self.main_prompt(ctx)
             }
             (0 | 4, _) => Self::create_loops(ctx, std::mem::take(&mut self.loops)),
             _ => {
                 self.stage = 0;
-                Self::main_prompt(ctx)
+                self.main_prompt(ctx)
             }
         }
     }
@@ -785,4 +849,14 @@ fn rgb_name(c: smartcad_core::color::Rgb) -> String {
 
 fn deg_label(a: f64) -> String {
     format!("{}", (a.to_degrees() * 100.0).round() / 100.0)
+}
+
+/// A colour typed as an index (1-255) or as R,G,B.
+fn parse_rgb(t: &str) -> Option<smartcad_core::color::Rgb> {
+    let parts: Vec<&str> = t.split(',').map(str::trim).collect();
+    match parts.as_slice() {
+        [i] => i.parse::<u8>().ok().filter(|i| *i >= 1).map(smartcad_core::color::aci_to_rgb),
+        [r, g, b] => Some(smartcad_core::color::Rgb(r.parse().ok()?, g.parse().ok()?, b.parse().ok()?)),
+        _ => None,
+    }
 }

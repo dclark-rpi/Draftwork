@@ -48,6 +48,8 @@ pub struct SmartCadApp {
     history_pos: Option<usize>,
     pub ribbon_tab: usize,
     pub show_layers: bool,
+    /// The layer manager has the keyboard (Delete, Ctrl+A, arrows, F2): it was the last place clicked.
+    pub layer_keys: bool,
     pub show_osnap: bool,
     pub show_text_window: bool,
     pub show_help: bool,
@@ -203,6 +205,7 @@ impl SmartCadApp {
             history_pos: None,
             ribbon_tab: 0,
             show_layers: false,
+            layer_keys: false,
             show_osnap: false,
             show_text_window: false,
             show_help: false,
@@ -703,6 +706,10 @@ impl SmartCadApp {
                             }
                         }
                         self.capturing_key = None;
+                        continue;
+                    }
+                    // Keys of the layer list, while it is the last place clicked.
+                    if self.show_layers && self.layer_keys && (matches!(key, Key::Delete | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End | Key::F2) || (key == Key::A && modifiers.command)) {
                         continue;
                     }
                     let has_mod = modifiers.command || modifiers.alt;
