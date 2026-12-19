@@ -1007,7 +1007,7 @@ AcDbSymbolTableRecord
 100
 AcDbRegAppTableRecord
   2
-SMARTCAD
+DRAFTWORK
  70
 0
   0
@@ -5193,7 +5193,7 @@ AcDbBlockReference
  30
 0
 1001
-SMARTCAD
+DRAFTWORK
 1000
 TABLE
 1070

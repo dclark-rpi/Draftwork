@@ -1,0 +1,13 @@
+[package]
+name = "draftwork-commands"
+description = "AutoCAD-style command engine: input parser, prompts, drawing and editing commands"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+draftwork-geom.workspace = true
+draftwork-i18n.workspace = true
+draftwork-core.workspace = true
+indexmap.workspace = true

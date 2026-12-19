@@ -1,4 +1,4 @@
-# Builds SmartCAD and publishes a release with the portable packages and their checksums
+# Builds Draftwork and publishes a release with the portable packages and their checksums
 # when a version tag (v0.1.0, v0.2.0...) is pushed. The tag must be the version of
 # Cargo.toml: the programs compare it with their own to offer the update.
 # Run by hand from the Actions tab to try the build: the packages are then attached to
@@ -16,7 +16,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   # The builds of the releases look for updates (those made from the sources do not).
-  SMARTCAD_RELEASE: "1"
+  DRAFTWORK_RELEASE: "1"
 
 jobs:
   windows:
@@ -43,21 +43,21 @@ jobs:
           if (-not $rc) { throw "rc.exe not found" }
           $rc.DirectoryName >> $env:GITHUB_PATH
       - name: Build
-        run: cargo build --release --locked -p smartcad-app
+        run: cargo build --release --locked -p draftwork-app
       - name: Portable package
         shell: pwsh
         run: |
           $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "dev" }
-          $name = "SmartCAD-$version-windows-x64-portable"
+          $name = "Draftwork-$version-windows-x64-portable"
           New-Item -ItemType Directory -Force $name | Out-Null
-          Copy-Item target/release/smartcad.exe "$name/SmartCAD.exe"
+          Copy-Item target/release/draftwork.exe "$name/Draftwork.exe"
           Copy-Item README.md, LICENSE $name
           Copy-Item docs/THIRD_PARTY.md, docs/COMMANDS.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
-          path: SmartCAD-*.zip
+          path: Draftwork-*.zip
 
   linux:
     name: Linux (x64, experimental)
@@ -72,19 +72,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo build --release --locked -p smartcad-app
+        run: cargo build --release --locked -p draftwork-app
       - name: Portable package
         run: |
           version=${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
-          name=SmartCAD-$version-linux-x64-portable
+          name=Draftwork-$version-linux-x64-portable
           mkdir -p $name
-          cp target/release/smartcad $name/SmartCAD
+          cp target/release/draftwork $name/Draftwork
           cp README.md LICENSE docs/THIRD_PARTY.md docs/COMMANDS.md $name/
           tar czf $name.tar.gz $name
       - uses: actions/upload-artifact@v7
         with:
           name: linux-x64
-          path: SmartCAD-*.tar.gz
+          path: Draftwork-*.tar.gz
 
   release:
     name: Release
@@ -98,7 +98,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: packages
-        run: sha256sum SmartCAD-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum Draftwork-* > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v3
         with:
           files: packages/*

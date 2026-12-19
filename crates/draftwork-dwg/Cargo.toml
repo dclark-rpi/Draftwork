@@ -1,0 +1,19 @@
+[package]
+name = "draftwork-dwg"
+description = "DWG support: native reader (R2004-R2018+) and external converters"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+draftwork-i18n.workspace = true
+draftwork-core.workspace = true
+draftwork-dxf.workspace = true
+thiserror.workspace = true
+log.workspace = true
+tempfile.workspace = true
+png = "0.18"
+
+[dev-dependencies]
+draftwork-commands = { path = "../draftwork-commands" }

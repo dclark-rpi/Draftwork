@@ -1,0 +1,10 @@
+[package]
+name = "draftwork-i18n"
+description = "Localization of the Draftwork user interface (English source strings + translations)"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+sys-locale = "0.3"

@@ -1,4 +1,4 @@
-# SmartCAD — Development plan
+# Draftwork — Development plan
 
 Goal: a lightweight **2D** CAD written in Rust, with an interface, commands, aliases
 and workflow as close as possible to AutoCAD, reading and writing **DXF** natively,
@@ -11,12 +11,12 @@ Legend: ✅ done · 🚧 partial · ⏳ planned
 ## Foundations ✅
 Multi-crate Cargo workspace, local git repository, automated tests (more than 200),
 documentation in `docs/`. The project is entirely in English; the user interface is
-localized through `smartcad-i18n` (English and Italian).
+localized through `draftwork-i18n` (English and Italian).
 
-## Geometry (`smartcad-geom`) ✅
+## Geometry (`draftwork-geom`) ✅
 Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation with holes.
 
-## Document model (`smartcad-core`) ✅
+## Document model (`draftwork-core`) ✅
 - Entities: LINE, CIRCLE, ARC, ELLIPSE, LWPOLYLINE/POLYLINE, POINT, TEXT, MTEXT, SPLINE,
   INSERT+ATTRIB, HATCH, SOLID, DIMENSION, XLINE/RAY, VIEWPORT.
 - Layers, linetypes, lineweights, text styles, **dimension styles**, blocks, **layouts**.
@@ -24,11 +24,11 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - Grid **spatial index** for fast queries, picking and snapping.
 - **Text fonts**: SHX shape fonts (read from the AutoCAD installation, Fonts and
   Support folders, or from
-  `%APPDATA%\SmartCAD\fonts`) drawn as strokes on screen, PDF and printers, with
+  `%APPDATA%\Draftwork\fonts`) drawn as strokes on screen, PDF and printers, with
   extents (selection, zoom and plot extents) measured on their glyphs; TrueType
   fonts of the text styles on screen and on printers (PDF uses Helvetica).
 
-## DXF (`smartcad-dxf`) ✅
+## DXF (`draftwork-dxf`) ✅
 - Reading ASCII/binary R12→R2018, code pages, mirrored OCS, complete HATCH,
   DIMSTYLE, LAYOUT/VIEWPORT/paper space, **MULTILEADER** (as a block), **WIPEOUT** (mask).
 - R2000 writing validated with AutoCAD 2022 (dimensions and paper space included).
@@ -42,7 +42,7 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   geometry (decoded in a background thread), in PDF and on printers, with clipping
   boundary and fade.
 
-## DWG (`smartcad-dwg`) 🚧
+## DWG (`draftwork-dwg`) 🚧
 - ✅ Native reader for AutoCAD 2004, 2007, 2010, 2013 and 2018 files (AC1018–AC1032),
   written from the Open Design Alliance specification: file containers (R2004 and
   R2007 with Reed-Solomon pages), both LZ77 variants, object map, classes, string
@@ -54,7 +54,7 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
 - ✅ Native reader for AutoCAD 2000 files (AC1015, section locators without a container).
 - ✅ Native writer of AutoCAD 2000 files (AC1015), no external tools: header
   variables, classes, tables, blocks, layouts with their viewports, dictionaries and
-  all the entities SmartCAD creates. Validated with AutoCAD 2022 on the test drawings:
+  all the entities Draftwork creates. Validated with AutoCAD 2022 on the test drawings:
   every file opens, AUDIT finds no errors, and AutoCAD's DXF export has the same
   entities, coordinates, layers, styles and layouts.
 - ✅ Native writer of AutoCAD 2004 files (AC1018): the compressed paged container
@@ -73,13 +73,13 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   text size, fillet radius, point style, insertion units) and dimension style values.
 - ✅ MULTILEADER (leaders, arrowheads, landing and text, drawn as an anonymous block)
   and ACAD_TABLE in the native reader, from AutoCAD 2000 to 2018 files.
-- ✅ AutoCAD tables (DWG and DXF) become editable SmartCAD tables when edited, rebuilt from
+- ✅ AutoCAD tables (DWG and DXF) become editable Draftwork tables when edited, rebuilt from
   their "*T" block: rows and columns from the grid lines, cells from the texts,
   merged title row, rotation and scale. Other merged cells and cell styles
   (colours, backgrounds, alignments) are not kept.
 - ✅ Extended data (XDATA) read and written: dimension overrides (DSTYLE), annotative
-  data and the SmartCAD table data, so SmartCAD tables stay editable through a DWG.
-- 🚧 No silent loss: the objects of an opened file that SmartCAD does not read or
+  data and the Draftwork table data, so Draftwork tables stay editable through a DWG.
+- 🚧 No silent loss: the objects of an opened file that Draftwork does not read or
   keep (e.g. 3D solids, groups of paper space objects, associations it cannot keep)
   are remembered, saving over that file asks first (Save As is proposed) and the
   command line lists what was not written. Objects that are converted are not
@@ -95,11 +95,11 @@ Vectors, transforms, arcs/bulges, curves, intersections, NURBS, triangulation wi
   2010, PNG from 2013), shown by AutoCAD and Windows Explorer.
 - ⏳ Native writer of AutoCAD 2007 files (container of its own).
 
-## Localization (`smartcad-i18n`) ✅
+## Localization (`draftwork-i18n`) ✅
 English source strings, Italian translation table, language from the system or chosen
 in Options; commands and options accepted in both languages.
 
-## Interface (`smartcad-app`) ✅
+## Interface (`draftwork-app`) ✅
 - Integrated title bar, application menu, quick access toolbar, ribbon with the
   Home/Insert/Annotate/View/Manage/Output tabs, split buttons, rich tooltips.
 - **Drawing tabs** (several open files), **Model/Layout** tabs with paper space editing,
@@ -142,7 +142,7 @@ Draw: LINE, PLINE, CIRCLE, ARC, RECTANG (center, dimensions), POLYGON, ELLIPSE,
 POINT, TEXT, MTEXT, XLINE, RAY, **SPLINE**, **DONUT**, **REVCLOUD**, **HATCH** (internal point with islands).
 
 Annotation: **MLEADER** (leaders with text), **TABLE** (editable tables, saved as a block with
-the table data so that AutoCAD shows them and SmartCAD can edit them again).
+the table data so that AutoCAD shows them and Draftwork can edit them again).
 
 Utilities: **QSELECT**, **SCALETEXT**, **CAL**, DIST, ID, LIST.
 
@@ -192,15 +192,29 @@ and automation.
       scaled), in DXF and DWG 2000 to 2018. Missing: those with block labels, editing
       their text and leaders, their own style when created (MLEADER makes a LEADER).
    4. 🚧 DWG 2004, 2010, 2013 and 2018 files saved in their own version (what saving
-      does now): what SmartCAD does not read comes back as it was, bit for bit (regions,
+      does now): what Draftwork does not read comes back as it was, bit for bit (regions,
       3D solids, OLE objects, other programs' objects and data, annotative scales,
       fields, sheet and variable dictionaries, constraints, reactors), and so do the
       objects nobody touched (MTEXT columns, hatch associativity...). Draw order and
       invisible objects are read, shown and written. Checked with AutoCAD on files
-      opened and saved, and then edited. Missing: the same in AutoCAD 2007 files, when
-      the version changes and in DXF; unread entities of AutoCAD 2000 files; inserts
+      opened and saved, and then edited. Missing: the same in AutoCAD 2007 files and
+      when the version changes; unread entities of AutoCAD 2000 files; inserts
       with attributes and images are written from what is read; constraints of a
       block go when an object they tie is erased.
+   5. ✅ DXF files (R12 to 2018) saved in DXF: the entities Draftwork does not read (3D
+      solids, regions, OLE objects, proxies...), the objects of other programs and of
+      AutoCAD (dictionaries, records, styles, materials...), the extended data and the
+      extension dictionaries of the objects that are read, and their classes and
+      applications come back, with their handles renumbered; what hangs from an
+      erased object goes with it. Checked with AutoCAD on DXF 2000, 2004, 2007, 2010,
+      2013 and 2018, on the local drawings and on 12 AutoCAD samples. Missing: 3D
+      solids and regions of DXF 2013 and later (their shape is a binary ACIS that an
+      AutoCAD 2000 DXF cannot hold: needs a SAB to SAT converter); proxies of DXF 2004
+      and later (another form); the dynamic parts of blocks; the objects of AutoCAD
+      tables (the tables are converted). Draftwork DXF files were rejected by AutoCAD
+      since 0.2.3 (the drawing limits had a Z): fixed. Still rejected, also before:
+      the DXF of the AutoCAD samples "Architectural - Metric" (dimensions of dynamic
+      blocks: invalid block name) and "Mechanical - Text and Tables".
 
 1. **Everyday editing commands** 🚧: done AREA, MEASURE and DIVIDE (points, blocks),
    DRAWORDER (front, back, above, under), OVERKILL (duplicates, collinear lines),
@@ -247,7 +261,7 @@ and automation.
       Properties palette and with their grips on screen, as AutoCAD draws them (arrow,
       flip arrows, circle; a click on the triangle lists the visibility states), with a
       preview while dragging and the values of their lists (stretch, move, scale, flip
-      and rotate actions), offered only when SmartCAD draws the block exactly as AutoCAD
+      and rotate actions), offered only when Draftwork draws the block exactly as AutoCAD
       left it. Missing: the other parameters (point, polar, XY, lookup, constraints) and actions
       (array, polar stretch), a rotation and a flip together; then creating them in the
       block editor.
@@ -255,7 +269,7 @@ and automation.
       inside blocks.
 6. **AutoCAD tables** 🚧: drawn as AutoCAD draws them and still tables when the file is
    saved in its own version, also moved; the cell editor (double click) makes them
-   SmartCAD tables. Missing: merged cells and cell styles in the editor; rotated,
+   Draftwork tables. Missing: merged cells and cell styles in the editor; rotated,
    scaled and edited ones written as ACAD_TABLE.
 7. **Precision drawing** 🚧: done UNITS (lengths, angles, insertion units: coordinates
    and DIST, ID, LIST, AREA follow them) and LIMITS (with LIMCHECK), kept in DXF and DWG;
@@ -273,10 +287,10 @@ and automation.
    2. DWG read straight into the model, without the DXF text in between (today only
       the vertices of the polylines skip it); profile first, to confirm that this is
       where the time goes. Opening times (2026-11-30, 8 threads, files in the cache;
-      AutoCAD 2022 Core Console less its start, SmartCAD reader and display list
+      AutoCAD 2022 Core Console less its start, Draftwork reader and display list
       without window):
 
-      | Drawing | Size | AutoCAD | SmartCAD (of which reading) |
+      | Drawing | Size | AutoCAD | Draftwork (of which reading) |
       |---|---|---|---|
       | 3,367 objects | 0.2 MB | about 0.15 s | 0.08 s (0.07) |
       | 5,767 objects | 0.5 MB | about 0.55 s | 0.18 s (0.17) |
@@ -292,7 +306,7 @@ and automation.
     system's folders (today `%APPDATA%`, with `HOME` as a fallback); printing on
     Linux and macOS (today Windows printers only, PDF everywhere); system fonts
     found on every system (the PDF writer looks in the Windows folder); free SHX
-    fonts shipped with SmartCAD (txt, simplex, romans, isocp, gdt...) for drawings
+    fonts shipped with Draftwork (txt, simplex, romans, isocp, gdt...) for drawings
     opened where AutoCAD is not installed; the external DWG converters looked for
     on Linux and macOS too; menus, shortcuts (Cmd on macOS), file dialogs and
     high-DPI screens checked on each system.

@@ -1,4 +1,4 @@
-"""Puts the licence header at the top of every Rust source file of SmartCAD.
+"""Puts the licence header at the top of every Rust source file of Draftwork.
 
     python scripts/license-headers.py           # adds the header where it is missing
     python scripts/license-headers.py --check   # lists the files without it (exit code 1)

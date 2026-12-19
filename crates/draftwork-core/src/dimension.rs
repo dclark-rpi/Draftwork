@@ -1,0 +1,1218 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 Manuel Finessi. See LICENSE.
+//! Native dimensions: dimension styles and generation of the dimension geometry.
+//!
+//! As in AutoCAD, the visible geometry of a dimension (extension lines, dimension
+//! line, arrows, text) is stored in an anonymous `*D` block referenced by the
+//! DIMENSION entity, so it renders and round-trips through DXF/DWG unchanged.
+
+use crate::document::{Block, Document};
+use crate::entity::*;
+use crate::style::Named;
+use crate::Color;
+use draftwork_geom::{Point2, Vec2, ccw_sweep, normalize_angle, rad_to_deg};
+use std::f64::consts::{FRAC_PI_2, PI};
+
+/// Arrowhead shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrowKind {
+    ClosedFilled,
+    Open,
+    Tick,
+    Dot,
+}
+
+impl ArrowKind {
+    pub const ALL: [ArrowKind; 4] = [ArrowKind::ClosedFilled, ArrowKind::Open, ArrowKind::Tick, ArrowKind::Dot];
+
+    /// Name in the current language.
+    pub fn label(self) -> &'static str {
+        draftwork_i18n::tr(match self {
+            ArrowKind::ClosedFilled => "Closed filled",
+            ArrowKind::Open => "Open arrow",
+            ArrowKind::Tick => "Oblique (architectural)",
+            ArrowKind::Dot => "Dot",
+        })
+    }
+}
+
+/// Format of the linear measurements (DIMLUNIT / DIMALTU).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum LinearUnit {
+    /// 1.2500E+01
+    Scientific,
+    /// 12.50
+    #[default]
+    Decimal,
+    /// Feet and decimal inches: 1'-0.50"
+    Engineering,
+    /// Feet and fractional inches: 1'-0 1/2"
+    Architectural,
+    /// 12 1/2
+    Fractional,
+    /// Decimal with the Windows settings (written as decimal).
+    Windows,
+}
+
+impl LinearUnit {
+    pub const ALL: [LinearUnit; 5] = [LinearUnit::Scientific, LinearUnit::Decimal, LinearUnit::Engineering, LinearUnit::Architectural, LinearUnit::Fractional];
+
+    /// DXF / DWG value (DIMLUNIT, DIMALTU).
+    pub fn code(self) -> i64 {
+        match self {
+            LinearUnit::Scientific => 1,
+            LinearUnit::Decimal => 2,
+            LinearUnit::Engineering => 3,
+            LinearUnit::Architectural => 4,
+            LinearUnit::Fractional => 5,
+            LinearUnit::Windows => 6,
+        }
+    }
+
+    pub fn from_code(c: i64) -> Self {
+        match c {
+            1 => LinearUnit::Scientific,
+            3 => LinearUnit::Engineering,
+            4 => LinearUnit::Architectural,
+            5 => LinearUnit::Fractional,
+            6 => LinearUnit::Windows,
+            _ => LinearUnit::Decimal,
+        }
+    }
+
+    /// Name in the current language.
+    pub fn label(self) -> &'static str {
+        draftwork_i18n::tr(match self {
+            LinearUnit::Scientific => "Scientific",
+            LinearUnit::Decimal | LinearUnit::Windows => "Decimal",
+            LinearUnit::Engineering => "Engineering",
+            LinearUnit::Architectural => "Architectural",
+            LinearUnit::Fractional => "Fractional",
+        })
+    }
+
+    /// Precision shown by a number of decimals: fractions use 1/2^n.
+    pub fn uses_fractions(self) -> bool {
+        matches!(self, LinearUnit::Architectural | LinearUnit::Fractional)
+    }
+}
+
+/// Format of the angular measurements (DIMAUNIT).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum AngleUnit {
+    /// 45.5°
+    #[default]
+    Degrees,
+    /// 45°30'
+    DegMinSec,
+    /// 50.6g
+    Gradians,
+    /// 0.79r
+    Radians,
+}
+
+impl AngleUnit {
+    pub const ALL: [AngleUnit; 4] = [AngleUnit::Degrees, AngleUnit::DegMinSec, AngleUnit::Gradians, AngleUnit::Radians];
+
+    pub fn code(self) -> i64 {
+        match self {
+            AngleUnit::Degrees => 0,
+            AngleUnit::DegMinSec => 1,
+            AngleUnit::Gradians => 2,
+            AngleUnit::Radians => 3,
+        }
+    }
+
+    pub fn from_code(c: i64) -> Self {
+        match c {
+            1 => AngleUnit::DegMinSec,
+            2 => AngleUnit::Gradians,
+            3 => AngleUnit::Radians,
+            _ => AngleUnit::Degrees,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        draftwork_i18n::tr(match self {
+            AngleUnit::Degrees => "Decimal degrees",
+            AngleUnit::DegMinSec => "Degrees minutes seconds",
+            AngleUnit::Gradians => "Gradians",
+            AngleUnit::Radians => "Radians",
+        })
+    }
+}
+
+/// A number with `decimals` decimals, the zero suppression of DIMZIN (4: leading,
+/// 8: trailing zeros) and the decimal separator.
+fn decimal(v: f64, decimals: usize, zin: u8, sep: char) -> String {
+    let mut s = format!("{:.*}", decimals.min(12), v);
+    if zin & 8 != 0 && s.contains('.') {
+        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+    }
+    if zin & 4 != 0 {
+        if let Some(r) = s.strip_prefix("0.") {
+            s = format!(".{r}");
+        } else if let Some(r) = s.strip_prefix("-0.") {
+            s = format!("-.{r}");
+        }
+    }
+    if s == "-0" || s.chars().all(|c| c == '-' || c == '0' || c == '.') && s.starts_with('-') {
+        s.remove(0);
+    }
+    s.replace('.', &sep.to_string())
+}
+
+/// `v` as a whole number and a fraction with denominator 2^`precision` (reduced):
+/// "12", "12 1/2", "1/4".
+fn fraction(v: f64, precision: usize) -> String {
+    let den = 1i64 << precision.min(8);
+    let total = (v.abs() * den as f64).round() as i64;
+    let (whole, mut num) = (total / den, total % den);
+    let mut d = den;
+    while num != 0 && num % 2 == 0 {
+        num /= 2;
+        d /= 2;
+    }
+    let sign = if v < 0.0 && total != 0 { "-" } else { "" };
+    match (whole, num) {
+        (w, 0) => format!("{sign}{w}"),
+        (0, n) => format!("{sign}{n}/{d}"),
+        (w, n) => format!("{sign}{w} {n}/{d}"),
+    }
+}
+
+/// A length in inches as feet and inches ("2'-3 1/2\""), the inches as a fraction
+/// (architectural) or a decimal (engineering), with the feet/inches zero suppression
+/// of DIMZIN (bits 0 and 1).
+fn feet_inches(v: f64, decimals: usize, zin: u8, sep: char, frac: bool) -> String {
+    let neg = v < 0.0;
+    let a = v.abs();
+    // Rounded to the precision first, so that 11.999" becomes 1'.
+    let step = if frac { 1.0 / (1u64 << decimals.min(8)) as f64 } else { 10f64.powi(-(decimals.min(12) as i32)) };
+    let a = (a / step).round() * step;
+    let mut feet = (a / 12.0).floor();
+    let mut inches = a - feet * 12.0;
+    if inches > 12.0 - step / 2.0 {
+        feet += 1.0;
+        inches = 0.0;
+    }
+    let inch_text = if frac { fraction(inches, decimals) } else { decimal(inches, decimals, zin & 12, sep) };
+    let zero_inches = inches.abs() < step / 2.0;
+    let mode = zin & 3;
+    let show_feet = feet != 0.0 || mode == 1 || mode == 2;
+    let show_inches = !zero_inches || mode == 1 || mode == 3 || feet == 0.0;
+    let mut s = String::new();
+    if neg {
+        s.push('-');
+    }
+    if show_feet {
+        s.push_str(&format!("{}'", feet as i64));
+        if show_inches {
+            s.push('-');
+        }
+    }
+    if show_inches {
+        s.push_str(&format!("{inch_text}\""));
+    }
+    s
+}
+
+/// Dimension style (subset of the AutoCAD DIMSTYLE variables).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DimStyle {
+    pub name: String,
+    /// DIMTXT
+    pub text_height: f64,
+    /// DIMASZ
+    pub arrow_size: f64,
+    /// DIMEXO: gap between the object and the extension line.
+    pub ext_offset: f64,
+    /// DIMEXE: extension beyond the dimension line.
+    pub ext_extend: f64,
+    /// DIMGAP: gap between the dimension line and the text.
+    pub text_gap: f64,
+    /// DIMDLI: spacing of baseline dimensions.
+    pub baseline_spacing: f64,
+    /// DIMDEC: number of decimals.
+    pub decimals: usize,
+    /// DIMDSEP: decimal separator.
+    pub decimal_separator: char,
+    /// DIMSCALE: overall scale factor.
+    pub scale: f64,
+    pub arrow: ArrowKind,
+    /// Color of dimension and extension lines.
+    pub line_color: Color,
+    pub text_color: Color,
+    /// Suffix appended to the measurement (e.g. " mm").
+    pub suffix: String,
+    /// Annotative style: the overall scale follows the drawing annotation scale.
+    pub annotative: bool,
+    /// DIMTXSTY: text style of the dimension text.
+    pub text_style: String,
+    /// DIMTAD: text above the dimension line (true) or centered in a gap of the line.
+    pub text_above: bool,
+    /// DIMSE1 / DIMSE2: first / second extension line suppressed.
+    pub suppress_ext1: bool,
+    pub suppress_ext2: bool,
+    /// DIMTOL: tolerances appended to the measurement.
+    pub tolerance: bool,
+    /// DIMTP / DIMTM: upper and lower tolerance (equal values = symmetric ±).
+    pub tol_plus: f64,
+    pub tol_minus: f64,
+    /// DIMLIM: limits (measurement + DIMTP above, - DIMTM below) instead of the
+    /// measurement.
+    pub limits: bool,
+    /// DIMTDEC: decimals of the tolerances.
+    pub tol_decimals: usize,
+    /// DIMTFAC: height of the tolerance and limit texts / DIMTXT.
+    pub tol_height: f64,
+    /// DIMLUNIT: format of the linear measurements.
+    pub unit: LinearUnit,
+    /// DIMFRAC: stacking of the fractions (kept; they are written inline).
+    pub fraction_format: i64,
+    /// DIMZIN: zero suppression (bits 0-1 feet/inches, 4 leading, 8 trailing).
+    pub zero_suppression: u8,
+    /// DIMLFAC: scale factor of the linear measurements.
+    pub linear_factor: f64,
+    /// DIMRND: rounding of the linear measurements (0 = none).
+    pub round_off: f64,
+    /// DIMAUNIT and DIMADEC: format and decimals of the angles (`None`: DIMDEC).
+    pub angle_unit: AngleUnit,
+    pub angle_decimals: Option<usize>,
+    /// DIMALT: alternate units shown after the measurement, in brackets.
+    pub alt_units: bool,
+    /// DIMALTF: alternate units per drawing unit (25.4 for inches to mm).
+    pub alt_factor: f64,
+    /// DIMALTD, DIMALTU, DIMALTZ, DIMALTRND: decimals, format, zero suppression and
+    /// rounding of the alternate units.
+    pub alt_decimals: usize,
+    pub alt_unit: LinearUnit,
+    pub alt_zero_suppression: u8,
+    pub alt_round_off: f64,
+    /// DIMAPOST: suffix of the alternate units (or a pattern with "[]").
+    pub alt_suffix: String,
+}
+
+impl DimStyle {
+    /// ISO-25 like defaults, as in the metric AutoCAD template.
+    pub fn iso25(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            text_height: 2.5,
+            arrow_size: 2.5,
+            ext_offset: 0.625,
+            ext_extend: 1.25,
+            text_gap: 0.625,
+            baseline_spacing: 3.75,
+            decimals: 2,
+            decimal_separator: ',',
+            scale: 1.0,
+            arrow: ArrowKind::ClosedFilled,
+            line_color: Color::ByBlock,
+            text_color: Color::ByBlock,
+            suffix: String::new(),
+            annotative: false,
+            text_style: "Standard".into(),
+            text_above: true,
+            suppress_ext1: false,
+            suppress_ext2: false,
+            tolerance: false,
+            tol_plus: 0.1,
+            tol_minus: 0.1,
+            limits: false,
+            tol_decimals: 2,
+            tol_height: 1.0,
+            unit: LinearUnit::Decimal,
+            fraction_format: 0,
+            zero_suppression: 8,
+            linear_factor: 1.0,
+            round_off: 0.0,
+            angle_unit: AngleUnit::Degrees,
+            angle_decimals: None,
+            alt_units: false,
+            alt_factor: 0.0394,
+            alt_decimals: 3,
+            alt_unit: LinearUnit::Decimal,
+            alt_zero_suppression: 0,
+            alt_round_off: 0.0,
+            alt_suffix: String::new(),
+        }
+    }
+
+    /// A tolerance value (DIMTDEC, trailing zeros suppressed), without suffix.
+    pub fn format_plain(&self, v: f64) -> String {
+        decimal(v, self.tol_decimals, self.zero_suppression | 8, self.decimal_separator)
+    }
+
+    /// A number in `unit` with `decimals` (fractions: 1/2^decimals), rounded to
+    /// `round` (0 = no rounding).
+    pub fn format_number(&self, v: f64, unit: LinearUnit, decimals: usize, zin: u8, round: f64) -> String {
+        let v = if round > 0.0 { (v / round).round() * round } else { v };
+        let sep = self.decimal_separator;
+        match unit {
+            LinearUnit::Decimal | LinearUnit::Windows => decimal(v, decimals, zin, sep),
+            LinearUnit::Scientific => {
+                if v == 0.0 {
+                    return format!("{}E+00", decimal(0.0, decimals, zin, sep));
+                }
+                let mut exp = v.abs().log10().floor() as i32;
+                let mut m = v / 10f64.powi(exp);
+                // The mantissa rounded to the precision may reach 10.
+                if decimal(m.abs(), decimals, 0, '.').starts_with("10") {
+                    exp += 1;
+                    m = v / 10f64.powi(exp);
+                }
+                format!("{}E{}{:02}", decimal(m, decimals, zin, sep), if exp < 0 { '-' } else { '+' }, exp.abs())
+            }
+            LinearUnit::Engineering => feet_inches(v, decimals, zin, sep, false),
+            LinearUnit::Architectural => feet_inches(v, decimals, zin, sep, true),
+            LinearUnit::Fractional => fraction(v, decimals),
+        }
+    }
+
+    /// The measurement in the primary units, with the DIMPOST prefix/suffix ("<>"
+    /// stands for the number).
+    fn primary(&self, v: f64) -> String {
+        let n = self.format_number(v * self.linear_factor, self.unit, self.decimals, self.zero_suppression, self.round_off);
+        if self.suffix.contains("<>") { self.suffix.replace("<>", &n) } else { format!("{n}{}", self.suffix) }
+    }
+
+    /// The measurement in the alternate units, in brackets ("[]" in DIMAPOST stands
+    /// for the number).
+    fn alternate(&self, v: f64) -> String {
+        let n = self.format_number(v * self.linear_factor * self.alt_factor, self.alt_unit, self.alt_decimals, self.alt_zero_suppression, self.alt_round_off);
+        let n = if self.alt_suffix.contains("[]") { self.alt_suffix.replace("[]", &n) } else { format!("{n}{}", self.alt_suffix) };
+        format!("[{n}]")
+    }
+
+    /// Text of a linear measurement: primary units, then the alternate ones.
+    pub fn format(&self, v: f64) -> String {
+        if self.alt_units { format!("{} {}", self.primary(v), self.alternate(v)) } else { self.primary(v) }
+    }
+
+    /// Text of an angle given in degrees (DIMAUNIT, DIMADEC).
+    pub fn format_angle(&self, deg: f64) -> String {
+        let dec = self.angle_decimals.unwrap_or(self.decimals);
+        let (zin, sep) = (self.zero_suppression | 8, self.decimal_separator);
+        match self.angle_unit {
+            AngleUnit::Degrees => format!("{}°", decimal(deg, dec, zin, sep)),
+            AngleUnit::Gradians => format!("{}g", decimal(deg * 400.0 / 360.0, dec, zin, sep)),
+            AngleUnit::Radians => format!("{}r", decimal(deg.to_radians(), dec, zin, sep)),
+            AngleUnit::DegMinSec => {
+                // Precision 0: degrees; 1-2: minutes; 3-4: seconds; more: decimal seconds.
+                let total_s = (deg.abs() * 3600.0 * 10f64.powi(dec.saturating_sub(4) as i32)).round() / 10f64.powi(dec.saturating_sub(4) as i32);
+                let sign = if deg < 0.0 { "-" } else { "" };
+                match dec {
+                    0 => format!("{sign}{}°", (deg.abs()).round()),
+                    1 | 2 => {
+                        let m = (deg.abs() * 60.0).round() as i64;
+                        format!("{sign}{}°{}'", m / 60, m % 60)
+                    }
+                    _ => {
+                        let d = (total_s / 3600.0).floor();
+                        let m = ((total_s - d * 3600.0) / 60.0).floor();
+                        let s = total_s - d * 3600.0 - m * 60.0;
+                        format!("{sign}{}°{}'{}\"", d, m, decimal(s, dec.saturating_sub(4), 8, sep))
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Named for DimStyle {
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// Geometric definition of a dimension.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DimGeom {
+    /// Linear (rotated) dimension between `p1` and `p2`; `angle` is the dimension line direction.
+    Linear { p1: Point2, p2: Point2, line_point: Point2, angle: f64, aligned: bool },
+    Radius { center: Point2, radius: f64, text_point: Point2 },
+    Diameter { center: Point2, radius: f64, text_point: Point2 },
+    /// Angle measured counter-clockwise from `a1` to `a2` around `vertex`.
+    Angular { vertex: Point2, a1: f64, a2: f64, arc_point: Point2 },
+    /// Distance of `feature` from `origin` along X or Y; the leader ends at `end`.
+    Ordinate { origin: Point2, feature: Point2, end: Point2, x: bool },
+}
+
+/// What a dimension may change of its usual look.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DimLook {
+    /// Direction of the extension lines (0 = perpendicular).
+    pub oblique: f64,
+    /// Center of the text.
+    pub text_at: Option<Point2>,
+    /// Angle of the text (0 = along the dimension line).
+    pub text_rotation: f64,
+}
+
+/// The angle between two lines (as the ends of each) that contains `p`.
+pub fn angular_between(l1: [Point2; 2], l2: [Point2; 2], p: Point2) -> Option<DimGeom> {
+    let (v, _, _) = draftwork_geom::intersect::line_line(l1[0], l1[1], l2[0], l2[1])?;
+    let d1 = (l1[1] - l1[0]).angle();
+    let d2 = (l2[1] - l2[0]).angle();
+    let t = (p - v).angle();
+    for r1 in [d1, d1 + PI] {
+        for r2 in [d2, d2 + PI] {
+            for (a, b) in [(r1, r2), (r2, r1)] {
+                let sweep = ccw_sweep(a, b);
+                if sweep < PI + 1e-9 && normalize_angle(t - a) <= sweep {
+                    return Some(DimGeom::Angular { vertex: v, a1: normalize_angle(a), a2: normalize_angle(b), arc_point: p });
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Result of the generation.
+pub struct DimBuild {
+    pub entities: Vec<Entity>,
+    pub measurement: f64,
+    pub text: String,
+    pub text_point: Point2,
+}
+
+/// Angle of a text kept readable (never upside down).
+pub fn readable(a: f64) -> f64 {
+    let a = normalize_angle(a);
+    if a > FRAC_PI_2 + 1e-9 && a <= 3.0 * FRAC_PI_2 + 1e-9 { normalize_angle(a + PI) } else { a }
+}
+
+struct Builder<'a> {
+    st: &'a DimStyle,
+    out: Vec<Entity>,
+    /// The linear measurement of the text being written (for the limits).
+    measure: Option<f64>,
+}
+
+impl Builder<'_> {
+    fn s(&self) -> f64 {
+        self.st.scale.max(1e-9)
+    }
+
+    fn line(&mut self, a: Point2, b: Point2) {
+        self.out.push(Entity::new(Line::new(a, b)).with_color(self.st.line_color));
+    }
+
+    /// Arrowhead with the tip at `tip`, pointing along `dir`.
+    fn arrow(&mut self, tip: Point2, dir: Vec2) {
+        let size = self.st.arrow_size * self.s();
+        let d = dir.normalize();
+        let n = d.perp();
+        match self.st.arrow {
+            ArrowKind::ClosedFilled => {
+                let base = tip - d * size;
+                let a = base + n * (size / 6.0);
+                let b = base - n * (size / 6.0);
+                self.out.push(Entity::new(Solid { points: [tip, a, b, b] }).with_color(self.st.line_color));
+            }
+            ArrowKind::Open => {
+                let base = tip - d * size;
+                self.line(tip, base + n * (size / 6.0));
+                self.line(tip, base - n * (size / 6.0));
+            }
+            ArrowKind::Tick => {
+                let t = (d + n).normalize() * (size / 2.0);
+                self.line(tip - t, tip + t);
+            }
+            ArrowKind::Dot => {
+                self.out.push(
+                    Entity::new(Circle { center: tip, radius: size / 4.0 }).with_color(self.st.line_color),
+                );
+                self.out.push(
+                    Entity::new(Hatch {
+                        pattern: "SOLID".into(),
+                        solid: true,
+                        angle: 0.0,
+                        scale: 1.0,
+                        loops: vec![HatchLoop {
+                            vertices: vec![
+                                PolyVertex::with_bulge(tip + Vec2::X * (size / 4.0), 1.0),
+                                PolyVertex::with_bulge(tip - Vec2::X * (size / 4.0), 1.0),
+                            ],
+                        }],
+                        pattern_lines: vec![],
+                        flags: Default::default(), gradient: None,
+                    })
+                    .with_color(self.st.line_color),
+                );
+            }
+        }
+    }
+
+    /// Estimated width of a dimension text (the exact width depends on the font).
+    fn text_width(&self, value: &str) -> f64 {
+        value.chars().count() as f64 * self.st.text_height * self.s() * 0.72
+    }
+
+    /// Text centered on `at`, rotated by `angle`: above the point by the text gap, or
+    /// centered on it when the style puts the text inside the dimension line.
+    /// Tolerances are added after the measurement.
+    fn text(&mut self, at: Point2, angle: f64, value: &str, centered_ok: bool) {
+        let h = self.st.text_height * self.s();
+        let a = readable(angle);
+        let dir = Vec2::from_angle(a);
+        let up = dir.perp();
+        let centered = centered_ok && !self.st.text_above;
+        let (base, v_align) = if centered { (at, VAlign::Middle) } else { (at + up * (self.st.text_gap * self.s()), VAlign::Bottom) };
+        let push = |out: &mut Vec<Entity>, at: Point2, th: f64, s: String, h_align: HAlign, color: Color| {
+            let mut t = Text::new(at, th, &s);
+            t.rotation = a;
+            t.h_align = h_align;
+            t.v_align = VAlign::Middle;
+            t.align_point = Some(at);
+            t.style = self.st.text_style.clone();
+            out.push(Entity::new(t).with_color(color));
+        };
+        if let Some(m) = self.measure.filter(|_| self.st.limits) {
+            // Limits: the largest value above the smallest one.
+            let th = h * self.st.tol_height;
+            let mid = if centered { base } else { base + up * (th * 1.15) };
+            let (hi, lo) = (self.st.format(m + self.st.tol_plus), self.st.format(m - self.st.tol_minus));
+            push(&mut self.out, mid + up * (th * 0.65), th, hi, HAlign::Center, self.st.text_color);
+            push(&mut self.out, mid - up * (th * 0.65), th, lo, HAlign::Center, self.st.text_color);
+            return;
+        }
+        let mut t = Text::new(base, h, value);
+        t.rotation = a;
+        t.h_align = HAlign::Center;
+        t.v_align = v_align;
+        t.align_point = Some(base);
+        t.style = self.st.text_style.clone();
+        self.out.push(Entity::new(t).with_color(self.st.text_color));
+        if self.st.tolerance && !(self.st.tol_plus == 0.0 && self.st.tol_minus == 0.0) {
+            // Tolerances: "±t" when symmetric, otherwise stacked "+tp" / "-tm".
+            let half = self.text_width(value) / 2.0 + h * 0.15;
+            let mid_y = if centered { 0.0 } else { h / 2.0 };
+            let origin = base + dir * half + up * mid_y;
+            if (self.st.tol_plus - self.st.tol_minus).abs() < 1e-12 {
+                push(&mut self.out, origin, h, format!("±{}", self.st.format_plain(self.st.tol_plus)), HAlign::Left, self.st.text_color);
+            } else {
+                let th = h * self.st.tol_height;
+                push(&mut self.out, origin + up * (th * 0.65), th, format!("+{}", self.st.format_plain(self.st.tol_plus)), HAlign::Left, self.st.text_color);
+                push(&mut self.out, origin - up * (th * 0.65), th, format!("-{}", self.st.format_plain(self.st.tol_minus)), HAlign::Left, self.st.text_color);
+            }
+        }
+    }
+}
+
+/// Builds the geometry of a dimension.
+pub fn build(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>) -> DimBuild {
+    build_look(st, geom, text_override, &DimLook::default())
+}
+
+/// [`build`] with the changes made to one dimension.
+pub fn build_look(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, look: &DimLook) -> DimBuild {
+    let mut b = build_plain(st, geom, text_override, look.oblique);
+    // Center and angle of the (first) text.
+    let first = b.entities.iter().find_map(|e| match &e.kind {
+        EntityKind::Text(t) => {
+            let up = Vec2::from_angle(t.rotation).perp();
+            let at = t.align_point.unwrap_or(t.insert);
+            Some((if t.v_align == VAlign::Bottom { at + up * (t.height / 2.0) } else { at }, t.rotation))
+        }
+        _ => None,
+    });
+    let Some((center, angle)) = first else { return b };
+    let turn = if look.text_rotation != 0.0 { readable(look.text_rotation) - angle } else { 0.0 };
+    let to = look.text_at.unwrap_or(center);
+    if turn != 0.0 || to != center {
+        let t = draftwork_geom::Affine2::translation(Point2::ZERO - center)
+            .then(&draftwork_geom::Affine2::rotation(turn))
+            .then(&draftwork_geom::Affine2::translation(to - Point2::ZERO));
+        for e in &mut b.entities {
+            if matches!(e.kind, EntityKind::Text(_)) {
+                e.kind.transform(&t);
+            }
+        }
+        if look.text_at.is_some() {
+            b.text_point = to;
+        }
+    }
+    b
+}
+
+fn build_plain(st: &DimStyle, geom: &DimGeom, text_override: Option<&str>, oblique: f64) -> DimBuild {
+    let mut b = Builder { st, out: vec![], measure: None };
+    let s = b.s();
+    let (measurement, text, text_point) = match *geom {
+        DimGeom::Linear { p1, p2, line_point, angle, .. } => {
+            let d = Vec2::from_angle(angle);
+            let n = d.perp();
+            // Extension lines: perpendicular, or along the oblique direction.
+            let u = Vec2::from_angle(oblique);
+            let u = if oblique != 0.0 && u.dot(n).abs() > 1e-3 { u / u.dot(n) } else { n };
+            let q1 = p1 + u * (line_point - p1).dot(n);
+            let q2 = p2 + u * (line_point - p2).dot(n);
+            for (p, q, suppressed) in [(p1, q1, st.suppress_ext1), (p2, q2, st.suppress_ext2)] {
+                if suppressed {
+                    continue;
+                }
+                let v = q - p;
+                let len = v.length();
+                if len > 1e-12 {
+                    let u = v / len;
+                    b.line(p + u * (st.ext_offset * s).min(len), q + u * (st.ext_extend * s));
+                }
+            }
+            let dir = q2 - q1;
+            let m = dir.length();
+            let mid = q1.midpoint(q2);
+            let value = (p2 - p1).dot(d).abs();
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            b.measure = text_override.is_none().then_some(value);
+            // Centered text: the dimension line is interrupted around it (when it fits).
+            let gap = b.text_width(&txt) / 2.0 + st.text_gap * s;
+            if !st.text_above && m > 2.0 * gap + 1e-9 {
+                let u = dir / m;
+                b.line(q1, mid - u * gap);
+                b.line(mid + u * gap, q2);
+            } else {
+                b.line(q1, q2);
+            }
+            if m > 1e-12 {
+                b.arrow(q1, -dir);
+                b.arrow(q2, dir);
+            }
+            b.text(mid, angle, &txt, m > 2.0 * gap);
+            (value, txt, mid)
+        }
+        DimGeom::Radius { center, radius, text_point } | DimGeom::Diameter { center, radius, text_point } => {
+            let diameter = matches!(geom, DimGeom::Diameter { .. });
+            let dir = (text_point - center).normalize();
+            let dir = if dir.length() == 0.0 { Vec2::X } else { dir };
+            let on_circle = center + dir * radius;
+            let value = if diameter { radius * 2.0 } else { radius };
+            let prefix = if diameter { "Ø" } else { "R" };
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| format!("{prefix}{}", st.format(value)));
+            let outside = text_point.distance(center) > radius;
+            let far = if diameter { center - dir * radius } else { center };
+            if outside {
+                // Leader from the circle to the text, arrow pointing at the circle.
+                b.line(far, text_point);
+                b.arrow(on_circle, dir);
+                if diameter {
+                    b.arrow(far, -dir);
+                }
+            } else {
+                b.line(far, on_circle);
+                b.arrow(on_circle, dir);
+                if diameter {
+                    b.arrow(far, -dir);
+                }
+            }
+            b.text(text_point, dir.angle(), &txt, false);
+            (value, txt, text_point)
+        }
+        DimGeom::Angular { vertex, a1, a2, arc_point } => {
+            let r = vertex.distance(arc_point).max(1e-9);
+            let sweep = ccw_sweep(a1, a2);
+            b.out.push(
+                Entity::new(Arc { center: vertex, radius: r, start_angle: normalize_angle(a1), end_angle: normalize_angle(a2) })
+                    .with_color(st.line_color),
+            );
+            let p_start = vertex.polar(a1, r);
+            let p_end = vertex.polar(a2, r);
+            b.arrow(p_start, -Vec2::from_angle(a1 + FRAC_PI_2));
+            b.arrow(p_end, Vec2::from_angle(a2 + FRAC_PI_2));
+            let deg = rad_to_deg(sweep);
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format_angle(deg));
+            let mid_a = a1 + sweep / 2.0;
+            let tp = vertex.polar(mid_a, r);
+            b.text(tp, mid_a - FRAC_PI_2, &txt, false);
+            (sweep, txt, tp)
+        }
+        DimGeom::Ordinate { origin, feature, end, x } => {
+            let d = feature - origin;
+            let value = if x { d.x.abs() } else { d.y.abs() };
+            let txt = text_override.map(str::to_string).unwrap_or_else(|| st.format(value));
+            b.measure = text_override.is_none().then_some(value);
+            // The leader starts and ends along its axis, with an oblique part between.
+            let axis = if x { Vec2::new(0.0, 1.0) } else { Vec2::new(1.0, 0.0) };
+            let v = end - feature;
+            let len = v.dot(axis);
+            let side = if len < 0.0 { -1.0 } else { 1.0 };
+            let dir = axis * side;
+            let start = feature + dir * (st.ext_offset * s).min(len.abs());
+            if (v - axis * len).length() < 1e-9 * (1.0 + len.abs()) {
+                b.line(start, end);
+            } else {
+                let leg = (st.arrow_size * s).min(len.abs() / 3.0);
+                let bend = feature + dir * (len.abs() - 2.0 * leg).max(st.ext_offset * s);
+                b.line(start, bend);
+                b.line(bend, end - dir * leg);
+                b.line(end - dir * leg, end);
+            }
+            // The text goes on from the end of the leader, centered on it.
+            let a = if x { FRAC_PI_2 } else { 0.0 };
+            let at = end + dir * (st.text_gap * s + b.text_width(&txt) / 2.0);
+            let up = Vec2::from_angle(a).perp();
+            b.text(at - up * (st.text_gap * s + st.text_height * s / 2.0), a, &txt, false);
+            (value, txt, at)
+        }
+    };
+    DimBuild { entities: b.out, measurement, text, text_point }
+}
+
+/// Vertex of an angular dimension (origin for the other kinds).
+fn vertex_of(g: &DimGeom) -> Point2 {
+    match *g {
+        DimGeom::Angular { vertex, .. } => vertex,
+        _ => Point2::ZERO,
+    }
+}
+
+/// Rebuilds the geometric definition of a stored dimension.
+pub fn geom_of(d: &Dimension) -> Option<DimGeom> {
+    Some(match d.dim_type {
+        DimensionType::Linear | DimensionType::Aligned => {
+            let aligned = d.dim_type == DimensionType::Aligned;
+            let angle = if aligned { d.def_point2.angle_to(d.def_point3) } else { d.rotation };
+            DimGeom::Linear { p1: d.def_point2, p2: d.def_point3, line_point: d.definition_point, angle, aligned }
+        }
+        DimensionType::Radius => {
+            DimGeom::Radius { center: d.definition_point, radius: d.definition_point.distance(d.def_point2), text_point: d.text_mid_point }
+        }
+        DimensionType::Diameter => {
+            let c = d.definition_point.midpoint(d.def_point2);
+            DimGeom::Diameter { center: c, radius: c.distance(d.def_point2), text_point: d.text_mid_point }
+        }
+        DimensionType::Angular3Point => {
+            let v = d.def_point4;
+            let (a1, a2) = ((d.def_point2 - v).angle(), (d.def_point3 - v).angle());
+            // The points are in any order: the arc passes through its location.
+            let (a1, a2) = if normalize_angle((d.definition_point - v).angle() - a1) <= ccw_sweep(a1, a2) { (a1, a2) } else { (a2, a1) };
+            DimGeom::Angular { vertex: v, a1, a2, arc_point: d.definition_point }
+        }
+        DimensionType::Angular => return angular_between([d.def_point2, d.def_point3], [d.def_point4, d.definition_point], d.def_point5),
+        DimensionType::Ordinate => DimGeom::Ordinate { origin: d.definition_point, feature: d.def_point2, end: d.def_point3, x: d.ordinate_x },
+    })
+}
+
+impl Document {
+    /// Style used to draw a dimension: its style, the annotation scale for annotative
+    /// styles and the per-dimension overrides.
+    pub fn effective_dim_style(&self, d: &Dimension) -> DimStyle {
+        let mut st = self.dim_styles.get(&d.style).cloned().unwrap_or_else(|| self.current_dim_style());
+        if st.annotative {
+            st.scale = self.header.annotation_scale.max(1e-9);
+        }
+        let o = d.overrides;
+        if let Some(v) = o.text_height {
+            st.text_height = v;
+        }
+        if let Some(v) = o.arrow_size {
+            st.arrow_size = v;
+        }
+        if let Some(v) = o.scale {
+            st.scale = v;
+        }
+        st
+    }
+
+    /// Regenerates every dimension accepted by `filter`; returns how many changed.
+    pub fn regenerate_dimensions(&mut self, filter: impl Fn(&Dimension) -> bool) -> usize {
+        let ids: Vec<EntityId> = self
+            .entities()
+            .filter(|e| matches!(&e.kind, EntityKind::Dimension(d) if filter(d)))
+            .map(|e| e.id)
+            .collect();
+        ids.into_iter().filter(|id| self.regenerate_dimension(*id)).count()
+    }
+
+    /// Sets the annotation scale and redraws the dimensions of annotative styles.
+    pub fn set_annotation_scale(&mut self, scale: f64) -> usize {
+        self.header.annotation_scale = scale.max(1e-9);
+        let annotative: Vec<String> = self.dim_styles.iter().filter(|s| s.annotative).map(|s| s.name.clone()).collect();
+        self.regenerate_dimensions(|d| annotative.contains(&d.style))
+    }
+
+    fn build_dimension(&self, d: &Dimension) -> Option<DimBuild> {
+        let g = geom_of(d)?;
+        let st = self.effective_dim_style(d);
+        // The definition of radii and diameters has the place of their text already.
+        let placed = d.text_moved && !matches!(d.dim_type, DimensionType::Radius | DimensionType::Diameter);
+        let look = DimLook { oblique: d.oblique, text_at: placed.then_some(d.text_mid_point), text_rotation: d.text_rotation };
+        let built = build_look(&st, &g, None, &look);
+        Some(if !d.text.is_empty() && d.text != "<>" {
+            let txt = d.text.replace("<>", &built.text);
+            build_look(&st, &g, Some(&txt), &look)
+        } else {
+            built
+        })
+    }
+
+    /// How a dimension is drawn from its definition points (`None` if unsupported).
+    pub fn dimension_entities(&self, d: &Dimension) -> Option<Vec<Entity>> {
+        self.build_dimension(d).map(|b| b.entities)
+    }
+
+    /// After a transformation: a scaled or mirrored dimension is drawn again (its text
+    /// keeps the size of the style and reads the right way).
+    pub fn refresh_dimension(&mut self, id: EntityId, t: &draftwork_geom::Affine2) {
+        if (t.determinant() - 1.0).abs() > 1e-9 {
+            self.regenerate_dimension(id);
+        }
+    }
+
+    /// The document with every moved or rotated dimension in a block of its own, as the
+    /// files need (model space, layouts and blocks).
+    pub fn with_baked_dimensions(&self) -> std::borrow::Cow<'_, Document> {
+        let moved = |e: &Entity| matches!(&e.kind, EntityKind::Dimension(d) if d.block_transform != draftwork_geom::Affine2::IDENTITY);
+        if !self.entities().chain(self.blocks().flat_map(|b| b.entities.iter())).any(moved) {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut doc = self.clone();
+        let mut n = 0;
+        let mut new: Vec<Block> = vec![];
+        let mut bake = |e: &Entity| -> Option<Entity> {
+            let EntityKind::Dimension(d) = &e.kind else { return None };
+            if !moved(e) {
+                return None;
+            }
+            let src = self.block(&d.block)?;
+            let name = loop {
+                n += 1;
+                let name = format!("*D{}", 9000 + n);
+                if self.block(&name).is_none() {
+                    break name;
+                }
+            };
+            let mut b = Block::new(&name, src.base);
+            b.entities = src.entities.iter().map(|x| x.transformed(&d.block_transform)).collect();
+            new.push(b);
+            let mut e = e.clone();
+            if let EntityKind::Dimension(x) = &mut e.kind {
+                x.block = name;
+                x.block_transform = draftwork_geom::Affine2::IDENTITY;
+            }
+            e.touched = true;
+            Some(e)
+        };
+        let model: Vec<Entity> = self.entities().filter_map(&mut bake).collect();
+        doc.retain_block_entities(|e| {
+            if let Some(b) = bake(e) {
+                *e = b;
+            }
+            true
+        });
+        for e in model {
+            doc.replace(e.id, e);
+        }
+        doc.insert_blocks(new);
+        std::borrow::Cow::Owned(doc)
+    }
+
+    /// Regenerates the block geometry of a dimension from its definition points
+    /// (after grip editing or a dimension style change). Returns false if unsupported.
+    pub fn regenerate_dimension(&mut self, id: EntityId) -> bool {
+        let Some(EntityKind::Dimension(d)) = self.entity(id).map(|e| e.kind.clone()) else { return false };
+        let Some(built) = self.build_dimension(&d) else { return false };
+        // Always a new block: the old one may be shared by a copy, and an undo needs it.
+        let name = self.next_dim_block_name();
+        let mut block = Block::new(&name, Point2::ZERO);
+        block.entities = built.entities;
+        self.insert_block(block);
+        self.modify(id, |e| {
+            if let EntityKind::Dimension(x) = &mut e.kind {
+                x.block = name.clone();
+                x.measurement = built.measurement;
+                x.text_mid_point = built.text_point;
+                x.block_transform = draftwork_geom::Affine2::IDENTITY;
+            }
+        })
+    }
+}
+
+impl Document {
+    /// Unique name for a new anonymous dimension block.
+    pub fn next_dim_block_name(&self) -> String {
+        let mut n = self.blocks().count() + 1;
+        loop {
+            let name = format!("*D{n}");
+            if self.block(&name).is_none() {
+                return name;
+            }
+            n += 1;
+        }
+    }
+
+    /// Current dimension style (falls back to ISO-25).
+    pub fn current_dim_style(&self) -> DimStyle {
+        self.dim_styles
+            .get(&self.header.current_dim_style)
+            .or_else(|| self.dim_styles.iter().next())
+            .cloned()
+            .unwrap_or_else(|| DimStyle::iso25("ISO-25"))
+    }
+
+    /// Creates a dimension entity (and its geometry block) with the current style.
+    pub fn create_dimension(&mut self, geom: DimGeom) -> EntityId {
+        let mut st = self.current_dim_style();
+        if st.annotative {
+            st.scale = self.header.annotation_scale.max(1e-9);
+        }
+        let built = build(&st, &geom, None);
+        let name = self.next_dim_block_name();
+        let mut block = Block::new(&name, Point2::ZERO);
+        block.entities = built.entities;
+        self.insert_block(block);
+        let (dim_type, def, p2, p3, rotation) = match geom {
+            DimGeom::Linear { p1, p2, line_point, angle, aligned } => {
+                let n = Vec2::from_angle(angle).perp();
+                let q2 = p2 + n * (line_point - p2).dot(n);
+                (if aligned { DimensionType::Aligned } else { DimensionType::Linear }, q2, p1, p2, angle)
+            }
+            DimGeom::Radius { center, radius, text_point } => {
+                let on = center + (text_point - center).normalize() * radius;
+                (DimensionType::Radius, center, on, on, 0.0)
+            }
+            DimGeom::Diameter { center, radius, text_point } => {
+                let dir = (text_point - center).normalize();
+                (DimensionType::Diameter, center - dir * radius, center + dir * radius, center + dir * radius, 0.0)
+            }
+            DimGeom::Angular { vertex, a1, a2, arc_point } => {
+                // The angle of an arc is measured at its ends, as AutoCAD does.
+                let of_arc = |a: &Arc| {
+                    a.center.distance(vertex) <= 1e-9 * (1.0 + vertex.x.abs().max(vertex.y.abs()))
+                        && (Vec2::from_angle(a.start_angle) - Vec2::from_angle(a1)).length() < 1e-9
+                        && (Vec2::from_angle(a.end_angle) - Vec2::from_angle(a2)).length() < 1e-9
+                };
+                let arc = self.entities().find_map(|e| match &e.kind {
+                    EntityKind::Arc(a) if of_arc(a) => Some(a.radius),
+                    _ => None,
+                });
+                let r = arc.unwrap_or_else(|| vertex.distance(arc_point));
+                (DimensionType::Angular3Point, arc_point, vertex.polar(a1, r), vertex.polar(a2, r), 0.0)
+            }
+            DimGeom::Ordinate { origin, feature, end, .. } => (DimensionType::Ordinate, origin, feature, end, 0.0),
+        };
+        let dim = Dimension {
+            dim_type,
+            block: name,
+            style: st.name.clone(),
+            definition_point: def,
+            text_mid_point: built.text_point,
+            def_point2: p2,
+            def_point3: p3,
+            def_point4: vertex_of(&geom),
+            def_point5: Point2::ZERO,
+            ordinate_x: matches!(geom, DimGeom::Ordinate { x: true, .. }),
+            oblique: 0.0,
+            assoc: vec![],
+            // Placed by the user: AutoCAD must not move it when it draws it again.
+            text_moved: matches!(geom, DimGeom::Radius { .. } | DimGeom::Diameter { .. }),
+            text_rotation: 0.0,
+            text: String::new(),
+            measurement: built.measurement,
+            rotation,
+            block_transform: draftwork_geom::Affine2::IDENTITY,
+            overrides: Default::default(),
+        };
+        let refs = if self.header.dim_assoc { self.find_references(&dim) } else { vec![] };
+        let mut e = self.new_entity(dim);
+        e.color = self.header.current_color;
+        let id = self.add(e);
+        if !refs.is_empty() {
+            self.set_references(id, refs);
+        }
+        id
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_uses_comma_and_trims() {
+        let st = DimStyle::iso25("ISO-25");
+        assert_eq!(st.format(25.0), "25");
+        assert_eq!(st.format(12.345), "12,35");
+    }
+
+    #[test]
+    fn unit_formats() {
+        let mut st = DimStyle::iso25("T");
+        st.decimal_separator = '.';
+        st.zero_suppression = 0;
+        st.decimals = 2;
+        assert_eq!(st.format(12.5), "12.50");
+        st.zero_suppression = 4;
+        assert_eq!(st.format(0.5), ".50");
+        st.unit = LinearUnit::Scientific;
+        st.zero_suppression = 0;
+        assert_eq!(st.format(1250.0), "1.25E+03");
+        assert_eq!(st.format(0.0125), "1.25E-02");
+        // Architectural: 1/16" precision (4), feet and inches.
+        st.unit = LinearUnit::Architectural;
+        st.decimals = 4;
+        assert_eq!(st.format(27.5), "2'-3 1/2\"");
+        assert_eq!(st.format(24.0), "2'");
+        assert_eq!(st.format(3.25), "3 1/4\"");
+        st.zero_suppression = 1;
+        assert_eq!(st.format(24.0), "2'-0\"");
+        assert_eq!(st.format(3.25), "0'-3 1/4\"");
+        // 11.999" rounds up to a whole foot.
+        assert_eq!(st.format(23.999), "2'-0\"");
+        st.zero_suppression = 0;
+        st.unit = LinearUnit::Engineering;
+        st.decimals = 2;
+        assert_eq!(st.format(27.5), "2'-3.50\"");
+        st.unit = LinearUnit::Fractional;
+        st.decimals = 3;
+        assert_eq!(st.format(12.375), "12 3/8");
+        assert_eq!(st.format(0.5), "1/2");
+        // Scale factor, rounding, prefix and suffix.
+        st.unit = LinearUnit::Decimal;
+        st.zero_suppression = 8;
+        st.linear_factor = 2.0;
+        st.round_off = 0.5;
+        st.suffix = "L=<> mm".into();
+        assert_eq!(st.format(10.2), "L=20.5 mm");
+    }
+
+    #[test]
+    fn alternate_units_angles_and_limits() {
+        let mut st = DimStyle::iso25("T");
+        st.alt_units = true;
+        st.alt_factor = 1.0 / 25.4;
+        st.alt_decimals = 2;
+        assert_eq!(st.format(25.4), "25,4 [1,00]");
+        st.alt_suffix = "[]\"".into();
+        assert_eq!(st.format(50.8), "50,8 [2,00\"]");
+        st.alt_units = false;
+        st.angle_decimals = Some(0);
+        assert_eq!(st.format_angle(37.5), "38°");
+        st.angle_unit = AngleUnit::DegMinSec;
+        st.angle_decimals = Some(2);
+        assert_eq!(st.format_angle(37.5), "37°30'");
+        st.angle_decimals = Some(4);
+        assert_eq!(st.format_angle(37.5125), "37°30'45\"");
+        st.angle_unit = AngleUnit::Gradians;
+        st.angle_decimals = Some(1);
+        assert_eq!(st.format_angle(90.0), "100g");
+        // Limits: two texts, the largest above.
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let mut st = DimStyle::iso25("L");
+        st.limits = true;
+        st.tol_plus = 0.2;
+        st.tol_minus = 0.1;
+        let texts: Vec<(String, f64)> = build(&st, &g, None)
+            .entities
+            .iter()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some((t.value.clone(), t.insert.y)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts.len(), 2);
+        assert_eq!(texts[0].0, "100,2");
+        assert_eq!(texts[1].0, "99,9");
+        assert!(texts[0].1 > texts[1].1);
+    }
+
+    #[test]
+    fn horizontal_linear_dimension() {
+        let mut d = Document::new();
+        let id = d.create_dimension(DimGeom::Linear {
+            p1: Point2::new(0.0, 0.0),
+            p2: Point2::new(100.0, 20.0),
+            line_point: Point2::new(50.0, -15.0),
+            angle: 0.0,
+            aligned: false,
+        });
+        match &d.entity(id).unwrap().kind {
+            EntityKind::Dimension(dim) => {
+                assert!((dim.measurement - 100.0).abs() < 1e-9);
+                let b = d.block(&dim.block).unwrap();
+                // 2 extension lines + dimension line + 2 arrows + text.
+                assert_eq!(b.entities.len(), 6);
+            }
+            _ => panic!(),
+        }
+        assert!(d.bbox_of(id).min.y < -14.0);
+    }
+
+    /// Height of the dimension text in the generated block.
+    fn text_height_of(doc: &Document, id: EntityId) -> f64 {
+        let Some(EntityKind::Dimension(d)) = doc.entity(id).map(|e| &e.kind) else { panic!() };
+        doc.block(&d.block)
+            .unwrap()
+            .entities
+            .iter()
+            .find_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some(t.height),
+                EntityKind::MText(t) => Some(t.height),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn text_placement_suppression_and_tolerances() {
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let lines = |b: &DimBuild| b.entities.iter().filter(|e| matches!(e.kind, EntityKind::Line(_))).count();
+        let texts = |b: &DimBuild| -> Vec<String> {
+            b.entities.iter().filter_map(|e| match &e.kind {
+                EntityKind::Text(t) => Some(t.value.clone()),
+                _ => None,
+            }).collect()
+        };
+        let mut st = DimStyle::iso25("T");
+        // Above: 2 extension lines + 1 dimension line.
+        assert_eq!(lines(&build(&st, &g, None)), 3);
+        // Centered: the dimension line is split in two around the text.
+        st.text_above = false;
+        assert_eq!(lines(&build(&st, &g, None)), 4);
+        // Both extension lines suppressed.
+        st.suppress_ext1 = true;
+        st.suppress_ext2 = true;
+        assert_eq!(lines(&build(&st, &g, None)), 2);
+        // Symmetric and stacked tolerances.
+        st.tolerance = true;
+        st.tol_plus = 0.1;
+        st.tol_minus = 0.1;
+        assert_eq!(texts(&build(&st, &g, None)), vec!["100".to_string(), "±0,1".to_string()]);
+        st.tol_minus = 0.05;
+        assert_eq!(texts(&build(&st, &g, None)), vec!["100".to_string(), "+0,1".to_string(), "-0,05".to_string()]);
+        // The text style is used by the dimension text.
+        st.text_style = "ISO".into();
+        assert!(build(&st, &g, None).entities.iter().any(|e| matches!(&e.kind, EntityKind::Text(t) if t.style == "ISO")));
+    }
+
+    #[test]
+    fn annotation_scale_and_overrides() {
+        let mut doc = Document::new();
+        let mut st = DimStyle::iso25("Anno");
+        st.annotative = true;
+        doc.dim_styles.insert(st);
+        doc.header.current_dim_style = "Anno".into();
+        let g = DimGeom::Linear { p1: Point2::ZERO, p2: Point2::new(100.0, 0.0), line_point: Point2::new(0.0, 20.0), angle: 0.0, aligned: false };
+        let id = doc.create_dimension(g);
+        assert!((text_height_of(&doc, id) - 2.5).abs() < 1e-9);
+        // 1:20: text 2.5 mm on paper = 50 drawing units.
+        assert_eq!(doc.set_annotation_scale(20.0), 1);
+        assert!((text_height_of(&doc, id) - 50.0).abs() < 1e-9);
+        // Override of the text height only for this dimension.
+        doc.modify(id, |e| {
+            if let EntityKind::Dimension(d) = &mut e.kind {
+                d.overrides.text_height = Some(3.5);
+            }
+        });
+        doc.regenerate_dimension(id);
+        assert!((text_height_of(&doc, id) - 70.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn angular_dimension_measures_degrees() {
+        let st = DimStyle::iso25("ISO-25");
+        let b = build(&st, &DimGeom::Angular { vertex: Point2::ZERO, a1: 0.0, a2: FRAC_PI_2, arc_point: Point2::new(10.0, 10.0) }, None);
+        assert_eq!(b.text, "90°");
+    }
+}

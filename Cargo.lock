@@ -954,6 +954,100 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "draftwork-app"
+version = "0.2.7"
+dependencies = [
+ "ab_glyph",
+ "bytemuck",
+ "draftwork-commands",
+ "draftwork-core",
+ "draftwork-dwg",
+ "draftwork-dxf",
+ "draftwork-geom",
+ "draftwork-i18n",
+ "draftwork-plot",
+ "eframe",
+ "egui",
+ "env_logger",
+ "log",
+ "png",
+ "rfd",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "draftwork-commands"
+version = "0.2.7"
+dependencies = [
+ "draftwork-core",
+ "draftwork-geom",
+ "draftwork-i18n",
+ "indexmap",
+]
+
+[[package]]
+name = "draftwork-core"
+version = "0.2.7"
+dependencies = [
+ "draftwork-geom",
+ "draftwork-i18n",
+ "indexmap",
+]
+
+[[package]]
+name = "draftwork-dwg"
+version = "0.2.7"
+dependencies = [
+ "draftwork-commands",
+ "draftwork-core",
+ "draftwork-dxf",
+ "draftwork-i18n",
+ "log",
+ "png",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "draftwork-dxf"
+version = "0.2.7"
+dependencies = [
+ "draftwork-core",
+ "draftwork-geom",
+ "draftwork-i18n",
+ "dxf",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "draftwork-geom"
+version = "0.2.7"
+
+[[package]]
+name = "draftwork-i18n"
+version = "0.2.7"
+dependencies = [
+ "sys-locale",
+]
+
+[[package]]
+name = "draftwork-plot"
+version = "0.2.7"
+dependencies = [
+ "draftwork-core",
+ "draftwork-dxf",
+ "draftwork-geom",
+ "draftwork-i18n",
+ "flate2",
+ "image",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3498,100 +3592,6 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
-
-[[package]]
-name = "smartcad-app"
-version = "0.2.7"
-dependencies = [
- "ab_glyph",
- "bytemuck",
- "eframe",
- "egui",
- "env_logger",
- "log",
- "png",
- "rfd",
- "serde_json",
- "sha2",
- "smartcad-commands",
- "smartcad-core",
- "smartcad-dwg",
- "smartcad-dxf",
- "smartcad-geom",
- "smartcad-i18n",
- "smartcad-plot",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "smartcad-commands"
-version = "0.2.7"
-dependencies = [
- "indexmap",
- "smartcad-core",
- "smartcad-geom",
- "smartcad-i18n",
-]
-
-[[package]]
-name = "smartcad-core"
-version = "0.2.7"
-dependencies = [
- "indexmap",
- "smartcad-geom",
- "smartcad-i18n",
-]
-
-[[package]]
-name = "smartcad-dwg"
-version = "0.2.7"
-dependencies = [
- "log",
- "png",
- "smartcad-commands",
- "smartcad-core",
- "smartcad-dxf",
- "smartcad-i18n",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "smartcad-dxf"
-version = "0.2.7"
-dependencies = [
- "dxf",
- "smartcad-core",
- "smartcad-geom",
- "smartcad-i18n",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "smartcad-geom"
-version = "0.2.7"
-
-[[package]]
-name = "smartcad-i18n"
-version = "0.2.7"
-dependencies = [
- "sys-locale",
-]
-
-[[package]]
-name = "smartcad-plot"
-version = "0.2.7"
-dependencies = [
- "flate2",
- "image",
- "smartcad-core",
- "smartcad-dxf",
- "smartcad-geom",
- "smartcad-i18n",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "smithay-client-toolkit"

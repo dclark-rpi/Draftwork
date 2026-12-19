@@ -1,0 +1,20 @@
+[package]
+name = "draftwork-plot"
+description = "Plotting of Draftwork drawings: vector PDF and Windows printers"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+draftwork-geom.workspace = true
+draftwork-i18n.workspace = true
+draftwork-core.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tiff"] }
+flate2 = "1"
+
+[dev-dependencies]
+draftwork-dxf.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps"] }

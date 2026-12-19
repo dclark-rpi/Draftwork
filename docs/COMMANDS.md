@@ -3,7 +3,7 @@
 Commands can be typed anywhere (there is no need to click on the command line) and are
 confirmed with **Enter** or **Space**. The English name (also with the `_` prefix, e.g.
 `_LINE`), the translated name of the selected language and the aliases are accepted.
-The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
+The Italian names are listed in `crates/draftwork-i18n/locales/it.tsv`.
 
 | Command | Alias | Notes |
 |---|---|---|
@@ -98,7 +98,7 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 
 ## Plot dialog
 - **Page setup**: `<None>` or `<Previous plot>` (the last used settings).
-- **Printer/plotter**: `SmartCAD PDF.pc3` (vector PDF writer, the file is chosen with
+- **Printer/plotter**: `Draftwork PDF.pc3` (vector PDF writer, the file is chosen with
   *Browse for Plot File*) or any installed Windows printer: vector output through the
   printer driver, paper size and orientation passed to the driver, number of copies,
   optional *Plot to file*. A sheet larger than the printer paper is scaled to fit.
@@ -121,9 +121,9 @@ The Italian names are listed in `crates/smartcad-i18n/locales/it.tsv`.
 
 ## Customization
 - **Options → Shortcut keys**: every shortcut can be changed (click the combination,
-  then press the new keys); saved in `%APPDATA%\SmartCAD\keys.ini`.
+  then press the new keys); saved in `%APPDATA%\Draftwork\keys.ini`.
 - **Options → Command aliases**: personal `acad.pgp`-style aliases, saved in
-  `%APPDATA%\SmartCAD\aliases.pgp`.
+  `%APPDATA%\Draftwork\aliases.pgp`.
 - "Space = Enter / repeat last command" and "right click = Enter" are set in
   **Options → Selection and input**.
 - **Options → Display → Language**: System, English or Italian.

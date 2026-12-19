@@ -1,16 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/smartcad-geom",
-    "crates/smartcad-i18n",
-    "crates/smartcad-core",
-    "crates/smartcad-dxf",
-    "crates/smartcad-dwg",
-    "crates/smartcad-commands",
-    "crates/smartcad-plot",
-    "crates/smartcad-app",
+    "crates/draftwork-geom",
+    "crates/draftwork-i18n",
+    "crates/draftwork-core",
+    "crates/draftwork-dxf",
+    "crates/draftwork-dwg",
+    "crates/draftwork-commands",
+    "crates/draftwork-plot",
+    "crates/draftwork-app",
 ]
-default-members = ["crates/smartcad-app"]
+default-members = ["crates/draftwork-app"]
 
 [workspace.package]
 version = "0.2.7"
@@ -19,13 +19,13 @@ authors = ["Manuel Finessi"]
 license = "LicenseRef-Apache-2.0-with-Commons-Clause"
 
 [workspace.dependencies]
-smartcad-geom = { path = "crates/smartcad-geom" }
-smartcad-i18n = { path = "crates/smartcad-i18n" }
-smartcad-core = { path = "crates/smartcad-core" }
-smartcad-dxf = { path = "crates/smartcad-dxf" }
-smartcad-dwg = { path = "crates/smartcad-dwg" }
-smartcad-commands = { path = "crates/smartcad-commands" }
-smartcad-plot = { path = "crates/smartcad-plot" }
+draftwork-geom = { path = "crates/draftwork-geom" }
+draftwork-i18n = { path = "crates/draftwork-i18n" }
+draftwork-core = { path = "crates/draftwork-core" }
+draftwork-dxf = { path = "crates/draftwork-dxf" }
+draftwork-dwg = { path = "crates/draftwork-dwg" }
+draftwork-commands = { path = "crates/draftwork-commands" }
+draftwork-plot = { path = "crates/draftwork-plot" }
 
 indexmap = "2"
 thiserror = "2"

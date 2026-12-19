@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/screenshots/icon.png" width="96" height="96" alt="SmartCAD" />
+  <img src="docs/screenshots/icon.png" width="96" height="96" alt="Draftwork" />
 </p>
 
-<h1 align="center">SmartCAD</h1>
+<h1 align="center">Draftwork</h1>
 
 <p align="center">
   <strong>A fast 2D CAD written in pure Rust, with the commands and the workflow of AutoCAD.</strong><br />
@@ -20,16 +20,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0%20%2B%20Commons%20Clause-blue" alt="Apache-2.0 with Commons Clause" /></a>
 </p>
 
-![SmartCAD: a floor plan with walls, hatches, doors, windows, dimensions, room names and a table, the ribbon with the Home tab and the Properties palette](docs/screenshots/main.png)
+![Draftwork: a floor plan with walls, hatches, doors, windows, dimensions, room names and a table, the ribbon with the Home tab and the Properties palette](docs/screenshots/main.png)
 
-*A small apartment plan made in SmartCAD: walls hatched with ANSI31, doors, windows, linear
+*A small apartment plan made in Draftwork: walls hatched with ANSI31, doors, windows, linear
 dimensions, texts and an editable table, with the ribbon, the Properties palette and the command
 line. The drawing is in [docs/screenshots/demo.dxf](docs/screenshots/demo.dxf).*
 
-## Why SmartCAD
+> **Formerly SmartCAD.** Up to version 0.2.7 the program was called SmartCAD. Those versions
+> cannot update themselves to Draftwork: download the new package once from the
+> [releases](https://github.com/manufino/Draftwork/releases). Settings, shortcuts, aliases and
+> fonts are copied from `%APPDATA%\SmartCAD` the first time Draftwork starts.
+
+## Why Draftwork
 
 - **Your files stay yours.** DWG files from AutoCAD 2000 to 2018 are read and written by
-  SmartCAD's own code. Saved in their own version, they keep even what SmartCAD does not
+  Draftwork's own code. Saved in their own version, they keep even what Draftwork does not
   edit: 3D solids, dynamic blocks, constraints, fields, other programs' data.
 - **Your habits stay too.** `L`, `C`, `TR`, `O`, `CO`, Space to repeat, grips, object snaps,
   polar tracking, dynamic input, the ribbon tabs, right-click menus and double clicks work as
@@ -93,18 +98,18 @@ The full list is in [docs/COMMANDS.md](docs/COMMANDS.md); the plan is in
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Read | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Written | ✔ | ✔ | via a converter ¹ | ✔ | ✔ | ✔ |
-| What SmartCAD does not read kept when saving in the same version | | ✔ | | ✔ | ✔ | ✔ |
+| What Draftwork does not read kept when saving in the same version | | ✔ | | ✔ | ✔ | ✔ |
 
 ¹ ODA File Converter, LibreDWG or AutoCAD Core Console when installed; otherwise the file is
 saved as AutoCAD 2004.
 
 Every file written is checked against AutoCAD 2022: the 96 drawings of its samples and real
-project drawings open with no AUDIT errors. Before overwriting a drawing, SmartCAD says what it
+project drawings open with no AUDIT errors. Before overwriting a drawing, Draftwork says what it
 cannot keep.
 
 ## Build from source
 
-SmartCAD needs a recent stable [Rust](https://rustup.rs) (edition 2024).
+Draftwork needs a recent stable [Rust](https://rustup.rs) (edition 2024).
 
 ```sh
 cargo run --release                      # starts the application
@@ -112,8 +117,8 @@ cargo run --release -- drawing.dwg       # opens a drawing directly
 cargo test --workspace                   # runs the tests
 ```
 
-Ready-made builds are on the [releases page](https://github.com/manufino/SmartCAD/releases): unzip
-the portable package anywhere and start `SmartCAD.exe`, nothing to install. SmartCAD then tells
+Ready-made builds are on the [releases page](https://github.com/manufino/Draftwork/releases): unzip
+the portable package anywhere and start `Draftwork.exe`, nothing to install. Draftwork then tells
 you in its title bar when a new release is out and updates itself in place (Options ▸ Open and
 Save ▸ Updates turns the check off).
 
@@ -135,14 +140,14 @@ toolchain) is on the `PATH`; without it, it is built all the same.
 
 | Crate | Role |
 |---|---|
-| `smartcad-geom` | 2D math: vectors, transforms, arcs, intersections, NURBS, triangulation |
-| `smartcad-i18n` | Localization: English source strings, translation tables (`locales/*.tsv`) |
-| `smartcad-core` | Document model: entities, layers, blocks, layouts, undo/redo, snaps |
-| `smartcad-dxf` | DXF reader and writer |
-| `smartcad-dwg` | Native DWG reader and writer, AutoCAD 2000 to 2018 |
-| `smartcad-commands` | Command engine, coordinate parser, drawing, editing, dimension and block commands |
-| `smartcad-plot` | Plotting to PDF and printers |
-| `smartcad-app` | The interface (egui and wgpu): ribbon, drawing area, command line, palettes, dialogs |
+| `draftwork-geom` | 2D math: vectors, transforms, arcs, intersections, NURBS, triangulation |
+| `draftwork-i18n` | Localization: English source strings, translation tables (`locales/*.tsv`) |
+| `draftwork-core` | Document model: entities, layers, blocks, layouts, undo/redo, snaps |
+| `draftwork-dxf` | DXF reader and writer |
+| `draftwork-dwg` | Native DWG reader and writer, AutoCAD 2000 to 2018 |
+| `draftwork-commands` | Command engine, coordinate parser, drawing, editing, dimension and block commands |
+| `draftwork-plot` | Plotting to PDF and printers |
+| `draftwork-app` | The interface (egui and wgpu): ribbon, drawing area, command line, palettes, dialogs |
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -154,7 +159,7 @@ what is missing, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Licence
 
-SmartCAD is free to use, also for work, in companies and for commercial projects: you may
+Draftwork is free to use, also for work, in companies and for commercial projects: you may
 use it, study it, change it and share it at no charge. **You may not sell it**: neither the
 program nor a product or service whose value comes, entirely or substantially, from it
 (hosting, support and consulting included).
@@ -166,7 +171,7 @@ contact the author. Third-party libraries keep their own licences: see
 
 ## Trademarks
 
-AutoCAD and DWG are trademarks of Autodesk, Inc. SmartCAD is an independent project, not
+AutoCAD and DWG are trademarks of Autodesk, Inc. Draftwork is an independent project, not
 affiliated with or endorsed by Autodesk, and contains no Autodesk code, icons or assets; the DWG
 format is read and written from the public Open Design Alliance specification. AutoCAD is named
 only to describe compatibility.

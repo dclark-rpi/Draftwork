@@ -1,0 +1,12 @@
+[package]
+name = "draftwork-core"
+description = "CAD document model: entities, layers, linetypes, blocks, undo/redo, snaps"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+draftwork-geom.workspace = true
+draftwork-i18n.workspace = true
+indexmap.workspace = true

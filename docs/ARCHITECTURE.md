@@ -1,23 +1,23 @@
-# SmartCAD architecture
+# Draftwork architecture
 
 ```
-smartcad-app  (egui/eframe GUI)
+draftwork-app  (egui/eframe GUI)
    │   app bar · ribbon · canvas · command line · status bar · dialogs · options · plot dialog
    ▼
-smartcad-commands  (command engine, prompts, coordinates, commands)
+draftwork-commands  (command engine, prompts, coordinates, commands)
    │
-   ├──► smartcad-plot (vector PDF output)
-   ├──► smartcad-dwg  (native DWG reader and writer; optional external converters)
+   ├──► draftwork-plot (vector PDF output)
+   ├──► draftwork-dwg  (native DWG reader and writer; optional external converters)
    │        │
-   ├──► smartcad-dxf  (native DXF reader/writer)
+   ├──► draftwork-dxf  (native DXF reader/writer)
    │        │
    ▼        ▼
-smartcad-core  (Document, entities, layers, blocks, layouts, undo/redo, snaps, display list)
+draftwork-core  (Document, entities, layers, blocks, layouts, undo/redo, snaps, display list)
    │
    ▼
-smartcad-geom  (vectors, transforms, arcs, curves, intersections, NURBS)
+draftwork-geom  (vectors, transforms, arcs, curves, intersections, NURBS)
 
-smartcad-i18n  (translations, used by every crate that shows text to the user)
+draftwork-i18n  (translations, used by every crate that shows text to the user)
 ```
 
 Dependencies only point downwards: `core` knows nothing about file formats or the GUI,
@@ -26,10 +26,10 @@ and the GUI can be replaced (for example with a `wgpu` renderer) without touchin
 ## Conventions
 - Everything in the source code is in **English**: identifiers, comments, user-facing
   strings, documentation and commit messages.
-- Translations live only in `crates/smartcad-i18n/locales/<lang>.tsv`.
+- Translations live only in `crates/draftwork-i18n/locales/<lang>.tsv`.
 - Every new command has at least one test that simulates typing on the command line.
 
-## smartcad-i18n
+## draftwork-i18n
 - Source strings are English. `t!("text")` returns the translation for the current
   language (or the text itself); `tf!("{} objects", n)` translates a template and fills
   its `{}` placeholders in order.
@@ -41,11 +41,11 @@ and the GUI can be replaced (for example with a `wgpu` renderer) without touchin
 - Commands always receive the English keyword key; the translated label and shortcut
   are accepted too, whatever the current language.
 
-## smartcad-geom
+## draftwork-geom
 Pure `f64` math. `Curve` (segment, arc, circle) is the common base for snaps,
 intersections, TRIM/EXTEND and hit testing: every complex entity is split into curves.
 
-## smartcad-core
+## draftwork-core
 - **`Document`**: tables (layers, linetypes, text and dimension styles), blocks, model
   space entities in drawing order, layouts and a `Header` with the system variables.
 - **Transactions**: every change (`add`, `erase`, `replace`, `set_layer`) records a
@@ -63,12 +63,12 @@ intersections, TRIM/EXTEND and hit testing: every complex entity is split into c
   to the renderer and the spatial index. Each document instance has its own `uid`.
 - **Snaps** (`snap.rs`): OSNAP search on the nearby entities, inside blocks too.
 
-## smartcad-dxf
+## draftwork-dxf
 Code/value pair parser (ASCII and binary) → records → entities. Writing in R2000 with
 handles, tables and the minimal dictionaries; the written files are validated by
 opening them with AutoCAD 2022 (`accoreconsole`).
 
-## smartcad-dwg
+## draftwork-dwg
 Native reader (`native` module), layered like the format:
 - `bits`: bit-level reader for the DWG data types (BS, BL, BD, DD, MC, handles, CMC...);
 - `container` / `container2007`: file containers (decryption of the R2004 header,
@@ -79,11 +79,11 @@ Native reader (`native` module), layered like the format:
   included. A MULTILEADER becomes the DXF CONTEXT_DATA groups (leaders and text)
   that the DXF reader draws; an ACAD_TABLE is read as the INSERT of its "*T" block,
   which the DXF reader turns into an editable table (`Table::from_grid`);
-- `emit`: writes those objects as an in-memory DXF, read by `smartcad-dxf`, so all
+- `emit`: writes those objects as an in-memory DXF, read by `draftwork-dxf`, so all
   entity conversion logic is shared with DXF import.
 
 - `write`: the native writer of AutoCAD 2000 (AC1015) files. The document is written
-  as DXF by `smartcad-dxf`, the DXF records are parsed back (`dxfin`) and each one is
+  as DXF by `draftwork-dxf`, the DXF records are parsed back (`dxfin`) and each one is
   encoded as the DWG object with the same handle: `bitw` (bit writer and CRC), `enc`
   (common object data and entities), `tables` (table controls and entries, block
   headers, dictionaries, layouts), `hdr` (header variables); `mod` builds the
@@ -108,14 +108,14 @@ writes AutoCAD 2000, 2004, 2010, 2013 and 2018 natively; AutoCAD 2007 goes throu
 backend when one is installed, otherwise the file is written natively as AutoCAD 2004. The `dwgdump`,
 `dwgtypes` and `dwgwrite` examples help diagnose files.
 
-## smartcad-plot
+## draftwork-plot
 Converts the display list into PDF path operators: strokes with native dash patterns,
 even-odd fills, Helvetica texts with real metrics. `PlotSettings` holds paper,
 orientation, plot area, scale (fit or ratio), offset or centering, upside-down plotting,
 pen assignments (none, `monochrome.ctb`, `Grayscale.ctb`), lineweights and the plot stamp.
 Layouts are plotted at 1:1 with the model clipped by each viewport.
 
-## smartcad-commands
+## draftwork-commands
 - `Command` is a state machine: `start` → `Prompt`, then `input(Input)` → `Step`.
 - `Engine` parses the typed text according to the `Prompt` (point, value, angle,
   selection, object, text, keywords) and handles Enter/ESC/repeat and U/REDO.
@@ -129,7 +129,7 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
 3. Add its translated name and aliases to `locales/it.tsv` (`cmd` row) and its strings (`str` rows).
 4. Add a test in `lib.rs` that simulates typing.
 
-## smartcad-app
+## draftwork-app
 - `canvas.rs`: view, zoom/pan, OSNAP/ORTHO/POLAR/OTRACK, window/crossing selection, grips.
 - `raster.rs`: the display list cache (built in parallel, one entry per entity) and its
   drawing with egui: texts, points, infinite lines, highlights of texts and fills, and
@@ -158,7 +158,7 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   library of segments in font units shared by all the scenes, each character is a
   record with its placement and colour, and the vertex shader reads both from
   storage buffers (4 bytes per segment of a character instead of a 28 byte line).
-  Without storage buffers in the vertex stage (or with `SMARTCAD_NO_GPU_SHX=1`) the
+  Without storage buffers in the vertex stage (or with `DRAFTWORK_NO_GPU_SHX=1`) the
   characters are expanded into lines.
 - `glyphs.rs`: the glyph atlas of the GPU texts. Each glyph of the TrueType fonts
   (the text style font, Arial, the interface font as fallbacks; read with
@@ -167,8 +167,8 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   shader turns the distance into a one-pixel antialiased edge, with four samples and
   slightly bolder strokes when the text is small. Layout follows the egui drawing
   (capital height, alignments, fit) plus the width factor of the style.
-  `SMARTCAD_NO_GPU=1` forces the egui drawing; `SMARTCAD_PROFILE=1` writes frame times
-  to `%TEMP%\smartcad_profile.txt` (with `_SELECT`, `_LAYOUT`, `_NOZOOM` variants).
+  `DRAFTWORK_NO_GPU=1` forces the egui drawing; `DRAFTWORK_PROFILE=1` writes frame times
+  to `%TEMP%\draftwork_profile.txt` (with `_SELECT`, `_LAYOUT`, `_NOZOOM` variants).
 - `appbar.rs`: application bar used as the title bar (File menu, quick actions, drawing
   tabs, window buttons).
 - `ribbon.rs`: ribbon described as data (groups of commands and a few fixed-width
@@ -179,4 +179,4 @@ Layouts are plotted at 1:1 with the model clipped by each viewport.
   SolidCraft's design; see `docs/THIRD_PARTY.md`.
 - `plotdlg.rs`: the plot dialog (page setup, plotter, paper, plot area, offset, scale,
   plot style table, options, orientation, partial and full preview).
-- `settings.rs`: preferences saved in `%APPDATA%\SmartCAD\settings.ini`.
+- `settings.rs`: preferences saved in `%APPDATA%\Draftwork\settings.ini`.
