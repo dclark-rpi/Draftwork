@@ -1462,7 +1462,7 @@ str	multileaders	multidirettrici
 str	tables	tabelle
 str	dynamic blocks	blocchi dinamici
 str	arc length and jogged dimensions	quote di lunghezza arco e con spezzata
-str	The file contains objects that SmartCAD does not keep, or keeps in a simpler form:	Il file contiene oggetti che SmartCAD non conserva, o conserva in forma semplificata:
+str	The drawing has objects that SmartCAD does not keep, or that are saved in a simpler form:	Il disegno ha oggetti che SmartCAD non conserva, o che vengono salvati in forma semplificata:
 str	Saving over the file loses them. Save with another name to keep the original.	Salvando sopra il file si perdono. Salvare con un altro nome per conservare l'originale.
 str	Not saved, or simplified: {}	Non salvati, o semplificati: {}
 str	not used	non usato
@@ -1485,6 +1485,9 @@ str	Shows or hides the blocks palette	Mostra o nasconde la tavolozza blocchi
 str	Blocks\nPalette	Tavolozza\nblocchi
 str	BLOCKSPALETTE: blocks of the drawing and of libraries	BLOCKSPALETTE: blocchi del disegno e delle librerie
 str	3D objects (made flat)	oggetti 3D (resi piani)
+str	true colors (nearest index color)	colori RGB (colore indice più vicino)
+str	gradients (solid fill)	sfumature (riempimento pieno)
+str	text backgrounds (removed)	sfondi del testo (tolti)
 kw	Save changes	Salva	S
 kw	Discard changes	Abbandona	A
 str	Save changes	Salva

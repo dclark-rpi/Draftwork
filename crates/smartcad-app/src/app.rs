@@ -143,6 +143,8 @@ pub struct SmartCadApp {
     /// SmartCAD does not keep, and the answer that allows it.
     pub lossy_prompt: bool,
     pub lossy_ok: bool,
+    /// The lists already accepted, by file: not asked again while they do not grow.
+    pub lossy_accepted: Vec<(PathBuf, Vec<String>)>,
     /// What the save in progress leaves out.
     pub lost: Vec<String>,
     pub job: Option<Job>,
@@ -272,6 +274,7 @@ impl SmartCadApp {
             after_save: None,
             lossy_prompt: false,
             lossy_ok: false,
+            lossy_accepted: vec![],
             lost: vec![],
             job: None,
             zoom_extents_pending: false,

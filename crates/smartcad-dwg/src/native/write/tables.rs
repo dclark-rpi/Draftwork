@@ -51,7 +51,11 @@ pub fn layer(r: &Rec, ctx: &Ctx) -> Vec<u8> {
     }
     flags |= (lw_index(r.i(370, -3)) as i16) << 5;
     o.d.bs(flags);
-    o.d.cmc(color.unsigned_abs().clamp(1, 255) as i16);
+    // The true colour from R2004 on (R2000 has the nearest index colour only).
+    match r.has(420).then(|| r.i(420, 0) as u32).filter(|_| r2004()) {
+        Some(rgb) => o.d.cmc_rgb(rgb),
+        None => o.d.cmc(color.unsigned_abs().clamp(1, 255) as i16),
+    }
     o.h.h(5, ctx.placeholder);
     if r2007() {
         o.h.h(5, ctx.material_global);

@@ -175,3 +175,32 @@ fn drawing_units_and_limits_round_trip() {
         assert!(h.ucs.origin.distance(want.ucs.origin) < 1e-9 && (h.ucs.angle - want.ucs.angle).abs() < 1e-9, "{:?}", h.ucs);
     }
 }
+
+/// True colours of layers and objects are written from AutoCAD 2004 on; AutoCAD 2000
+/// has the nearest index colour, and saving in it says so.
+#[test]
+fn true_colors_round_trip_and_are_reported_in_2000() {
+    use smartcad_core::color::Rgb;
+    use smartcad_core::geom::Point2;
+    use smartcad_core::{Color, Entity, Layer};
+    let mut doc = smartcad_core::Document::new();
+    let mut l = Layer::new("ORANGE");
+    l.color = Color::True(Rgb(250, 120, 10));
+    doc.layers.insert(l);
+    let mut e = Entity::new(smartcad_core::entity::Line::new(Point2::ZERO, Point2::new(10.0, 0.0))).with_color(Color::True(Rgb(10, 20, 30)));
+    e.layer = "ORANGE".into();
+    doc.add(e);
+    let versions = [false, true, true, true, true];
+    for (back, has_true) in round_trips(&doc).iter().zip(versions) {
+        let layer = back.layers.get("ORANGE").unwrap().color;
+        let line = back.entities().next().unwrap().color;
+        if has_true {
+            assert_eq!((layer, line), (Color::True(Rgb(250, 120, 10)), Color::True(Rgb(10, 20, 30))));
+        } else {
+            assert!(matches!((layer, line), (Color::Aci(_), Color::Aci(_))), "{layer:?} {line:?}");
+        }
+    }
+    let lost = smartcad_dwg::simplified(&doc, smartcad_dwg::DwgVersion::R2000);
+    assert_eq!(lost.values().copied().collect::<Vec<_>>(), vec![2]);
+    assert!(smartcad_dwg::simplified(&doc, smartcad_dwg::DwgVersion::R2004).is_empty());
+}

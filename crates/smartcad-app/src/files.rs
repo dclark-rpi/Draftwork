@@ -145,10 +145,15 @@ fn dwg_version(app: &SmartCadApp, path: &Path) -> DwgVersion {
     own.filter(|_| app.doc.file_path.as_deref() == Some(path)).unwrap_or(chosen)
 }
 
-/// What saving in this version loses: what was dropped, less what is kept of the file.
+/// What saving in this version loses: what was dropped, less what is kept of the file,
+/// and what the version cannot hold.
 fn lost(doc: &Document, path: &Path, version: DwgVersion) -> Vec<String> {
     let back = doc.preserved.as_ref().filter(|p| is_dwg(path) && DwgVersion::of_file(&p.version) == Some(version));
-    doc.dropped.iter().filter(|(k, _)| !back.is_some_and(|p| p.kept.contains(*k))).map(|(k, n)| format!("{k} ×{n}")).collect()
+    let mut list: Vec<String> = doc.dropped.iter().filter(|(k, _)| !back.is_some_and(|p| p.kept.contains(*k))).map(|(k, n)| format!("{k} ×{n}")).collect();
+    if is_dwg(path) {
+        list.extend(smartcad_dwg::simplified(doc, version).iter().map(|(k, n)| format!("{k} ×{n}")));
+    }
+    list
 }
 
 /// "Type ×count" list of the objects of the opened file that SmartCAD does not keep.
@@ -199,14 +204,22 @@ pub fn save(app: &mut SmartCadApp, save_as: bool) {
             p
         }
     };
-    // Saving over a file with objects SmartCAD does not keep: asked first.
+    // Saving over a file with objects SmartCAD does not keep, or that its version
+    // holds in a simpler form: asked first, once for each list accepted.
     let version = dwg_version(app, &path);
-    if app.doc.file_path.as_ref() == Some(&path) && !lost(&app.full_document(), &path, version).is_empty() && !app.lossy_ok {
+    let lost = lost(&app.full_document(), &path, version);
+    let kind = |k: &String| k.rsplit_once(" ×").map_or(k.clone(), |(a, _)| a.to_string());
+    let accepted = app.lossy_accepted.iter().any(|(p, l)| *p == path && lost.iter().all(|k| l.iter().any(|a| kind(a) == kind(k))));
+    if app.doc.file_path.as_ref() == Some(&path) && !lost.is_empty() && !accepted && !app.lossy_ok {
         app.lossy_prompt = true;
         return;
     }
+    if app.lossy_ok {
+        app.lossy_accepted.retain(|(p, _)| *p != path);
+        app.lossy_accepted.push((path.clone(), lost.clone()));
+    }
     app.lossy_ok = false;
-    app.lost = lost(&app.full_document(), &path, version);
+    app.lost = lost;
     if is_dwg(&path) {
         // The whole drawing, with the paper space being edited stored back.
         let mut doc = app.full_document().into_owned();

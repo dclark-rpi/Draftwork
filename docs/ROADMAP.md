@@ -178,7 +178,10 @@ and automation.
 0. **No data loss** 🚧
    1. ✅ Warning before overwriting a file with objects that change when saved: tables,
       arc length and jogged dimensions, dynamic blocks, 3D objects, multileaders with
-      block labels.
+      block labels, and what AutoCAD 2000 files cannot hold (true colors, gradients,
+      text backgrounds); asked again only when something new would change. After a
+      save with another name, the same list is printed on the command line. True
+      colors of layers are written in DWG 2004 and later.
    2. ✅ Every sample drawing of AutoCAD 2022 (96) and the local ones read, written and
       audited; compared field by field with their originals, also through AutoCAD's
       own DXF: fixed hatch patterns, leaders, properties of attributes, elevations,

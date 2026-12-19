@@ -464,6 +464,40 @@ fn load_nested(doc: &mut Document, open: &mut Vec<PathBuf>) -> (Vec<String>, Vec
     (found, missing)
 }
 
+/// What the drawing has that this DWG version cannot hold, and is written in a simpler
+/// form (description → count). AutoCAD 2000 has no true colours (the nearest index
+/// colour is written), no gradients (a solid fill) and no text backgrounds.
+pub fn simplified(doc: &Document, version: DwgVersion) -> std::collections::BTreeMap<String, usize> {
+    use smartcad_core::entity::EntityKind;
+    use smartcad_core::Color;
+    let mut out = std::collections::BTreeMap::new();
+    if version != DwgVersion::R2000 {
+        return out;
+    }
+    let (mut colors, mut gradients, mut backgrounds) = (0, 0, 0);
+    let all = doc.entities().chain(doc.blocks().filter(|b| b.xref.is_none()).flat_map(|b| b.entities.iter()));
+    for e in all {
+        colors += matches!(e.color, Color::True(_)) as usize;
+        match &e.kind {
+            EntityKind::Hatch(h) => gradients += h.gradient.is_some() as usize,
+            EntityKind::MText(m) => backgrounds += m.background.is_some() as usize,
+            EntityKind::Insert(i) => colors += i.attributes.iter().filter(|a| a.props.as_ref().is_some_and(|p| matches!(p.color, Color::True(_)))).count(),
+            _ => {}
+        }
+    }
+    colors += doc.layers.iter().filter(|l| matches!(l.color, Color::True(_))).count();
+    for (k, n) in [
+        (smartcad_i18n::t!("true colors (nearest index color)"), colors),
+        (smartcad_i18n::t!("gradients (solid fill)"), gradients),
+        (smartcad_i18n::t!("text backgrounds (removed)"), backgrounds),
+    ] {
+        if n > 0 {
+            out.insert(k.to_string(), n);
+        }
+    }
+    out
+}
+
 /// Name of the native writer, as returned by [`write_file`].
 pub const NATIVE_WRITER: &str = "SmartCAD";
 
