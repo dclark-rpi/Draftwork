@@ -110,6 +110,8 @@ fn main() -> eframe::Result {
         options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
     }
     
+    // Request limits compatible with the active adapter so GPUs missing
+    // full WebGPU downlevel flags (e.g., Raspberry Pi V3D) can initialize.
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut options.wgpu_options.wgpu_setup {
         create_new.device_descriptor = std::sync::Arc::new(|adapter| {
             eframe::wgpu::DeviceDescriptor {
