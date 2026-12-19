@@ -75,20 +75,12 @@ The full list is in [docs/COMMANDS.md](docs/COMMANDS.md); the plan is in
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/clipboard.png" alt="The Paste split button of the Clipboard panel open: Paste, Paste as Block, Paste to Original Coordinates" /></td>
-    <td width="50%"><img src="docs/screenshots/annotate.png" alt="The light interface with the Annotate tab and every object of the drawing selected, with its grips" /></td>
+    <td width="50%"><img src="docs/screenshots/main-light.png" alt="The light interface with the floor plan, the ribbon with the Home tab and the Properties palette" /></td>
+    <td width="50%"><img src="docs/screenshots/options.png" alt="The Options dialog on the General page: language, DWG version to save, automatic save and updates" /></td>
   </tr>
   <tr>
-    <td><em>The Clipboard panel: Paste, Paste as Block, Paste to Original Coordinates.</em></td>
-    <td><em>The light interface, the Annotate tab and a selection with its grips.</em></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/italian.png" alt="The Italian interface with the dimension menu open" /></td>
-    <td></td>
-  </tr>
-  <tr>
-    <td><em>The same drawing in Italian, with the dimension menu open.</em></td>
-    <td></td>
+    <td><em>The light interface.</em></td>
+    <td><em>The Options dialog: language, saving, updates, appearance, drafting, shortcuts and aliases.</em></td>
   </tr>
 </table>
 
