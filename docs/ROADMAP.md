@@ -207,10 +207,11 @@ and automation.
       the new number of the class they stand for (as LibreDWG describes them), and
       the attributes of their inserts are read (they name only the first and the last).
       Checked with AutoCAD on 7 samples saved as AutoCAD 2000 and on the local ones.
+      3D faces nobody touched come back as they were, with their Z, also inside
+      blocks (checked with AutoCAD on two samples, AutoCAD 2000 and 2004).
       Missing: the same in AutoCAD 2007 files and when the version changes; inserts
-      with attributes and images are written from what is read; 3D faces inside
-      blocks are made flat; constraints of a block go when an object they tie is
-      erased.
+      with attributes and images are written from what is read; constraints of a
+      block go when an object they tie is erased.
    5. ✅ DXF files (R12 to 2018) saved in DXF: the entities Draftwork does not read (3D
       solids, regions, OLE objects, proxies...), the objects of other programs and of
       AutoCAD (dictionaries, records, styles, materials...), the extended data and the

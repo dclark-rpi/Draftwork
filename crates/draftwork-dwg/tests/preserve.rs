@@ -242,3 +242,22 @@ fn autocad_2000_keeps_what_is_not_read() {
     let (_, again) = open(&write_version(&r, Ver::R2000).unwrap());
     assert_eq!(unread(&again), 5);
 }
+
+/// 3D faces are read as closed polylines: untouched, they come back as the faces they
+/// were, with their Z, in the model and inside blocks (one sloped face in each).
+#[test]
+fn faces_keep_their_z() {
+    for (file, ver) in [("face3d_2000.dwg", Ver::R2000), ("face3d_2004.dwg", Ver::R2004)] {
+        let faces = |p: &Preserved| {
+            let mut v: Vec<Vec<u8>> = p.read.values().filter(|o| o.typ == 28).map(|o| o.data.clone()).collect();
+            v.sort();
+            v
+        };
+        let (d, p) = open(&sample(file));
+        assert_eq!(faces(&p).len(), 2, "{file}");
+        let (r, q) = open(&write_version(&d, ver).unwrap());
+        assert_eq!(faces(&q), faces(&p), "{file}");
+        let (_, again) = open(&write_version(&r, ver).unwrap());
+        assert_eq!(faces(&again), faces(&p), "{file}");
+    }
+}

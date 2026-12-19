@@ -373,6 +373,8 @@ impl<'a> Keep<'a> {
             ("DIMENSION", 20..=26) | ("MTEXT", 44) | ("HATCH", 78) | ("LEADER", 45) | ("SPLINE", 36) | ("ELLIPSE", 35) | ("TOLERANCE", 46) | ("ATTDEF", 3) => true,
             ("INSERT", 7) => r.i(66, 0) == 0,
             ("TEXT", 1) | ("ARC", 17) | ("CIRCLE", 18) | ("LINE", 19) | ("POINT", 27) | ("SOLID", 28 | 31) | ("RAY", 40) | ("XLINE", 41) | ("LWPOLYLINE", 77) => true,
+            // A 3D face is read as a closed polyline: the face itself comes back, with its Z.
+            ("LWPOLYLINE", 28) => true,
             ("INSERT", _) if class == "ACAD_TABLE" => o.place.is_some(),
             ("MULTILEADER", _) => class == "MULTILEADER",
             ("INSERT", _) => matches!(class, "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" | "MULTILEADER"),
