@@ -295,14 +295,76 @@ pub fn closed_spline(s: &Spline) -> Option<Spline> {
     Some(Spline { degree: d, control_points: pts, weights, knots, fit_points: vec![], closed: true })
 }
 
-/// A periodic spline as an open one with the same control points (what
-/// [`closed_spline`] added is removed).
-pub fn opened_spline(s: &Spline) -> Option<Spline> {
-    let (k, d) = (s.control_points.len(), s.degree);
-    let periodic = s.closed && k > 2 * d && (0..d).all(|i| s.control_points[i].approx_eq(s.control_points[k - d + i], 1e-6));
-    if !periodic {
+/// The same curve with its ends unclamped (The NURBS Book, A12.1): a closed spline
+/// rewritten by AutoCAD (end knots repeated, the first control point again at the end)
+/// becomes periodic again, its first control points again at its end.
+pub fn unclamped(s: &Spline) -> Option<Spline> {
+    let p = s.degree;
+    let n = s.control_points.len().checked_sub(1)?;
+    let mut u = s.knots.clone();
+    if p < 2 || n < 2 * p || u.len() != n + p + 2 {
         return None;
     }
+    let clamped = (0..p).all(|i| (u[i] - u[p]).abs() < 1e-12 && (u[n + 1 + i] - u[n + 1]).abs() < 1e-12);
+    if !clamped {
+        return None;
+    }
+    let weighted = s.weights.len() == n + 1;
+    // Homogeneous points.
+    let mut pw: Vec<[f64; 3]> = s
+        .control_points
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let w = if weighted { s.weights[i] } else { 1.0 };
+            [c.x * w, c.y * w, w]
+        })
+        .collect();
+    let mix = |a: [f64; 3], b: [f64; 3], alfa: f64, left: bool| -> [f64; 3] {
+        std::array::from_fn(|i| if left { (a[i] - alfa * b[i]) / (1.0 - alfa) } else { (a[i] - (1.0 - alfa) * b[i]) / alfa })
+    };
+    for i in 0..=p - 2 {
+        u[p - i - 1] = u[p - i] - (u[n - i + 1] - u[n - i]);
+        let mut k = p - 1;
+        for j in (0..=i).rev() {
+            let alfa = (u[p] - u[k]) / (u[p + j + 1] - u[k]);
+            pw[j] = mix(pw[j], pw[j + 1], alfa, true);
+            k = k.wrapping_sub(1);
+        }
+    }
+    u[0] = u[1] - (u[n - p + 2] - u[n - p + 1]);
+    for i in 0..=p - 2 {
+        u[n + i + 2] = u[n + i + 1] + (u[p + i + 1] - u[p + i]);
+        for j in (0..=i).rev() {
+            let alfa = (u[n + 1] - u[n - j]) / (u[n - j + i + 2] - u[n - j]);
+            pw[n - j] = mix(pw[n - j], pw[n - j - 1], alfa, false);
+        }
+    }
+    u[n + p + 1] = u[n + p] + (u[2 * p] - u[2 * p - 1]);
+    if pw.iter().flatten().any(|v| !v.is_finite()) || pw.iter().any(|q| q[2].abs() < 1e-12) {
+        return None;
+    }
+    let control_points = pw.iter().map(|q| Point2::new(q[0] / q[2], q[1] / q[2])).collect();
+    let weights = if weighted { pw.iter().map(|q| q[2]).collect() } else { vec![] };
+    Some(Spline { degree: p, control_points, weights, knots: u, fit_points: vec![], closed: s.closed })
+}
+
+/// A periodic spline as an open one with the same control points (what
+/// [`closed_spline`] added is removed); also one AutoCAD rewrote with clamped ends.
+pub fn opened_spline(s: &Spline) -> Option<Spline> {
+    let wrapped = |s: &Spline| {
+        let (k, d) = (s.control_points.len(), s.degree);
+        let size = s.control_points.iter().fold(1.0f64, |m, p| m.max(p.x.abs()).max(p.y.abs()));
+        s.closed && k > 2 * d && (0..d).all(|i| s.control_points[i].approx_eq(s.control_points[k - d + i], 1e-6 * size))
+    };
+    let unclamped_form;
+    let s = if wrapped(s) {
+        s
+    } else {
+        unclamped_form = unclamped(s).filter(|u| wrapped(u))?;
+        &unclamped_form
+    };
+    let (k, d) = (s.control_points.len(), s.degree);
     let pts = s.control_points[..k - d].to_vec();
     let weights = if s.weights.len() == k { s.weights[..k - d].to_vec() } else { vec![] };
     let knots = draftwork_geom::spline::clamped_uniform_knots(pts.len(), d);
@@ -731,7 +793,22 @@ mod tests {
         assert!(a.dot(b) > 0.99, "no corner where it closes");
         assert!(closed_spline(&c).is_none() && opened_spline(&s).is_none());
         let o = opened_spline(&c).unwrap();
-        assert_eq!((o.control_points, o.knots, o.closed), (pts, s.knots, false));
+        assert_eq!((o.control_points, o.knots, o.closed), (pts.clone(), s.knots.clone(), false));
+        // As AutoCAD writes it again: clamped ends, the curve point where it closes as the
+        // first and last control point.
+        let q = |i: usize| pts[i % 5];
+        let at = |a: Point2, b: Point2, wa: f64| Point2::new(a.x * wa + b.x * (1.0 - wa), a.y * wa + b.y * (1.0 - wa));
+        let seam = Point2::new((q(0).x + 4.0 * q(1).x + q(2).x) / 6.0, (q(0).y + 4.0 * q(1).y + q(2).y) / 6.0);
+        let cps = vec![seam, at(q(1), q(2), 2.0 / 3.0), q(2), q(3), q(4), q(0), at(q(0), q(1), 1.0 / 3.0), seam];
+        let knots = vec![3.0, 3.0, 3.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 8.0, 8.0, 8.0];
+        let a = Spline { degree: 3, control_points: cps, weights: vec![], knots, fit_points: vec![], closed: true };
+        let o = opened_spline(&a).unwrap();
+        assert!(o.control_points.iter().zip(&pts).all(|(a, b)| a.approx_eq(*b, 1e-9)) && o.control_points.len() == 5, "{:?}", o.control_points);
+        assert!(!o.closed && o.knots == s.knots);
+        // A closed spline with a corner where it closes is not a smooth one.
+        let mut corner = a.clone();
+        corner.control_points[1].x += 3.0;
+        assert!(opened_spline(&corner).is_none());
     }
 
     #[test]

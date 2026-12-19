@@ -1270,14 +1270,36 @@ fn read_spline(rec: &Rec) -> EntityKind {
             return EntityKind::Spline(Spline { degree: 3, control_points, weights: vec![], knots, fit_points: fit, closed });
         }
     }
-    EntityKind::Spline(Spline {
+    let mut s = Spline {
         degree: rec.i(71).unwrap_or(3).max(1) as usize,
         control_points: points_seq(rec, 10),
         weights: rec.pairs.iter().filter(|p| p.code == 41).map(|p| p.f()).collect(),
         knots: rec.pairs.iter().filter(|p| p.code == 40).map(|p| p.f()).collect(),
         fit_points: fit,
         closed,
-    })
+    };
+    unwrap_periodic(&mut s);
+    EntityKind::Spline(s)
+}
+
+/// A periodic spline as AutoCAD keeps it (one period: as many knots as control points
+/// and one more) with its first control points again at the end and the knots of the
+/// periods around, as drawn.
+fn unwrap_periodic(s: &mut Spline) {
+    let (n, d) = (s.control_points.len(), s.degree);
+    if !s.closed || n <= d || s.knots.len() != n + 1 {
+        return;
+    }
+    let period = s.knots[n] - s.knots[0];
+    if period <= 0.0 {
+        return;
+    }
+    s.control_points.extend_from_within(0..d);
+    if s.weights.len() == n {
+        s.weights.extend_from_within(0..d);
+    }
+    let one: Vec<f64> = s.knots[..n].to_vec();
+    s.knots = (0..n + 2 * d + 1).map(|i| one[i % n] + (i / n) as f64 * period).collect();
 }
 
 fn read_insert(rec: &Rec, attribs: &[&Rec]) -> Option<EntityKind> {
@@ -1656,6 +1678,24 @@ mod tests {
             EntityKind::Arc(a) => assert!((a.end_angle - PI / 2.0).abs() < 1e-12),
             _ => panic!(),
         }
+    }
+
+    /// A periodic spline as AutoCAD keeps it (one period of knots): drawn as the closed
+    /// curve of its control points, not as their polygon.
+    #[test]
+    fn periodic_spline_of_one_period() {
+        let pts = [(0.0, 0.0), (10.0, 0.0), (12.0, 8.0), (5.0, 12.0), (-3.0, 6.0)];
+        let mut body = String::from("0\nSPLINE\n70\n11\n71\n3\n72\n6\n73\n5\n");
+        (0..6).for_each(|k| body.push_str(&format!("40\n{k}\n")));
+        pts.iter().for_each(|(x, y)| body.push_str(&format!("10\n{x}\n20\n{y}\n30\n0\n")));
+        let (doc, _) = read_bytes(&dxf(&body)).unwrap();
+        let EntityKind::Spline(s) = &doc.entities().next().unwrap().kind else { panic!() };
+        assert_eq!(s.control_points.len(), 8);
+        assert_eq!(s.knots, (0..12).map(f64::from).collect::<Vec<_>>());
+        let t = draftwork_core::geometry::spline_points(s);
+        assert!(t.len() > 20 && t[0].approx_eq(t[t.len() - 1], 1e-9));
+        // Inside the polygon: a smooth curve.
+        assert!(t.iter().all(|p| p.x > -3.0 && p.x < 12.0 && p.y > 0.0 && p.y < 12.0));
     }
 
     #[test]

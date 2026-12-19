@@ -235,12 +235,13 @@ and automation.
    brings it back), FIND
    (replace, without preview), SELECTSIMILAR, COPYBASE, PASTEORIG, BOUNDARY
    (polylines), HATCHEDIT (pattern, scale, angle, boundaries), SPLINEDIT (close, open,
-   reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
+   also closed splines of AutoCAD and those it rewrote, reverse, convert to polyline), RENAME, TEXTEDIT (in place, also with a double
    click; MTEXT formatting codes as text), SKETCH (polylines), GROUP, UNGROUP,
    GROUPEDIT, PICKSTYLE (groups of the objects of the model and of each layout, kept in DXF
    and DWG; copied whole through the clipboard, they come back as unnamed groups).
-   Missing: opening closed splines rewritten by
-   AutoCAD, REGION (an ACIS solid: needs a SAT reader and writer).
+   Periodic splines as AutoCAD keeps them (one period of knots) are drawn as curves, no
+   more as the polygon of their control points.
+   Missing: REGION (an ACIS solid: needs a SAT reader and writer).
 2. **Layer tools** ✅: LAYISO / LAYUNISO, LAYMRG, LAYDEL (also in blocks and layouts).
 3. **External references** 🚧: done: kept (path, overlay) in DXF and DWG, loaded from
    their files (also nested), XATTACH (point, scale, rotation, overlay; relative path),
